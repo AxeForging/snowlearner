@@ -160,13 +160,39 @@ impl Mage {
     }
 
     pub fn say(&mut self, text: impl Into<String>, seconds: f32) {
-        self.bubble = Some(super::warrior::Bubble { text: text.into(), left: seconds });
+        self.bubble = Some(super::warrior::Bubble { text: text.into(), left: seconds, ambient: false });
         self.next_line = None;
+    }
+
+    /// A line of his own, not a reply (#260): `Scene::ambient_say` decides if it shows.
+    pub fn say_ambient(&mut self, text: impl Into<String>, seconds: f32) {
+        self.say(text, seconds);
+        if let Some(b) = &mut self.bubble {
+            b.ambient = true;
+        }
+    }
+
+    /// `say_next` for a line of his own (#260).
+    pub fn say_next_ambient(&mut self, text: impl Into<String>, seconds: f32) {
+        self.say_next(text, seconds);
+        if let Some(b) = &mut self.next_line {
+            b.ambient = true;
+        }
+    }
+
+    /// The learner is back: lines of his own go at once (#260).
+    pub fn hush_ambient(&mut self) {
+        if self.bubble.as_ref().is_some_and(|b| b.ambient) {
+            self.bubble = None;
+        }
+        if self.next_line.as_ref().is_some_and(|b| b.ambient) {
+            self.next_line = None;
+        }
     }
 
     /// Says `text` for `seconds` right after the current bubble ends.
     pub fn say_next(&mut self, text: impl Into<String>, seconds: f32) {
-        self.next_line = Some(super::warrior::Bubble { text: text.into(), left: seconds });
+        self.next_line = Some(super::warrior::Bubble { text: text.into(), left: seconds, ambient: false });
     }
 
     /// Only ages the speech bubble (while held by the magic hand).

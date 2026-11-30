@@ -258,6 +258,8 @@ fn doctor_reports_every_subsystem() {
     for line in ["platform", "display", "hotkeys", "voice (TTS)", "recognition", "deck", "config", "commitment"] {
         assert!(out.contains(line), "doctor missing {line:?}:\n{out}");
     }
+    // Where the away time for speech bubbles comes from, or that it is unknown (#260).
+    assert!(out.contains("away "), "doctor missing the away source:\n{out}");
 }
 
 /// On Linux the lists come from the sound server when one answers, else ALSA

@@ -168,6 +168,11 @@ fn sky_pool(w: i32, h: i32, pace: &Pace) -> usize {
 /// A held spell is cast this much earlier than its flight needs (s); the
 /// fireball then flies a little slower to land exactly when due (#252).
 const LEAD_SLACK: f32 = 0.1;
+/// How long the learner must be away from mouse and keyboard (s) before a
+/// one-line ambient bubble shows (#260).
+pub const SHORT_BUBBLE_AWAY: f32 = 180.0;
+/// The same for a bubble of two lines or more (#260).
+pub const LONG_BUBBLE_AWAY: f32 = 300.0;
 
 pub struct Scene {
     pub w: i32,
@@ -270,6 +275,9 @@ pub struct Scene {
     laid: (f32, f32),
     next_summon: f32,
     next_tip: f32,
+    /// Seconds since the learner last touched mouse or keyboard, anywhere;
+    /// None when the desktop cannot tell (#260). Set from outside.
+    away: Option<f32>,
     /// Weather-only screen (the other monitors in overlay mode): the freeze
     /// level it follows, set from outside. No actors, no lesson, no HUD.
     weather: Option<f32>,
@@ -348,6 +356,7 @@ impl Scene {
             laid: (0.0, 0.0),
             next_summon: 25.0_f32.min(pace.summon_every),
             next_tip: 12.0,
+            away: None,
             weather: None,
             rng,
         };
@@ -875,7 +884,7 @@ impl Scene {
     pub fn idle_nudge(&mut self, study: &str) {
         let n = self.native;
         if self.pile_level() < owl::PILE_LEVEL || self.mage.busy() || self.lift_mage.is_some() {
-            self.mage_say(T::MageIdle.get(n), 4.0);
+            self.ambient_say(hand::Who::Mage, T::MageIdle.get(n), 4.0);
             return;
         }
         let center = self.mage.x + mage::WIDTH as f32 / 2.0;
@@ -885,8 +894,51 @@ impl Scene {
             d => d.signum(), // toward the lower side
         };
         self.mage.board(dir);
-        self.mage.say(T::MageSnowboard.get(n), mage::BOARD_S * 0.6);
-        self.mage.say_next(T::MageGoStudy.fill(n, &[&study]), 3.5);
+        let go_study = T::MageGoStudy.fill(n, &[&study]);
+        self.ambient_say(hand::Who::Mage, T::MageSnowboard.get(n), mage::BOARD_S * 0.6);
+        if self.may_say(&go_study) {
+            self.mage.say_next_ambient(go_study, 3.5);
+        }
+    }
+
+    /// How long the learner has been away from mouse and keyboard (#260).
+    /// A drop means they are back: lines the characters said on their own go
+    /// at once, and a friend rising now stays silent.
+    pub fn set_away(&mut self, away: Option<f32>) {
+        if let (Some(before), Some(now)) = (self.away, away)
+            && now < before
+        {
+            self.warrior.hush_ambient();
+            self.mage.hush_ambient();
+            for f in &mut self.friends {
+                f.quiet = true;
+            }
+        }
+        self.away = away;
+    }
+
+    /// Whether a line the characters say on their own may show now (#260):
+    /// always while practicing or when the desktop can't tell; otherwise one
+    /// line after `SHORT_BUBBLE_AWAY`, longer ones after `LONG_BUBBLE_AWAY`.
+    fn may_say(&self, text: &str) -> bool {
+        let Some(away) = self.away.filter(|_| !self.practicing) else {
+            return true;
+        };
+        let lines = warrior::bubble_lines(text, self.w);
+        away >= if lines <= 1 { SHORT_BUBBLE_AWAY } else { LONG_BUBBLE_AWAY }
+    }
+
+    /// A line `who` says on their own, not in reply to the learner: shown
+    /// only when `may_say` allows (#260).
+    pub fn ambient_say(&mut self, who: hand::Who, text: impl Into<String>, seconds: f32) {
+        let text = text.into();
+        if !self.may_say(&text) {
+            return;
+        }
+        match who {
+            hand::Who::Mage => self.mage.say_ambient(text, seconds),
+            hand::Who::Warrior => self.warrior.say_ambient(text, seconds),
+        }
     }
 
     pub fn mage_bubble(&self) -> Option<&str> {
@@ -1047,7 +1099,9 @@ impl Scene {
             Some(mage::Event::Summoned) => {
                 let kind = if self.rng.chance(0.5) { friends::Kind::Snowman } else { friends::Kind::Penguin };
                 let x = self.rng.range(w * 0.1, w * 0.9 - kind.width() as f32);
-                self.friends.push(Friend::new(kind, x));
+                let mut friend = Friend::new(kind, x);
+                friend.quiet = !self.may_say(kind.shout());
+                self.friends.push(friend);
                 self.burst_snow(x + kind.width() as f32 / 2.0, 14);
             }
             None => {}
@@ -1058,7 +1112,7 @@ impl Scene {
             self.mage.x = x;
             // Only when nobody talks: two bubbles at once overlap.
             if !self.mage.sliding && self.mage.bubble.is_none() && self.warrior.bubble.is_none() {
-                self.mage.say(T::MageSlide.get(self.native), 2.0);
+                self.ambient_say(hand::Who::Mage, T::MageSlide.get(self.native), 2.0);
             }
         }
         self.mage.sliding = slid.is_some();
@@ -1231,7 +1285,7 @@ impl Scene {
         if self.warrior.warmth < 0.45 && !near_fire && self.fires.len() < 2 && self.warrior.act == warrior::Act::Wander
         {
             self.warrior.start_building();
-            self.warrior.say(T::WarriorFire.get(self.native), 3.0);
+            self.ambient_say(hand::Who::Warrior, T::WarriorFire.get(self.native), 3.0);
         }
         let roll = self.rng.f32();
         let wc = self.warrior.x + warrior::WIDTH as f32 / 2.0;
@@ -1264,7 +1318,7 @@ impl Scene {
         if let Some(x) = slid {
             self.warrior.x = x;
             if !self.warrior.sliding && self.warrior.bubble.is_none() && self.mage.bubble.is_none() {
-                self.warrior.say(T::WarriorSlide.get(self.native), 2.0);
+                self.ambient_say(hand::Who::Warrior, T::WarriorSlide.get(self.native), 2.0);
             }
         }
         self.warrior.sliding = slid.is_some();
@@ -1282,7 +1336,7 @@ impl Scene {
         if bites > 0 && !frozen {
             self.warrior.warmth = (self.warrior.warmth - 0.06 * bites as f32).max(0.01);
             if self.rng.chance(0.4) {
-                self.warrior.say(T::WarriorCold.get(self.native), 1.2);
+                self.ambient_say(hand::Who::Warrior, T::WarriorCold.get(self.native), 1.2);
             }
         }
         self.next_tip -= dt;
@@ -1292,7 +1346,7 @@ impl Scene {
             && self.warrior.act != warrior::Act::Frozen
         {
             if let Some(tip) = (!self.tips.is_empty()).then(|| self.rng.pick(&self.tips).clone()) {
-                self.warrior.say(tip, 6.0);
+                self.ambient_say(hand::Who::Warrior, tip, 6.0);
             }
             self.next_tip = self.rng.range(35.0, 80.0);
         }
@@ -1542,7 +1596,7 @@ impl Scene {
         let wx = self.warrior.x + warrior::WIDTH as f32 / 2.0;
         if (wx - x).abs() < 7.0 && self.warrior.act != warrior::Act::Frozen {
             self.warrior.warmth = (self.warrior.warmth - 0.1).max(0.01);
-            self.warrior.say(T::WarriorIce.get(self.native), 1.5);
+            self.ambient_say(hand::Who::Warrior, T::WarriorIce.get(self.native), 1.5);
         }
     }
 
@@ -1569,7 +1623,7 @@ impl Scene {
             mob.x = if from_left { -10.0 - late } else { w + 2.0 + late };
             self.mobs.push(mob);
         }
-        self.warrior.say(T::WarriorMobs.get(self.native), 2.5);
+        self.ambient_say(hand::Who::Warrior, T::WarriorMobs.get(self.native), 2.5);
     }
 
     /// Where a bat is, in the air over its column.
@@ -1638,7 +1692,7 @@ impl Scene {
                 self.particles.push(Particle::new(Kind::Ember, mc, y, vx, vy, 0.8, col));
             }
             if self.rng.chance(0.5) {
-                self.warrior.say(T::WarriorHit.get(self.native), 1.0);
+                self.ambient_say(hand::Who::Warrior, T::WarriorHit.get(self.native), 1.0);
             }
         } else {
             let y = self.feet_y(mc) - 5.0;
@@ -1662,7 +1716,7 @@ impl Scene {
             Skill::Owl => T::MageOwl,
         }
         .get(self.native);
-        self.mage.say(line, 2.0);
+        self.ambient_say(hand::Who::Mage, line, 2.0);
     }
 
     /// The owl may come: deep snow, the pile not frozen over yet (its
@@ -1700,7 +1754,7 @@ impl Scene {
         let wx = self.warrior.x + warrior::WIDTH as f32 / 2.0;
         if (wx - x).abs() < 6.0 && self.warrior.act != warrior::Act::Frozen {
             self.warrior.warmth = (self.warrior.warmth - 0.05).max(0.01);
-            self.warrior.say(T::WarriorIcicle.get(self.native), 1.2);
+            self.ambient_say(hand::Who::Warrior, T::WarriorIcicle.get(self.native), 1.2);
         }
     }
 
@@ -3378,6 +3432,66 @@ mod tests {
             heard.extend(now);
         }
         assert_eq!(heard, vec![Sound::Comet]);
+    }
+
+    const TIP: &str = "Pronúncia: não coloque 'i' no fim: 'Facebook' não é 'feicebuki'.";
+
+    #[test]
+    fn a_one_line_ambient_bubble_waits_three_minutes_and_a_long_one_five() {
+        let mut s = Scene::new(240, 135, 5, Commitment::Steady.pace(), false);
+        assert_eq!(warrior::bubble_lines("Ai! Que frio!", 240), 1);
+        assert!(warrior::bubble_lines(TIP, 240) >= 2);
+        let cases = [(179.0, false, false), (180.0, true, false), (299.0, true, false), (300.0, true, true)];
+        for (away, short, long) in cases {
+            for (text, shows) in [("Ai! Que frio!", short), (TIP, long)] {
+                s.warrior.bubble = None;
+                s.set_away(Some(away));
+                s.ambient_say(hand::Who::Warrior, text, 3.0);
+                assert_eq!(s.warrior.bubble.is_some(), shows, "away {away} s: {text:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn moving_the_mouse_hides_an_ambient_bubble_but_not_a_reply() {
+        let mut s = Scene::new(240, 135, 5, Commitment::Steady.pace(), false);
+        s.tips = vec!["Dica de teste".into()];
+        s.set_away(Some(400.0));
+        s.ambient_say(hand::Who::Warrior, TIP, 6.0);
+        s.ambient_say(hand::Who::Mage, "Hehehe!", 3.0);
+        assert!(s.warrior.bubble.is_some() && s.mage_bubble().is_some());
+        s.set_away(Some(0.4));
+        assert!(s.warrior.bubble.is_none() && s.mage_bubble().is_none(), "back at the keyboard: gone");
+
+        let wx = s.warrior.x + 6.0;
+        assert_eq!(s.poke(wx, s.feet_y(wx) - 8.0), Poke::Warrior);
+        s.set_away(Some(0.1));
+        assert_eq!(s.warrior.bubble.as_ref().unwrap().text, "Dica de teste", "a reply to a click stays");
+
+        s.set_practicing(true);
+        s.ambient_say(hand::Who::Mage, TIP, 3.0);
+        assert!(s.mage_bubble().is_some(), "while practicing everything shows");
+    }
+
+    #[test]
+    fn without_away_detection_bubbles_show_as_before() {
+        let mut s = Scene::new(240, 135, 5, Commitment::Steady.pace(), false);
+        s.set_away(None);
+        s.ambient_say(hand::Who::Warrior, TIP, 6.0);
+        assert!(s.warrior.bubble.is_some());
+    }
+
+    #[test]
+    fn a_friend_stays_silent_while_you_work() {
+        let mut s = Scene::new(240, 135, 5, Commitment::Steady.pace(), false);
+        let shout = friends::Kind::Snowman.shout();
+        s.set_away(Some(10.0));
+        assert!(!s.may_say(shout), "working: a friend rising now stays quiet");
+        s.set_away(Some(200.0));
+        assert!(s.may_say(shout), "away 3 min: BRRR! is one line");
+        s.friends.push(Friend::new(friends::Kind::Snowman, 60.0));
+        s.set_away(Some(1.0));
+        assert!(s.friends.iter().all(|f| f.quiet), "back: one mid-shout goes quiet");
     }
 
     /// Seconds from `celebrate` until the impact sound, stepping at 60 fps.

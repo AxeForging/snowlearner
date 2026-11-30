@@ -1079,7 +1079,8 @@ impl Lesson {
                     self.idle_for = 0.0;
                     let n = self.opts.native;
                     scene.idle_nudge(&text::language_name(n, &self.deck.language));
-                    scene.warrior.say(T::WarriorIdle.fill(n, &[&self.opts.hotkey]), 6.0);
+                    let idle = T::WarriorIdle.fill(n, &[&self.opts.hotkey]);
+                    scene.ambient_say(crate::scene::hand::Who::Warrior, idle, 6.0);
                     scene.hud.toast(T::ToastIdle.fill(n, &[&self.opts.hotkey]), 5.0);
                 }
                 self.maybe_auto_summary(now, scene, jobs);

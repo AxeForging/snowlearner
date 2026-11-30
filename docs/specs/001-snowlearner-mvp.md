@@ -20,6 +20,11 @@ pairs work too.
 3. **Warrior** — a small warrior tries to survive the freeze: wanders, builds
    *fogueiras* (campfires) that melt a hollow in the snow, and has a warmth meter that
    drops as the screen freezes. He gives pt-BR tips (hotkey, hint for the next phrase).
+   The lines the characters say on their own (tips, reactions, friends' shouts, idle
+   nudges) wait until the learner is away from mouse and keyboard: 3 minutes for a
+   one-line bubble, 5 for a longer one, and they go as soon as the learner is back
+   (#260, `control/away.rs`: Windows, GNOME, X11, macOS; elsewhere they show as before).
+   Replies to the learner (a click, the magic hand, anything during practice) always show.
    At zero warmth he becomes an ice statue until you get a phrase right; every success
    gives him a warm burst.
 4. **Commitment level** (*compromisso*) — `chill | steady | committed | relentless`
