@@ -169,8 +169,9 @@ fn sky_pool(w: i32, h: i32, pace: &Pace) -> usize {
 /// fireball then flies a little slower to land exactly when due (#252).
 const LEAD_SLACK: f32 = 0.1;
 /// How long the learner must be away from mouse and keyboard (s) before a
-/// one-line ambient bubble shows (#260).
-pub const SHORT_BUBBLE_AWAY: f32 = 180.0;
+/// one-line ambient bubble shows (#260: 3 min at first; the learner found a
+/// short line harmless after half a minute).
+pub const SHORT_BUBBLE_AWAY: f32 = 30.0;
 /// The same for a bubble of two lines or more (#260).
 pub const LONG_BUBBLE_AWAY: f32 = 300.0;
 
@@ -3437,11 +3438,11 @@ mod tests {
     const TIP: &str = "Pronúncia: não coloque 'i' no fim: 'Facebook' não é 'feicebuki'.";
 
     #[test]
-    fn a_one_line_ambient_bubble_waits_three_minutes_and_a_long_one_five() {
+    fn a_one_line_ambient_bubble_waits_half_a_minute_and_a_long_one_five_minutes() {
         let mut s = Scene::new(240, 135, 5, Commitment::Steady.pace(), false);
         assert_eq!(warrior::bubble_lines("Ai! Que frio!", 240), 1);
         assert!(warrior::bubble_lines(TIP, 240) >= 2);
-        let cases = [(179.0, false, false), (180.0, true, false), (299.0, true, false), (300.0, true, true)];
+        let cases = [(29.0, false, false), (30.0, true, false), (299.0, true, false), (300.0, true, true)];
         for (away, short, long) in cases {
             for (text, shows) in [("Ai! Que frio!", short), (TIP, long)] {
                 s.warrior.bubble = None;
@@ -3492,8 +3493,8 @@ mod tests {
         let shout = friends::Kind::Snowman.shout();
         s.set_away(Some(10.0));
         assert!(!s.may_say(shout), "working: a friend rising now stays quiet");
-        s.set_away(Some(200.0));
-        assert!(s.may_say(shout), "away 3 min: BRRR! is one line");
+        s.set_away(Some(40.0));
+        assert!(s.may_say(shout), "away half a minute: BRRR! is one line");
         s.friends.push(Friend::new(friends::Kind::Snowman, 60.0));
         s.set_away(Some(1.0));
         assert!(s.friends.iter().all(|f| f.quiet), "back: one mid-shout goes quiet");
