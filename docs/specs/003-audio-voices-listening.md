@@ -54,7 +54,11 @@ Status: approved in chat (2026-09-27).
   shows what the recognizer heard).
 - Panel "Áudio" tab: microphone, test mic (meter + transcript), speaker.
 - `replay_voice` (off by default, set in `config.toml`, #116): on a right answer the
-  learner hears what they just said, as the fireball flies. The worker keeps only the
+  learner hears what they just said, and the fireball lands just after it plays (#252):
+  the worker reports the kept answer's length with what it heard, the fire mage holds
+  the spell (flame lit and pulsing) and casts it so the impact comes 0.25 s after the
+  answer ends, and the result stays a second past the impact. Leaving or skipping casts
+  a held spell at once. The worker keeps only the
   last answer's spoken part (silence trimmed, at most 3 s) in memory until the next
   listen, and plays it on `speaker` when the lesson sends `Job::ReplayAnswer`. A miss
   plays nothing, and nothing is written to disk for it.

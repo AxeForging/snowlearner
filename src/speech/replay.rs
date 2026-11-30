@@ -33,6 +33,11 @@ pub fn spoken_part(samples: &[f32], rate: u32) -> &[f32] {
     &samples[start..end.min(start + cap)]
 }
 
+/// How long `samples` at `rate` Hz play (s).
+pub fn seconds(samples: &[f32], rate: u32) -> f32 {
+    samples.len() as f32 / rate as f32
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -80,5 +85,16 @@ mod tests {
     fn a_quiet_room_replays_nothing() {
         assert!(spoken_part(&answer(2.0, 0.0), RATE).is_empty());
         assert!(spoken_part(&[], RATE).is_empty());
+    }
+
+    #[test]
+    fn the_replay_lasts_as_long_as_the_kept_part_and_nothing_when_none_is_kept() {
+        let heard = answer(0.5, 0.8);
+        let kept = spoken_part(&heard, RATE);
+        assert_eq!(seconds(kept, RATE), kept.len() as f32 / RATE as f32);
+        assert!((0.8..=1.05).contains(&seconds(kept, RATE)));
+        assert_eq!(seconds(spoken_part(&answer(2.0, 0.0), RATE), RATE), 0.0, "a quiet room plays nothing");
+        let long = answer(0.5, 6.0);
+        assert_eq!(seconds(spoken_part(&long, RATE), RATE), MAX_SECONDS, "never longer than the cap");
     }
 }

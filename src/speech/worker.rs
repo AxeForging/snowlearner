@@ -78,6 +78,9 @@ pub enum SpeechEvent {
     Heard {
         id: u64,
         text: String,
+        /// Length (s) of the answer kept to play back (`replay_voice`), 0.0 when
+        /// none is kept: the lesson lands the spell just after it (#252).
+        replay_seconds: f32,
     },
     NoSpeech {
         id: u64,
@@ -385,8 +388,13 @@ fn listen(
         trace::line(format_args!("heard {text:?} (transcribed in {:.1} s)", started.elapsed().as_secs_f32()));
         Ok(Some(text))
     })();
+    let replay_seconds = kit
+        .kept
+        .as_ref()
+        .filter(|(kept, _)| *kept == id)
+        .map_or(0.0, |(_, s)| super::replay::seconds(s, super::resample::WHISPER_RATE));
     match result {
-        Ok(Some(text)) => SpeechEvent::Heard { id, text },
+        Ok(Some(text)) => SpeechEvent::Heard { id, text, replay_seconds },
         Ok(None) => {
             trace::line(format_args!("no speech detected"));
             SpeechEvent::NoSpeech { id }

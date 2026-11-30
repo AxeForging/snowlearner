@@ -16,6 +16,7 @@ use crate::scene::hud::{self, Caption, Meter, Reward, Stats, Status, SummaryLine
 use crate::scene::pyro::Spell;
 use crate::speech::endpoint::ListenPlan;
 use crate::speech::matcher::{self, WordHit};
+use crate::speech::replay;
 use crate::speech::tts::Speed;
 use crate::speech::worker::{Job, SpeechEvent, Utterance};
 use crate::store::history::{Answered, Attempt, History};
@@ -43,6 +44,12 @@ fn groan_for(combo: u32) -> Lines {
     }
 }
 const RESULT_SECONDS: f32 = 3.5;
+/// After a replayed answer the spell lands this long after its end (s): the
+/// speaker keeps 120 ms plus its latency after the last sample (#252).
+const REPLAY_TAIL: f32 = 0.25;
+/// The result stays this long after the spell lands (s), so the next listen
+/// never opens before the impact is heard (#252).
+const IMPACT_SETTLE: f32 = 1.0;
 const RETRY_PAUSE: f32 = 2.5;
 /// Hotkey auto-repeat / double clicks within this window are ignored.
 const DEBOUNCE: f32 = 0.8;
@@ -473,7 +480,7 @@ impl Lesson {
             State::Challenge { phrase, stage: Stage::Confirm, tries, .. } => {
                 let p = self.phrase(phrase);
                 let (say, tier) = (self.shown(p), self.shown_tier(p));
-                self.finish_attempt(phrase, tries, &say, 1.0, Some(tier), scene);
+                self.finish_attempt(phrase, tries, &say, 1.0, Some(tier), 0.0, scene);
             }
             State::Challenge { stage: Stage::Result { .. }, .. } | State::Summary { .. } => {
                 self.hush(jobs);
@@ -767,7 +774,10 @@ impl Lesson {
                 }
                 scene.set_thinking(true);
             }
-            (State::Challenge { phrase, stage: Stage::Listening, tries, .. }, SpeechEvent::Heard { id, text }) => {
+            (
+                State::Challenge { phrase, stage: Stage::Listening, tries, .. },
+                SpeechEvent::Heard { id, text, replay_seconds },
+            ) => {
                 let (phrase, tries) = (*phrase, *tries);
                 let p = self.phrase(phrase).clone();
                 let slack = if self.beginner() { matcher::BEGINNER_SLACK } else { 0 };
@@ -819,7 +829,7 @@ impl Lesson {
                     }
                     c.counted = other.and_then(|(_, s)| c.alts.iter().position(|a| a.ends_with(s)));
                 }
-                self.finish_attempt(phrase, tries, &text, m.score, said, scene);
+                self.finish_attempt(phrase, tries, &text, m.score, said, replay_seconds, scene);
                 if passed && self.opts.replay_voice {
                     // The worker plays it; the lesson never touches a device.
                     jobs.push(Job::ReplayAnswer { id });
@@ -918,6 +928,8 @@ impl Lesson {
     }
 
     /// Records an attempt; `said` is the tier of a right answer (None = a miss).
+    /// `replay_seconds`: how long the answer plays back (`replay_voice`), 0.0 when it doesn't.
+    #[allow(clippy::too_many_arguments)]
     fn finish_attempt(
         &mut self,
         phrase: usize,
@@ -925,9 +937,16 @@ impl Lesson {
         heard: &str,
         score: f32,
         said: Option<Answer>,
+        replay_seconds: f32,
         scene: &mut Scene,
     ) {
         let passed = said.is_some();
+        // The spell lands just after the replayed answer, never over it (#252).
+        let land_in = if passed && self.opts.replay_voice && replay_seconds > 0.0 {
+            (replay_seconds + REPLAY_TAIL).min(replay::MAX_SECONDS + REPLAY_TAIL)
+        } else {
+            0.0
+        };
         let p = self.phrase(phrase).clone();
         let State::Challenge { mode, card, .. } = self.state else { return };
         let question = card.filter(|_| p.ask.is_some());
@@ -968,7 +987,8 @@ impl Lesson {
             // With options on screen, tell which one counted (it picks the spell).
             let counted = said.filter(|_| p.tiers().len() > 1).map(|t| T::AnswerCounted.fill(n, &[&t.label(n)]));
             let next = with_news(T::FooterNext.fill(n, &[&self.opts.hotkey]));
-            (Stage::Result { until: self.clock + RESULT_SECONDS }, format!("{}{next}", counted.unwrap_or_default()))
+            let until = self.clock + RESULT_SECONDS.max(land_in + IMPACT_SETTLE);
+            (Stage::Result { until }, format!("{}{next}", counted.unwrap_or_default()))
         } else if tries < MAX_TRIES {
             let hint = if mode == Mode::Recall { T::RetryRecall } else { T::RetryRepeat }.get(n);
             (Stage::RetryPause { until: self.clock + RETRY_PAUSE }, T::Attempt.fill(n, &[&tries, &MAX_TRIES, &hint]))
@@ -993,7 +1013,7 @@ impl Lesson {
             self.combo += 1;
             // Remembering from scratch is worth more than repeating.
             let power = if mode == Mode::Recall && tries == 1 { 1.5 } else { 1.0 };
-            scene.celebrate(power, spell_for(said.unwrap_or(Answer::Complete)));
+            scene.celebrate(power, spell_for(said.unwrap_or(Answer::Complete)), land_in);
             let groan = self.line(groan_for(self.combo));
             scene.mage_say(groan, 3.5);
             if self.combo % COMET_COMBO == 0 {
@@ -1210,6 +1230,7 @@ fn expect(deck: &Deck, i: usize, slack: usize, threshold: f32) -> matcher::Expec
 mod tests {
     use super::*;
     use crate::config::level::Commitment;
+    use crate::scene::sound::Sound;
     use chrono::TimeZone;
 
     struct Fixture {
@@ -1299,7 +1320,7 @@ mod tests {
             self.send(Input::Speech(SpeechEvent::Spoken { id }));
             let say = self.current_say();
             let text = if correct { say.clone() } else { "banana split".into() };
-            self.send(Input::Speech(SpeechEvent::Heard { id, text }));
+            self.send(Input::Speech(SpeechEvent::Heard { id, text, replay_seconds: 0.0 }));
             self.settle();
             say
         }
@@ -1346,7 +1367,7 @@ mod tests {
         assert!(cap.segments.iter().any(|s| s.is_target() && s.text() == "Share your screen?"));
         assert_eq!(parts.last().unwrap().text, "Share your screen?");
         f.send(Input::Speech(SpeechEvent::Spoken { id }));
-        f.send(Input::Speech(SpeechEvent::Heard { id, text: "banana split".into() }));
+        f.send(Input::Speech(SpeechEvent::Heard { id, text: "banana split".into(), replay_seconds: 0.0 }));
         let (_, retry) = Fixture::speak_job(&f.tick(RETRY_PAUSE + 0.2));
         assert_eq!(retry[0].text, "Share your screen?");
     }
@@ -1358,7 +1379,7 @@ mod tests {
         let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
         assert!(f.scene.hud.caption.as_ref().unwrap().alts.is_empty(), "no answer while recalling");
         f.send(Input::Speech(SpeechEvent::Spoken { id }));
-        f.send(Input::Speech(SpeechEvent::Heard { id, text: "no idea".into() }));
+        f.send(Input::Speech(SpeechEvent::Heard { id, text: "no idea".into(), replay_seconds: 0.0 }));
         assert_eq!(f.scene.hud.caption.as_ref().unwrap().alts.len(), 2);
     }
 
@@ -1369,7 +1390,7 @@ mod tests {
         let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
         f.send(Input::Speech(SpeechEvent::Spoken { id }));
         let before = f.scene.snow.fill();
-        f.send(Input::Speech(SpeechEvent::Heard { id, text: heard.into() }));
+        f.send(Input::Speech(SpeechEvent::Heard { id, text: heard.into(), replay_seconds: 0.0 }));
         f.settle();
         let passed = f.scene.hud.caption.as_ref().unwrap().status == Status::Passed;
         (passed, f.scene.last_spell(), before - f.scene.snow.fill())
@@ -1426,7 +1447,7 @@ mod tests {
             let mut f = tier_fixture(Answer::All);
             let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
             f.send(Input::Speech(SpeechEvent::Spoken { id }));
-            f.send(Input::Speech(SpeechEvent::Heard { id, text: heard.into() }));
+            f.send(Input::Speech(SpeechEvent::Heard { id, text: heard.into(), replay_seconds: 0.0 }));
             f.scene.hud.caption.as_ref().unwrap().footer.clone()
         };
         assert!(footer("Could you please share your screen").starts_with("Resposta polida!"));
@@ -1443,7 +1464,7 @@ mod tests {
             let mut f = tier_fixture(Answer::All);
             let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
             f.send(Input::Speech(SpeechEvent::Spoken { id }));
-            f.send(Input::Speech(SpeechEvent::Heard { id, text: heard.into() }));
+            f.send(Input::Speech(SpeechEvent::Heard { id, text: heard.into(), replay_seconds: 0.0 }));
             let c = f.scene.hud.caption.take().unwrap();
             let asked_green = c.feedback.as_ref().is_some_and(|w| w.iter().all(|w| w.hit));
             (c.counted.map(|i| c.alts[i].clone()), asked_green)
@@ -1461,7 +1482,8 @@ mod tests {
         let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
         assert!(f.scene.hud.caption.as_ref().unwrap().alts.is_empty(), "only the asked option before answering");
         f.send(Input::Speech(SpeechEvent::Spoken { id }));
-        f.send(Input::Speech(SpeechEvent::Heard { id, text: "Could you please share your screen".into() }));
+        let text: String = "Could you please share your screen".into();
+        f.send(Input::Speech(SpeechEvent::Heard { id, text, replay_seconds: 0.0 }));
         let c = f.scene.hud.caption.as_ref().unwrap();
         assert_eq!(
             c.alts,
@@ -1583,7 +1605,7 @@ mod tests {
         let (id, parts) = Fixture::speak_job(&f.send(Input::Primary));
         let tag = f.scene.hud.caption.as_ref().unwrap().tag.clone();
         f.send(Input::Speech(SpeechEvent::Spoken { id }));
-        f.send(Input::Speech(SpeechEvent::Heard { id, text: heard.into() }));
+        f.send(Input::Speech(SpeechEvent::Heard { id, text: heard.into(), replay_seconds: 0.0 }));
         (f.scene.hud.caption.as_ref().unwrap().status == Status::Passed, parts, tag)
     }
 
@@ -1625,7 +1647,7 @@ mod tests {
         let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
         f.send(Input::Speech(SpeechEvent::Spoken { id }));
         // Heard in a learner's practice on 2026-11-17, and accepted then.
-        f.send(Input::Speech(SpeechEvent::Heard { id, text: "Smile one, please.".into() }));
+        f.send(Input::Speech(SpeechEvent::Heard { id, text: "Smile one, please.".into(), replay_seconds: 0.0 }));
         let cap = f.scene.hud.caption.as_ref().unwrap();
         assert_eq!(cap.status, Status::Failed);
         let small = cap.feedback.as_ref().unwrap().iter().find(|w| w.word.to_lowercase().starts_with("small"));
@@ -1646,7 +1668,7 @@ mod tests {
         let mut f = fixture_with(o);
         f.lesson.set_deck(Deck::parse(EIGHT_DECK).unwrap(), &mut f.scene);
         let id = listening(&mut f);
-        f.send(Input::Speech(SpeechEvent::Heard { id, text: "80 please.".into() }));
+        f.send(Input::Speech(SpeechEvent::Heard { id, text: "80 please.".into(), replay_seconds: 0.0 }));
         let cap = f.scene.hud.caption.as_ref().unwrap();
         assert_eq!(cap.status, Status::Failed);
         let eight = cap.feedback.iter().flatten().find(|w| w.word.starts_with("Eight"));
@@ -1659,7 +1681,7 @@ mod tests {
         assert_eq!(cap.tip.as_deref(), Some("Sem i depois do t."), "the tip stays for the next try");
 
         f.send(Input::Speech(SpeechEvent::Spoken { id: retry }));
-        f.send(Input::Speech(SpeechEvent::Heard { id: retry, text: "Eight, please.".into() }));
+        f.send(Input::Speech(SpeechEvent::Heard { id: retry, text: "Eight, please.".into(), replay_seconds: 0.0 }));
         let cap = f.scene.hud.caption.as_ref().unwrap();
         assert_eq!(cap.status, Status::Passed);
         assert!(cap.tip.is_none(), "passed: nothing left to fix");
@@ -1673,7 +1695,7 @@ mod tests {
         let mut f = fixture_with(o);
         f.lesson.set_deck(Deck::parse(EIGHT_DECK).unwrap(), &mut f.scene);
         let id = listening(&mut f);
-        f.send(Input::Speech(SpeechEvent::Heard { id, text: "Hey, please.".into() }));
+        f.send(Input::Speech(SpeechEvent::Heard { id, text: "Hey, please.".into(), replay_seconds: 0.0 }));
         let cap = f.scene.hud.caption.as_ref().unwrap();
         assert_eq!(cap.status, Status::Failed);
         assert!(cap.feedback.iter().flatten().all(|w| w.stand_in.is_none()), "{:?}", cap.feedback);
@@ -1694,7 +1716,7 @@ mod tests {
             f.lesson.set_deck(Deck::parse(TEA_DECK).unwrap(), &mut f.scene);
             let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
             f.send(Input::Speech(SpeechEvent::Spoken { id }));
-            f.send(Input::Speech(SpeechEvent::Heard { id, text: heard.into() }));
+            f.send(Input::Speech(SpeechEvent::Heard { id, text: heard.into(), replay_seconds: 0.0 }));
             f.scene.hud.caption.as_ref().unwrap().status == Status::Passed
         };
         assert!(!answers("See for me please."), "a pre-A1 learner's history: it passed before #68");
@@ -1786,7 +1808,7 @@ mod tests {
         f.send(Input::Speech(SpeechEvent::Spoken { id }));
         let snow_before = f.scene.snow.fill();
         let say = f.current_say();
-        f.send(Input::Speech(SpeechEvent::Heard { id, text: format!("hmm, é... {say}") }));
+        f.send(Input::Speech(SpeechEvent::Heard { id, text: format!("hmm, é... {say}"), replay_seconds: 0.0 }));
         assert_eq!(f.scene.hud.caption.as_ref().unwrap().status, Status::Passed);
         f.settle();
         assert!(f.scene.snow.fill() < snow_before);
@@ -1806,7 +1828,7 @@ mod tests {
         let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
         assert_eq!(f.current_say(), "Could you repeat that?");
         f.send(Input::Speech(SpeechEvent::Spoken { id }));
-        f.send(Input::Speech(SpeechEvent::Heard { id, text: "Can you repeat that?".into() }));
+        f.send(Input::Speech(SpeechEvent::Heard { id, text: "Can you repeat that?".into(), replay_seconds: 0.0 }));
         let cap = f.scene.hud.caption.as_ref().unwrap();
         assert_eq!(cap.status, Status::Passed);
         assert!(cap.feedback.as_ref().unwrap().iter().all(|w| w.hit));
@@ -1843,7 +1865,7 @@ mod tests {
         assert!(!cap.segments.iter().any(|s| s.text().contains(&say)), "answer must stay hidden");
         assert!(cap.tag.contains("memória"));
         f.send(Input::Speech(SpeechEvent::Spoken { id }));
-        f.send(Input::Speech(SpeechEvent::Heard { id, text: "no idea".into() }));
+        f.send(Input::Speech(SpeechEvent::Heard { id, text: "no idea".into(), replay_seconds: 0.0 }));
         let cap = f.scene.hud.caption.as_ref().unwrap();
         assert!(cap.segments.iter().any(|s| s.is_target() && s.text() == say), "revealed after the miss");
         let (_, retry) = Fixture::speak_job(&f.tick(RETRY_PAUSE + 0.2));
@@ -1885,7 +1907,7 @@ mod tests {
         let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
         f.send(Input::Speech(SpeechEvent::Spoken { id }));
         let text = if correct { f.current_say() } else { "banana split".into() };
-        let jobs = f.send(Input::Speech(SpeechEvent::Heard { id, text }));
+        let jobs = f.send(Input::Speech(SpeechEvent::Heard { id, text, replay_seconds: 0.0 }));
         f.settle();
         f.finish();
         jobs.iter().filter(|j| matches!(j, Job::ReplayAnswer { id: replayed } if *replayed == id)).count()
@@ -1898,6 +1920,56 @@ mod tests {
         assert_eq!(replays(&mut on, false), 0, "a miss never does");
         let mut off = fixture(true);
         assert_eq!(replays(&mut off, true), 0, "off by default");
+    }
+
+    /// Starts a challenge and answers it right, its replay lasting `replay_seconds`.
+    fn answer_replayed(f: &mut Fixture, replay_seconds: f32) {
+        let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        let text = f.current_say();
+        f.send(Input::Speech(SpeechEvent::Heard { id, text, replay_seconds }));
+    }
+
+    fn showing_result(f: &Fixture) -> bool {
+        matches!(f.lesson.state, State::Challenge { stage: Stage::Result { .. }, .. })
+    }
+
+    #[test]
+    fn a_replayed_answer_keeps_the_result_open_until_the_spell_lands() {
+        let mut on = fixture_with(Options { replay_voice: true, ..options(true) });
+        answer_replayed(&mut on, 3.0);
+        on.tick(RESULT_SECONDS + 0.2);
+        assert!(showing_result(&on), "still open: the spell lands only after the 3 s replay");
+        on.tick(3.0 + REPLAY_TAIL + IMPACT_SETTLE - RESULT_SECONDS);
+        assert!(matches!(on.lesson.state, State::Idle), "closes a second after the spell lands");
+
+        let mut short = fixture_with(Options { replay_voice: true, ..options(true) });
+        answer_replayed(&mut short, 0.6);
+        short.tick(RESULT_SECONDS - 0.2);
+        assert!(showing_result(&short), "a short replay never shortens the result");
+        short.tick(0.4);
+        assert!(matches!(short.lesson.state, State::Idle));
+
+        let mut off = fixture(true);
+        answer_replayed(&mut off, 3.0);
+        off.tick(RESULT_SECONDS + 0.2);
+        assert!(matches!(off.lesson.state, State::Idle), "without replay_voice nothing waits");
+    }
+
+    #[test]
+    fn skipping_while_the_spell_waits_for_the_replay_still_lands_it() {
+        let mut f = fixture_with(Options { replay_voice: true, ..options(true) });
+        answer_replayed(&mut f, 3.0);
+        f.tick(DEBOUNCE + 0.1);
+        let jobs = f.send(Input::Primary);
+        assert!(jobs.iter().any(|j| matches!(j, Job::Speak { .. })), "skipped to the next phrase");
+        let mut heard = Vec::new();
+        // Arriving (0.6 s), wind-up and flight: well before the 3.25 s it was held for.
+        for _ in 0..(2.2 * 30.0) as i32 {
+            f.scene.step(1.0 / 30.0);
+            heard.extend(f.scene.take_sounds());
+        }
+        assert_eq!(heard, vec![Sound::Impact(Spell::Fireball)], "the held spell landed at once, not after 3 s");
     }
 
     #[test]
@@ -1984,7 +2056,7 @@ mod tests {
         let (mut id, _) = Fixture::speak_job(&f.send(Input::Primary));
         for attempt in 1..=MAX_TRIES {
             f.send(Input::Speech(SpeechEvent::Spoken { id }));
-            f.send(Input::Speech(SpeechEvent::Heard { id, text: "banana split".into() }));
+            f.send(Input::Speech(SpeechEvent::Heard { id, text: "banana split".into(), replay_seconds: 0.0 }));
             if attempt < MAX_TRIES {
                 id = Fixture::speak_job(&f.tick(RETRY_PAUSE + 0.2)).0;
             }
@@ -2051,7 +2123,8 @@ mod tests {
     fn whispers_invented_words_count_as_silence_too() {
         let mut f = fixture(true);
         let id = listening(&mut f);
-        let jobs = f.send(Input::Speech(SpeechEvent::Heard { id, text: "Thank you for watching!".into() }));
+        let text: String = "Thank you for watching!".into();
+        let jobs = f.send(Input::Speech(SpeechEvent::Heard { id, text, replay_seconds: 0.0 }));
         assert!(listens(&jobs, id), "{jobs:?}");
         assert!(no_attempts(&f));
     }
@@ -2158,7 +2231,8 @@ mod tests {
         f.send(Input::Speech(SpeechEvent::Spoken { id }));
         for _ in 0..2 {
             // The first one gets the extra listen, like any silence (#98).
-            f.send(Input::Speech(SpeechEvent::Heard { id, text: "Thank you for watching!".into() }));
+            let text: String = "Thank you for watching!".into();
+            f.send(Input::Speech(SpeechEvent::Heard { id, text, replay_seconds: 0.0 }));
         }
         let cap = f.scene.hud.caption.as_ref().unwrap();
         assert_eq!((cap.status, cap.heard.as_deref()), (Status::Silent, Some("(silêncio)")));
@@ -2200,7 +2274,7 @@ mod tests {
         let (mut id, _) = Fixture::speak_job(&f.send(Input::Primary));
         for attempt in 1..=MAX_TRIES {
             f.send(Input::Speech(SpeechEvent::Spoken { id }));
-            f.send(Input::Speech(SpeechEvent::Heard { id, text: "banana split".into() }));
+            f.send(Input::Speech(SpeechEvent::Heard { id, text: "banana split".into(), replay_seconds: 0.0 }));
             if attempt < MAX_TRIES {
                 id = Fixture::speak_job(&f.tick(RETRY_PAUSE + 0.2)).0;
             }
@@ -2293,7 +2367,7 @@ mod tests {
         let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
         let jobs = f.send(Input::Speech(SpeechEvent::Spoken { id }));
         assert!(matches!(jobs.as_slice(), [Job::Listen { lang, .. }] if lang == "es"), "{jobs:?}");
-        f.send(Input::Speech(SpeechEvent::Heard { id, text: "¡Poyo!".into() }));
+        f.send(Input::Speech(SpeechEvent::Heard { id, text: "¡Poyo!".into(), replay_seconds: 0.0 }));
         assert_eq!(f.scene.hud.caption.as_ref().unwrap().status, Status::Passed, "said right, spelled by sound");
     }
 
@@ -2681,7 +2755,7 @@ mod tests {
         let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
         assert!(f.scene.hud.toast.as_ref().unwrap().text.starts_with("Hoje: 0 para revisar, 1 novas"));
         f.send(Input::Speech(SpeechEvent::Spoken { id }));
-        f.send(Input::Speech(SpeechEvent::Heard { id, text: "Water.".into() }));
+        f.send(Input::Speech(SpeechEvent::Heard { id, text: "Water.".into(), replay_seconds: 0.0 }));
         assert!(footer(&f).starts_with("caixa 0 → 1 · volta hoje · "), "{}", footer(&f));
         let log = f.lesson.history.question_log("en").unwrap();
         assert_eq!(log.len(), 1);
@@ -2694,7 +2768,7 @@ mod tests {
         let (mut id, _) = Fixture::speak_job(&f.send(Input::Primary));
         for _ in 0..MAX_TRIES {
             f.send(Input::Speech(SpeechEvent::Spoken { id }));
-            f.send(Input::Speech(SpeechEvent::Heard { id, text: "banana split".into() }));
+            f.send(Input::Speech(SpeechEvent::Heard { id, text: "banana split".into(), replay_seconds: 0.0 }));
             if let Some((next, _)) = f.tick(RETRY_PAUSE + 0.2).iter().find_map(|j| match j {
                 Job::Speak { id, parts } => Some((*id, parts.clone())),
                 _ => None,
@@ -2732,7 +2806,7 @@ mod tests {
         let first = f.scene.hud.caption.as_ref().unwrap().segments[0].clone();
         assert!(!first.is_target(), "only heard: {first:?}");
         f.send(Input::Speech(SpeechEvent::Spoken { id }));
-        f.send(Input::Speech(SpeechEvent::Heard { id, text: "Water.".into() }));
+        f.send(Input::Speech(SpeechEvent::Heard { id, text: "Water.".into(), replay_seconds: 0.0 }));
         assert_eq!(f.scene.hud.caption.as_ref().unwrap().segments[0], Segment::Target("Anything to drink?".into()));
         let mut a1 = question_fixture("A1", Practice::Recall);
         a1.send(Input::Primary);
@@ -2756,7 +2830,7 @@ mod tests {
             let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
             f.send(Input::Speech(SpeechEvent::Spoken { id }));
             let before = f.scene.snow.fill();
-            f.send(Input::Speech(SpeechEvent::Heard { id, text: "Water.".into() }));
+            f.send(Input::Speech(SpeechEvent::Heard { id, text: "Water.".into(), replay_seconds: 0.0 }));
             f.settle();
             if question {
                 assert_eq!(f.lesson.cards()["Anything to drink?"].box_index, CONQUERED);
@@ -2795,7 +2869,7 @@ mod tests {
         f.scene.warrior.bubble = None;
         let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
         f.send(Input::Speech(SpeechEvent::Spoken { id }));
-        f.send(Input::Speech(SpeechEvent::Heard { id, text: "Water.".into() }));
+        f.send(Input::Speech(SpeechEvent::Heard { id, text: "Water.".into(), replay_seconds: 0.0 }));
     }
 
     fn toast(f: &Fixture) -> String {
@@ -2857,7 +2931,7 @@ mod tests {
             let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
             f.send(Input::Speech(SpeechEvent::Spoken { id }));
             let before = f.scene.snow.fill();
-            f.send(Input::Speech(SpeechEvent::Heard { id, text: "Water.".into() }));
+            f.send(Input::Speech(SpeechEvent::Heard { id, text: "Water.".into(), replay_seconds: 0.0 }));
             f.settle();
             assert_eq!(toast(&f).contains("subir"), offered);
             (before - f.scene.snow.fill(), f.lesson.combo())

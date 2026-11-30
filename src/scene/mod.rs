@@ -165,6 +165,10 @@ fn sky_pool(w: i32, h: i32, pace: &Pace) -> usize {
     (base * (1.0 + pace.thrown_ratio * (1.0 - 1.0 / (v * v)))).round() as usize
 }
 
+/// A held spell is cast this much earlier than its flight needs (s); the
+/// fireball then flies a little slower to land exactly when due (#252).
+const LEAD_SLACK: f32 = 0.1;
+
 pub struct Scene {
     pub w: i32,
     pub h: i32,
@@ -206,6 +210,11 @@ pub struct Scene {
     pub pyro: Pyro,
     fireballs: Vec<Fireball>,
     pending_power: Vec<(f32, Spell)>,
+    /// Seconds until a held spell is cast (#252): it waits for the learner's
+    /// replayed answer, so the impact never covers their voice.
+    held: Option<f32>,
+    /// Seconds until the next fireball must land: its flight stretches to it.
+    land_in: Option<f32>,
     /// The spell cast for the last right answer.
     last_spell: Option<Spell>,
     icicles: Vec<Icicle>,
@@ -302,6 +311,8 @@ impl Scene {
             pyro: Pyro::default(),
             fireballs: Vec::new(),
             pending_power: Vec::new(),
+            held: None,
+            land_in: None,
             last_spell: None,
             icicles: Vec::new(),
             mobs: Vec::new(),
@@ -446,6 +457,9 @@ impl Scene {
             self.pyro.arrive(x.min(w - mage::WIDTH as f32 - 2.0), mx);
         }
         if !on {
+            // A held spell goes now, so its melt lands with this lesson (#252).
+            self.release_held();
+            self.land_in = None;
             self.pyro.leave();
             self.pyro.focus(false);
         }
@@ -624,19 +638,46 @@ impl Scene {
     }
 
     /// A correct phrase: the fire mage casts. The melt (`pace.melt_fraction`
-    /// × `power`) happens when the fireball hits the frost mage.
-    pub fn celebrate(&mut self, power: f32, spell: Spell) {
+    /// × `power`) happens when the fireball hits the frost mage. `land_in`
+    /// (s) is when it must land at the earliest: the learner's answer is played
+    /// back first (#252), so the fire mage holds the spell and casts it late
+    /// enough to land just then. 0.0 casts at once.
+    pub fn celebrate(&mut self, power: f32, spell: Spell, land_in: f32) {
         self.pyro.focus(false);
         self.listening = false;
         self.last_spell = Some(spell);
         let melt = self.pace.melt_fraction * power * spell.melt();
         if self.pyro.visible() {
+            self.release_held();
             self.pending_power.push((melt, spell));
-            self.pyro.cast();
+            // Cast a little early: the flight stretches to land on time.
+            let lead = pyro::CAST + self.flight_from(self.pyro.x) + LEAD_SLACK;
+            if land_in > lead {
+                self.held = Some(land_in - lead);
+                self.land_in = Some(land_in);
+                self.pyro.hold(true);
+            } else {
+                self.land_in = None;
+                self.pyro.cast();
+            }
         } else {
             let (x, y) = (self.mage.x + mage::WIDTH as f32 / 2.0, self.feet_y(self.mage.x) - 12.0);
             self.impact(x, y, melt, spell);
         }
+    }
+
+    /// Casts a held spell now (#252).
+    fn release_held(&mut self) {
+        if self.held.take().is_some() {
+            self.pyro.hold(false);
+            self.pyro.cast();
+        }
+    }
+
+    /// How long a fireball released at `x` flies to the frost mage (s).
+    fn flight_from(&self, x: f32) -> f32 {
+        let tx = self.mage.x + mage::WIDTH as f32 / 2.0;
+        0.5 + (tx - x).abs() / self.w as f32 * 0.6
     }
 
     /// The spell the fire mage cast for the last right answer.
@@ -1040,6 +1081,15 @@ impl Scene {
         }
 
         // Fire mage and his fireballs.
+        if let Some(t) = &mut self.land_in {
+            *t -= dt;
+        }
+        if let Some(t) = &mut self.held {
+            *t -= dt;
+            if *t <= 0.0 {
+                self.release_held();
+            }
+        }
         let pyro_feet = self.feet_y(self.pyro.x + mage::WIDTH as f32 / 2.0);
         if let Some(pyro::Event::Release { x, y }) = self.pyro.step(dt, pyro_feet) {
             let (power, spell) = if self.pending_power.is_empty() {
@@ -1049,7 +1099,8 @@ impl Scene {
             };
             let tx = self.mage.x + mage::WIDTH as f32 / 2.0;
             let ty = self.feet_y(tx) - 12.0;
-            let flight = 0.5 + (tx - x).abs() / w * 0.6;
+            // A held spell lands when it was due, never faster than its own flight.
+            let flight = self.flight_from(x).max(self.land_in.take().unwrap_or(0.0));
             let g = 60.0;
             self.fireballs.push(Fireball {
                 x,
@@ -2049,7 +2100,7 @@ mod tests {
         run(&mut s, 150.0);
         let (snow, frost) = (s.snow.fill(), s.frost.coverage());
         assert!(frost > 0.0, "friends should have frosted the edges");
-        s.celebrate(1.0, Spell::Fireball);
+        s.celebrate(1.0, Spell::Fireball, 0.0);
         let melt = Commitment::Relentless.pace().melt_fraction;
         assert!(s.snow.fill() <= snow * (1.0 - melt) + 1e-4);
         assert!(s.frost.coverage() <= frost * (1.0 - melt) + 1e-4);
@@ -2072,7 +2123,7 @@ mod tests {
             assert_eq!(s.pyro.charge > 0.5, voice);
             s.set_listening(false);
             let before = s.snow.fill();
-            s.celebrate(1.0, Spell::Fireball);
+            s.celebrate(1.0, Spell::Fireball, 0.0);
             run(&mut s, 3.0);
             before - s.snow.fill()
         };
@@ -2087,7 +2138,7 @@ mod tests {
             let mut s = Scene::new(240, 135, 2, Commitment::Relentless.pace(), true);
             run(&mut s, 150.0);
             let before = s.snow.fill();
-            s.celebrate(1.5, spell); // the most an answer earns: recall on the first try
+            s.celebrate(1.5, spell, 0.0); // the most an answer earns: recall on the first try
             assert_eq!(s.last_spell(), Some(spell));
             assert!(s.snow.fill() > 0.0, "{spell:?} cleared everything");
             before - s.snow.fill()
@@ -2203,7 +2254,7 @@ mod tests {
         run(&mut s, 1.0);
         assert!(s.pyro.visible());
         let before = s.snow.fill();
-        s.celebrate(1.0, Spell::Fireball);
+        s.celebrate(1.0, Spell::Fireball, 0.0);
         assert!((s.snow.fill() - before).abs() < 1e-3, "nothing melts until the fireball lands");
         let mut staggered = false;
         for _ in 0..90 {
@@ -3303,7 +3354,7 @@ mod tests {
             run(&mut s, 1.0);
             assert!(s.take_sounds().is_empty());
             assert!(s.pyro.visible());
-            s.celebrate(1.0, spell);
+            s.celebrate(1.0, spell, 0.0);
             let (mut heard, mut flew) = (Vec::new(), false);
             for _ in 0..90 {
                 s.step(1.0 / 30.0);
@@ -3329,6 +3380,51 @@ mod tests {
         assert_eq!(heard, vec![Sound::Comet]);
     }
 
+    /// Seconds from `celebrate` until the impact sound, stepping at 60 fps.
+    fn landing_time(land_in: f32) -> f32 {
+        let mut s = Scene::new(240, 135, 2, Commitment::Steady.pace(), true);
+        s.set_practicing(true);
+        run(&mut s, 1.0);
+        s.take_sounds();
+        s.celebrate(1.0, Spell::Fireball, land_in);
+        let mut t = 0.0;
+        while s.take_sounds().is_empty() {
+            assert!(t < 6.0, "the spell never landed");
+            s.step(1.0 / 60.0);
+            t += 1.0 / 60.0;
+        }
+        t
+    }
+
+    #[test]
+    fn the_fireball_lands_just_after_a_replayed_answer_never_during_it() {
+        let today = landing_time(0.0);
+        assert!((0.8..1.6).contains(&today), "cast at once: wind-up and flight, {today} s");
+        assert!((landing_time(0.5) - today).abs() < 1e-3, "a replay shorter than the flight changes nothing");
+        for land_in in [1.8, 2.5, 3.25] {
+            let landed = landing_time(land_in);
+            // 1e-3: the 1/60 s steps add up in f32.
+            assert!(landed >= land_in - 1e-3, "{land_in} s: landed at {landed} s, over the replayed answer");
+            assert!(landed <= land_in + 3.0 / 60.0, "{land_in} s: landed late, at {landed} s");
+        }
+    }
+
+    #[test]
+    fn stopping_practice_while_the_spell_waits_lands_it_with_its_melt() {
+        let mut s = Scene::new(240, 135, 2, Commitment::Steady.pace(), true);
+        s.set_practicing(true);
+        run(&mut s, 1.0);
+        s.take_sounds();
+        s.celebrate(1.0, Spell::Fireball, 3.25);
+        run(&mut s, 0.3);
+        assert!(s.held.is_some() && s.fireballs.is_empty(), "the fire mage holds the spell");
+        s.set_practicing(false);
+        assert!(s.held.is_none(), "leaving casts it at once");
+        run(&mut s, 1.6);
+        assert_eq!(s.take_sounds(), vec![Sound::Impact(Spell::Fireball)], "it landed early");
+        assert!(s.pending_power.is_empty(), "no melt carried into the next lesson");
+    }
+
     #[test]
     fn no_sound_is_asked_for_while_the_mic_is_open() {
         let mut s = Scene::new(240, 135, 6, Commitment::Steady.pace(), true);
@@ -3337,7 +3433,7 @@ mod tests {
         run(&mut s, 2.0);
         assert!(s.take_sounds().is_empty(), "the comet landed while listening: silent");
         s.set_listening(false);
-        s.celebrate(1.0, Spell::Fireball);
+        s.celebrate(1.0, Spell::Fireball, 0.0);
         run(&mut s, 3.0);
         assert_eq!(s.take_sounds(), vec![Sound::Impact(Spell::Fireball)]);
     }
