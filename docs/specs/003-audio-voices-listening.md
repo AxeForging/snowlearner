@@ -45,6 +45,9 @@ Status: approved in chat (2026-09-27).
   answers (#205); ALSA alone listed its plugins and missed USB and Bluetooth mics.
   The microphone list leaves out the server's monitors (`<sink>.monitor`, the
   speakers' loopback). `audio mics|speakers` and `doctor` name the system in use.
+- A microphone or speaker opens in its own default sample format, whichever of the
+  ones cpal names (integer 8 to 64 bits, 24-bit, float 32/64), converted to and from
+  f32 by cpal (#256): a laptop mic that records I32 used to fail every listen.
 - On PulseAudio the streams ask for fixed buffers, 20 ms per microphone block and
   40 ms per speaker block (#209): the server's default of about 2 s cut the end of
   every line and fed the endpointer 2 s blocks. A speaker stays open for the latency

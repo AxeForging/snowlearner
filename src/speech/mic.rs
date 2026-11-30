@@ -22,6 +22,26 @@ pub fn default_input_name() -> Option<String> {
     audio::input("").ok().map(|d| d.description().map(|x| x.name().to_string()).unwrap_or_else(|_| "default".into()))
 }
 
+/// The microphone's stream in sample type `T`, sending each buffer as f32 (#256).
+fn build_input<T>(
+    device: &cpal::Device,
+    config: cpal::StreamConfig,
+    tx: mpsc::Sender<Vec<f32>>,
+) -> Result<cpal::Stream, cpal::Error>
+where
+    T: cpal::SizedSample + Send + 'static,
+    f32: cpal::FromSample<T>,
+{
+    device.build_input_stream(
+        config,
+        move |data: &[T], _: &_| {
+            let _ = tx.send(audio::to_f32(data));
+        },
+        |e| eprintln!("microphone stream error: {e}"),
+        None,
+    )
+}
+
 /// Records from `device` ("" = default). `on_level(rms, speaking)` is called
 /// ~15×/s; setting `stop` ends the turn early.
 pub fn record(
@@ -39,38 +59,12 @@ pub fn record(
     trace::line(format_args!("mic {name:?}: {rate} Hz, {channels} ch, {:?}", supported.sample_format()));
     let (tx, rx) = mpsc::channel::<Vec<f32>>();
     let format = supported.sample_format();
-    if !matches!(format, cpal::SampleFormat::F32 | cpal::SampleFormat::I16 | cpal::SampleFormat::U16) {
+    if !audio::opens(format) {
         bail!("unsupported microphone sample format {format:?}");
     }
     let open = |config: cpal::StreamConfig| {
-        let tx = tx.clone();
-        let err_fn = |e| eprintln!("microphone stream error: {e}");
-        match format {
-            cpal::SampleFormat::F32 => device.build_input_stream(
-                config,
-                move |data: &[f32], _: &_| {
-                    let _ = tx.send(data.to_vec());
-                },
-                err_fn,
-                None,
-            ),
-            cpal::SampleFormat::I16 => device.build_input_stream(
-                config,
-                move |data: &[i16], _: &_| {
-                    let _ = tx.send(data.iter().map(|s| *s as f32 / i16::MAX as f32).collect());
-                },
-                err_fn,
-                None,
-            ),
-            _ => device.build_input_stream(
-                config,
-                move |data: &[u16], _: &_| {
-                    let _ = tx.send(data.iter().map(|s| (*s as f32 - 32768.0) / 32768.0).collect());
-                },
-                err_fn,
-                None,
-            ),
-        }
+        audio::by_sample_type!(format, T => build_input::<T>(&device, config, tx.clone()),
+            _ => Err(cpal::Error::new(cpal::ErrorKind::UnsupportedConfig)))
     };
     let stream = audio::open_stream(config, true, open).map_err(|e| anyhow!("opening microphone: {e}"))?;
     drop(tx); // the stream holds its own sender
