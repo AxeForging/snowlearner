@@ -3471,6 +3471,11 @@ mod tests {
         s.set_practicing(true);
         s.ambient_say(hand::Who::Mage, TIP, 3.0);
         assert!(s.mage_bubble().is_some(), "while practicing everything shows");
+
+        let mut paused = Scene::new(240, 135, 5, Commitment::Steady.pace(), false);
+        paused.set_away(Some(0.0));
+        paused.set_paused(true);
+        assert!(paused.mage_bubble().is_some(), "pausing is a reply too");
     }
 
     #[test]
