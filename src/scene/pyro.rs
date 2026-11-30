@@ -24,7 +24,7 @@ const PAL: &[(char, Rgba)] = &[
 ];
 
 const ARRIVE: f32 = 0.6;
-const CAST: f32 = 0.35;
+pub const CAST: f32 = 0.35;
 const FIZZLE: f32 = 0.8;
 const LEAVE: f32 = 0.7;
 
@@ -119,6 +119,9 @@ pub struct Pyro {
     pub flame: f32,
     /// The answer is being transcribed: the flame pulses and holds.
     thinking: bool,
+    /// The spell waits for the learner's replayed answer (#252): the flame
+    /// holds, grows and pulses until the cast.
+    holding: bool,
     /// Time left flaring for a phrase just learned (#119).
     flare_t: f32,
     focused: bool,
@@ -136,6 +139,7 @@ impl Default for Pyro {
             voice: 0.0,
             flame: 0.0,
             thinking: false,
+            holding: false,
             flare_t: 0.0,
             focused: false,
             pending_cast: false,
@@ -165,8 +169,8 @@ impl Pyro {
 
     pub fn leave(&mut self) {
         if !matches!(self.act, Act::Hidden | Act::Leave) {
-            // Let a fireball in progress finish first.
-            if self.act == Act::Cast {
+            // Let a fireball in progress, or one asked for while arriving, finish first.
+            if self.act == Act::Cast || self.pending_cast {
                 return;
             }
             self.focused = false;
@@ -186,6 +190,12 @@ impl Pyro {
     /// The answer is being transcribed: the flame stays lit and pulses.
     pub fn think(&mut self, on: bool) {
         self.thinking = on && self.focused;
+    }
+
+    /// A right answer's spell waits to be cast (#252): the flame stays lit,
+    /// keeps growing and pulses, as while the answer was being understood.
+    pub fn hold(&mut self, on: bool) {
+        self.holding = on;
     }
 
     /// The learner's voice right now: `level` is the mic RMS, `speaking` that
@@ -234,6 +244,8 @@ impl Pyro {
             if self.voice > 0.0 {
                 self.flame = (self.flame + dt * FLAME_RISE * (0.5 + self.voice)).min(1.0);
             }
+        } else if self.holding {
+            self.flame = (self.flame + dt * FLAME_RISE * 0.5).min(1.0);
         } else if self.act != Act::Cast {
             self.flame = (self.flame - dt * FLAME_FALL).max(0.0);
         }
@@ -278,7 +290,7 @@ impl Pyro {
     /// dithered layers, white at the core, with sparks rising off a tall one.
     fn draw_flame(&self, c: &mut Canvas, sx: f32, sy: f32, time: f32) {
         let flame = self.shown_flame();
-        let pulse = if self.thinking { (time * 8.0).sin() * 1.5 } else { 0.0 };
+        let pulse = if self.thinking || self.holding { (time * 8.0).sin() * 1.5 } else { 0.0 };
         let h = FLAME_H.0 + (FLAME_H.1 - FLAME_H.0) * flame + pulse;
         let w = 1.5 + flame * 3.5;
         let base = sy + 2.0;

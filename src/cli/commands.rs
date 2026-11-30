@@ -742,7 +742,7 @@ fn snapshot(
                                 .collect(),
                         );
                     }
-                    s.celebrate(1.0, crate::scene::pyro::Spell::Fireball);
+                    s.celebrate(1.0, crate::scene::pyro::Spell::Fireball, 0.0);
                     s.mage_say(crate::lang::Lines::MageGroan.get(n)[0], 3.0);
                 }),
             ));
