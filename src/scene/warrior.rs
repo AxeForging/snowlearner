@@ -100,6 +100,9 @@ pub enum Event {
 pub struct Bubble {
     pub text: String,
     pub left: f32,
+    /// Said on its own, not in reply to the learner: waits until they are
+    /// away and goes as they come back (#260).
+    pub ambient: bool,
 }
 
 #[derive(Clone)]
@@ -168,7 +171,22 @@ impl Warrior {
 
     pub fn say(&mut self, text: impl Into<String>, seconds: f32) {
         if self.act != Act::Frozen {
-            self.bubble = Some(Bubble { text: text.into(), left: seconds });
+            self.bubble = Some(Bubble { text: text.into(), left: seconds, ambient: false });
+        }
+    }
+
+    /// A line of his own, not a reply (#260): `Scene::ambient_say` decides if it shows.
+    pub fn say_ambient(&mut self, text: impl Into<String>, seconds: f32) {
+        self.say(text, seconds);
+        if let Some(b) = &mut self.bubble {
+            b.ambient = true;
+        }
+    }
+
+    /// The learner is back: a line of his own goes at once (#260).
+    pub fn hush_ambient(&mut self) {
+        if self.bubble.as_ref().is_some_and(|b| b.ambient) {
+            self.bubble = None;
         }
     }
 
@@ -533,9 +551,19 @@ fn draw_turned(c: &mut Canvas, pal: &[(char, Rgba)], x: i32, feet_y: i32, turns:
     }
 }
 
+/// How wide a bubble's text may run on a canvas `canvas_w` px wide.
+fn bubble_width(canvas_w: i32) -> i32 {
+    120.min(canvas_w - 12)
+}
+
+/// How many lines `text` takes in a bubble on a canvas `canvas_w` px wide (#260).
+pub fn bubble_lines(text: &str, canvas_w: i32) -> usize {
+    font::wrap(text, bubble_width(canvas_w)).len()
+}
+
 /// Speech bubble with a tail pointing down at (anchor_x, bottom_y).
 pub fn draw_bubble(c: &mut Canvas, anchor_x: i32, bottom_y: i32, text: &str) {
-    let lines = font::wrap(text, 120.min(c.w - 12));
+    let lines = font::wrap(text, bubble_width(c.w));
     let tw = lines.iter().map(|l| font::text_width(l)).max().unwrap_or(0);
     let (pw, ph) = (tw + 8, lines.len() as i32 * (font::LINE_H - 2) + 6);
     let px = (anchor_x - pw / 2).clamp(2, (c.w - pw - 2).max(2));
@@ -623,6 +651,25 @@ mod tests {
         w.warm_burst();
         assert_eq!(w.act, Act::Cheer);
         assert_eq!(w.warmth, 1.0);
+    }
+
+    /// Rows of a bubble's paper, tail included, drawn for `text` on a `w`-wide canvas.
+    fn paper_rows(text: &str, w: i32) -> i32 {
+        let mut c = Canvas::new(w, 135);
+        draw_bubble(&mut c, w / 2, 120, text);
+        (0..c.h).filter(|&y| (0..c.w).any(|x| c.get(x, y) == Some(hex(0xf4f7ff)))).count() as i32
+    }
+
+    #[test]
+    fn the_rule_counts_the_lines_the_bubble_draws() {
+        let tip = "Pronúncia: não coloque 'i' no fim: 'Facebook' não é 'feicebuki'.";
+        for (text, w) in [("BRRR!", 240), ("Ai! Que frio!", 240), (tip, 240), (tip, 480), (tip, 100)] {
+            // Paper: the lines, 6 px of padding and the 2-row tail (see `draw_bubble`).
+            let drawn = (paper_rows(text, w) - 8) / (font::LINE_H - 2);
+            assert_eq!(bubble_lines(text, w) as i32, drawn, "{text:?} at {w} px");
+        }
+        assert_eq!(bubble_lines("BRRR!", 240), 1);
+        assert!(bubble_lines(tip, 240) >= 2, "a tip wraps");
     }
 
     #[test]

@@ -93,11 +93,13 @@ pub struct Friend {
     pub x: f32,
     pub t: f32,
     burst_done: bool,
+    /// Shouts nothing: the learner is working (#260).
+    pub quiet: bool,
 }
 
 impl Friend {
     pub fn new(kind: Kind, x: f32) -> Self {
-        Friend { kind, x, t: 0.0, burst_done: false }
+        Friend { kind, x, t: 0.0, burst_done: false, quiet: false }
     }
 
     pub fn alive(&self) -> bool {
@@ -155,7 +157,7 @@ impl Friend {
     /// Its shout, over its head; drawn by the scene after everything else
     /// (#156) so nothing covers it.
     pub fn draw_speech(&self, c: &mut Canvas, feet_y: f32, time: f32) {
-        if self.emerged() > 0.0 && self.t > RISE + WAVE * 0.4 && self.t < RISE + WAVE + BURST {
+        if !self.quiet && self.emerged() > 0.0 && self.t > RISE + WAVE * 0.4 && self.t < RISE + WAVE + BURST {
             let x = self.x.round() as i32 + self.kind.width() / 2;
             crate::scene::warrior::draw_bubble(c, x, self.top(feet_y, time) - 2, self.kind.shout());
         }
@@ -176,6 +178,22 @@ impl Friend {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Whether `f` draws anything for its shout.
+    fn shouts(f: &Friend) -> bool {
+        let mut c = Canvas::new(240, 135);
+        f.draw_speech(&mut c, 120.0, 0.0);
+        (0..c.h).any(|y| (0..c.w).any(|x| c.get(x, y).is_some_and(|p| p != Canvas::new(1, 1).get(0, 0).unwrap())))
+    }
+
+    #[test]
+    fn a_quiet_friend_shouts_nothing() {
+        let mut f = Friend::new(Kind::Snowman, 60.0);
+        f.t = RISE + WAVE * 0.8;
+        assert!(shouts(&f), "BRRR! over its head");
+        f.quiet = true;
+        assert!(!shouts(&f), "the learner is working (#260)");
+    }
 
     #[test]
     fn bursts_exactly_once_then_leaves() {

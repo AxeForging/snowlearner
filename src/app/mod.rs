@@ -195,6 +195,7 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Resul
         weather: Vec::new(),
         layout: platform::Overlay { primary: platform::FALLBACK_SCREEN, weather: Vec::new() },
         next_monitor_check: Instant::now(),
+        away: crate::control::away::Away::start(),
         seed: 1,
         frames: 0,
         menu,
@@ -336,6 +337,8 @@ struct App {
     /// seconds so a monitor plugged in, unplugged or resized is followed.
     layout: platform::Overlay,
     next_monitor_check: Instant,
+    /// How long the learner has been away from mouse and keyboard (#260).
+    away: crate::control::away::Away,
     seed: u64,
     frames: u64,
     menu: Menu,
@@ -979,6 +982,7 @@ impl App {
         self.last = now;
         let sounds = match &mut self.scene {
             Some(scene) => {
+                scene.set_away(self.away.seconds());
                 scene.step(dt);
                 scene.take_sounds()
             }

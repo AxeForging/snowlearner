@@ -1,3 +1,4 @@
+pub mod away;
 pub mod console;
 pub mod gnome;
 pub mod hotkeys;

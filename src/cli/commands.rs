@@ -533,6 +533,15 @@ fn doctor(settings: &Settings, paths: &Paths) -> Result<()> {
             "not available here — see below".into()
         }
     );
+    // Ambient speech bubbles wait until the learner is away from mouse and keyboard (#260).
+    let away = crate::control::away::detect();
+    let unknown = away == crate::control::away::Source::Unknown;
+    println!(
+        "{}away          {}{}",
+        ok(!unknown),
+        away.name(),
+        if unknown { " — speech bubbles show as before" } else { "" }
+    );
     let voice = settings.voice();
     println!(
         "{}voice (TTS)   {}{}",
