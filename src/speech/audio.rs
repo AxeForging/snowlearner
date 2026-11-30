@@ -197,23 +197,95 @@ pub fn open_stream<E: std::fmt::Display>(
 /// Copies the next samples into `out`, converted for the device; true once
 /// everything has been written. `latency`: the stream's latency in µs, kept
 /// at its largest so the speaker stays open until the last sample plays.
-fn fill<T: Copy>(
+fn fill<T: cpal::FromSample<f32>>(
     out: &mut [T],
     data: &[f32],
     pos: &AtomicUsize,
     latency: &AtomicU64,
     info: &cpal::OutputCallbackInfo,
-    convert: fn(f32) -> T,
 ) -> bool {
     let ts = info.timestamp();
     latency.fetch_max(ts.playback.duration_since(ts.callback).as_micros() as u64, Ordering::Relaxed);
     let mut p = pos.load(Ordering::Relaxed);
     for o in out.iter_mut() {
-        *o = convert(data.get(p).copied().unwrap_or(0.0));
+        *o = from_f32(data.get(p).copied().unwrap_or(0.0));
         p += 1;
     }
     pos.store(p, Ordering::Relaxed);
     p >= data.len()
+}
+
+/// Evaluates `$body` with `$T` standing for the Rust type of `$format`'s
+/// samples, or `$other` for a format newer than cpal 0.18 (#256).
+macro_rules! by_sample_type {
+    ($format:expr, $T:ident => $body:expr, _ => $other:expr) => {{
+        use cpal::SampleFormat as F;
+        match $format {
+            F::I8 => $crate::speech::audio::by_sample_type!(@as i8, $T, $body),
+            F::I16 => $crate::speech::audio::by_sample_type!(@as i16, $T, $body),
+            F::I24 => $crate::speech::audio::by_sample_type!(@as cpal::I24, $T, $body),
+            F::I32 => $crate::speech::audio::by_sample_type!(@as i32, $T, $body),
+            F::I64 => $crate::speech::audio::by_sample_type!(@as i64, $T, $body),
+            F::U8 => $crate::speech::audio::by_sample_type!(@as u8, $T, $body),
+            F::U16 => $crate::speech::audio::by_sample_type!(@as u16, $T, $body),
+            F::U24 => $crate::speech::audio::by_sample_type!(@as cpal::U24, $T, $body),
+            F::U32 => $crate::speech::audio::by_sample_type!(@as u32, $T, $body),
+            F::U64 => $crate::speech::audio::by_sample_type!(@as u64, $T, $body),
+            F::F32 => $crate::speech::audio::by_sample_type!(@as f32, $T, $body),
+            F::F64 => $crate::speech::audio::by_sample_type!(@as f64, $T, $body),
+            _ => $other,
+        }
+    }};
+    (@as $ty:ty, $T:ident, $body:expr) => {{
+        #[allow(dead_code)]
+        type $T = $ty;
+        $body
+    }};
+}
+#[allow(unused_imports)] // used by `mic.rs`, which only the `stt` feature builds
+pub(crate) use by_sample_type;
+
+/// Whether a stream opens in `format`, the device's own: any cpal 0.18
+/// names (#256: the learner's laptop mic records I32).
+pub fn opens(format: cpal::SampleFormat) -> bool {
+    by_sample_type!(format, T => true, _ => false)
+}
+
+/// A device's buffer as f32 samples in [-1, 1], whatever its format.
+pub fn to_f32<T>(data: &[T]) -> Vec<f32>
+where
+    T: cpal::Sample,
+    f32: cpal::FromSample<T>,
+{
+    data.iter().map(|s| s.to_sample::<f32>()).collect()
+}
+
+/// One f32 sample in the speaker's format; out-of-range values are clamped,
+/// never wrapped (a wrap is a loud click).
+fn from_f32<T: cpal::FromSample<f32>>(s: f32) -> T {
+    T::from_sample_(s.clamp(-1.0, 1.0))
+}
+
+/// The speaker's stream in sample type `T`, playing `data` from `pos`.
+fn output_stream<T>(
+    device: &cpal::Device,
+    config: cpal::StreamConfig,
+    (data, pos, latency): (Arc<Vec<f32>>, Arc<AtomicUsize>, Arc<AtomicU64>),
+    done: mpsc::Sender<()>,
+) -> Result<cpal::Stream, cpal::Error>
+where
+    T: cpal::SizedSample + cpal::FromSample<f32> + Send + 'static,
+{
+    device.build_output_stream(
+        config,
+        move |out: &mut [T], info: &_| {
+            if fill(out, &data, &pos, &latency, info) {
+                let _ = done.send(());
+            }
+        },
+        |e| eprintln!("speaker stream error: {e}"),
+        None,
+    )
 }
 
 /// Plays mono samples at `rate` Hz on `speaker` and blocks until they finish.
@@ -226,35 +298,13 @@ pub fn play_samples(mono: &[f32], rate: u32, speaker: &str) -> Result<()> {
     let (done_tx, done_rx) = mpsc::channel::<()>();
     let (pos, latency) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicU64::new(0)));
     let format = supported.sample_format();
-    if !matches!(format, cpal::SampleFormat::F32 | cpal::SampleFormat::I16) {
+    if !opens(format) {
         bail!("unsupported speaker sample format {format:?}");
     }
     let open = |config: cpal::StreamConfig| {
-        let (data, pos, latency, done) = (data.clone(), pos.clone(), latency.clone(), done_tx.clone());
-        let err_fn = |e| eprintln!("speaker stream error: {e}");
-        if format == cpal::SampleFormat::F32 {
-            device.build_output_stream(
-                config,
-                move |out: &mut [f32], info: &_| {
-                    if fill(out, &data, &pos, &latency, info, |s| s) {
-                        let _ = done.send(());
-                    }
-                },
-                err_fn,
-                None,
-            )
-        } else {
-            device.build_output_stream(
-                config,
-                move |out: &mut [i16], info: &_| {
-                    if fill(out, &data, &pos, &latency, info, |s| (s.clamp(-1.0, 1.0) * i16::MAX as f32) as i16) {
-                        let _ = done.send(());
-                    }
-                },
-                err_fn,
-                None,
-            )
-        }
+        let playing = (data.clone(), pos.clone(), latency.clone());
+        by_sample_type!(format, T => output_stream::<T>(&device, config, playing, done_tx.clone()),
+            _ => Err(cpal::Error::new(cpal::ErrorKind::UnsupportedConfig)))
     };
     let stream = open_stream(supported.config(), false, open).map_err(|e| anyhow!("opening speaker: {e}"))?;
     stream.play().map_err(|e| anyhow!("starting speaker: {e}"))?;
@@ -282,6 +332,42 @@ mod tests {
         }
         w.finalize().unwrap();
         buf.into_inner()
+    }
+
+    #[test]
+    fn every_sample_format_cpal_names_opens_for_mic_and_speaker() {
+        use cpal::SampleFormat::*;
+        // The learner's built-in laptop mic records I32 (#256).
+        for format in [I8, I16, I24, I32, I64, U8, U16, U24, U32, U64, F32, F64] {
+            assert!(opens(format), "{format:?} does not open");
+        }
+    }
+
+    #[test]
+    fn a_microphone_buffer_reaches_f32_at_the_same_scale_whatever_its_format() {
+        let near = |got: Vec<f32>, want: &[f32]| {
+            assert_eq!(got.len(), want.len());
+            for (g, w) in got.iter().zip(want) {
+                assert!((g - w).abs() < 1e-3, "{got:?} vs {want:?}");
+            }
+        };
+        near(to_f32(&[i32::MAX, 0, i32::MAX / 2, i32::MIN]), &[1.0, 0.0, 0.5, -1.0]);
+        near(to_f32(&[i16::MAX, 0, 16384, i16::MIN]), &[1.0, 0.0, 0.5, -1.0]);
+        near(to_f32(&[u16::MAX, 32768, 0]), &[1.0, 0.0, -1.0]);
+        // The top of a format is one step short of 1.0; at 8 bits that step shows.
+        near(to_f32(&[u8::MAX, 128, 0]), &[127.0 / 128.0, 0.0, -1.0]);
+        near(to_f32(&[cpal::I24::new(4_194_304).unwrap()]), &[0.5]);
+        near(to_f32(&[0.25f32, -0.75]), &[0.25, -0.75]);
+    }
+
+    #[test]
+    fn the_speaker_gets_full_scale_in_its_own_format_and_never_wraps() {
+        assert!(from_f32::<i32>(1.0) > i32::MAX - 256, "full scale in I32");
+        assert_eq!(from_f32::<i16>(-1.0), i16::MIN);
+        assert_eq!(from_f32::<i16>(0.0), 0);
+        assert_eq!(from_f32::<i32>(2.0), from_f32::<i32>(1.0), "too loud is clamped, not wrapped");
+        assert_eq!(from_f32::<i16>(-3.0), i16::MIN);
+        assert_eq!(from_f32::<f32>(0.5), 0.5);
     }
 
     #[test]
