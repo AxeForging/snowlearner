@@ -221,18 +221,18 @@ macro_rules! by_sample_type {
     ($format:expr, $T:ident => $body:expr, _ => $other:expr) => {{
         use cpal::SampleFormat as F;
         match $format {
-            F::I8 => by_sample_type!(@as i8, $T, $body),
-            F::I16 => by_sample_type!(@as i16, $T, $body),
-            F::I24 => by_sample_type!(@as cpal::I24, $T, $body),
-            F::I32 => by_sample_type!(@as i32, $T, $body),
-            F::I64 => by_sample_type!(@as i64, $T, $body),
-            F::U8 => by_sample_type!(@as u8, $T, $body),
-            F::U16 => by_sample_type!(@as u16, $T, $body),
-            F::U24 => by_sample_type!(@as cpal::U24, $T, $body),
-            F::U32 => by_sample_type!(@as u32, $T, $body),
-            F::U64 => by_sample_type!(@as u64, $T, $body),
-            F::F32 => by_sample_type!(@as f32, $T, $body),
-            F::F64 => by_sample_type!(@as f64, $T, $body),
+            F::I8 => $crate::speech::audio::by_sample_type!(@as i8, $T, $body),
+            F::I16 => $crate::speech::audio::by_sample_type!(@as i16, $T, $body),
+            F::I24 => $crate::speech::audio::by_sample_type!(@as cpal::I24, $T, $body),
+            F::I32 => $crate::speech::audio::by_sample_type!(@as i32, $T, $body),
+            F::I64 => $crate::speech::audio::by_sample_type!(@as i64, $T, $body),
+            F::U8 => $crate::speech::audio::by_sample_type!(@as u8, $T, $body),
+            F::U16 => $crate::speech::audio::by_sample_type!(@as u16, $T, $body),
+            F::U24 => $crate::speech::audio::by_sample_type!(@as cpal::U24, $T, $body),
+            F::U32 => $crate::speech::audio::by_sample_type!(@as u32, $T, $body),
+            F::U64 => $crate::speech::audio::by_sample_type!(@as u64, $T, $body),
+            F::F32 => $crate::speech::audio::by_sample_type!(@as f32, $T, $body),
+            F::F64 => $crate::speech::audio::by_sample_type!(@as f64, $T, $body),
             _ => $other,
         }
     }};
