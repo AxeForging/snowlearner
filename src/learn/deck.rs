@@ -921,6 +921,21 @@ mod tests {
         assert!(!src.contains("{{"), "interview cues play the question through {{?}}, never a second copy");
     }
 
+    /// A learner who picks only the interview topic has enough questions at
+    /// each early level to stay there a while (#267).
+    #[test]
+    fn interview_questions_fill_the_first_three_levels() {
+        let deck = Deck::builtin("en").unwrap();
+        for (level, min) in [(PRE_A1, 16), ("A1", 20), ("A2", 20)] {
+            let n = deck
+                .phrases
+                .iter()
+                .filter(|p| p.topic == "entrevista" && p.ask.is_some() && p.level.as_deref() == Some(level))
+                .count();
+            assert!(n >= min, "en: entrevista {level} has {n} questions, it needs {min}");
+        }
+    }
+
     /// A question is asked by one phrase only, across every file a deck joins.
     #[test]
     fn every_question_is_asked_by_one_phrase_only() {
