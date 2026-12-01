@@ -674,4 +674,22 @@ mod tests {
             assert!(Settings::load(&p).is_err(), "{bad}");
         }
     }
+
+    /// Every key a learner sets is in the README's Configure block or its
+    /// tables (#271): a delivery that adds a setting documents it. The exempt
+    /// keys are set from the panel (hotkeys, the orb) or are internal.
+    #[test]
+    fn every_setting_a_learner_sets_is_in_the_readme() {
+        const EXEMPT: &[&str] = &["config_version", "orb_x", "orb_y", "ipc_port", "match_threshold"];
+        let readme = include_str!("../../README.md");
+        let value = toml::Value::try_from(Settings::default()).unwrap();
+        let missing: Vec<&String> = value
+            .as_table()
+            .unwrap()
+            .keys()
+            .filter(|k| !EXEMPT.contains(&k.as_str()) && !k.starts_with("hotkey_"))
+            .filter(|k| !readme.contains(&format!("\n{k} =")) && !readme.contains(&format!("`{k} =")))
+            .collect();
+        assert!(missing.is_empty(), "README.md does not document {missing:?}");
+    }
 }
