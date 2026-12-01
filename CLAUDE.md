@@ -92,6 +92,9 @@ New actors go in `scene/<actor>.rs`; new platform integrations in the matching d
 - Core topics climb every level, pre-A1 to B1 (≥ 3 items each); open rungs are listed in
   `LADDER_GAPS` (deck tests) and only ever shrink.
 - New TTS engines implement `speech::voices::SpeechEngine` and register in `Voice::new` — nothing else.
+- Every user-visible delivery updates the README in the same PR: the text, the Configure block
+  for a new key (a test fails without it), and the clips (`scripts/render-docs.sh`) when what the
+  learner sees changed. A spec alone is not enough (#271).
 - README clips are generated (`scripts/render-docs.sh`); don't hand-edit images. The overlay clip
   uses `scripts/docs-backdrop.html` (fictional editor) — never a real screen capture.
 

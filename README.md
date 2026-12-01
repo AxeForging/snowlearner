@@ -21,10 +21,15 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
   fireball melts part of the ice. Every phrase comes **short, complete and polished**: the fuller
   your answer, the bigger the spell and the more it melts. Three in a row call the **sun**,
   six a **comet** that lands on the frost mage and leaves little **fire people** dashing to
-  the snow, arms flailing, melting it as they run.
+  the snow, arms flailing, melting it as they run. With `replay_voice = true` you first hear
+  your own answer played back, and the spell lands right after it, with an impact sound
+  (`sound_effects`).
 - ⚔️ A **warrior** tries to survive: builds *fogueiras*, sword-fights frost slimes and bats,
   gives you tips (false friends, pronunciation traps), slides down steep snow piles — and freezes
-  solid if you ignore him.
+  solid if you ignore him. What the characters say on their own (tips, taunts, friends' shouts)
+  waits until you leave mouse and keyboard alone: half a minute for a one-line bubble, five
+  minutes for a longer one, and it goes as soon as you're back. Replies to you always show
+  (Windows, GNOME, X11 and macOS; `snowlearner doctor` shows which one as `away`).
 - 🌎 Speak **Portuguese or English**: pick *My language* in the panel and everything — texts,
   meanings, situations, the voice reading them — follows. Portuguese speakers learn English or
   Spanish; English speakers learn Spanish or Brazilian Portuguese.
@@ -41,8 +46,14 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
   drink?") and you answer aloud. Each question sits in a box: a clean answer moves it up and it
   comes back days later, a miss moves it down and it comes back first, like flashcards. Once
   your level's questions are reinforced, the game offers the next level; you decide in the panel.
+  English has questions for the restaurant, shopping, travel, first contact and **job
+  interviews** (19 at pre-A1, 22 at A1, 23 at A2, from "Remote or in the office?" to "How do
+  you deploy to production?"); Spanish and Portuguese, for the restaurant. Each situation climbs
+  a family of rungs, one per level, and once a rung is reinforced its next one opens first.
 - 📈 **Progress** (`Ctrl+Alt+P`): what you already know, what you're learning now and what
-  comes next, per stage and per topic.
+  comes next, per stage and per topic; in the question exercise, each topic's conquered and
+  in-review questions. Your **streak** (days in a row with a right answer) shows there and in
+  the corner of the screen.
 - 🎙️ It listens like a patient teacher: thinking time before you start, room to hesitate
   mid-sentence, a live mic meter, and your hotkey to say "done".
 - 🔊 Voices: your OS's own, or **Kokoro** / any OpenAI-compatible TTS server, or any command
@@ -61,6 +72,10 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
 | Six in a row: the comet and its fire people | Pause = black hole |
 |---|---|
 | ![comet](docs/img/comet.webp) | ![black hole](docs/img/blackhole.webp) |
+
+| Questions: an interview question, your answer, its box | Progress: stages, streak, conquered questions |
+|---|---|
+| ![a question](docs/img/question.webp) | ![progress](docs/img/progress.png) |
 
 No cloud, no LLM required: recognition is whisper.cpp running offline. A Whisper server you run,
 or Groq's cloud with your own key, can do it instead (`stt_engine`, below); only then does your
@@ -195,6 +210,7 @@ is said in your language and the lesson goes on by self-confirmation. Groq's mod
 (10 s when recalling from memory — `listen_seconds` tunes it), calibrates on the quietest moments,
 lets you pause ~1.8 s mid-phrase until you've said roughly what's expected, and caps the turn
 relative to when you started. Stock whisper hallucinations ("Thank you for watching") count as silence.
+Any microphone works whatever sample format it records in (some laptop mics deliver 32-bit integers).
 
 ## Platforms
 
@@ -206,7 +222,7 @@ relative to when you started. Stock whisper hallucinations ("Thank you for watch
 | Voice (system) | SAPI via PowerShell | `say` | `spd-say` / `espeak-ng` | same |
 | Recognition | whisper.cpp | whisper.cpp | whisper.cpp | whisper.cpp |
 
-Tested hands-on on Fedora 42 (GNOME Wayland) and Windows 11; macOS binaries are built by the
+Tested hands-on on Fedora 42 and a second GNOME Wayland machine, and on Windows 11; macOS binaries are built by the
 release workflow on every `v*` tag (CI itself runs on Linux: `gh workflow run ci`).
 
 ## Configure
@@ -231,9 +247,13 @@ stt_key = ""             # API key for groq (or an openai server that needs one)
 voice_native = ""        # "" = automatic
 voice_learning = ""
 mode = "auto"            # auto | window | overlay
+pixel_scale = 0          # size of the characters, 1..12 screen pixels per art pixel; 0 = by the screen
+answer = "all"           # all | short | complete | polished: which form of each phrase you're asked
 summary_time = "21:00"
 model = "base"           # tiny | base | small
 keep_recordings = false  # true = keep your last 20 answers as WAV (see below)
+replay_voice = false     # true = hear your answer played back when you get it right (memory only)
+sound_effects = true     # false = no impact sound when the spell hits the frost mage
 ```
 
 `keep_recordings` is for diagnosing what the speech model heard. Each answer it transcribes
