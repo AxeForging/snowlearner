@@ -680,6 +680,12 @@ impl App {
                 self.lesson.set_options(|o| o.daily_goal = g, scene);
             }
             Item::Mode => scene.hud.toast(T::ModeRestart.get(n), 3.0),
+            // Kept for the next right answer: the lesson asks, the worker holds the audio (#273).
+            Item::ReplayVoice => {
+                let on = self.settings.replay_voice;
+                self.lesson.set_options(|o| o.replay_voice = on, scene);
+                self.speech.send(Job::Configure(Box::new(VoiceSettings::from(&self.settings, &self.paths))));
+            }
             Item::Mic
             | Item::Speaker
             | Item::Engine

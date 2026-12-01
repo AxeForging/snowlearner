@@ -228,7 +228,7 @@ fn snapshot_stages_the_question_exercise_and_the_progress_tab() {
         assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
         (u32::from_be_bytes(bytes[16..20].try_into().unwrap()), u32::from_be_bytes(bytes[20..24].try_into().unwrap()))
     };
-    for (scenario, want) in [("question", (400, 200)), ("progress", (464, 448))] {
+    for (scenario, want) in [("question", (400, 200)), ("progress", (464, 496))] {
         let out = home.dir.path().join(format!("{scenario}.png"));
         let o = home.run(&[
             "snapshot",

@@ -1923,6 +1923,17 @@ mod tests {
         assert_eq!(replays(&mut off, true), 0, "off by default");
     }
 
+    #[test]
+    fn turning_replay_on_mid_session_replays_the_next_right_answer() {
+        // The panel's switch (#273) reaches a running lesson, no restart.
+        let mut f = fixture(true);
+        assert_eq!(replays(&mut f, true), 0, "off at start");
+        f.lesson.set_options(|o| o.replay_voice = true, &mut f.scene);
+        assert_eq!(replays(&mut f, true), 1, "on from the next right answer");
+        f.lesson.set_options(|o| o.replay_voice = false, &mut f.scene);
+        assert_eq!(replays(&mut f, true), 0, "and off again");
+    }
+
     /// Starts a challenge and answers it right, its replay lasting `replay_seconds`.
     fn answer_replayed(f: &mut Fixture, replay_seconds: f32) {
         let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
