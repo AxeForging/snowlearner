@@ -1798,6 +1798,19 @@ mod tests {
     }
 
     #[test]
+    fn enter_on_a_sound_switch_lists_its_two_options() {
+        let mut m = menu();
+        let mut s = Settings::default();
+        select(&mut m, Item::ReplayVoice);
+        assert_eq!(m.key(Key::Enter, &mut s), Action::None);
+        assert_eq!(m.list_open(), Some(Item::ReplayVoice), "like every other choice row");
+        assert_eq!(m.list_len(Item::ReplayVoice, &s), 2, "Não, Sim");
+        m.key(Key::Down, &mut s);
+        assert_eq!(m.key(Key::Enter, &mut s), Action::Changed(Item::ReplayVoice));
+        assert!(s.replay_voice && m.list_open().is_none());
+    }
+
+    #[test]
     fn the_level_starts_at_pre_a1_and_says_it_is_for_beginners() {
         let mut m = menu();
         let mut s = Settings { max_level: "A1".into(), ..Default::default() };
