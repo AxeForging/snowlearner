@@ -218,6 +218,35 @@ fn snapshot_stages_the_snowstorm_as_an_animation() {
     }
 }
 
+/// The README shows the question exercise and the PROGRESSO tab (#271):
+/// both are staged through the real binary. The panel keeps its own size.
+#[test]
+fn snapshot_stages_the_question_exercise_and_the_progress_tab() {
+    let home = Home::new();
+    let size = |path: &std::path::Path| {
+        let bytes = std::fs::read(path).unwrap();
+        assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
+        (u32::from_be_bytes(bytes[16..20].try_into().unwrap()), u32::from_be_bytes(bytes[20..24].try_into().unwrap()))
+    };
+    for (scenario, want) in [("question", (400, 200)), ("progress", (464, 448))] {
+        let out = home.dir.path().join(format!("{scenario}.png"));
+        let o = home.run(&[
+            "snapshot",
+            out.to_str().unwrap(),
+            "--scenario",
+            scenario,
+            "--width",
+            "200",
+            "--height",
+            "100",
+            "--scale",
+            "2",
+        ]);
+        assert!(o.status.success(), "{scenario}: {}", stderr(&o));
+        assert_eq!(size(&out), want, "{scenario}");
+    }
+}
+
 #[test]
 fn snapshot_rejects_absurd_sizes() {
     let home = Home::new();
