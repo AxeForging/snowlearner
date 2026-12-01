@@ -55,8 +55,12 @@ Status: approved in chat (2026-09-27).
   buffer gets its default, and the trace says so, as it says how the mic's blocks arrived.
 - `snowlearner audio mics|speakers`, `snowlearner audio test-mic` (live meter, then
   shows what the recognizer heard).
-- Panel "Áudio" tab: microphone, test mic (meter + transcript), speaker.
-- `replay_voice` (off by default, set in `config.toml`, #116): on a right answer the
+- Panel "Áudio" tab: microphone, test mic (meter + transcript), speaker, then two switches
+  (#273): *Ouvir minha resposta* (`replay_voice`) and *Efeitos sonoros* (`sound_effects`),
+  Sim/Não. Both apply live: replay reaches the running lesson (`set_options`) and the
+  speech worker (`Job::Configure`); the effects are read every frame. The panel grew from
+  224 to 248 pixel rows so the tab keeps its three result lines above the footer.
+- `replay_voice` (off by default, #116; a panel switch since #273): on a right answer the
   learner hears what they just said, and the fireball lands just after it plays (#252):
   the worker reports the kept answer's length with what it heard, the fire mage holds
   the spell (flame lit and pulsing) and casts it so the impact comes 0.25 s after the

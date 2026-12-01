@@ -21,9 +21,10 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
   fireball melts part of the ice. Every phrase comes **short, complete and polished**: the fuller
   your answer, the bigger the spell and the more it melts. Three in a row call the **sun**,
   six a **comet** that lands on the frost mage and leaves little **fire people** dashing to
-  the snow, arms flailing, melting it as they run. With `replay_voice = true` you first hear
-  your own answer played back, and the spell lands right after it, with an impact sound
-  (`sound_effects`).
+  the snow, arms flailing, melting it as they run. Turn on *Ouvir minha resposta* (Hear my
+  answer) in the panel's **ÁUDIO** tab and you first hear your own answer played back; the
+  spell lands right after it, with an impact sound you can turn off there too (*Efeitos
+  sonoros*, Sound effects).
 - ⚔️ A **warrior** tries to survive: builds *fogueiras*, sword-fights frost slimes and bats,
   gives you tips (false friends, pronunciation traps), slides down steep snow piles — and freezes
   solid if you ignore him. What the characters say on their own (tips, taunts, friends' shouts)
@@ -166,7 +167,8 @@ snowlearner voices test --lang en --voice af_heart
 ```
 
 Or open the panel's **ÁUDIO** tab: microphone, *Testar microfone*, voice engine, *Endereço* (TTS
-server, e.g. `192.168.0.10:8880`), pt-BR voice, target-language voice, *Testar vozes*, speaker.
+server, e.g. `192.168.0.10:8880`), pt-BR voice, target-language voice, *Testar vozes*, speaker,
+*Ouvir minha resposta* (`replay_voice`) and *Efeitos sonoros* (`sound_effects`).
 Changes apply live and are saved.
 
 **Voice engines** (`tts_engine`):
@@ -252,8 +254,8 @@ answer = "all"           # all | short | complete | polished: which form of each
 summary_time = "21:00"
 model = "base"           # tiny | base | small
 keep_recordings = false  # true = keep your last 20 answers as WAV (see below)
-replay_voice = false     # true = hear your answer played back when you get it right (memory only)
-sound_effects = true     # false = no impact sound when the spell hits the frost mage
+replay_voice = false     # true = hear your answer played back when you get it right (memory only); panel: ÁUDIO
+sound_effects = true     # false = no impact sound when the spell hits the frost mage; panel: ÁUDIO
 ```
 
 `keep_recordings` is for diagnosing what the speech model heard. Each answer it transcribes
