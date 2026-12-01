@@ -667,6 +667,42 @@ fn lesson_caption(p: &crate::learn::deck::Phrase, native: Native, status: Status
     }
 }
 
+/// The control panel on its PROGRESSO tab (#271), drawn by the app's own
+/// `Menu::draw` at the panel's size. Staged like the lesson clip: every fourth
+/// question conquered and the next one in review, their phrases known, and a
+/// streak of twelve days. Nothing is read from or written to the history.
+fn snapshot_progress(settings: &Settings, paths: &Paths, out: &std::path::Path, scale: u32) -> Result<()> {
+    use crate::app::menu::{HEIGHT, Menu, Tab, WIDTH};
+    use crate::learn::picker::PhraseStats;
+    use crate::learn::schedule::{CONQUERED, Card};
+    let deck = Deck::load(&settings.learning, settings.native, &paths.decks_dir())?;
+    let selection = deck.selection(&settings.topics, &settings.max_level);
+    let mut cards = std::collections::HashMap::new();
+    let mut stats = std::collections::HashMap::new();
+    for (i, p) in deck.phrases.iter().filter(|p| p.ask.is_some()).enumerate() {
+        let box_index = match i % 4 {
+            0 => CONQUERED,
+            1 => 3,
+            _ => continue,
+        };
+        cards.insert(p.ask.clone().unwrap_or_default(), Card { box_index, ..Default::default() });
+        stats.insert(p.say.clone(), PhraseStats { successes_total: 3, ..Default::default() });
+    }
+    let streak = crate::learn::streak::Streak { days: 12, done_today: true };
+    let report = crate::learn::progress::progress(&deck.phrases, &selection, &stats)
+        .with_questions(&deck.phrases, &selection, &cards)
+        .with_streak(streak);
+    let languages = Deck::builtin_languages().iter().map(|l| l.to_string()).collect();
+    let mut menu = Menu::new(languages, deck.topic_counts(&settings.max_level));
+    menu.show(Tab::Progress);
+    menu.progress = Some(report);
+    let mut canvas = Canvas::new(WIDTH, HEIGHT);
+    menu.draw(&mut canvas, settings, 0.0);
+    png_out::write(&canvas, scale, out)?;
+    println!("wrote {} ({}x{})", out.display(), WIDTH as u32 * scale, HEIGHT as u32 * scale);
+    Ok(())
+}
+
 fn snapshot(
     settings: &Settings,
     paths: &Paths,
@@ -682,6 +718,9 @@ fn snapshot(
     }
     if !(1..=600).contains(&frames) || !(1..=60).contains(&fps) {
         bail!("--frames must be 1..=600 and --fps 1..=60");
+    }
+    if scenario == Scenario::Progress {
+        return snapshot_progress(settings, paths, out, scale);
     }
     let pace = level.unwrap_or(settings.commitment).pace();
     let mut scene = Scene::new(width, height, seed, pace, overlay);
@@ -705,11 +744,25 @@ fn snapshot(
                 scene.hud.caption = Some(lesson_caption(&phrase, settings.native, Status::Speaking));
             }
         }
-        Scenario::Lesson => {
+        Scenario::Lesson | Scenario::Question => {
             let n = settings.native;
+            let question = scenario == Scenario::Question;
+            // The question exercise (#271): an early interview question in repeat,
+            // as a box-1 question is asked; the caption written as up to A1.
+            let asked = deck
+                .phrases
+                .iter()
+                .filter(|p| p.ask.is_some())
+                .find(|p| p.topic == "entrevista" && p.level.as_deref() == Some(crate::learn::deck::PRE_A1))
+                .or_else(|| deck.phrases.iter().find(|p| p.ask.is_some()));
+            let phrase = match asked {
+                Some(p) if question => p.clone(),
+                _ => phrase.clone(),
+            };
             let label = format!("{} · {}", deck.language.to_uppercase(), crate::lang::text::topic(n, &phrase.topic));
             let (to_reward, reward) = crate::app::lesson::next_reward(2);
-            scene.hud.stats = Some(Stats { done: 4, goal: 10, combo: 2, label, to_reward, reward, streak: None });
+            let streak = if question { crate::lang::text::streak_short(n, 3) } else { None };
+            scene.hud.stats = Some(Stats { done: 4, goal: 10, combo: 2, label, to_reward, reward, streak });
             scene.set_practicing(true);
             scene.mage_say(crate::lang::Lines::MageAskRepeat.get(n)[0], 3.0);
             step(&mut scene, 1.0);
@@ -717,7 +770,16 @@ fn snapshot(
             let mut cap = lesson_caption(&phrase, n, Status::Listening);
             cap.active = None;
             cap.footer = T::FooterDone.fill(n, &[&settings.hotkey_challenge]);
-            let next = T::FooterNext.fill(n, &[&settings.hotkey_challenge]);
+            let mut next = T::FooterNext.fill(n, &[&settings.hotkey_challenge]);
+            if question {
+                use crate::learn::cue::Segment;
+                let ask = phrase.ask.clone().unwrap_or_default();
+                cap.segments = vec![Segment::Target(ask), Segment::Target(phrase.say.clone())];
+                let topic = crate::lang::text::topic(n, &phrase.topic);
+                cap.tag = format!("{} · {} · {}", T::TagQuestion.get(n), topic, T::TagRepeat.get(n));
+                let moved = T::QuestionBox.fill(n, &[&1, &2, &T::ReturnsTomorrow.get(n)]);
+                next = format!("{moved} · {next}");
+            }
             cap.listen = Some(Meter { level: 0.0, speaking: false, think_left: 6.0, think_total: 6.0 });
             scene.hud.caption = Some(cap);
             let say = phrase.say.clone();
@@ -775,6 +837,7 @@ fn snapshot(
             scene.set_practicing(true);
             script.push((0.3, Box::new(|s: &mut Scene| s.comet())));
         }
+        Scenario::Progress => unreachable!("drawn by snapshot_progress"),
     }
     let mut canvas = Canvas::new(width, height);
     let frame_dt = 1.0 / fps as f32;

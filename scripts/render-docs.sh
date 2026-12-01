@@ -4,6 +4,8 @@
 #   scripts/render-docs.sh comet      # only the clips named
 # Needs ImageMagick 7 (`magick`) with WebP, or ffmpeg with libwebp. SNOWLEARNER_BIN
 # picks the binary (a release one, on a machine without Rust); else it is built.
+# BACKDROP_PNG is the overlay clip's backdrop already rendered (800x450, from
+# scripts/docs-backdrop.html), for a machine without Chromium.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 bin=${SNOWLEARNER_BIN:-target/release/snowlearner}
@@ -51,10 +53,14 @@ clip() { # name scenario seconds-before frames level
 # Chromium profile — nothing from this machine ends up in the image).
 overlay_clip() { # name scenario seconds-before frames level
   wanted "$1" || return 0
-  local chrome
-  chrome=$(command -v chromium-browser || command -v chromium || command -v google-chrome) || { echo "overlay clip needs Chromium" >&2; return 1; }
-  "$chrome" --headless=new --disable-gpu --no-first-run --user-data-dir="$tmp/chrome" --hide-scrollbars \
-    --window-size=800,450 --screenshot="$tmp/backdrop.png" "file://$PWD/scripts/docs-backdrop.html" 2>/dev/null
+  if [ -n "${BACKDROP_PNG:-}" ]; then
+    cp "$BACKDROP_PNG" "$tmp/backdrop.png"
+  else
+    local chrome
+    chrome=$(command -v chromium-browser || command -v chromium || command -v google-chrome) || { echo "overlay clip needs Chromium or BACKDROP_PNG" >&2; return 1; }
+    "$chrome" --headless=new --disable-gpu --no-first-run --user-data-dir="$tmp/chrome" --hide-scrollbars \
+      --window-size=800,450 --screenshot="$tmp/backdrop.png" "file://$PWD/scripts/docs-backdrop.html" 2>/dev/null
+  fi
   "$bin" --level "$5" snapshot "$tmp/$1.png" --overlay --scenario "$2" --seconds "$3" --frames "$4" --fps 15 \
     --width 400 --height 225 --scale 2 --seed 11 >/dev/null
   for f in "$tmp/$1"-*.png; do
@@ -73,3 +79,10 @@ clip fight fight 30 60 steady
 clip snowstorm snowstorm 30 90 relentless
 clip comet comet 30 75 steady
 clip blackhole blackhole 150 80 relentless
+clip question question 120 75 committed
+
+# The PROGRESSO tab is one still at the panel's own size (#271).
+if wanted progress; then
+  "$bin" snapshot docs/img/progress.png --scenario progress --scale 2 >/dev/null
+  echo "docs/img/progress.png ($(du -h docs/img/progress.png | cut -f1))"
+fi

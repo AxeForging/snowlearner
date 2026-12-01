@@ -153,6 +153,10 @@ pub enum Scenario {
     Snowstorm,
     /// Deep snow and a streak of 6: the comet falls and leaves burning rocks.
     Comet,
+    /// The question exercise: an interview question, the answer, its box move.
+    Question,
+    /// The control panel on its PROGRESSO tab, at the panel's own size (one frame).
+    Progress,
 }
 
 #[derive(Subcommand, Debug)]
