@@ -107,6 +107,17 @@ spacing in time (`learn/path.rs`, `001` left spaced repetition out).
     "· pratique hoje" while today is still missing; the HUD corner adds "· 3 dias". Nothing
     is shown at 0. The right-answer "streak" of the sun and comet (#115) is a different count.
 
+14. **More interview questions** (#267, asked by the learner on 2026-11-30): a pre-A1 learner
+    who picks only `entrevista` had 4 questions. 39 new items, drafted by `job-interviewer` and
+    reviewed by `language-teacher`, bring it to 19 at pre-A1, 22 at A1 and 23 at A2. Thirteen new
+    families climb pre-A1 → A2 (`interview-screen`, `-greeting`, `-english`, `-remote`,
+    `-contract`, `-system`, `-cloud`, `-pipeline`, `-availability`, `-closing`, `-schedule`,
+    `-git`, `-terraform`), and `interview-pay` runs A1 → A2. Six existing items only gained a
+    `family`; no `say` changed, so no progress resets. No answer needs the learner's name: the
+    matcher compares words, and personal answers are still out of scope. With more than six
+    pre-A1 questions, moving up asks 80% of them in box 3 (item 8), so the learner stays longer
+    on the level they chose to practice.
+
 ## Not in this change
 More topics (`trabalho`, `tecnologia` and the rest; other topics in Spanish and Portuguese),
 the top-bar widget (rest of 006), personal answers from settings.
