@@ -57,6 +57,30 @@ tip = "'Um pouco' é 'A little', com o 'a': 'little' sozinho quer dizer 'pouco',
 
 [[phrase]]
 topic = "entrevista"
+level = "PRE-A1"
+ask = "Do you know Ansible?"
+situation = "Entrevista de DevOps. O entrevistador pergunta se você conhece Ansible. Você nunca usou, mas quer aprender."
+say = "No, not yet."
+short = "Not yet."
+polished = "No, not yet, but I'd love to learn it."
+meaning = "Não, ainda não."
+accept = ["No, I don't.", "No, sorry."]
+tip = "'Não conheço' não é só 'I don't know': sozinho, isso quer dizer 'não sei'. Diga 'No, not yet' ou 'No, I don't'."
+
+[[phrase]]
+topic = "entrevista"
+level = "A1"
+ask = "What is a service mesh?"
+situation = "Entrevista técnica. O entrevistador pergunta sobre um conceito que você não domina. Você prefere ser honesto."
+say = "I'm not sure."
+short = "Not sure."
+polished = "I'm not sure, but I'd be happy to learn about it."
+meaning = "Não tenho certeza."
+accept = ["Sorry, I'm not sure.", "I'm not really sure.", "Not sure, sorry.", "I don't know."]
+tip = "'Ter certeza' em inglês é 'be sure', sem 'have': 'não tenho certeza' é 'I'm not sure'. 'Sure' começa com o som de 'ch' de 'chuva': 'chúr', nunca 'súr'."
+
+[[phrase]]
+topic = "entrevista"
 level = "A1"
 situation = "Entrevista de emprego por vídeo. Depois das apresentações, o entrevistador pergunta se vocês já podem começar."
 cue = "Entrevista de emprego por vídeo. Depois das apresentações, o entrevistador pergunta se vocês já podem começar. {?} Diga: {}"
