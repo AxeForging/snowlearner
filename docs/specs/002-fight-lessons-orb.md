@@ -57,9 +57,10 @@ screen, and there was no way to tweak it while running (hotkeys didn't work on W
    than the sun; the frost mage is stunned as long. Daily goal + combo in the corner.
    A right answer's fireball sometimes bursts into fire people where it lands (#276):
    the choice is made when the fire mage releases the spell, so in flight it is the
-   usual fireball of its tier. About one cast in four (a 1-in-3 roll on its own dice,
-   never twice in a row), never in the first two casts of a run, and never while the
-   comet, its or a summon's fire people, the sun or the stun are on, nor with no snow.
+   usual fireball of its tier. One cast in four, each rolled on its own dice with no
+   rule of sequence (#276 reopened: blocking it under the stun the sun and the comet
+   bring left a streak with no summon at all, 0 in 60 answers 8 s apart); only no
+   snow, or more than 12 summoned fire people on screen, throw the fireball instead.
    Spark 3, fireball 4, blaze 6 fire people, thrown within 60 px of the landing; they
    share exactly the melt the fireball would have made (`melt_fraction × power ×
    spell.melt()` of the snow at landing), spent in about 4 s, and run about 6 s. The

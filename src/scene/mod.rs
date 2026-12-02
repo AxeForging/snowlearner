@@ -171,10 +171,11 @@ fn sky_pool(w: i32, h: i32, pace: &Pace) -> usize {
 /// fireball then flies a little slower to land exactly when due (#252).
 const LEAD_SLACK: f32 = 0.1;
 /// The fire mage's summon (#276): the chance a cast bursts into fire people
-/// instead of hitting. Never twice in a row, so about 1 in 4 casts overall.
-const SUMMON_ODDS: f32 = 1.0 / 3.0;
-/// The first casts of a run always throw the fireball, so it is learned first.
-const SUMMON_AFTER: u32 = 2;
+/// instead of hitting, rolled afresh for every cast, so no sequence gives it away.
+const SUMMON_ODDS: f32 = 0.25;
+/// Summoned fire people on screen at once, at most: a cast that would pass it
+/// throws the fireball.
+const MAX_SUMMONED: usize = 12;
 /// Summoned fire people land this close to where the spell burst (px).
 const SUMMON_REACH: f32 = 60.0;
 /// How long the learner must be away from mouse and keyboard (s) before a
@@ -255,9 +256,6 @@ pub struct Scene {
     comet: Option<Comet>,
     /// Fire people the fire mage summoned (#276).
     embers: Vec<comet::Ember>,
-    /// Casts so far, and whether the last one summoned (#276).
-    casts: u32,
-    last_summoned: bool,
     /// The chance a cast summons: `SUMMON_ODDS`, a field so tests can pin it.
     summon_odds: f32,
     /// Its own dice, so a summon never shifts the rest of the scene's.
@@ -358,8 +356,6 @@ impl Scene {
             stun_t: 0.0,
             comet: None,
             embers: Vec::new(),
-            casts: 0,
-            last_summoned: false,
             summon_odds: SUMMON_ODDS,
             summon_rng: Rng::new(seed ^ 0x5u64.rotate_left(60)),
             force_summon: false,
@@ -765,23 +761,15 @@ impl Scene {
         self.warrior.say(line.get(self.native), 3.0);
     }
 
-    /// Whether this cast summons (#276), counted as it is released: never in
-    /// the first `SUMMON_AFTER` casts, never twice in a row, and only with
-    /// snow to melt and nothing else burning it (the comet, its fire people,
-    /// the sun) or holding the frost mage (the stun).
-    fn summon_due(&mut self) -> bool {
-        self.casts += 1;
+    /// Whether this cast of `spell` summons (#276), rolled as it is released:
+    /// one in four, every cast on its own. Only snow to melt and room on
+    /// screen are needed; the sun, the comet or the stun change nothing, since
+    /// a summon melts no more than the fireball it replaces.
+    fn summon_due(&mut self, spell: Spell) -> bool {
         let forced = std::mem::take(&mut self.force_summon);
-        let calm = self.comet.is_none()
-            && self.embers.is_empty()
-            && self.sun_t <= 0.0
-            && self.stun_t <= 0.0
-            && self.snow.total() > 1.0;
-        let due = calm
-            && (forced
-                || (self.casts > SUMMON_AFTER && !self.last_summoned && self.summon_rng.f32() < self.summon_odds));
-        self.last_summoned = due;
-        due
+        let room = self.embers.len() + spell.embers() <= MAX_SUMMONED;
+        let roll = self.summon_rng.f32() < self.summon_odds;
+        self.snow.total() > 1.0 && room && (forced || roll)
     }
 
     /// The next cast summons, if nothing is in the way: for the README clip.
@@ -1236,9 +1224,8 @@ impl Scene {
             let ty = self.feet_y(tx) - 12.0;
             // A held spell lands when it was due, never faster than its own flight.
             let flight = self.flight_from(x).max(self.land_in.take().unwrap_or(0.0));
-            // Fireball or summon is decided now, not at `celebrate`: the comet or
-            // the sun a streak brings is set by then (#276).
-            let summon = self.summon_due();
+            // Fireball or summon is decided as the spell leaves his hands (#276).
+            let summon = self.summon_due(spell);
             let g = 60.0;
             self.fireballs.push(Fireball {
                 x,
@@ -3552,41 +3539,43 @@ mod tests {
     }
 
     #[test]
-    fn about_one_cast_in_four_summons_never_early_never_twice_in_a_row() {
+    fn about_one_cast_in_four_summons_each_rolled_on_its_own() {
         let mut s = snowy(5);
-        let casts: Vec<bool> = (0..400).map(|_| s.summon_due()).collect();
-        assert!(!casts[0] && !casts[1], "the first two right answers throw the fireball");
-        assert!(casts.windows(2).all(|w| !(w[0] && w[1])), "never two summons in a row");
+        let casts: Vec<bool> = (0..400).map(|_| s.summon_due(Spell::Fireball)).collect();
         let share = casts.iter().filter(|c| **c).count() as f32 / casts.len() as f32;
         assert!((0.18..0.32).contains(&share), "summoned {share} of the casts");
+        // No sequence gives it away (#276 reopened): it can come early and twice in a row.
+        assert!(casts[..20].contains(&true), "none in the first 20 casts");
+        assert!(casts.windows(2).any(|w| w[0] && w[1]), "never two in a row: a pattern");
         let mut again = snowy(5);
-        assert_eq!((0..400).map(|_| again.summon_due()).collect::<Vec<_>>(), casts, "the same for a seed");
+        let replay: Vec<bool> = (0..400).map(|_| again.summon_due(Spell::Fireball)).collect();
+        assert_eq!(replay, casts, "the same for a seed");
     }
 
     #[test]
-    fn no_summon_with_the_comet_the_sun_the_stun_or_no_snow() {
-        let calm = || {
+    fn a_summon_needs_only_snow_and_room_on_screen() {
+        let forced = || {
             let mut s = snowy(8);
-            s.casts = 10;
             s.summon_next();
             s
         };
-        assert!(calm().summon_due(), "forced, with nothing in the way");
-        let mut comet = calm();
+        let mut comet = forced();
         comet.comet();
-        let mut sun = calm();
+        let mut sun = forced();
         sun.sun();
-        let mut stunned = calm();
+        let mut stunned = forced();
         stunned.stun_t = 3.0;
-        let mut bare = calm();
-        bare.snow.melt(1.0);
-        let mut busy = calm();
-        busy.embers = comet::spawn_embers(60.0, (20.0, 100.0), 0.0, 3, 10.0, 4.0, 6.0, 240.0, &mut busy.rng);
-        for (name, mut s) in
-            [("comet", comet), ("sun", sun), ("stun", stunned), ("no snow", bare), ("fire people", busy)]
-        {
-            assert!(!s.summon_due(), "{name}: the fireball, not a summon");
+        for (name, mut s) in [("calm", forced()), ("comet", comet), ("sun", sun), ("stun", stunned)] {
+            assert!(s.summon_due(Spell::Fireball), "{name}: it may summon");
         }
+        let mut bare = forced();
+        bare.snow.melt(1.0);
+        assert!(!bare.summon_due(Spell::Fireball), "no snow: the fireball");
+        let mut crowded = forced();
+        crowded.embers = comet::spawn_embers(60.0, (20.0, 100.0), 0.0, 9, 10.0, 4.0, 6.0, 240.0, &mut crowded.rng);
+        assert!(crowded.summon_due(Spell::Spark), "9 + 3 fit");
+        crowded.summon_next();
+        assert!(!crowded.summon_due(Spell::Fireball), "9 + 4 would pass {MAX_SUMMONED}: the fireball");
     }
 
     #[test]
@@ -3599,7 +3588,6 @@ mod tests {
             let fireball = before - fire.snow.total();
 
             let mut s = snowy(4);
-            s.casts = 10;
             s.summon_next();
             let before = s.snow.total();
             assert_eq!(cast_and_land(&mut s, spell, 0.0).0, vec![Sound::Summon(spell)]);
@@ -3616,10 +3604,39 @@ mod tests {
     }
 
     #[test]
+    fn a_streak_of_right_answers_still_summons() {
+        // #276 reopened: in a streak the 3rd answer calls the sun and the 6th the
+        // comet, each stunning the frost mage for 20 s. Answers 8 s apart, as the
+        // lesson calls them: the surprise must still come, at random.
+        let mut s = snowy(11);
+        s.snow.set_frozen(false);
+        let (mut combo, mut summons) = (0, 0);
+        for _ in 0..60 {
+            // Snow keeps coming in a real session; the sun and the comet would empty a closed pile.
+            if s.snow.total() < 2000.0 {
+                s.snow.add(120.0, 20.0, 240.0);
+            }
+            combo += 1;
+            s.celebrate(1.0, Spell::Fireball, 0.0);
+            if combo % 6 == 0 {
+                s.comet();
+            } else if combo % 3 == 0 {
+                s.sun();
+            }
+            let mut heard = Vec::new();
+            for _ in 0..(8 * 30) {
+                s.step(1.0 / 30.0);
+                heard.extend(s.take_sounds());
+            }
+            summons += heard.iter().filter(|x| matches!(x, Sound::Summon(_))).count();
+        }
+        assert!((9..=21).contains(&summons), "{summons} summons in 60 right answers");
+    }
+
+    #[test]
     fn a_held_summon_lands_when_the_replay_ends() {
         for land_in in [1.8, 3.25] {
             let mut s = snowy(4);
-            s.casts = 10;
             s.summon_next();
             let (heard, t) = cast_and_land(&mut s, Spell::Fireball, land_in);
             assert_eq!(heard, vec![Sound::Summon(Spell::Fireball)]);
@@ -3630,7 +3647,6 @@ mod tests {
     #[test]
     fn a_summon_is_silent_while_listening_and_still_warms_the_warrior() {
         let mut s = snowy(4);
-        s.casts = 10;
         s.summon_next();
         s.celebrate(1.0, Spell::Fireball, 0.0);
         s.set_listening(true);
