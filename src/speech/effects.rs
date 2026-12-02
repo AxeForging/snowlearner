@@ -148,7 +148,8 @@ mod tests {
     const ALL: [Sound; 4] =
         [Sound::Impact(Spell::Spark), Sound::Impact(Spell::Fireball), Sound::Impact(Spell::Blaze), Sound::Comet];
     /// The fire mage's summon (#276), by tier.
-    const SUMMONS: [Sound; 3] = [Sound::Summon(Spell::Spark), Sound::Summon(Spell::Fireball), Sound::Summon(Spell::Blaze)];
+    const SUMMONS: [Sound; 3] =
+        [Sound::Summon(Spell::Spark), Sound::Summon(Spell::Fireball), Sound::Summon(Spell::Blaze)];
 
     /// Share of the energy under ~150 Hz.
     fn low_share(v: &[f32]) -> f32 {

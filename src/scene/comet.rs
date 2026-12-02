@@ -199,21 +199,7 @@ pub fn spawn_embers(
             let (x, target, budget) = (from_x, to, share);
             let hop = None;
             let digging = false;
-            Ember {
-                x,
-                dir,
-                speed,
-                target,
-                retarget_in,
-                hop,
-                hop_in,
-                run_t,
-                budget,
-                rate,
-                life,
-                digging,
-                flight,
-            }
+            Ember { x, dir, speed, target, retarget_in, hop, hop_in, run_t, budget, rate, life, digging, flight }
         })
         .collect()
 }
@@ -548,7 +534,8 @@ mod tests {
         let mut snow = pile();
         let budget = 0.12 * snow.total();
         let mut rng = Rng::new(3);
-        let mut people = spawn_embers(100.0, (40.0, 160.0), 0.0, 4, budget, SUMMON_SPEND_S, SUMMON_LIFE, 200.0, &mut rng);
+        let mut people =
+            spawn_embers(100.0, (40.0, 160.0), 0.0, 4, budget, SUMMON_SPEND_S, SUMMON_LIFE, 200.0, &mut rng);
         assert_eq!(people.len(), 4);
         assert!(people.iter().all(|e| (40.0..=160.0).contains(&e.target)), "thrown near, not across the screen");
         assert!((people.iter().map(Ember::budget).sum::<f32>() - budget).abs() < 1e-3, "they share it");

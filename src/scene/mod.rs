@@ -3582,7 +3582,9 @@ mod tests {
         bare.snow.melt(1.0);
         let mut busy = calm();
         busy.embers = comet::spawn_embers(60.0, (20.0, 100.0), 0.0, 3, 10.0, 4.0, 6.0, 240.0, &mut busy.rng);
-        for (name, mut s) in [("comet", comet), ("sun", sun), ("stun", stunned), ("no snow", bare), ("fire people", busy)] {
+        for (name, mut s) in
+            [("comet", comet), ("sun", sun), ("stun", stunned), ("no snow", bare), ("fire people", busy)]
+        {
             assert!(!s.summon_due(), "{name}: the fireball, not a summon");
         }
     }
