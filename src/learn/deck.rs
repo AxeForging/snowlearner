@@ -1012,6 +1012,21 @@ mod tests {
         assert_eq!(rungs, [(PRE_A1, "Pardon?"), ("A1", "Can you repeat the question, please?")]);
     }
 
+    /// #290: a learner can answer an interviewer honestly, each answer to its
+    /// own question: an honest no about a tool from pre-A1, and "I'm not
+    /// sure." at A1, where Cambridge's A2 Key list puts "I'm (not) sure.".
+    #[test]
+    fn interview_honest_answers_load_with_their_question() {
+        let deck = Deck::builtin_for("en", Native::PtBr).unwrap();
+        for (say, ask, level) in
+            [("No, not yet.", "Do you know Ansible?", PRE_A1), ("I'm not sure.", "What is a service mesh?", "A1")]
+        {
+            let p = deck.phrases.iter().find(|p| p.say == say).unwrap_or_else(|| panic!("{say} is missing"));
+            assert_eq!((p.topic.as_str(), p.level.as_deref()), ("entrevista", Some(level)), "{say}");
+            assert_eq!(p.ask.as_deref(), Some(ask), "{say}");
+        }
+    }
+
     /// The topics with questions, each with at least three families climbing
     /// from pre-A1 to B1: in English restaurant and interview (#220), shopping,
     /// travel and first contact (#226); in Spanish and Portuguese, restaurant (#227).
