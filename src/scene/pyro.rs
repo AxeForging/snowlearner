@@ -79,6 +79,15 @@ impl Spell {
         }
     }
 
+    /// Fire people it summons when it summons instead of hitting (#276).
+    pub fn embers(self) -> usize {
+        match self {
+            Spell::Spark => 3,
+            Spell::Fireball => 4,
+            Spell::Blaze => 6,
+        }
+    }
+
     /// Radius of the flash where it lands (px, #119): the fuller the answer,
     /// the harder it lands. Only light: it melts nothing.
     pub fn flash_radius(self) -> f32 {

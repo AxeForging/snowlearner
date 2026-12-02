@@ -153,6 +153,8 @@ pub enum Scenario {
     Snowstorm,
     /// Deep snow and a streak of 6: the comet falls and leaves burning rocks.
     Comet,
+    /// A right answer the fire mage turns into a summon: fire people run out and melt the snow.
+    Summon,
     /// The question exercise: an interview question, the answer, its box move.
     Question,
     /// The control panel on its PROGRESSO tab, at the panel's own size (one frame).

@@ -55,6 +55,17 @@ screen, and there was no way to tweak it while running (hotkeys didn't work on W
    dash to the next patch (now and then a hop), from a
    budget of 37% of the snow left, for about 12 s; on bare ground they melt nothing. In all it never melts more
    than the sun; the frost mage is stunned as long. Daily goal + combo in the corner.
+   A right answer's fireball sometimes bursts into fire people where it lands (#276):
+   the choice is made when the fire mage releases the spell, so in flight it is the
+   usual fireball of its tier. About one cast in four (a 1-in-3 roll on its own dice,
+   never twice in a row), never in the first two casts of a run, and never while the
+   comet, its or a summon's fire people, the sun or the stun are on, nor with no snow.
+   Spark 3, fireball 4, blaze 6 fire people, thrown within 60 px of the landing; they
+   share exactly the melt the fireball would have made (`melt_fraction × power ×
+   spell.melt()` of the snow at landing), spent in about 4 s, and run about 6 s. The
+   glass thaws, the frost mage staggers and the warrior strikes as for a hit; the sound
+   is its own lighter burst (`Sound::Summon`). The comet and the summon share one
+   spawn/step/draw of fire people (`spawn_embers`, `step_embers`, `draw_embers`).
    New snow sticks less the deeper the pile (#170): at the ice line a cube, icicle or
    flake leaves only 35% of what it would on bare ground (`DEEP_PILE_SLOWDOWN`), so at
    Steady (one cube every 6 s) a clear screen took about 48 min to freeze at the edges

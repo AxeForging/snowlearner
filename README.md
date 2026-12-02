@@ -19,7 +19,10 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
   is deep, an **ice owl** flies over dropping snowballs. He asks the questions — and taunts you.
 - 🔥 Start a lesson and your **fire mage** teleports in. Answer out loud; get it right and a
   fireball melts part of the ice. Every phrase comes **short, complete and polished**: the fuller
-  your answer, the bigger the spell and the more it melts. Three in a row call the **sun**,
+  your answer, the bigger the spell and the more it melts. About one right answer in four the
+  fireball **bursts into fire people** where it lands instead (3, 4 or 6, by how full your
+  answer was): they run out and melt the same snow it would have, a little at a time — you
+  only find out when it lands. Three in a row call the **sun**,
   six a **comet** that lands on the frost mage and leaves little **fire people** dashing to
   the snow, arms flailing, melting it as they run. Turn on *Ouvir minha resposta* (Hear my
   answer) in the panel's **ÁUDIO** tab and you first hear your own answer played back; the
@@ -70,9 +73,9 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
 |---|---|---|
 | ![lesson](docs/img/lesson.webp) | ![fight](docs/img/fight.webp) | ![ice owl](docs/img/snowstorm.webp) |
 
-| Six in a row: the comet and its fire people | Pause = black hole |
-|---|---|
-| ![comet](docs/img/comet.webp) | ![black hole](docs/img/blackhole.webp) |
+| Six in a row: the comet and its fire people | A right answer that summons fire people | Pause = black hole |
+|---|---|---|
+| ![comet](docs/img/comet.webp) | ![summon](docs/img/summon.webp) | ![black hole](docs/img/blackhole.webp) |
 
 | Questions: an interview question, your answer, its box | Progress: stages, streak, conquered questions |
 |---|---|

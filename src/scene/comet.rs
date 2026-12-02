@@ -18,6 +18,11 @@ pub const EMBER_BUDGET: f32 = 0.37;
 pub const EMBER_LIFE: f32 = 12.0;
 /// Creatures a comet leaves, at most.
 pub const MAX_EMBERS: usize = 6;
+/// The fire mage's summon (#276): its fire people spend a fireball's melt in
+/// about this long (s), faster than the comet's, so the drop shows…
+pub const SUMMON_SPEND_S: f32 = 4.0;
+/// …and run about this long (s).
+pub const SUMMON_LIFE: f32 = 6.0;
 
 /// Seconds from the top of the screen to the pile.
 const FALL_S: f32 = 1.2;
@@ -136,6 +141,11 @@ impl Ember {
     pub fn flying(&self) -> bool {
         self.flight.is_some()
     }
+
+    /// Snow it may still melt (px).
+    pub fn budget(&self) -> f32 {
+        self.budget
+    }
 }
 
 /// The snow worth running to from `x`: deep and near win. With no snow left
@@ -152,6 +162,138 @@ fn pick_target(x: f32, snow: &Snow, width: f32, rng: &mut Rng) -> f32 {
         Some((c, _)) => c,
         None if x < width / 2.0 => hi,
         None => lo,
+    }
+}
+
+/// Throws `n` fire people from `from_x`, one per slot of `area` (pushed a
+/// little ahead when `travel` is ±1), sharing `budget` px of snow, spent in
+/// about `spend_s` on deep snow; each runs about `life` s once it lands. The
+/// comet's (#139, #172) and the fire mage's summon (#276).
+#[allow(clippy::too_many_arguments)]
+pub fn spawn_embers(
+    from_x: f32,
+    area: (f32, f32),
+    travel: f32,
+    n: usize,
+    budget: f32,
+    spend_s: f32,
+    life: f32,
+    width: f32,
+    rng: &mut Rng,
+) -> Vec<Ember> {
+    let share = budget / n.max(1) as f32;
+    let (lo, hi) = area;
+    let slot = (hi - lo) / n.max(1) as f32;
+    (0..n)
+        .map(|k| {
+            let centre = lo + slot * (k as f32 + 0.5) + travel * slot / 6.0;
+            let to = (centre + rng.range(-slot / 3.0, slot / 3.0)).clamp(lo, hi);
+            let dur = THROW_S + THROW_PER_WIDTH * (to - from_x).abs() / width;
+            let flight = Some(Flight { from: from_x, to, t: 0.0, dur });
+            let rate = share / (spend_s * EMBER_RADIUS);
+            let speed = rng.range(EMBER_SPEED.0, EMBER_SPEED.1);
+            let dir = if to >= from_x { 1.0 } else { -1.0 };
+            let retarget_in = rng.range(EMBER_RETARGET.0, EMBER_RETARGET.1);
+            let hop_in = rng.range(0.3, HOP_EVERY.1);
+            let (life, run_t) = (life * rng.range(0.9, 1.0), rng.range(0.0, 1.0));
+            let (x, target, budget) = (from_x, to, share);
+            let hop = None;
+            let digging = false;
+            Ember { x, dir, speed, target, retarget_in, hop, hop_in, run_t, budget, rate, life, digging, flight }
+        })
+        .collect()
+}
+
+/// Moves fire people one step: in the air they melt nothing; on the snow they
+/// dash, dig and spend their budget; the faded ones are dropped.
+pub fn step_embers(embers: &mut Vec<Ember>, dt: f32, snow: &mut Snow, width: f32, rng: &mut Rng) {
+    let (lo, hi) = (2.0, width - 3.0);
+    for e in embers.iter_mut() {
+        e.run_t += dt;
+        if let Some(f) = &mut e.flight {
+            // In the air: it melts nothing and its life has not started.
+            f.t += dt;
+            e.x = f.x();
+            if f.t >= f.dur {
+                e.flight = None;
+            }
+            continue;
+        }
+        e.life -= dt;
+        e.retarget_in -= dt;
+        if (e.target - e.x).abs() < 1.5 || e.retarget_in <= 0.0 {
+            // Reached it: run across what is left here, or dash to the next patch.
+            e.digging = snow.height_at(e.x) >= SNOW_WORTH && e.retarget_in > 0.0;
+            e.target = if e.digging {
+                let side = if rng.chance(0.5) { 1.0 } else { -1.0 };
+                (e.x + side * rng.range(EMBER_ACROSS.0, EMBER_ACROSS.1)).clamp(lo, hi)
+            } else {
+                e.retarget_in = rng.range(EMBER_RETARGET.0, EMBER_RETARGET.1);
+                pick_target(e.x, snow, width, rng)
+            };
+        }
+        let gap = e.target - e.x;
+        if gap.abs() > 0.5 {
+            e.dir = gap.signum();
+            let speed = if e.digging { e.speed * EMBER_DIG_PACE } else { e.speed };
+            e.x = (e.x + e.dir * (speed * dt).min(gap.abs())).clamp(lo, hi);
+        }
+        e.hop_in -= dt;
+        e.hop = match e.hop {
+            Some(t) if t + dt < HOP_S => Some(t + dt),
+            Some(_) => None,
+            None if e.hop_in <= 0.0 => {
+                e.hop_in = rng.range(HOP_EVERY.0, HOP_EVERY.1);
+                Some(0.0)
+            }
+            None => None,
+        };
+        e.budget -= snow.burn(e.x, EMBER_RADIUS, e.rate, dt, e.budget);
+    }
+    embers.retain(|e| e.life > 0.0);
+}
+
+/// Draws fire people standing on the snow (`ground_y` = the bottom of the pile).
+pub fn draw_embers(embers: &[Ember], c: &mut Canvas, ground_y: f32, snow: &Snow, time: f32) {
+    for (i, e) in embers.iter().enumerate() {
+        let x = e.x.round() as i32;
+        let feet = (ground_y - snow.height_at(e.x) - e.lift()).round() as i32;
+        let top = feet - 11;
+        let heat = (e.life / EMBER_FADE_S).min(1.0);
+        let flick = ((time * 9.0 + i as f32 * 1.3).sin() * 0.5 + 0.5) > 0.5;
+        let (hot, warm) = if flick { (0xfff4b0, 0xffc13d) } else { (0xffc13d, 0xff7a2a) };
+        let flip = e.dir < 0.0;
+        let mut put = |col: i32, row: i32, rgb: u32| {
+            let col = if flip { 8 - col } else { col };
+            let (px, py) = (x - 4 + col, top + row);
+            if bayer(px, py) < heat {
+                c.set(px, py, hex(rgb));
+            }
+        };
+        for (row, line) in PERSON.iter().enumerate() {
+            for (col, ch) in line.chars().enumerate() {
+                let rgb = match ch {
+                    'H' => hot,
+                    'W' => warm,
+                    'Y' => 0xffd64a,
+                    'R' => 0xd93a2a,
+                    'E' => 0x1b1942,
+                    _ => continue,
+                };
+                put(col as i32, row as i32, rgb);
+            }
+        }
+        // Flailing arms and running legs, swapping as it runs.
+        let (arms_up, legs_apart) = e.pose();
+        for (col, row) in if arms_up { ARMS_UP } else { ARMS_DOWN } {
+            put(col, row, warm);
+        }
+        for (col, row) in if legs_apart { LEGS_APART } else { LEGS_TOGETHER } {
+            put(col, row, 0xd93a2a);
+        }
+        if heat >= 1.0 {
+            c.glow(e.x, top as f32 + 3.0, 5.0, 0.6, hex(warm));
+        }
     }
 }
 
@@ -218,89 +360,14 @@ impl Comet {
             self.landed = true;
             snow.melt(COMET_MELT);
             let n = (4 + (rng.f32() * 3.0) as usize).min(MAX_EMBERS);
-            let share = EMBER_BUDGET * snow.total() / n as f32;
-            // Thrown across the screen (#172): one per slot of its width, so the
-            // left, the middle and the right all get some, a little ahead of
-            // where the comet was going.
-            let (lo, hi) = (2.0, width - 3.0);
-            let slot = (hi - lo) / n as f32;
-            for k in 0..n {
-                let centre = lo + slot * (k as f32 + 0.5) + self.travel() * slot / 6.0;
-                let to = (centre + rng.range(-slot / 3.0, slot / 3.0)).clamp(lo, hi);
-                let dur = THROW_S + THROW_PER_WIDTH * (to - self.to_x).abs() / width;
-                let flight = Some(Flight { from: self.to_x, to, t: 0.0, dur });
-                let rate = share / (EMBER_SPEND_S * EMBER_RADIUS);
-                let speed = rng.range(EMBER_SPEED.0, EMBER_SPEED.1);
-                let dir = if to >= self.to_x { 1.0 } else { -1.0 };
-                let retarget_in = rng.range(EMBER_RETARGET.0, EMBER_RETARGET.1);
-                let hop_in = rng.range(0.3, HOP_EVERY.1);
-                let (life, run_t) = (EMBER_LIFE * rng.range(0.9, 1.0), rng.range(0.0, 1.0));
-                let (x, target, budget) = (self.to_x, to, share);
-                let hop = None;
-                let digging = false;
-                let e = Ember {
-                    x,
-                    dir,
-                    speed,
-                    target,
-                    retarget_in,
-                    hop,
-                    hop_in,
-                    run_t,
-                    budget,
-                    rate,
-                    life,
-                    digging,
-                    flight,
-                };
-                self.embers.push(e);
-            }
+            // Thrown across the screen (#172), a little ahead of where the comet was going.
+            let area = (2.0, width - 3.0);
+            let budget = EMBER_BUDGET * snow.total();
+            self.embers =
+                spawn_embers(self.to_x, area, self.travel(), n, budget, EMBER_SPEND_S, EMBER_LIFE, width, rng);
             return Some(Impact { x: self.to_x });
         }
-        let (lo, hi) = (2.0, width - 3.0);
-        for e in &mut self.embers {
-            e.run_t += dt;
-            if let Some(f) = &mut e.flight {
-                // In the air: it melts nothing and its life has not started.
-                f.t += dt;
-                e.x = f.x();
-                if f.t >= f.dur {
-                    e.flight = None;
-                }
-                continue;
-            }
-            e.life -= dt;
-            e.retarget_in -= dt;
-            if (e.target - e.x).abs() < 1.5 || e.retarget_in <= 0.0 {
-                // Reached it: run across what is left here, or dash to the next patch.
-                e.digging = snow.height_at(e.x) >= SNOW_WORTH && e.retarget_in > 0.0;
-                e.target = if e.digging {
-                    let side = if rng.chance(0.5) { 1.0 } else { -1.0 };
-                    (e.x + side * rng.range(EMBER_ACROSS.0, EMBER_ACROSS.1)).clamp(lo, hi)
-                } else {
-                    e.retarget_in = rng.range(EMBER_RETARGET.0, EMBER_RETARGET.1);
-                    pick_target(e.x, snow, width, rng)
-                };
-            }
-            let gap = e.target - e.x;
-            if gap.abs() > 0.5 {
-                e.dir = gap.signum();
-                let speed = if e.digging { e.speed * EMBER_DIG_PACE } else { e.speed };
-                e.x = (e.x + e.dir * (speed * dt).min(gap.abs())).clamp(lo, hi);
-            }
-            e.hop_in -= dt;
-            e.hop = match e.hop {
-                Some(t) if t + dt < HOP_S => Some(t + dt),
-                Some(_) => None,
-                None if e.hop_in <= 0.0 => {
-                    e.hop_in = rng.range(HOP_EVERY.0, HOP_EVERY.1);
-                    Some(0.0)
-                }
-                None => None,
-            };
-            e.budget -= snow.burn(e.x, EMBER_RADIUS, e.rate, dt, e.budget);
-        }
-        self.embers.retain(|e| e.life > 0.0);
+        step_embers(&mut self.embers, dt, snow, width, rng);
         None
     }
 
@@ -341,46 +408,7 @@ impl Comet {
             }
             return;
         }
-        for (i, e) in self.embers.iter().enumerate() {
-            let x = e.x.round() as i32;
-            let feet = (ground_y - snow.height_at(e.x) - e.lift()).round() as i32;
-            let top = feet - 11;
-            let heat = (e.life / EMBER_FADE_S).min(1.0);
-            let flick = ((time * 9.0 + i as f32 * 1.3).sin() * 0.5 + 0.5) > 0.5;
-            let (hot, warm) = if flick { (0xfff4b0, 0xffc13d) } else { (0xffc13d, 0xff7a2a) };
-            let flip = e.dir < 0.0;
-            let mut put = |col: i32, row: i32, rgb: u32| {
-                let col = if flip { 8 - col } else { col };
-                let (px, py) = (x - 4 + col, top + row);
-                if bayer(px, py) < heat {
-                    c.set(px, py, hex(rgb));
-                }
-            };
-            for (row, line) in PERSON.iter().enumerate() {
-                for (col, ch) in line.chars().enumerate() {
-                    let rgb = match ch {
-                        'H' => hot,
-                        'W' => warm,
-                        'Y' => 0xffd64a,
-                        'R' => 0xd93a2a,
-                        'E' => 0x1b1942,
-                        _ => continue,
-                    };
-                    put(col as i32, row as i32, rgb);
-                }
-            }
-            // Flailing arms and running legs, swapping as it runs.
-            let (arms_up, legs_apart) = e.pose();
-            for (col, row) in if arms_up { ARMS_UP } else { ARMS_DOWN } {
-                put(col, row, warm);
-            }
-            for (col, row) in if legs_apart { LEGS_APART } else { LEGS_TOGETHER } {
-                put(col, row, 0xd93a2a);
-            }
-            if heat >= 1.0 {
-                c.glow(e.x, top as f32 + 3.0, 5.0, 0.6, hex(warm));
-            }
-        }
+        draw_embers(&self.embers, c, ground_y, snow, time);
     }
 }
 
@@ -497,6 +525,34 @@ mod tests {
         let sun = super::super::sun_melt_share();
         assert!(comet <= sun + 1e-4, "comet {comet} > sun {sun}");
         assert!(comet > COMET_MELT + 0.1, "the rocks melt something: {comet}");
+    }
+
+    #[test]
+    fn summoned_fire_people_spend_their_budget_and_no_more() {
+        // The fire mage's summon (#276): a fireball's melt, spent by a few
+        // fire people thrown near where it landed, faster than the comet's.
+        let mut snow = pile();
+        let budget = 0.12 * snow.total();
+        let mut rng = Rng::new(3);
+        let mut people =
+            spawn_embers(100.0, (40.0, 160.0), 0.0, 4, budget, SUMMON_SPEND_S, SUMMON_LIFE, 200.0, &mut rng);
+        assert_eq!(people.len(), 4);
+        assert!(people.iter().all(|e| (40.0..=160.0).contains(&e.target)), "thrown near, not across the screen");
+        assert!((people.iter().map(Ember::budget).sum::<f32>() - budget).abs() < 1e-3, "they share it");
+        let before = snow.total();
+        let mut t = 0.0;
+        let mut early = None;
+        while !people.is_empty() {
+            step_embers(&mut people, 1.0 / 30.0, &mut snow, 200.0, &mut rng);
+            t += 1.0 / 30.0;
+            if early.is_none() && t >= THROW_S + THROW_PER_WIDTH + SUMMON_SPEND_S {
+                early = Some(before - snow.total());
+            }
+            assert!(t < THROW_S + THROW_PER_WIDTH + SUMMON_LIFE + 0.1, "they fade after their life");
+        }
+        let melted = before - snow.total();
+        assert!(melted <= budget + 1e-2, "melted {melted} of a {budget} budget");
+        assert!(early.unwrap() > 0.6 * budget, "most of it soon: {:?} of {budget}", early);
     }
 
     #[test]

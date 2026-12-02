@@ -837,6 +837,17 @@ fn snapshot(
             scene.set_practicing(true);
             script.push((0.3, Box::new(|s: &mut Scene| s.comet())));
         }
+        Scenario::Summon => {
+            scene.snow.dust(height as f32 * crate::scene::ICE_LINE * 0.6);
+            scene.set_practicing(true);
+            script.push((
+                0.3,
+                Box::new(|s: &mut Scene| {
+                    s.summon_next();
+                    s.celebrate(1.0, crate::scene::pyro::Spell::Blaze, 0.0);
+                }),
+            ));
+        }
         Scenario::Progress => unreachable!("drawn by snapshot_progress"),
     }
     let mut canvas = Canvas::new(width, height);
