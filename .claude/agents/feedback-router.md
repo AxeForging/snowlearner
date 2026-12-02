@@ -35,7 +35,8 @@ invoking them.
 |---|---|---|
 | Too hard, too easy, came too early or too late | level | `language-teacher` |
 | Sounds strange, wrong meaning, confusing tip or situation | wording | `language-teacher` |
-| Wants a topic or situation that is missing | missing content | `job-interviewer` for work, tech and interviews, then `language-teacher` to review; `language-teacher` alone for anything else |
+| Wants a topic or situation that is missing | missing content | `mentor`: it measures what the decks cover, then asks `job-interviewer` and `language-teacher` |
+| Doesn't know what to study next, or feels the path does not lead to the goal (working abroad) | path | `mentor` |
 | The game is boring, unfair, too fast, too slow, or a reward feels wrong | mechanic | `game-designer` |
 | A claim that needs evidence before anyone acts | evidence | `researcher` |
 | "I said it right and it did not count" | speech recognition | no specialist: report it to the main session with what was expected and what was said; the code is `src/speech/matcher.rs` and `src/speech/endpoint.rs` |
