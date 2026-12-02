@@ -43,18 +43,29 @@ Read `CLAUDE.md` first; its Rules section binds every proposal. In particular:
 ## Steps
 
 1. **Measure the coverage.** Count the items per topic, level and stage in the decks a Portuguese
-   speaker learning English gets, and show the command you ran. This one counts them:
+   speaker learning English gets, and show the command you ran. Run this one from the repository
+   root, exactly as it is: no `cd`, no `*` glob and no `|` inside awk, so Claude Code's
+   permission check lets it run (a variant with those was blocked):
 
    ```sh
-   awk -F' = ' '/^\[\[phrase\]\]/{if(t!="")print t"|"l"|"s; t="";l="";s=""}
-     $1=="topic"{t=$2} $1=="level"{l=$2}
-     $1=="say"{n=split($2,w," "); s=(n<=1?"word":n<=3?"chunk":"phrase")}
-     END{if(t!="")print t"|"l"|"s}' decks/en/*.toml decks/en.basics.toml decks/en.lexicaster.toml \
-     | tr -d '"' | sort | uniq -c
+   grep -r -H -E '^(\[\[phrase\]\]|(topic|level|say|ask) = )' decks/en.lexicaster.tiers.toml decks/en decks/en.basics.toml decks/en.lexicaster.toml |
+     awk -F' = ' -v D=';' '
+     function out() { if (t != "" && !(say in seen)) { seen[say] = 1; print t D (say in lv ? lv[say] : l) D s (q ? D "ask" : "") } }
+     { c = index($1, ":"); f = substr($1, 1, c - 1); k = substr($1, c + 1) }
+     f ~ /tiers/ { if (k == "say") sk = $2; if (k == "level") lv[sk] = $2; next }
+     f != last { out(); t = ""; last = f }
+     k ~ /^\[\[phrase/ { out(); t = l = s = q = say = "" }
+     k == "topic" { t = $2 } k == "level" { l = $2 } k == "ask" { q = 1 }
+     k == "say" { say = $2; n = split($2, w, " "); s = (n <= 1 ? "word" : n <= 3 ? "chunk" : "phrase") }
+     END { out() }' | tr -d '"' | sort | uniq -c
    ```
 
-   An entry with an `ask = ` line is a question-and-answer item (spec 007): count those separately
-   for interviews, because an interview is questions. Read `LADDER_GAPS` too.
+   Each line is `count topic;level;stage`, plus `;ask` for question-and-answer items (spec 007,
+   `exercise = "questions"`); count those separately for interviews, because an interview is
+   questions. The command applies what the loader does: a generated phrase takes its level from
+   `decks/en.lexicaster.tiers.toml` when it is listed there, and a repeated `say` counts once (the
+   loader keeps the first, `src/learn/deck.rs`, though it compares a normalized key, so the count
+   is close, not exact). Read `LADDER_GAPS` too.
 2. **Map the target tasks.** For each level the request is about, list what the learner must be
    able to say in an interview or at work at that level. Example at `PRE-A1`: greet the
    interviewer, say their name and role, say yes or no, ask them to repeat.
@@ -71,8 +82,11 @@ Read `CLAUDE.md` first; its Rules section binds every proposal. In particular:
    - Report every disagreement and how it was settled. Never hide one.
 5. **Report**, as below.
 
-If you are asked only for the coverage or the plan, do steps 1 to 3 and say that the debate was not
-run.
+The debate is not optional. A gap you name is filled by items that went through `job-interviewer`
+and `language-teacher`, never by your own drafts. "What should I study next?" is a full request:
+it gets the debate for the top gaps (at least the first three). Skip the debate only when the
+request says in words to skip it ("coverage only", "no debate"); then give no draft items, and say
+that the debate was not run.
 
 ## Evidence
 
@@ -86,7 +100,9 @@ decks, say so. Never invent a quote, a number or a source.
 Write to the person in the language they wrote in.
 
 1. **Coverage**: the counts from step 1 for the topics that matter to the goal, and the command.
-2. **Path**: one row per target task.
+2. **Path**: this table, always, with one row per target task of the levels asked about (a covered
+   task gets a row too, with `—` under Gap). Do not replace it with prose or a list; the sections
+   below explain it.
 
    | Level | Target task | What the learner must say | Covered by (deck entry) | Gap | Next |
    |---|---|---|---|---|---|
