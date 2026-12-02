@@ -106,6 +106,7 @@ item and a pull request like any other change. Every proposal carries its source
 | Agent | Runs when |
 |---|---|
 | `feedback-router` | A learner says how a lesson, phrase, level, topic or mechanic felt. It classifies the feedback and calls the specialists below. Start here; the learner is not asked to judge the language |
+| `mentor` | Someone asks what to study next, or content for the goal (working abroad) is missing. It measures what the decks cover per level, orders the gaps, and settles the `job-interviewer` / `language-teacher` debate |
 | `language-teacher` | Deck content is written, leveled or questioned. Reviews every new or changed deck entry before it ships |
 | `job-interviewer` | Content about interviews, work or tech roles is planned. Its drafts go to `language-teacher` |
 | `game-designer` | A mechanic, pacing or balance change is planned or questioned |
