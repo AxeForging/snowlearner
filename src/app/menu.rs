@@ -18,7 +18,7 @@ use crate::speech::remote::{SttEngine, mask_key};
 use crate::speech::voices::{TtsEngine, kokoro_default, kokoro_voice};
 
 pub const WIDTH: i32 = 232;
-pub const HEIGHT: i32 = 224;
+pub const HEIGHT: i32 = 248;
 const ROW_H: i32 = 12;
 const TABS_Y: i32 = 13;
 const TOP: i32 = 28;
@@ -65,6 +65,10 @@ pub enum Item {
     VoiceLearning,
     TestVoices,
     Speaker,
+    /// Hear your own answer played back when it is right (`replay_voice`, #273).
+    ReplayVoice,
+    /// The hit of the spell on the frost mage (`sound_effects`, #273).
+    SoundEffects,
     /// The global hotkeys, one row each.
     KeyPractice,
     KeyRecap,
@@ -133,6 +137,8 @@ pub const AUDIO: &[Item] = &[
     Item::VoiceLearning,
     Item::TestVoices,
     Item::Speaker,
+    Item::ReplayVoice,
+    Item::SoundEffects,
 ];
 
 pub const KEYS: &[Item] = &[Item::KeyPractice, Item::KeyRecap, Item::KeyPanel, Item::KeyGrab, Item::KeyProgress];
@@ -512,6 +518,8 @@ impl Menu {
                 each(s, all, |c, e| c.stt_engine = e)
             }
             Item::Speaker => each(s, with_default(&self.speakers), |c, m| c.speaker = m),
+            Item::ReplayVoice => each(s, [false, true], |c, on| c.replay_voice = on),
+            Item::SoundEffects => each(s, [false, true], |c, on| c.sound_effects = on),
             Item::Engine => {
                 // Only offer engines that can work with the current config.
                 let mut all = vec![TtsEngine::System, TtsEngine::Http];
@@ -830,6 +838,7 @@ impl Menu {
     fn value(&self, item: Item, s: &Settings) -> String {
         let n = s.native;
         let auto = |v: &str, empty: T| if v.is_empty() { empty.get(n).to_string() } else { shorten(v, 20) };
+        let yes_no = |on: bool| if on { T::Yes } else { T::No }.get(n).to_string();
         match item {
             Item::Native => language_name(n, n.code()),
             Item::Language => language_name(n, &s.learning),
@@ -864,6 +873,8 @@ impl Menu {
             Item::Pause => if self.paused { T::Paused } else { T::Active }.get(n).into(),
             Item::Mic => auto(&s.mic, T::SystemDefault),
             Item::Speaker => auto(&s.speaker, T::SystemDefault),
+            Item::ReplayVoice => yes_no(s.replay_voice),
+            Item::SoundEffects => yes_no(s.sound_effects),
             Item::Endpoint => {
                 let url = s.tts_url.split_once("://").map_or(s.tts_url.as_str(), |(_, r)| r);
                 shorten(url, 22)
@@ -929,6 +940,8 @@ impl Menu {
             Item::VoiceLearning => T::ItemVoiceLearning,
             Item::TestVoices => T::ItemTestVoices,
             Item::Speaker => T::ItemSpeaker,
+            Item::ReplayVoice => T::ItemReplayVoice,
+            Item::SoundEffects => T::ItemSoundEffects,
             Item::KeyPractice => T::ItemKeyPractice,
             Item::KeyRecap => T::ItemKeyRecap,
             Item::KeyPanel => T::ItemKeyPanel,
@@ -1754,6 +1767,47 @@ mod tests {
         select(&mut m, Item::VoiceLearning);
         assert_eq!(m.value(Item::VoiceLearning, &s), "Microsoft Zira Desk…");
         assert_eq!(m.voice_note(&s), None, "nothing to decode outside Kokoro");
+    }
+
+    #[test]
+    fn the_audio_tab_ends_with_the_sound_switches() {
+        // What you hear: the voices, the speaker, then your own answer and the effects (#273).
+        assert_eq!(AUDIO[AUDIO.len() - 3..], [Item::Speaker, Item::ReplayVoice, Item::SoundEffects]);
+    }
+
+    #[test]
+    fn the_sound_switches_flip_with_the_arrows() {
+        let mut m = menu();
+        let mut s = Settings::default();
+        select(&mut m, Item::ReplayVoice);
+        assert_eq!(m.value(Item::ReplayVoice, &s), "Não", "off until the learner asks");
+        assert_eq!(m.key(Key::Right, &mut s), Action::Changed(Item::ReplayVoice));
+        assert!(s.replay_voice);
+        assert_eq!(m.value(Item::ReplayVoice, &s), "Sim");
+        assert_eq!(m.key(Key::Left, &mut s), Action::Changed(Item::ReplayVoice));
+        assert!(!s.replay_voice);
+
+        select(&mut m, Item::SoundEffects);
+        assert_eq!(m.value(Item::SoundEffects, &s), "Sim", "on by default");
+        assert_eq!(m.key(Key::Right, &mut s), Action::Changed(Item::SoundEffects));
+        assert!(!s.sound_effects);
+        let en = Settings { native: Native::En, learning: "pt".into(), ..s.clone() };
+        assert_eq!(m.value(Item::SoundEffects, &en), "No");
+        assert_eq!(m.value(Item::ReplayVoice, &en), "No");
+        assert!(s.replay_voice == Settings::default().replay_voice, "one row changes one setting");
+    }
+
+    #[test]
+    fn enter_on_a_sound_switch_lists_its_two_options() {
+        let mut m = menu();
+        let mut s = Settings::default();
+        select(&mut m, Item::ReplayVoice);
+        assert_eq!(m.key(Key::Enter, &mut s), Action::None);
+        assert_eq!(m.list_open(), Some(Item::ReplayVoice), "like every other choice row");
+        assert_eq!(m.list_len(Item::ReplayVoice, &s), 2, "Não, Sim");
+        m.key(Key::Down, &mut s);
+        assert_eq!(m.key(Key::Enter, &mut s), Action::Changed(Item::ReplayVoice));
+        assert!(s.replay_voice && m.list_open().is_none());
     }
 
     #[test]

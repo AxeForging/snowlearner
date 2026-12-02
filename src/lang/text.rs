@@ -73,6 +73,10 @@ texts! {
     ItemVoiceLearning => "Voz do idioma", "Learning voice";
     ItemTestVoices => "> Testar vozes", "> Test voices";
     ItemSpeaker => "Alto-falante", "Speaker";
+    ItemReplayVoice => "Ouvir minha resposta", "Hear my answer";
+    ItemSoundEffects => "Efeitos sonoros", "Sound effects";
+    Yes => "Sim", "Yes";
+    No => "Não", "No";
     ItemKeyPractice => "Praticar", "Practice";
     ItemKeyRecap => "Resumo do dia", "Today's recap";
     ItemKeyPanel => "Painel", "Panel";
