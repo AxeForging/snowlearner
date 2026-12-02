@@ -176,8 +176,6 @@ const SUMMON_ODDS: f32 = 0.25;
 /// Summoned fire people on screen at once, at most: a cast that would pass it
 /// throws the fireball.
 const MAX_SUMMONED: usize = 12;
-/// Summoned fire people land this close to where the spell burst (px).
-const SUMMON_REACH: f32 = 60.0;
 /// How long the learner must be away from mouse and keyboard (s) before a
 /// one-line ambient bubble shows (#260: 3 min at first; the learner found a
 /// short line harmless after half a minute).
@@ -784,7 +782,8 @@ impl Scene {
         self.sound(Sound::Summon(spell));
         let w = self.w as f32;
         let budget = melt.clamp(0.0, 1.0) * self.snow.total();
-        let area = ((x - SUMMON_REACH).max(2.0), (x + SUMMON_REACH).min(w - 3.0));
+        // Thrown across the whole screen, one per slot, so they thaw patches everywhere.
+        let area = (2.0, w - 3.0);
         let (spend, life) = (comet::SUMMON_SPEND_S, comet::SUMMON_LIFE);
         let people = comet::spawn_embers(x, area, 0.0, spell.embers(), budget, spend, life, w, &mut self.rng);
         self.embers.extend(people);
@@ -3631,6 +3630,28 @@ mod tests {
             summons += heard.iter().filter(|x| matches!(x, Sound::Summon(_))).count();
         }
         assert!((9..=21).contains(&summons), "{summons} summons in 60 right answers");
+    }
+
+    #[test]
+    fn summoned_fire_people_land_all_across_the_screen() {
+        // They thaw patches everywhere, not only around the frost mage (#276).
+        for spell in [Spell::Spark, Spell::Fireball, Spell::Blaze] {
+            let mut s = snowy(4);
+            s.summon_next();
+            cast_and_land(&mut s, spell, 0.0);
+            let mut t = 0.0;
+            while s.embers.iter().any(comet::Ember::flying) {
+                s.step(1.0 / 30.0);
+                t += 1.0 / 30.0;
+                assert!(t < 3.0, "{spell:?}: still in the air");
+            }
+            let w = s.w as f32;
+            for third in 0..3 {
+                let (lo, hi) = (w * third as f32 / 3.0, w * (third + 1) as f32 / 3.0);
+                let xs: Vec<f32> = s.embers.iter().map(|e| e.x).collect();
+                assert!(xs.iter().any(|x| (lo..hi).contains(x)), "{spell:?}: none in [{lo}, {hi}): {xs:?}");
+            }
+        }
     }
 
     #[test]
