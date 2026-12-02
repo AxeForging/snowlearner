@@ -78,6 +78,7 @@ clip lesson lesson 120 75 committed
 clip fight fight 30 60 steady
 clip snowstorm snowstorm 30 90 relentless
 clip comet comet 30 75 steady
+clip summon summon 30 75 steady
 clip blackhole blackhole 150 80 relentless
 clip question question 120 75 committed
 

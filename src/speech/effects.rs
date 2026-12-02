@@ -66,6 +66,25 @@ fn recipe(sound: Sound) -> Recipe {
             rumble: 0.3,
             seed: 3,
         },
+        // A summon bursts rather than hits (#276): a light, high whoosh and a
+        // crackle of fire, no rumble; bigger summons last a little longer.
+        Sound::Summon(spell) => {
+            let k = match spell {
+                Spell::Spark => 0.0,
+                Spell::Fireball => 1.0,
+                Spell::Blaze => 2.0,
+            };
+            Recipe {
+                secs: 0.5 + 0.1 * k,
+                from_hz: 520.0 - 60.0 * k,
+                to_hz: 260.0 - 30.0 * k,
+                thump_tau: 0.04 + 0.01 * k,
+                crackle: 0.9,
+                crackle_tau: 0.12 + 0.03 * k,
+                rumble: 0.0,
+                seed: 5 + k as u64,
+            }
+        }
         Sound::Comet => Recipe {
             secs: 1.8,
             from_hz: 120.0,
@@ -128,6 +147,8 @@ mod tests {
 
     const ALL: [Sound; 4] =
         [Sound::Impact(Spell::Spark), Sound::Impact(Spell::Fireball), Sound::Impact(Spell::Blaze), Sound::Comet];
+    /// The fire mage's summon (#276), by tier.
+    const SUMMONS: [Sound; 3] = [Sound::Summon(Spell::Spark), Sound::Summon(Spell::Fireball), Sound::Summon(Spell::Blaze)];
 
     /// Share of the energy under ~150 Hz.
     fn low_share(v: &[f32]) -> f32 {
@@ -154,7 +175,7 @@ mod tests {
     fn every_sound_plays_at_the_voice_level_without_clipping() {
         // SAPI's level and the learner's Kokoro voice, measured for #162.
         for reference in [loudness::SYSTEM_VOICE, -25.0] {
-            for s in ALL {
+            for s in ALL.into_iter().chain(SUMMONS) {
                 let v = at_level(s, reference);
                 let l = loudness::level(&v, RATE).unwrap();
                 assert!((l - reference).abs() <= 1.0, "{s:?} at {l} LUFS for {reference}");
@@ -166,10 +187,21 @@ mod tests {
 
     #[test]
     fn a_sound_starts_and_ends_without_a_click() {
-        for s in ALL {
+        for s in ALL.into_iter().chain(SUMMONS) {
             let v = render(s);
             assert!(v[0].abs() < 0.05 && v[v.len() - 1].abs() < 1e-3, "{s:?}: {} … {}", v[0], v[v.len() - 1]);
         }
+    }
+
+    #[test]
+    fn a_summon_sounds_lighter_than_the_hit_it_replaces() {
+        // Every sound plays at the voice's level, so lighter means less low end.
+        for spell in [Spell::Spark, Spell::Fireball, Spell::Blaze] {
+            let (summon, hit) = (render(Sound::Summon(spell)), render(Sound::Impact(spell)));
+            assert!(low_share(&summon) < low_share(&hit), "{spell:?}: {} vs {}", low_share(&summon), low_share(&hit));
+        }
+        let lens: Vec<usize> = SUMMONS.iter().map(|&s| render(s).len()).collect();
+        assert!(lens.windows(2).all(|w| w[0] < w[1]), "a bigger summon lasts longer: {lens:?}");
     }
 
     #[test]

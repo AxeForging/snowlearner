@@ -9,6 +9,8 @@ pub enum Sound {
     Impact(Spell),
     /// The comet landed (6 in a row): the heaviest hit.
     Comet,
+    /// The fire mage's spell burst into fire people instead of hitting (#276), by tier.
+    Summon(Spell),
 }
 
 impl Sound {
@@ -19,6 +21,9 @@ impl Sound {
             Sound::Impact(Spell::Fireball) => "fireball impact",
             Sound::Impact(Spell::Blaze) => "blaze impact",
             Sound::Comet => "comet impact",
+            Sound::Summon(Spell::Spark) => "spark summon",
+            Sound::Summon(Spell::Fireball) => "fireball summon",
+            Sound::Summon(Spell::Blaze) => "blaze summon",
         }
     }
 }
