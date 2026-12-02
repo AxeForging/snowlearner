@@ -993,6 +993,25 @@ mod tests {
         assert!(!deck.phrases.iter().any(|p| p.say.contains("under my name")));
     }
 
+    /// #289: a pre-A1 learner can ask the interviewer to repeat or slow down,
+    /// and "Pardon?" opens the A1 repeat request as its next rung.
+    #[test]
+    fn interview_repair_items_load_at_pre_a1_and_pardon_opens_the_repeat_family() {
+        let deck = Deck::builtin_for("en", Native::PtBr).unwrap();
+        for say in ["Pardon?", "Slower, please."] {
+            let p = deck.phrases.iter().find(|p| p.say == say).unwrap_or_else(|| panic!("{say} is missing"));
+            assert_eq!((p.topic.as_str(), p.level.as_deref()), ("entrevista", Some(PRE_A1)), "{say}");
+            assert!(p.ask.is_some(), "{say} asks nothing");
+        }
+        let rungs: Vec<(&str, &str)> = deck
+            .phrases
+            .iter()
+            .filter(|p| p.family.as_deref() == Some("interview-repeat"))
+            .map(|p| (p.level.as_deref().unwrap_or(""), p.say.as_str()))
+            .collect();
+        assert_eq!(rungs, [(PRE_A1, "Pardon?"), ("A1", "Can you repeat the question, please?")]);
+    }
+
     /// The topics with questions, each with at least three families climbing
     /// from pre-A1 to B1: in English restaurant and interview (#220), shopping,
     /// travel and first contact (#226); in Spanish and Portuguese, restaurant (#227).

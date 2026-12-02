@@ -177,7 +177,31 @@ tip = "'Currently' é 'atualmente'. Cuidado: 'actually' é 'na verdade', não 'a
 
 [[phrase]]
 topic = "entrevista"
+level = "PRE-A1"
+family = "interview-repeat"
+ask = "Can you walk me through your last deployment?"
+situation = "Entrevista técnica por vídeo. O entrevistador faz uma pergunta rápida e você não pegou nada."
+say = "Pardon?"
+polished = "Sorry, could you repeat that, please?"
+meaning = "Como? Pode repetir?"
+accept = ["Pardon me?", "Sorry?", "Sorry, what was that?", "Sorry, say that again?", "Sorry, I didn't catch that.", "Can you repeat that?", "Excuse me?"]
+tip = "'Pardon' tem a força no começo: 'PÁR-dn', não 'par-DÔN' como 'perdão'. Fale com a voz subindo, como pergunta. 'Sorry?' com a voz subindo também é 'como?', não é pedido de desculpa."
+
+[[phrase]]
+topic = "entrevista"
+level = "PRE-A1"
+ask = "Am I speaking too fast?"
+situation = "O entrevistador fala rápido e com sotaque forte. Ele percebe e pergunta se está falando rápido demais para você."
+say = "Slower, please."
+polished = "Yes, could you speak a little slower, please?"
+meaning = "Mais devagar, por favor."
+accept = ["A bit slower, please.", "A little slower, please.", "More slowly, please.", "Yes, slower, please.", "Yes, a bit slower, please.", "Yes, a little slower, please.", "Slowly, please."]
+tip = "'Slower' começa direto no 's': 'SLÔU-er', não 'is-lôu-er'. 'Slower' é 'mais devagar'; 'slowly' é 'devagar'."
+
+[[phrase]]
+topic = "entrevista"
 level = "A1"
+family = "interview-repeat"
 situation = "Entrevista técnica. O entrevistador faz uma pergunta longa e rápida e você não entende tudo."
 cue = "Entrevista técnica. O entrevistador faz uma pergunta longa e rápida e você não entende tudo. {?} Diga: {}"
 say = "Can you repeat the question, please?"
