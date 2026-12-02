@@ -1027,6 +1027,18 @@ mod tests {
         }
     }
 
+    /// #291: a pre-A1 learner can confirm who they are when the call opens and
+    /// return the interviewer's goodbye, each to its own question.
+    #[test]
+    fn interview_call_opening_and_goodbye_load_at_pre_a1_with_their_question() {
+        let deck = Deck::builtin_for("en", Native::PtBr).unwrap();
+        for (say, ask) in [("Yes, that's me.", "Hi, is this Alex?"), ("Thanks, you too!", "Thanks, have a good day!")] {
+            let p = deck.phrases.iter().find(|p| p.say == say).unwrap_or_else(|| panic!("{say} is missing"));
+            assert_eq!((p.topic.as_str(), p.level.as_deref()), ("entrevista", Some(PRE_A1)), "{say}");
+            assert_eq!(p.ask.as_deref(), Some(ask), "{say}");
+        }
+    }
+
     /// The topics with questions, each with at least three families climbing
     /// from pre-A1 to B1: in English restaurant and interview (#220), shopping,
     /// travel and first contact (#226); in Spanish and Portuguese, restaurant (#227).
