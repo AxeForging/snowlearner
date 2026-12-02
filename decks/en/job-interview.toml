@@ -546,6 +546,18 @@ tip = "'Thanks' começa com 'th', a ponta da língua entre os dentes: não 'tenk
 [[phrase]]
 topic = "entrevista"
 level = "PRE-A1"
+ask = "Hi, is this Alex?"
+situation = "Triagem por telefone. A recrutadora liga e confirma o seu nome antes de começar. Neste exercício, você é o Alex."
+say = "Yes, that's me."
+short = "That's me."
+polished = "Yes, that's me. Thanks for calling."
+meaning = "Sim, sou eu."
+accept = ["Yes, speaking.", "Speaking.", "Yes, it's me.", "That's right.", "Yes, this is Alex."]
+tip = "'Sou eu' é 'That's me' ou 'It's me', nunca só 'Is me': em inglês a frase precisa do 'that' ou do 'it'. O 'th' de 'that's' é com a língua entre os dentes e vibra: não 'déts'."
+
+[[phrase]]
+topic = "entrevista"
+level = "PRE-A1"
 family = "interview-english"
 ask = "Is your English basic, intermediate or advanced?"
 situation = "O entrevistador quer saber o seu nível de inglês e oferece três opções."
@@ -638,6 +650,18 @@ polished = "Yes, everything is clear, thank you."
 meaning = "Sim, obrigado."
 accept = ["Yes, it's clear."]
 tip = "'Thank you' soa 'THÉNK iu', com o 'th' de língua entre os dentes."
+
+[[phrase]]
+topic = "entrevista"
+level = "PRE-A1"
+ask = "Thanks, have a good day!"
+situation = "Fim da chamada. O entrevistador agradece e deseja um bom dia."
+say = "Thanks, you too!"
+short = "You too!"
+polished = "Thank you for your time. You too, have a great day!"
+meaning = "Obrigado, pra você também!"
+accept = ["Thank you, you too.", "You too, thanks.", "Thanks, you too, bye.", "You too, bye!", "Thanks, same to you."]
+tip = "'Pra você também' é só 'You too', não 'For you too'."
 
 [[phrase]]
 topic = "entrevista"
