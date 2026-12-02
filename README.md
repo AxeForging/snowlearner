@@ -21,7 +21,8 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
   fireball melts part of the ice. Every phrase comes **short, complete and polished**: the fuller
   your answer, the bigger the spell and the more it melts. About one right answer in four the
   fireball **bursts into fire people** where it lands instead (3, 4 or 6, by how full your
-  answer was): they run out and melt the same snow it would have, a little at a time — you
+  answer was), flung all over the screen: each thaws its own patch, melting together the same
+  snow the fireball would have, a little at a time — you
   only find out when it lands. Three in a row call the **sun**,
   six a **comet** that lands on the frost mage and leaves little **fire people** dashing to
   the snow, arms flailing, melting it as they run. Turn on *Ouvir minha resposta* (Hear my

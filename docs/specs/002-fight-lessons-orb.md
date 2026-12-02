@@ -61,7 +61,9 @@ screen, and there was no way to tweak it while running (hotkeys didn't work on W
    rule of sequence (#276 reopened: blocking it under the stun the sun and the comet
    bring left a streak with no summon at all, 0 in 60 answers 8 s apart); only no
    snow, or more than 12 summoned fire people on screen, throw the fireball instead.
-   Spark 3, fireball 4, blaze 6 fire people, thrown within 60 px of the landing; they
+   Spark 3, fireball 4, blaze 6 fire people, thrown in arcs across the whole screen,
+   one per slot of its width at a random spot inside it, so left, middle and right each
+   get some (as the comet's, #172; they were kept within 60 px of the frost mage); they
    share exactly the melt the fireball would have made (`melt_fraction × power ×
    spell.melt()` of the snow at landing), spent in about 4 s, and run about 6 s. The
    glass thaws, the frost mage staggers and the warrior strikes as for a hit; the sound
