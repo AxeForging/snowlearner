@@ -66,6 +66,9 @@ pub struct Card {
     pub last_day: Option<NaiveDate>,
     /// The last time it was asked, every try failed.
     pub last_failed: bool,
+    /// When it was last answered, as the order of answers in the history
+    /// (0 = never): days tie within a day, this never does (#311).
+    pub last_seen: usize,
 }
 
 impl Card {
@@ -141,10 +144,13 @@ pub fn grade(tries: &[&QuestionAttempt], asked: Answer, box_index: u8) -> Grade 
 pub fn cards(log: &[QuestionAttempt], asked: Answer, max_tries: u32) -> HashMap<String, Card> {
     let mut cards: HashMap<String, Card> = HashMap::new();
     let mut open: HashMap<&str, Vec<&QuestionAttempt>> = HashMap::new();
-    let close = |cards: &mut HashMap<String, Card>, tries: Vec<&QuestionAttempt>| {
+    let mut seen = 0;
+    let mut close = |cards: &mut HashMap<String, Card>, tries: Vec<&QuestionAttempt>| {
         let Some(last) = tries.last() else { return };
         let card = cards.entry(last.ask.clone()).or_default();
         *card = card.after(grade(&tries, asked, card.box_index), tries[0].day);
+        seen += 1;
+        card.last_seen = seen;
     };
     for a in log {
         if a.try_number <= 1
@@ -198,8 +204,9 @@ fn may_open(phrases: &[Phrase], questions: &[usize], cards: &HashMap<String, Car
 /// order, each with an `ask`): a missed one, then due reviews (lower box,
 /// then the longest unseen), then a new one while `may_open` (first one whose
 /// family's lower rung is reinforced, else path order), and with
-/// nothing due the one seen longest ago. Never the same one twice in a row
-/// when there is another.
+/// nothing due the one seen longest ago. "Longest" counts answers, not days,
+/// so a day's extra practice goes round every question met (#311). Never the
+/// same one twice in a row when there is another.
 pub fn pick(
     phrases: &[Phrase],
     questions: &[usize],
@@ -210,7 +217,7 @@ pub fn pick(
     let fresh: Vec<usize> =
         questions.iter().copied().filter(|&i| questions.len() == 1 || phrases[i].ask.as_deref() != last).collect();
     let card = |i: usize| card_of(cards, &phrases[i]);
-    let oldest = |i: &usize| (card(*i).box_index, card(*i).last_day);
+    let oldest = |i: &usize| (card(*i).box_index, card(*i).last_seen);
     let missed = fresh.iter().copied().filter(|&i| card(i).last_failed && !card(i).is_new()).min_by_key(oldest);
     let due = || fresh.iter().copied().filter(|&i| !card(i).last_failed && card(i).is_due(day)).min_by_key(oldest);
     let new = || {
@@ -220,7 +227,7 @@ pub fn pick(
         let unseen = || fresh.iter().copied().filter(|&i| card(i).is_new());
         unseen().find(|&i| lower_rung_reinforced(phrases, cards, &phrases[i])).or_else(|| unseen().next())
     };
-    let extra = || fresh.iter().copied().filter(|&i| !card(i).is_new()).min_by_key(|&i| card(i).last_day);
+    let extra = || fresh.iter().copied().filter(|&i| !card(i).is_new()).min_by_key(|&i| card(i).last_seen);
     missed.or_else(due).or_else(new).or_else(extra).or_else(|| fresh.first().copied())
 }
 
@@ -456,6 +463,53 @@ mod tests {
         assert_eq!(pick(&p, &all(&p), &c, day(0), Some("b")), Some(0), "then the first new one in path order");
     }
 
+    /// #311: with the learning slots full and nothing due, extra practice goes
+    /// round every question met today, oldest answer first, never only the
+    /// first two in path order.
+    #[test]
+    fn extra_practice_goes_round_every_question_met_today() {
+        let p = phrases(&["a", "b", "c", "d", "e", "f"]);
+        let mut log = Vec::new();
+        for ask in ["a", "b", "c", "d"] {
+            clean(&mut log, ask, 0);
+            clean(&mut log, ask, 0);
+        }
+        let mut last: Option<String> = None;
+        let mut asked = Vec::new();
+        for _ in 0..8 {
+            let c = cards(&log, Answer::All, TRIES);
+            let i = pick(&p, &all(&p), &c, day(0), last.as_deref()).unwrap();
+            let ask = p[i].ask.clone().unwrap();
+            clean(&mut log, &ask, 0);
+            asked.push(ask.clone());
+            last = Some(ask);
+        }
+        assert_eq!(asked, ["a", "b", "c", "d", "a", "b", "c", "d"], "four slots full, e and f wait for tomorrow");
+    }
+
+    /// #311: due reviews in one box on one day go round too: box 1 is always
+    /// due, and an answer right only on the second try keeps it there.
+    #[test]
+    fn due_reviews_in_one_box_go_round_within_a_day() {
+        let p = phrases(&["a", "b", "c", "d", "e", "f"]);
+        let mut log = Vec::new();
+        for ask in ["a", "b", "c", "d"] {
+            clean(&mut log, ask, 0);
+        }
+        let mut last: Option<String> = None;
+        let mut asked = Vec::new();
+        for _ in 0..8 {
+            let c = cards(&log, Answer::All, TRIES);
+            let i = pick(&p, &all(&p), &c, day(0), last.as_deref()).unwrap();
+            let ask = p[i].ask.clone().unwrap();
+            log.push(try_(&ask, 0, 1, false, Mode::Repeat));
+            log.push(try_(&ask, 0, 2, true, Mode::Repeat));
+            asked.push(ask.clone());
+            last = Some(ask);
+        }
+        assert_eq!(asked, ["a", "b", "c", "d", "a", "b", "c", "d"], "box 1 keeps them due, in turn");
+    }
+
     #[test]
     fn a_day_meets_only_a_few_new_questions_however_many_answers_it_has() {
         let asks: Vec<String> = (0..12).map(|i| format!("q{i}")).collect();
@@ -479,7 +533,7 @@ mod tests {
     fn new_questions_stop_at_new_per_day_even_with_learning_slots_free() {
         let asks: Vec<String> = (0..9).map(|i| format!("q{i}")).collect();
         let p = phrases(&asks.iter().map(String::as_str).collect::<Vec<_>>());
-        let met = Card { box_index: 3, first_day: Some(day(1)), last_day: Some(day(1)), last_failed: false };
+        let met = Card { box_index: 3, first_day: Some(day(1)), last_day: Some(day(1)), ..Card::default() };
         let mut c: HashMap<String, Card> = asks[..NEW_PER_DAY - 1].iter().map(|a| (a.clone(), met)).collect();
         assert!(may_open(&p, &all(&p), &c, day(1)), "one more is allowed");
         c.insert(asks[NEW_PER_DAY - 1].clone(), met);
@@ -646,7 +700,7 @@ mod tests {
         // Four questions learning (box 1, seen today): no slot for anything new.
         let mut c = boxed(&[("Anything to drink?", 3)]);
         for a in asks {
-            let learning = Card { box_index: 2, first_day: Some(day(-1)), last_day: Some(day(0)), last_failed: false };
+            let learning = Card { box_index: 2, first_day: Some(day(-1)), last_day: Some(day(0)), ..Card::default() };
             c.insert(a.into(), learning);
         }
         let picked = pick(&p, &all(&p), &c, day(0), Some("Anything to drink?"));
@@ -654,7 +708,7 @@ mod tests {
         // Five first meetings today: no new one either.
         let mut c = boxed(&[("Anything to drink?", 3)]);
         for a in ["n1", "n2", "n3", "n4", "n5"] {
-            let met_today = Card { box_index: 3, first_day: Some(day(0)), last_day: Some(day(0)), last_failed: false };
+            let met_today = Card { box_index: 3, first_day: Some(day(0)), last_day: Some(day(0)), ..Card::default() };
             c.insert(a.into(), met_today);
         }
         let picked = pick(&p, &all(&p), &c, day(0), Some("Anything to drink?"));
