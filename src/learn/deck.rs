@@ -1072,6 +1072,16 @@ mod tests {
         );
     }
 
+    /// #312: a pre-A1 learner cannot work out "between jobs" from its words, so
+    /// the question is the short one; the answers still teach the phrase.
+    #[test]
+    fn interview_work_status_question_is_short_at_pre_a1() {
+        let deck = Deck::builtin_for("en", Native::PtBr).unwrap();
+        let p = deck.phrases.iter().find(|p| p.say == "I'm working.").expect("the work status item");
+        assert_eq!((p.level.as_deref(), p.ask.as_deref()), (Some(PRE_A1), Some("Are you working now?")));
+        assert!(p.accept.iter().any(|a| a == "I'm between jobs."), "{:?}", p.accept);
+    }
+
     /// #301: "Yes, I do." is the visa answer. "Yes, I need." (the error its tip
     /// names) and "Yes, please." must not pass: no bare "Yes." short, and the
     /// accept is "Yes, I'll need it." ("I'll" is one word that needs its "will").
