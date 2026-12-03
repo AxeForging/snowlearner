@@ -556,16 +556,23 @@ impl Lesson {
         rank(&self.opts.max_level) <= rank("A1")
     }
 
-    /// The question's caption: the question (or "listen" from A2), then in
-    /// repeat the answer to say.
+    /// The question's caption: at pre-A1 in recall the situation first, then the
+    /// question (or "listen" from A2), then in repeat the answer to say.
     fn question_caption(&self, p: &Phrase, mode: Mode) -> Vec<Segment> {
         let ask = p.ask.clone().unwrap_or_default();
         let lang = text::language_name(self.opts.native, &self.deck.language);
-        let mut out = vec![if self.question_written() {
+        // A pre-A1 learner answering from memory reads the situation first: many of
+        // their answers are facts the situation sets, not the question's words (#312).
+        let mut out: Vec<Segment> = if mode == Mode::Recall && self.beginner() {
+            p.situation.iter().map(|s| Segment::Native(s.clone())).collect()
+        } else {
+            Vec::new()
+        };
+        out.push(if self.question_written() {
             Segment::Target(ask)
         } else {
             Segment::Native(T::ListenQuestion.fill(self.opts.native, &[&lang]))
-        }];
+        });
         if mode == Mode::Repeat {
             out.push(Segment::Target(self.shown(p)));
         }
@@ -2808,6 +2815,26 @@ mod tests {
         let mut fresh = question_fixture("PRE-A1", Practice::Auto);
         let (_, parts) = Fixture::speak_job(&fresh.send(Input::Primary));
         assert_eq!(parts.len(), 2, "a new question: the beginner hears the answer first");
+    }
+
+    /// #312: a pre-A1 learner answering from memory sees the situation (pt-BR)
+    /// above the question, never the answer or its meaning, and hears only
+    /// the question; from A1 the question stands alone.
+    #[test]
+    fn a_pre_a1_recall_question_shows_its_situation_but_not_the_answer() {
+        let mut f = question_fixture("PRE-A1", Practice::Auto);
+        answered_before(&f, "Water.", "Anything to drink?", 2, Mode::Repeat);
+        answered_before(&f, "Water.", "Anything to drink?", 2, Mode::Repeat);
+        let (_, parts) = Fixture::speak_job(&f.send(Input::Primary));
+        assert!(parts.iter().all(|u| u.lang == "en"), "nothing in Portuguese is spoken: {parts:?}");
+        let cap = f.scene.hud.caption.as_ref().unwrap();
+        let shown: Vec<(bool, &str)> = cap.segments.iter().map(|s| (s.is_target(), s.text())).collect();
+        assert_eq!(shown, [(false, "O garçom pergunta o que você quer beber."), (true, "Anything to drink?")]);
+        assert!(cap.meaning.is_empty(), "the meaning stays hidden: {}", cap.meaning);
+        let mut a1 = question_fixture("A1", Practice::Recall);
+        a1.send(Input::Primary);
+        let segs = &a1.scene.hud.caption.as_ref().unwrap().segments;
+        assert!(segs.iter().all(|s| s.is_target()), "from A1, no situation: {segs:?}");
     }
 
     #[test]

@@ -23,7 +23,9 @@ spacing in time (`learn/path.rs`, `001` left spaced repetition out).
 3. **What is spoken and shown** — only the language: the question, and in the first boxes the
    answer to repeat. Up to A1 the question is also written; from A2 it is only heard until the
    learner answers. After a miss the caption shows the situation (pt-BR), the question, the
-   answer and its meaning, and the retry is a repeat, as recall already did.
+   answer and its meaning, and the retry is a repeat, as recall already did. A pre-A1
+   learner answering from memory also reads the situation (pt-BR) above the question, never
+   the answer or its meaning: many pre-A1 answers are facts the situation sets (#312).
 4. **Boxes** (`learn/schedule.rs`, pure, rebuilt from the history on every pick):
    - boxes 0-5, `BOX_DAYS = [0, 0, 1, 3, 7, 21]`: box 0 never asked, box 1 back the same day,
      box 5 conquered and still back every 21 days;
