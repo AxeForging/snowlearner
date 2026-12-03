@@ -1050,6 +1050,28 @@ mod tests {
         assert_eq!(p.ask.as_deref(), Some("Sorry, I can't hear you. I think you're on mute."));
     }
 
+    /// #301: the visa question climbs one rung per level, pre-A1 to B1, each a
+    /// question the recruiter asks about moving for the job.
+    #[test]
+    fn interview_visa_family_climbs_from_pre_a1_to_b1() {
+        let deck = Deck::builtin_for("en", Native::PtBr).unwrap();
+        let rungs: Vec<_> = deck
+            .phrases
+            .iter()
+            .filter(|p| p.family.as_deref() == Some("interview-visa"))
+            .map(|p| (p.level.as_deref().unwrap_or(""), p.ask.as_deref().unwrap_or(""), p.topic.as_str()))
+            .collect();
+        assert_eq!(
+            rungs,
+            [
+                (PRE_A1, "Do you need visa sponsorship?", "entrevista"),
+                ("A1", "Do you have a work visa?", "entrevista"),
+                ("A2", "Are you willing to relocate?", "entrevista"),
+                ("B1", "How much time would you need to relocate?", "entrevista"),
+            ]
+        );
+    }
+
     /// The topics with questions, each with at least three families climbing
     /// from pre-A1 to B1: in English restaurant and interview (#220), shopping,
     /// travel and first contact (#226); in Spanish and Portuguese, restaurant (#227).

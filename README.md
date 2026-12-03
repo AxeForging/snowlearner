@@ -52,9 +52,10 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
   comes back days later, a miss moves it down and it comes back first, like flashcards. Once
   your level's questions are reinforced, the game offers the next level; you decide in the panel.
   English has questions for the restaurant, shopping, travel, first contact and **job
-  interviews** (24 at pre-A1, 24 at A1, 23 at A2, from "Remote or in the office?" to "How do
-  you deploy to production?"); Spanish and Portuguese, for the restaurant. Each situation climbs
-  a family of rungs, one per level, and once a rung is reinforced its next one opens first.
+  interviews** (25 at pre-A1, 25 at A1, 24 at A2, 11 at B1, from "Remote or in the office?"
+  to "How do you deploy to production?"); Spanish and Portuguese, for the restaurant. Each
+  situation climbs a family of rungs, one per level, and once a rung is reinforced its next one
+  opens first.
 - 📈 **Progress** (`Ctrl+Alt+P`): what you already know, what you're learning now and what
   comes next, per stage and per topic; in the question exercise, each topic's conquered and
   in-review questions. Your **streak** (days in a row with a right answer) shows there and in
