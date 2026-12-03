@@ -70,9 +70,9 @@ situation = "At the restaurant, the waiter asks what you'd like to drink."
 say = "Água."
 family = "restaurant-drink"
 ask = "Alguma coisa pra beber?"
-polished = "Uma água sem gás, por favor."
+polished = "Água sem gás, por favor."
 meaning = "Water."
-accept = ["Água, por favor", "Uma água"]
+accept = ["Água, por favor", "Uma água", "Uma água sem gás, por favor."]
 tip = "Waiters will ask 'com gás ou sem gás?': sparkling or still."
 
 [[phrase]]

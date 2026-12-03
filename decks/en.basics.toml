@@ -657,10 +657,10 @@ accept = ["See ya tomorrow"]
 [[phrase]]
 topic = "restaurante"
 level = "A1"
-situation = "O garçom oferece suco, refrigerante e vinho, mas você só quer água."
+situation = "O garçom oferece suco ou refrigerante, mas você só quer água."
 say = "Just water, please."
 family = "restaurant-drink"
-ask = "Would you like juice, soda, or wine?"
+ask = "Would you like juice or soda?"
 polished = "Just water for me, please."
 meaning = "Só água, por favor."
 accept = ["Just water", "Only water, please"]

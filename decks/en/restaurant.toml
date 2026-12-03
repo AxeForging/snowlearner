@@ -104,8 +104,9 @@ say = "A table for two, please"
 family = "restaurant-table"
 ask = "Table for how many?"
 short = "Two, please"
-polished = "Hi, could we get a table for two, please?"
+polished = "Could we get a table for two, please?"
 meaning = "Uma mesa pra dois, por favor"
+accept = ["Hi, could we get a table for two, please?"]
 
 [[phrase]]
 topic = "restaurante"

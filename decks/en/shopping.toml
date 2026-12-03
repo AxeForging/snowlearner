@@ -269,13 +269,13 @@ tip = "Depois de 'Would you mind' o verbo vem com -ing: 'putting', não 'to put'
 topic = "compras"
 level = "A1"
 situation = "Na farmácia, o caixa pergunta como você vai pagar. Você quer pagar por aproximação com o celular."
-say = "Can I pay with my phone?"
+say = "With my phone, please."
 family = "shopping-pay"
 ask = "How would you like to pay?"
-short = "With my phone?"
+short = "With my phone."
 polished = "Can I pay with my phone, please?"
-meaning = "Posso pagar com o celular?"
-accept = ["Could I pay with my phone?", "Can I use my phone?"]
+meaning = "Com o celular, por favor."
+accept = ["Could I pay with my phone?", "Can I use my phone?", "Can I pay with my phone?", "With my phone?"]
 tip = "Celular é 'phone' ou 'cell phone'; 'cellular' sozinho ninguém diz. Pagar por aproximação é 'tap to pay'."
 
 [[phrase]]
@@ -299,9 +299,9 @@ say = "Could you try again? If it doesn't work, I'll pay in cash."
 family = "shopping-pay"
 ask = "Sorry, your card was declined."
 short = "Could you try again?"
-polished = "That's strange, could you try it one more time? If it doesn't work, I'll pay in cash."
+polished = "That's strange. Could you try again? If it doesn't work, I'll pay in cash."
 meaning = "Pode tentar de novo? Se não passar, eu pago em dinheiro."
-accept = ["Can you try again? If it doesn't work, I'll pay in cash", "Could you run it again? If it doesn't work, I'll pay cash", "Could you try it again? If not, I'll pay in cash"]
+accept = ["Can you try again? If it doesn't work, I'll pay in cash", "Could you run it again? If it doesn't work, I'll pay cash", "Could you try it again? If not, I'll pay in cash", "That's strange, could you try it one more time? If it doesn't work, I'll pay in cash."]
 tip = "'Declined' é 'recusado'. Passar o cartão de novo é 'try it again' ou 'run it again', nunca 'pass it again'."
 
 [[phrase]]

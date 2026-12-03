@@ -1009,7 +1009,7 @@ mod tests {
             .filter(|p| p.family.as_deref() == Some("interview-repeat"))
             .map(|p| (p.level.as_deref().unwrap_or(""), p.say.as_str()))
             .collect();
-        assert_eq!(rungs, [(PRE_A1, "Pardon?"), ("A1", "Can you repeat the question, please?")]);
+        assert_eq!(rungs, [(PRE_A1, "Pardon?"), ("A1", "Can you repeat that, please?")]);
     }
 
     /// #290: a learner can answer an interviewer honestly, each answer to its
@@ -1047,7 +1047,7 @@ mod tests {
         let say = "Sorry, I was on mute.";
         let p = deck.phrases.iter().find(|p| p.say == say).unwrap_or_else(|| panic!("{say} is missing"));
         assert_eq!((p.topic.as_str(), p.level.as_deref()), ("entrevista", Some("A1")));
-        assert_eq!(p.ask.as_deref(), Some("Sorry, I can't hear you. I think you're on mute."));
+        assert_eq!(p.ask.as_deref(), Some("I think you're on mute."), "short enough for A1 (#322)");
     }
 
     /// #301: the visa question climbs one rung per level, pre-A1 to B1, each a
@@ -1220,6 +1220,51 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Most words a question item may have per level, as
+    /// `(level, ask, say, short, polished)`: a beginner hears small questions and
+    /// gives smaller answers, and both grow with the level (#322). `accept` is
+    /// not capped: a longer accepted answer only means fewer unfair misses.
+    const QUESTION_CAPS: &[(&str, usize, usize, usize, usize)] =
+        &[(PRE_A1, 5, 3, 2, 5), ("A1", 6, 5, 3, 8), ("A2", 8, 8, 5, 12), ("B1", 10, 12, 8, 15)];
+
+    #[test]
+    fn questions_grow_with_the_level() {
+        let words = |s: &str| s.split_whitespace().count();
+        let mut over = Vec::new();
+        for lang in Deck::builtin_languages() {
+            let deck = Deck::builtin(lang).unwrap();
+            for p in deck.phrases.iter() {
+                let Some(ask) = &p.ask else { continue };
+                let level = p.level.as_deref().unwrap_or_default();
+                let Some(&(_, a, s, sh, pol)) = QUESTION_CAPS.iter().find(|c| c.0 == level) else { continue };
+                let fields = [
+                    (Some(ask), a, "ask"),
+                    (Some(&p.say), s, "say"),
+                    (p.short.as_ref(), sh, "short"),
+                    (p.polished.as_ref(), pol, "polished"),
+                ];
+                for (text, cap, field) in fields {
+                    if let Some(t) = text.filter(|t| words(t) > cap) {
+                        over.push(format!("{lang} {level} {field} {t:?}: {} > {cap}", words(t)));
+                    }
+                }
+            }
+        }
+        assert!(over.is_empty(), "{} over the level's caps:\n{}", over.len(), over.join("\n"));
+    }
+
+    #[test]
+    fn question_caps_climb_and_nest() {
+        for pair in QUESTION_CAPS.windows(2) {
+            let ((l, a, s, sh, pol), (m, a2, s2, sh2, pol2)) = (pair[0], pair[1]);
+            assert!(a < a2 && s < s2 && sh < sh2 && pol < pol2, "{m} must allow more than {l} in every field");
+            assert!(sh2 <= s, "{m}'s short answer is no longer than {l}'s complete one");
+            assert!(pol <= s2, "{l}'s polished answer is no longer than {m}'s complete one");
+        }
+        let levels: Vec<&str> = QUESTION_CAPS.iter().map(|c| c.0).collect();
+        assert_eq!(levels, LEVELS[..4], "every question level up to B1 has caps");
     }
 
     /// The first-words decks, where the learning path starts.

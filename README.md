@@ -51,7 +51,9 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
   drink?") and you answer aloud. Each question sits in a box: a clean answer moves it up and it
   comes back days later, a miss moves it down and it comes back first, like flashcards. With
   nothing due, extra practice goes round every question you have met, the oldest first. At
-  pre-A1 a question asked from memory also shows its situation in Portuguese. Once
+  pre-A1 a question asked from memory also shows its situation in Portuguese. Questions
+  and answers grow with the level: at pre-A1 a question has at most 5 words and its answer
+  at most 3; by B1, 10 and 12. Once
   your level's questions are reinforced, the game offers the next level; you decide in the panel.
   English has questions for the restaurant, shopping, travel, first contact and **job
   interviews** (25 at pre-A1, 25 at A1, 24 at A2, 11 at B1, from "Remote or in the office?"

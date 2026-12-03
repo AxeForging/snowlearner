@@ -11,8 +11,8 @@ meaning = "Can I get it to go?"
 situation = "You want to take the food with you."
 
 [[phrase]]
-say = "Soy alérgico a los frutos secos"
-meaning = "I'm allergic to nuts"
+say = "Sí, a los frutos secos"
+meaning = "Yes, to nuts"
 situation = "Before taking your order, the waiter asks if you have any allergies. You're allergic to nuts."
 
 [[phrase]]
@@ -21,8 +21,8 @@ meaning = "What do you recommend?"
 situation = "You don't know what to order."
 
 [[phrase]]
-say = "Una mesa para dos, por favor"
-meaning = "A table for two, please"
+say = "Para dos, por favor"
+meaning = "For two, please"
 situation = "You arrive at the restaurant with a friend and they ask how many people the table is for."
 
 [[phrase]]

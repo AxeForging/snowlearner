@@ -121,6 +121,31 @@ spacing in time (`learn/path.rs`, `001` left spaced repetition out).
     pre-A1 questions, moving up asks 80% of them in box 3 (item 8), so the learner stays longer
     on the level they chose to practice.
 
+15. **Question and answer length per level** (#322, asked by the learner on 2026-12-03: "a
+    beginner gets small questions and even smaller answers, growing with time"). A question
+    item's `ask`, `say`, `short` and `polished` have at most these words (whitespace tokens);
+    `accept` is not capped, so a longer answer the learner already says still passes:
+
+    | Level | ask | say | short | polished |
+    |---|---|---|---|---|
+    | PRE-A1 | 5 | 3 | 2 | 5 |
+    | A1 | 6 | 5 | 3 | 8 |
+    | A2 | 8 | 8 | 5 | 12 |
+    | B1 | 10 | 12 | 8 | 15 |
+
+    Every column grows with the level; a short answer is no longer than the complete one a
+    level below, and a polished one no longer than the complete one a level above. The shape
+    climbs too, checked by `language-teacher` in review rather than by a test: pre-A1 asks one
+    clause about the learner (yes/no, a choice holding the answer, a personal detail), A1 adds
+    the past simple and direct work questions, A2 routines, plans and "because", B1 a prepared
+    interview. 52 English items and 5 Spanish/Portuguese items were rewritten; none moved level.
+    Every old `say`, `short` and `polished` that changed is in `accept`. The repair items
+    (`interview-repeat`) now break off mid-sentence ("So, tell me about your..."), with a
+    situation where the line fails, so even a read question cannot be answered. Boxes are kept
+    by `ask` and path progress by `say`: 26 asks and 18 says (15 English) changed, so those restart; at
+    pre-A1 only 3 asks ("So, tell me about your...", "Basic, intermediate or advanced?", "Do you
+    have the link?") and no `say`.
+
 ## Not in this change
 More topics (`trabalho`, `tecnologia` and the rest; other topics in Spanish and Portuguese),
 the top-bar widget (rest of 006), personal answers from settings.
@@ -139,7 +164,8 @@ the level-up condition: share, every topic, fewer than six, current level only, 
 family's next rung first, still within the slot and daily limits, and in the English deck),
 history (columns kept, migration of an old file), deck (`{?}`, unique asks, families, three
 families in each of the five question topics and in Spanish and Portuguese restaurant, every
-Spanish question translated for English speakers, interview cues), lesson (only questions, only
+Spanish question translated for English speakers, interview cues, question and answer length
+within the level's caps and the caps growing with the level), lesson (only questions, only
 the language spoken, box footer, miss reveal, pre-A1 recall from box 2, written up to A1, conquest melts no more,
 no question in the filters; the level-up offer once a day, 7 days after "not now", melting
 nothing, lower boxes kept), panel (the offer row in the status line's place, yes as a level

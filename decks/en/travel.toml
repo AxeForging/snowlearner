@@ -256,13 +256,13 @@ tip = "Reservar é 'book'. O '-ed' de 'booked' soa 't': 'búkt', não 'búkedi'.
 topic = "viagem"
 level = "A1"
 situation = "Você entra no táxi e o motorista pergunta pra onde vai. Você mostra o endereço no celular."
-say = "Can you take me to this address?"
+say = "To this address, please."
 family = "travel-taxi"
 ask = "Where to?"
 short = "This address, please."
 polished = "Could you take me to this address, please?"
-meaning = "Pode me levar pra este endereço?"
-accept = ["Could you take me to this address?", "To this address, please"]
+meaning = "Pra este endereço, por favor."
+accept = ["Could you take me to this address?", "To this address, please", "Can you take me to this address?"]
 tip = "'Address' (endereço) soa 'â-drés', com a força no fim."
 
 [[phrase]]
