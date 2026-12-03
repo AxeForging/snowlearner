@@ -1072,6 +1072,25 @@ mod tests {
         );
     }
 
+    /// #301: "Yes, I do." is the visa answer. "Yes, I need." (the error its tip
+    /// names) and "Yes, please." must not pass: no bare "Yes." short, and the
+    /// accept is "Yes, I'll need it." ("I'll" is one word that needs its "will").
+    #[test]
+    fn interview_visa_pre_a1_wants_the_auxiliary_not_any_yes() {
+        use crate::speech::matcher::{BEGINNER_SLACK, score_any};
+        let deck = Deck::builtin_for("en", Native::PtBr).unwrap();
+        let p = deck.phrases.iter().find(|p| p.say == "Yes, I do.").expect("the visa item");
+        let answers: Vec<&str> = p.answers().into_iter().map(|(_, a)| a).collect();
+        let threshold = crate::config::settings::Settings::default().match_threshold;
+        let passes = |heard: &str| score_any(&answers, &p.say, heard, BEGINNER_SLACK, "en").0.passed(threshold);
+        for heard in ["Yes, I do.", "Yes, I'll need it.", "Yes, I will need it.", "Yes, I'll need visa sponsorship."] {
+            assert!(passes(heard), "{heard} should pass");
+        }
+        for heard in ["Yes, I need.", "Yes, I need it.", "Yes, please.", "No, I don't.", "Yes.", "Yes, I will."] {
+            assert!(!passes(heard), "{heard} should not pass");
+        }
+    }
+
     /// The topics with questions, each with at least three families climbing
     /// from pre-A1 to B1: in English restaurant and interview (#220), shopping,
     /// travel and first contact (#226); in Spanish and Portuguese, restaurant (#227).

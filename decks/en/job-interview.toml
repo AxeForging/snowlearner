@@ -832,11 +832,10 @@ family = "interview-visa"
 ask = "Do you need visa sponsorship?"
 situation = "A vaga é para morar no país da empresa. A recrutadora pergunta se você precisa que a empresa patrocine o seu visto de trabalho, ou seja, que ela faça o pedido por você. Você não tem cidadania de lá."
 say = "Yes, I do."
-short = "Yes."
 polished = "Yes, I'll need visa sponsorship."
 meaning = "Sim, preciso."
-accept = ["Yes, I need it."]
-tip = "Em português se responde repetindo o verbo ('Preciso.'), mas 'Yes, I need.' fica incompleto em inglês. Repita o auxiliar da pergunta: 'Do you...?' vira 'Yes, I do.' (ou 'No, I don't.')."
+accept = ["Yes, I'll need it."]
+tip = "Em português se responde repetindo o verbo ('Preciso.'), mas 'Yes, I need.' fica incompleto em inglês. Repita o auxiliar da pergunta: 'Do you...?' vira 'Yes, I do.' (ou 'No, I don't.'). 'Yes, I need it.' também é certo, mas aqui o treino é a resposta curta com o auxiliar."
 
 [[phrase]]
 topic = "entrevista"
