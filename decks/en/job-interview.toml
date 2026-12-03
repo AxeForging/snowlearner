@@ -827,6 +827,58 @@ tip = "'Aviso prévio' é 'notice period'. 'Thirty' soa 'THÂR-ti', com o 'th' d
 
 [[phrase]]
 topic = "entrevista"
+level = "PRE-A1"
+family = "interview-visa"
+ask = "Do you need visa sponsorship?"
+situation = "A vaga é para morar no país da empresa. A recrutadora pergunta se você precisa que a empresa patrocine o seu visto de trabalho, ou seja, que ela faça o pedido por você. Você não tem cidadania de lá."
+say = "Yes, I do."
+short = "Yes."
+polished = "Yes, I'll need visa sponsorship."
+meaning = "Sim, preciso."
+accept = ["Yes, I need it."]
+tip = "Em português se responde repetindo o verbo ('Preciso.'), mas 'Yes, I need.' fica incompleto em inglês. Repita o auxiliar da pergunta: 'Do you...?' vira 'Yes, I do.' (ou 'No, I don't.')."
+
+[[phrase]]
+topic = "entrevista"
+level = "A1"
+family = "interview-visa"
+ask = "Do you have a work visa?"
+situation = "Segunda fase da conversa sobre mudança de país. A recrutadora pergunta se você já tem visto de trabalho. Você ainda não tem."
+say = "Not yet, I need one."
+short = "Not yet."
+polished = "Not yet, so I'd need the company to sponsor one."
+meaning = "Ainda não, preciso de um."
+accept = ["No, not yet.", "No, I need one."]
+tip = "'Ainda não' é 'not yet', não 'still not'. 'Yet' lê-se 'iét'. 'One' no fim substitui 'a work visa', para não repetir."
+
+[[phrase]]
+topic = "entrevista"
+level = "A2"
+family = "interview-visa"
+ask = "Are you willing to relocate?"
+situation = "A vaga é presencial, em outro país. A recrutadora pergunta se você topa se mudar para lá. Você topa."
+say = "Yes, I'm happy to move."
+short = "Yes, I am."
+polished = "Yes, I'd be happy to move to another country for this job."
+meaning = "Sim, topo me mudar."
+accept = ["Yes, I'd be happy to move.", "Yes, I'm happy to relocate.", "Yes, I'm open to moving."]
+tip = "'Topo me mudar' é 'I'm happy TO move', com 'to' + verbo, não 'happy for move'. 'Move' soa 'múuv', com 'u' longo e V no fim, não 'móvi'."
+
+[[phrase]]
+topic = "entrevista"
+level = "B1"
+family = "interview-visa"
+ask = "How much time would you need to relocate?"
+situation = "A vaga exige mudar para outro país. O gerente pergunta de quanto tempo você precisaria para se mudar. Você calcula dois meses para o visto e a mudança."
+say = "I'd need about two months to get the visa and organize the move."
+short = "About two months."
+polished = "I'd need about two months to get the visa and organize the move, but I'm happy to discuss the dates."
+meaning = "Precisaria de uns dois meses para tirar o visto e organizar a mudança."
+accept = ["I'd need around two months to get the visa and organize the move.", "I'd need about two months for the visa and the move."]
+tip = "'Precisaria' é 'I'd need': o 'd' de 'would' quase some na fala, mas não pule, senão vira 'I need' (preciso). Mudança de casa ou de país é 'move', não 'change'. 'Organize' tem o acento no começo: 'ÓR-ga-naiz'."
+
+[[phrase]]
+topic = "entrevista"
 level = "A1"
 family = "interview-schedule"
 ask = "Is Tuesday at ten okay for you?"
