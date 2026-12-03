@@ -1039,6 +1039,17 @@ mod tests {
         }
     }
 
+    /// #302: when the interviewer says they can't hear you, an A1 learner
+    /// says they were on mute.
+    #[test]
+    fn interview_mute_recovery_loads_at_a1_with_its_question() {
+        let deck = Deck::builtin_for("en", Native::PtBr).unwrap();
+        let say = "Sorry, I was on mute.";
+        let p = deck.phrases.iter().find(|p| p.say == say).unwrap_or_else(|| panic!("{say} is missing"));
+        assert_eq!((p.topic.as_str(), p.level.as_deref()), ("entrevista", Some("A1")));
+        assert_eq!(p.ask.as_deref(), Some("Sorry, I can't hear you. I think you're on mute."));
+    }
+
     /// The topics with questions, each with at least three families climbing
     /// from pre-A1 to B1: in English restaurant and interview (#220), shopping,
     /// travel and first contact (#226); in Spanish and Portuguese, restaurant (#227).
