@@ -24,9 +24,9 @@ ask = "Can you hear me?"
 situation = "Entrevista por vídeo. Antes de tudo, o entrevistador testa o áudio e pergunta se você o escuta."
 say = "Loud and clear."
 short = "Yes."
-polished = "Yes, I can hear you perfectly."
+polished = "Yes, I can hear you."
 meaning = "Estou te ouvindo perfeitamente."
-accept = ["Yes, I can hear you.", "Yes, loud and clear."]
+accept = ["Yes, I can hear you.", "Yes, loud and clear.", "Yes, I can hear you perfectly."]
 tip = "'Loud and clear' (alto e claro) é a resposta pronta para 'está me ouvindo?'. O 'and' quase some: 'láud-n-clír'."
 
 [[phrase]]
@@ -37,9 +37,9 @@ ask = "What do you do?"
 situation = "Começo da entrevista por vídeo. O entrevistador pergunta o que você faz da vida."
 say = "DevOps engineer."
 short = "DevOps."
-polished = "I work as a DevOps engineer."
+polished = "I'm a DevOps engineer."
 meaning = "Engenheiro de DevOps."
-accept = ["Software developer.", "Security engineer."]
+accept = ["Software developer.", "Security engineer.", "I work as a DevOps engineer."]
 tip = "Se você é dev ou de segurança, diga 'Software developer' ou 'Security engineer'. 'Engineer' tem a força no fim: 'en-dji-NÍR'."
 
 [[phrase]]
@@ -50,9 +50,9 @@ ask = "Do you know Docker?"
 situation = "Entrevista técnica. O entrevistador pergunta se você conhece Docker. Você conhece um pouco."
 say = "Yes, a little."
 short = "A little."
-polished = "Yes, I've used it a little."
+polished = "Yes, I know some Docker."
 meaning = "Sim, um pouco."
-accept = ["Yes, a bit.", "A little, yes."]
+accept = ["Yes, a bit.", "A little, yes.", "Yes, I've used it a little."]
 tip = "'Um pouco' é 'A little', com o 'a': 'little' sozinho quer dizer 'pouco', quase nada."
 
 [[phrase]]
@@ -62,9 +62,9 @@ ask = "Do you know Ansible?"
 situation = "Entrevista de DevOps. O entrevistador pergunta se você conhece Ansible. Você nunca usou, mas quer aprender."
 say = "No, not yet."
 short = "Not yet."
-polished = "No, not yet, but I'd love to learn it."
+polished = "I don't know it yet."
 meaning = "Não, ainda não."
-accept = ["No, I don't.", "No, sorry."]
+accept = ["No, I don't.", "No, sorry.", "No, not yet, but I'd love to learn it."]
 tip = "'Não conheço' não é só 'I don't know': sozinho, isso quer dizer 'não sei'. Diga 'No, not yet' ou 'No, I don't'."
 
 [[phrase]]
@@ -74,9 +74,9 @@ ask = "What is a service mesh?"
 situation = "Entrevista técnica. O entrevistador pergunta sobre um conceito que você não domina. Você prefere ser honesto."
 say = "I'm not sure."
 short = "Not sure."
-polished = "I'm not sure, but I'd be happy to learn about it."
+polished = "I'm not sure, but I'd like to learn."
 meaning = "Não tenho certeza."
-accept = ["Sorry, I'm not sure.", "I'm not really sure.", "Not sure, sorry.", "I don't know."]
+accept = ["Sorry, I'm not sure.", "I'm not really sure.", "Not sure, sorry.", "I don't know.", "I'm not sure, but I'd be happy to learn about it."]
 tip = "'Ter certeza' em inglês é 'be sure', sem 'have': 'não tenho certeza' é 'I'm not sure'. 'Sure' começa com o som de 'ch' de 'chuva': 'chúr', nunca 'súr'."
 
 [[phrase]]
@@ -99,11 +99,11 @@ situation = "Entrevista por vídeo com uma empresa de fora. O entrevistador quer
 cue = "Entrevista por vídeo com uma empresa de fora. O entrevistador quer saber onde você mora. {?} Diga: {}"
 say = "I live in Brazil."
 family = "interview-location"
-ask = "Where are you based?"
+ask = "Where do you live?"
 short = "In Brazil."
-polished = "I live in Brazil, and I can work in your time zone."
+polished = "I'm in Brazil, and my hours are flexible."
 meaning = "Moro no Brasil."
-accept = ["I'm based in Brazil.", "I'm in Brazil."]
+accept = ["I'm based in Brazil.", "I'm in Brazil.", "I live in Brazil, and I can work in your time zone."]
 tip = "'Brazil' termina com L de verdade, a ponta da língua encosta atrás dos dentes: não é 'brasiu'."
 
 [[phrase]]
@@ -127,24 +127,24 @@ situation = "Começo de uma entrevista de emprego por vídeo. O entrevistador ag
 cue = "Começo de uma entrevista de emprego por vídeo. O entrevistador agradece por você ter entrado na chamada. {?} Diga: {}"
 say = "Thank you for having me."
 ask = "Thanks for joining us today."
-short = "Thanks for having me."
-polished = "Thank you for having me, I'm happy to be here."
+short = "My pleasure."
+polished = "Thank you for having me, it's a pleasure."
 meaning = "Obrigado por me receber."
-accept = ["Thank you for inviting me.", "Thanks for the invitation."]
+accept = ["Thank you for inviting me.", "Thanks for the invitation.", "Thanks for having me.", "Thank you for having me, I'm happy to be here."]
 tip = "Aqui 'having me' não é 'me ter': 'thank you for having me' é 'obrigado por me receber'."
 
 [[phrase]]
 topic = "entrevista"
 level = "A1"
-situation = "Fim da entrevista. O entrevistador diz que o tempo acabou e agradece a conversa."
-cue = "Fim da entrevista. O entrevistador diz que o tempo acabou e agradece a conversa. {?} Diga: {}"
+situation = "Fim da entrevista. O entrevistador diz que acabou por hoje."
+cue = "Fim da entrevista. O entrevistador diz que acabou por hoje. {?} Diga: {}"
 say = "Thank you for your time."
 family = "interview-closing"
-ask = "That's all the time we have today."
-short = "Thanks for your time."
-polished = "Thank you for your time, it was great talking to you."
+ask = "That's all for today."
+short = "Thanks so much."
+polished = "Thank you, it was great talking to you."
 meaning = "Obrigado pelo seu tempo."
-accept = ["Thank you so much for your time.", "Thanks a lot for your time."]
+accept = ["Thank you so much for your time.", "Thanks a lot for your time.", "Thanks for your time.", "Thank you for your time, it was great talking to you."]
 
 [[phrase]]
 topic = "entrevista"
@@ -153,37 +153,37 @@ situation = "Antes de começar, o entrevistador pergunta se tudo bem fazer a ent
 cue = "Antes de começar, o entrevistador pergunta se tudo bem fazer a entrevista em inglês. Para você está tudo bem. {?} Diga: {}"
 say = "Yes, English is fine."
 family = "interview-english"
-ask = "Is it okay to do the interview in English?"
+ask = "Is English okay for you?"
 short = "Yes, fine."
-polished = "Yes, English is fine, but please speak a little slower."
+polished = "Yes, but please speak a little slower."
 meaning = "Sim, pode ser em inglês."
-accept = ["Yes, English is okay.", "Yes, that's fine."]
+accept = ["Yes, English is okay.", "Yes, that's fine.", "Yes, English is fine, but please speak a little slower."]
 
 [[phrase]]
 topic = "entrevista"
 level = "A1"
-situation = "Entrevista para uma vaga técnica. O entrevistador pergunta se você já trabalhou com Linux. Você usa todo dia."
-cue = "Entrevista para uma vaga técnica. O entrevistador pergunta se você já trabalhou com Linux. Você usa todo dia. {?} Diga: {}"
-say = "Yes, I use Linux every day."
+situation = "Entrevista para uma vaga técnica. O entrevistador pergunta se você trabalha com Linux. Você usa todo dia."
+cue = "Entrevista para uma vaga técnica. O entrevistador pergunta se você trabalha com Linux. Você usa todo dia. {?} Diga: {}"
+say = "I use it every day."
 family = "interview-system"
-ask = "Have you worked with Linux?"
-short = "Yes, every day."
-polished = "Yes, I use Linux every day at work."
-meaning = "Sim, uso Linux todo dia."
-accept = ["Yes, I use it every day.", "Yes, I work with Linux every day."]
+ask = "Do you work with Linux?"
+short = "Every day."
+polished = "Yes, I use Linux every day."
+meaning = "Uso todo dia."
+accept = ["Yes, I use it every day.", "Yes, I work with Linux every day.", "Yes, every day.", "Yes, I use Linux every day at work."]
 
 [[phrase]]
 topic = "entrevista"
 level = "A1"
-situation = "O entrevistador pergunta se você já usou Kubernetes. Você ainda não usou no trabalho, mas está estudando."
-cue = "O entrevistador pergunta se você já usou Kubernetes. Você ainda não usou no trabalho, mas está estudando. {?} Diga: {}"
-say = "Not yet, but I'm learning it."
+situation = "O entrevistador pergunta se você usa Kubernetes. Você ainda não usa no trabalho, mas está estudando."
+cue = "O entrevistador pergunta se você usa Kubernetes. Você ainda não usa no trabalho, mas está estudando. {?} Diga: {}"
+say = "Not yet. I'm learning it."
 family = "interview-experience"
-ask = "Have you used Kubernetes?"
+ask = "Do you use Kubernetes?"
 short = "Not yet."
-polished = "Not yet, but I'm learning it right now."
-meaning = "Ainda não, mas estou aprendendo."
-accept = ["No, but I'm learning it.", "Not yet, but I'm learning."]
+polished = "Not yet, but I'm learning it now."
+meaning = "Ainda não. Estou aprendendo."
+accept = ["No, but I'm learning it.", "Not yet, but I'm learning.", "Not yet, but I'm learning it.", "Not yet, but I'm learning it right now."]
 tip = "'Ainda não' é 'not yet'. 'Still not' existe, mas soa como reclamação ('continua sem...'), não como resposta."
 
 [[phrase]]
@@ -191,24 +191,24 @@ topic = "entrevista"
 level = "A1"
 situation = "Entrevista de emprego. O entrevistador pergunta em que projeto você está trabalhando agora. Você está migrando sistemas para a nuvem."
 cue = "Entrevista de emprego. O entrevistador pergunta em que projeto você está trabalhando agora. Você está migrando sistemas para a nuvem. {?} Diga: {}"
-say = "I'm working on a cloud migration."
-ask = "What project are you currently working on?"
+say = "We're moving to the cloud."
+ask = "What are you working on now?"
 short = "A cloud migration."
-polished = "Right now, I'm helping move our services to the cloud."
-meaning = "Estou trabalhando numa migração para a nuvem."
-accept = ["I'm working on a migration to the cloud.", "We're moving our services to the cloud."]
-tip = "'Currently' é 'atualmente'. Cuidado: 'actually' é 'na verdade', não 'atualmente'."
+polished = "I'm helping move our services to the cloud."
+meaning = "Estamos migrando para a nuvem."
+accept = ["I'm working on a migration to the cloud.", "We're moving our services to the cloud.", "I'm working on a cloud migration.", "Right now, I'm helping move our services to the cloud."]
+tip = "Migrar para a nuvem no dia a dia é 'move to the cloud': mudar de lugar é 'move', não 'change'."
 
 [[phrase]]
 topic = "entrevista"
 level = "PRE-A1"
 family = "interview-repeat"
-ask = "Can you walk me through your last deployment?"
-situation = "Entrevista técnica por vídeo. O entrevistador faz uma pergunta rápida e você não pegou nada."
+ask = "So, tell me about your..."
+situation = "Entrevista técnica por vídeo. A conexão falha no meio da pergunta e você não pegou nada."
 say = "Pardon?"
-polished = "Sorry, could you repeat that, please?"
+polished = "Sorry, can you repeat that?"
 meaning = "Como? Pode repetir?"
-accept = ["Pardon me?", "Sorry?", "Sorry, what was that?", "Sorry, say that again?", "Sorry, I didn't catch that.", "Can you repeat that?", "Excuse me?"]
+accept = ["Pardon me?", "Sorry?", "Sorry, what was that?", "Sorry, say that again?", "Sorry, I didn't catch that.", "Can you repeat that?", "Excuse me?", "Sorry, could you repeat that, please?", "Sorry, you cut out."]
 tip = "'Pardon' tem a força no começo: 'PÁR-dn', não 'par-DÔN' como 'perdão'. Fale com a voz subindo, como pergunta. 'Sorry?' com a voz subindo também é 'como?', não é pedido de desculpa."
 
 [[phrase]]
@@ -217,35 +217,35 @@ level = "PRE-A1"
 ask = "Am I speaking too fast?"
 situation = "O entrevistador fala rápido e com sotaque forte. Ele percebe e pergunta se está falando rápido demais para você."
 say = "Slower, please."
-polished = "Yes, could you speak a little slower, please?"
+polished = "Yes, a little slower, please."
 meaning = "Mais devagar, por favor."
-accept = ["A bit slower, please.", "A little slower, please.", "More slowly, please.", "Yes, slower, please.", "Yes, a bit slower, please.", "Yes, a little slower, please.", "Slowly, please."]
+accept = ["A bit slower, please.", "A little slower, please.", "More slowly, please.", "Yes, slower, please.", "Yes, a bit slower, please.", "Yes, a little slower, please.", "Slowly, please.", "Yes, could you speak a little slower, please?"]
 tip = "'Slower' começa direto no 's': 'SLÔU-er', não 'is-lôu-er'. 'Slower' é 'mais devagar'; 'slowly' é 'devagar'."
 
 [[phrase]]
 topic = "entrevista"
 level = "A1"
 family = "interview-repeat"
-situation = "Entrevista técnica. O entrevistador faz uma pergunta longa e rápida e você não entende tudo."
-cue = "Entrevista técnica. O entrevistador faz uma pergunta longa e rápida e você não entende tudo. {?} Diga: {}"
-say = "Can you repeat the question, please?"
-ask = "How would you design a system that handles millions of requests per second?"
-short = "Can you repeat that?"
+situation = "Entrevista técnica por vídeo. O som corta no fim da pergunta e você não entendeu o que ele quer."
+cue = "Entrevista técnica por vídeo. O som corta no fim da pergunta e você não entendeu o que ele quer. {?} Diga: {}"
+say = "Can you repeat that, please?"
+ask = "And how did you fix the..."
+short = "Sorry?"
 polished = "Sorry, could you repeat the question, please?"
-meaning = "Pode repetir a pergunta, por favor?"
-accept = ["Could you repeat the question?", "Can you say that again, please?", "Sorry, can you repeat that?"]
-tip = "'Question' soa 'kués-tchan', com 'tch': não 'kues-tiôn'."
+meaning = "Pode repetir, por favor?"
+accept = ["Could you repeat the question?", "Can you say that again, please?", "Sorry, can you repeat that?", "Can you repeat the question, please?", "Can you repeat that?", "Sorry, you cut out."]
+tip = "'Repeat' tem a força no fim: 'ri-PÍT', com 'i' longo. 'Question' (na versão educada) soa 'kués-tchan'."
 
 [[phrase]]
 topic = "entrevista"
 level = "A1"
-ask = "Sorry, I can't hear you. I think you're on mute."
+ask = "I think you're on mute."
 situation = "Entrevista por vídeo. Você começa a responder, mas o entrevistador não escuta nada: seu microfone está no mudo. Você liga o microfone."
 say = "Sorry, I was on mute."
-short = "I was on mute."
-polished = "Oh, sorry, I was on mute. Can you hear me now?"
+short = "Sorry about that."
+polished = "Oh, sorry, I was on mute."
 meaning = "Desculpe, eu estava no mudo."
-accept = ["Sorry, I was muted.", "Oh, sorry, I was on mute.", "Sorry, I was on mute. Can you hear me?", "Sorry about that, I was on mute."]
+accept = ["Sorry, I was muted.", "Oh, sorry, I was on mute.", "Sorry, I was on mute. Can you hear me?", "Sorry about that, I was on mute.", "I was on mute.", "Oh, sorry, I was on mute. Can you hear me now?"]
 tip = "'No mudo' é 'ON mute', não 'in mute'. Use o passado, 'I WAS on mute': quando você fala, já ligou o microfone. 'Mute' soa 'miút', terminando no 't' seco, sem 'i' no fim: não é 'miútchi'."
 
 [[phrase]]
@@ -323,16 +323,16 @@ cue = "Entrevista para segurança. O entrevistador pergunta quais são as suas p
 say = "I look for security issues in our code."
 ask = "What are your main responsibilities?"
 short = "I find security issues."
-polished = "I look for security issues in our code and help the team fix them."
+polished = "I look for security issues and help fix them."
 meaning = "Procuro falhas de segurança no nosso código."
-accept = ["I find security issues in our code.", "I look for security problems in our code."]
+accept = ["I find security issues in our code.", "I look for security problems in our code.", "I look for security issues in our code and help the team fix them."]
 tip = "'Issue' soa 'í-shu', com 'sh': não 'íssue'."
 
 [[phrase]]
 topic = "entrevista"
 level = "A2"
 family = "interview-role"
-ask = "What do you do on a normal day at work?"
+ask = "What do you do on a normal day?"
 situation = "O entrevistador pergunta o que você faz no dia a dia. Você cuida de pipelines de deploy e de servidores."
 say = "I build pipelines and look after our servers."
 short = "I build pipelines."
@@ -359,13 +359,13 @@ topic = "entrevista"
 level = "A2"
 situation = "Entrevista técnica. O entrevistador pergunta o que é um conflito de merge no Git."
 cue = "O entrevistador pergunta: {?} Diga: {}"
-say = "It happens when two people change the same line."
+say = "It's when two people change the same line."
 family = "interview-git"
 ask = "What is a merge conflict?"
-short = "Two changes on the same line."
-polished = "It happens when two people change the same line, and Git can't merge them on its own."
-meaning = "Acontece quando duas pessoas mudam a mesma linha."
-accept = ["It's when two people change the same line.", "It happens when two people edit the same line."]
+short = "Two changes on one line."
+polished = "It's when two people change the same line in different branches."
+meaning = "É quando duas pessoas mudam a mesma linha."
+accept = ["It's when two people change the same line.", "It happens when two people edit the same line.", "It happens when two people change the same line.", "Two changes on the same line.", "It happens when two people change the same line, and Git can't merge them on its own."]
 tip = "'Merge' é uma sílaba só: 'mârdj', sem 'i' no fim. Não é 'mérgi'."
 
 [[phrase]]
@@ -373,26 +373,26 @@ topic = "entrevista"
 level = "A2"
 situation = "Primeira pergunta da entrevista: o entrevistador pede que você fale um pouco sobre você."
 cue = "Primeira pergunta da entrevista: o entrevistador pede que você fale um pouco sobre você. {?} Diga: {}"
-say = "I'm an engineer from Brazil, and I love solving problems."
+say = "I'm a DevOps engineer from Brazil."
 family = "interview-intro"
 ask = "Tell me about yourself."
 short = "I'm an engineer from Brazil."
-polished = "Sure. I'm an engineer from Brazil, and I really love solving hard problems."
-meaning = "Sou engenheiro, do Brasil, e adoro resolver problemas."
-accept = ["I'm an engineer from Brazil, and I enjoy solving problems."]
-tip = "'Engineer' tem a força no fim: 'en-dji-NÍR'. E vem com artigo: 'AN engineer'."
+polished = "I'm a DevOps engineer from Brazil, and I love solving problems."
+meaning = "Sou engenheiro de DevOps, do Brasil."
+accept = ["I'm an engineer from Brazil, and I enjoy solving problems.", "I'm an engineer from Brazil, and I love solving problems.", "Sure. I'm an engineer from Brazil, and I really love solving hard problems."]
+tip = "'Engineer' tem a força no fim: 'en-dji-NÍR'. E vem com artigo: 'a DevOps engineer', 'an engineer'."
 
 [[phrase]]
 topic = "entrevista"
 level = "A2"
 situation = "Entrevista de emprego. O entrevistador pergunta por que você quer trabalhar nessa empresa."
 cue = "O entrevistador pergunta: {?} Diga: {}"
-say = "I like your products, and I want to learn from your team."
-ask = "Why do you want to work for our company?"
-short = "I want to learn from your team."
-polished = "I really like your products, and I'd love to learn from your team and grow here."
-meaning = "Gosto dos produtos de vocês e quero aprender com o time."
-accept = ["I like your product, and I want to learn from your team."]
+say = "I like your products and your team."
+ask = "Why do you want to work here?"
+short = "I like your products."
+polished = "I like your products, and I want to learn from your team."
+meaning = "Gosto dos produtos e do time de vocês."
+accept = ["I like your product, and I want to learn from your team.", "I want to learn from your team.", "I really like your products, and I'd love to learn from your team and grow here."]
 tip = "'Aprender com alguém' é 'learn FROM': 'learn with' quer dizer 'estudar junto'."
 
 [[phrase]]
@@ -444,9 +444,9 @@ cue = "O entrevistador pergunta por que você quer sair da empresa atual. Você 
 say = "I'm looking for new challenges and room to grow."
 ask = "Why do you want to leave your current company?"
 short = "I want to grow."
-polished = "I've learned a lot there, but now I'm looking for new challenges and room to grow."
+polished = "I've learned a lot there, but I'm looking for new challenges and room to grow."
 meaning = "Busco novos desafios e espaço para crescer."
-accept = ["I'm looking for new challenges and a chance to grow.", "I want new challenges and more room to grow."]
+accept = ["I'm looking for new challenges and a chance to grow.", "I want new challenges and more room to grow.", "I've learned a lot there, but now I'm looking for new challenges and room to grow."]
 tip = "'Room to grow' é 'espaço para crescer': aqui 'room' não é 'sala'."
 
 [[phrase]]
@@ -456,11 +456,11 @@ situation = "O entrevistador pede que você conte um desafio recente no trabalho
 cue = "O entrevistador pergunta: {?} Diga: {}"
 say = "Our deploys were slow, so I automated the whole process."
 family = "interview-experience"
-ask = "Tell me about a challenge you faced recently in your role."
+ask = "Tell me about a challenge you faced recently."
 short = "I automated our slow deploys."
-polished = "Our deploys were slow and often failed, so I automated the whole process with a pipeline."
+polished = "Our deploys were slow and often failed, so I built a pipeline."
 meaning = "Nossos deploys eram lentos, então automatizei o processo todo."
-accept = ["Our deploys were slow, so I automated them."]
+accept = ["Our deploys were slow, so I automated them.", "Our deploys were slow and often failed, so I automated the whole process with a pipeline."]
 
 [[phrase]]
 topic = "entrevista"
@@ -482,7 +482,7 @@ level = "B1"
 situation = "O entrevistador pede que você conte um erro recente e o que aprendeu. Uma vez você derrubou a produção, e desde então sempre testa antes."
 cue = "O entrevistador pergunta: {?} Diga: {}"
 say = "I broke production once, and now I always test first."
-ask = "Tell me about a recent failure and what you learned from the experience."
+ask = "Tell me about a time you failed."
 short = "I learned to test first."
 polished = "I once broke production by mistake, and I learned to always test in staging first."
 meaning = "Uma vez derrubei a produção, e agora sempre testo antes."
@@ -519,12 +519,12 @@ topic = "entrevista"
 level = "B1"
 situation = "O entrevistador pergunta qual é o seu maior ponto forte e o que você ainda está melhorando. Você aprende rápido e está melhorando o inglês."
 cue = "O entrevistador pergunta: {?} Diga: {}"
-say = "My strength is that I learn fast, and I'm working on my English."
+say = "I learn fast, and I'm improving my English."
 ask = "What is your biggest strength and area of growth?"
 short = "I learn fast."
-polished = "My biggest strength is that I learn fast, and right now I'm working on my spoken English."
-meaning = "Meu ponto forte é que aprendo rápido, e estou melhorando meu inglês."
-accept = ["I learn fast, and I'm working on my English.", "My strength is learning fast, and I'm improving my English."]
+polished = "My biggest strength is that I learn fast, and I'm improving my English."
+meaning = "Aprendo rápido, e estou melhorando meu inglês."
+accept = ["I learn fast, and I'm working on my English.", "My strength is learning fast, and I'm improving my English.", "My strength is that I learn fast, and I'm working on my English.", "My biggest strength is that I learn fast, and right now I'm working on my spoken English."]
 tip = "'Strength' começa direto no 's', sem 'i' antes: não 'is-trength'. É uma sílaba só."
 
 # #267: more questions at pre-A1, A1 and A2, drafted by job-interviewer and reviewed by
@@ -538,9 +538,9 @@ ask = "Can you see my screen?"
 situation = "Entrevista técnica por vídeo. O entrevistador compartilhou a tela com um diagrama e pergunta se você está vendo."
 say = "I see it."
 short = "Yes."
-polished = "Yes, I can see your screen."
+polished = "Yes, I can see it."
 meaning = "Estou vendo."
-accept = ["Yes, I can.", "Yes, I see it.", "Yes, I can see it."]
+accept = ["Yes, I can.", "Yes, I see it.", "Yes, I can see it.", "Yes, I can see your screen."]
 tip = "Não responda só 'I see': sozinho quer dizer 'entendi'. Diga 'I see IT'. O 'consigo' do português vira 'Yes, I can'."
 
 [[phrase]]
@@ -550,9 +550,9 @@ family = "interview-greeting"
 ask = "How are you today?"
 situation = "O entrevistador abre a conversa com um papo rápido e pergunta como você está."
 say = "Fine, thanks."
-polished = "I'm fine, thank you. And you?"
+polished = "Fine, thank you. And you?"
 meaning = "Bem, obrigado."
-accept = ["Good, thanks.", "Great, thanks.", "Fine, thank you."]
+accept = ["Good, thanks.", "Great, thanks.", "Fine, thank you.", "I'm fine, thank you. And you?"]
 tip = "'Thanks' começa com 'th', a ponta da língua entre os dentes: não 'tenks' nem 'fenks'."
 
 [[phrase]]
@@ -562,16 +562,16 @@ ask = "Hi, is this Alex?"
 situation = "Triagem por telefone. A recrutadora liga e confirma o seu nome antes de começar. Neste exercício, você é o Alex."
 say = "Yes, that's me."
 short = "That's me."
-polished = "Yes, that's me. Thanks for calling."
+polished = "Yes, this is Alex."
 meaning = "Sim, sou eu."
-accept = ["Yes, speaking.", "Speaking.", "Yes, it's me.", "That's right.", "Yes, this is Alex."]
+accept = ["Yes, speaking.", "Speaking.", "Yes, it's me.", "That's right.", "Yes, this is Alex.", "Yes, that's me. Thanks for calling."]
 tip = "'Sou eu' é 'That's me' ou 'It's me', nunca só 'Is me': em inglês a frase precisa do 'that' ou do 'it'. O 'th' de 'that's' é com a língua entre os dentes e vibra: não 'déts'."
 
 [[phrase]]
 topic = "entrevista"
 level = "PRE-A1"
 family = "interview-english"
-ask = "Is your English basic, intermediate or advanced?"
+ask = "Basic, intermediate or advanced?"
 situation = "O entrevistador quer saber o seu nível de inglês e oferece três opções."
 say = "Intermediate."
 polished = "I think it's intermediate."
@@ -658,9 +658,9 @@ family = "interview-closing"
 ask = "Is everything clear?"
 situation = "Fim da entrevista. O entrevistador explicou o processo e confere se ficou tudo claro para você."
 say = "Yes, thank you."
-polished = "Yes, everything is clear, thank you."
+polished = "Yes, it's clear. Thank you."
 meaning = "Sim, obrigado."
-accept = ["Yes, it's clear."]
+accept = ["Yes, it's clear.", "Yes, everything is clear, thank you."]
 tip = "'Thank you' soa 'THÉNK iu', com o 'th' de língua entre os dentes."
 
 [[phrase]]
@@ -670,9 +670,9 @@ ask = "Thanks, have a good day!"
 situation = "Fim da chamada. O entrevistador agradece e deseja um bom dia."
 say = "Thanks, you too!"
 short = "You too!"
-polished = "Thank you for your time. You too, have a great day!"
+polished = "Thank you, you too!"
 meaning = "Obrigado, pra você também!"
-accept = ["Thank you, you too.", "You too, thanks.", "Thanks, you too, bye.", "You too, bye!", "Thanks, same to you."]
+accept = ["Thank you, you too.", "You too, thanks.", "Thanks, you too, bye.", "You too, bye!", "Thanks, same to you.", "Thank you for your time. You too, have a great day!"]
 tip = "'Pra você também' é só 'You too', não 'For you too'."
 
 [[phrase]]
@@ -718,20 +718,20 @@ ask = "Is this a good time?"
 situation = "O entrevistador liga na hora marcada e pergunta se este é um bom momento para conversar."
 say = "Yes, it's fine."
 short = "Yes."
-polished = "Yes, now is a good time."
+polished = "Yes, now is good, thanks."
 meaning = "Sim, pode ser agora."
-accept = ["Yes, it's a good time."]
+accept = ["Yes, it's a good time.", "Yes, now is a good time."]
 tip = "'It's fine' soa 'itz fáin'. O 'fine' tem o ditongo 'ai', não 'fini'."
 
 [[phrase]]
 topic = "entrevista"
 level = "PRE-A1"
-ask = "Did you get the link?"
+ask = "Do you have the link?"
 situation = "Alguns minutos antes da videochamada, o recrutador pergunta se o link da reunião chegou para você."
 say = "Yes, thanks."
-polished = "Yes, I got it, thanks."
+polished = "Yes, I have it, thanks."
 meaning = "Sim, obrigado."
-accept = ["Yes, I got the link."]
+accept = ["Yes, I got the link.", "Yes, I got it, thanks."]
 tip = "'Link' soa 'link', sem 'i' no fim. 'Thanks' tem o 'th' com a língua entre os dentes."
 
 [[phrase]]
@@ -751,7 +751,7 @@ tip = "'Moment' soa 'MÔU-ment', com a força na primeira sílaba."
 topic = "entrevista"
 level = "A1"
 family = "interview-greeting"
-ask = "Hi, I'm Sarah. Nice to meet you."
+ask = "Nice to meet you, I'm Sarah."
 situation = "Começo da entrevista por vídeo. A entrevistadora se apresenta e diz que é um prazer conhecer você."
 say = "Nice to meet you too."
 short = "You too."
@@ -777,7 +777,7 @@ tip = "'Home' soa 'HÔUM': o 'h' é só um sopro leve, como o 'r' de 'rato'."
 topic = "entrevista"
 level = "A1"
 family = "interview-contract"
-ask = "Are you an employee or a contractor now?"
+ask = "Employee or contractor?"
 situation = "O entrevistador pergunta se hoje você é funcionário ou prestador de serviço. Você é funcionário (CLT)."
 say = "I'm an employee."
 short = "Employee."
@@ -790,7 +790,7 @@ tip = "CLT é 'employee'; PJ é 'contractor'. 'Employee' soa 'em-PLÓI-ii', com 
 topic = "entrevista"
 level = "A1"
 family = "interview-cloud"
-ask = "Which cloud do you use at work?"
+ask = "Which cloud do you use?"
 situation = "O entrevistador pergunta qual nuvem você usa no trabalho. Você usa a AWS."
 say = "I use AWS at work."
 short = "AWS."
@@ -845,9 +845,9 @@ ask = "Do you have a work visa?"
 situation = "Segunda fase da conversa sobre mudança de país. A recrutadora pergunta se você já tem visto de trabalho. Você ainda não tem."
 say = "Not yet, I need one."
 short = "Not yet."
-polished = "Not yet, so I'd need the company to sponsor one."
+polished = "Not yet, so I'll need sponsorship."
 meaning = "Ainda não, preciso de um."
-accept = ["No, not yet.", "No, I need one."]
+accept = ["No, not yet.", "No, I need one.", "Not yet, so I'd need the company to sponsor one."]
 tip = "'Ainda não' é 'not yet', não 'still not'. 'Yet' lê-se 'iét'. 'One' no fim substitui 'a work visa', para não repetir."
 
 [[phrase]]
@@ -869,18 +869,18 @@ level = "B1"
 family = "interview-visa"
 ask = "How much time would you need to relocate?"
 situation = "A vaga exige mudar para outro país. O gerente pergunta de quanto tempo você precisaria para se mudar. Você calcula dois meses para o visto e a mudança."
-say = "I'd need about two months to get the visa and organize the move."
+say = "I'd need about two months to move."
 short = "About two months."
-polished = "I'd need about two months to get the visa and organize the move, but I'm happy to discuss the dates."
-meaning = "Precisaria de uns dois meses para tirar o visto e organizar a mudança."
-accept = ["I'd need around two months to get the visa and organize the move.", "I'd need about two months for the visa and the move."]
+polished = "I'd need about two months to get the visa and organize the move."
+meaning = "Precisaria de uns dois meses para me mudar."
+accept = ["I'd need around two months to get the visa and organize the move.", "I'd need about two months for the visa and the move.", "I'd need about two months to get the visa and organize the move, but I'm happy to discuss the dates."]
 tip = "'Precisaria' é 'I'd need': o 'd' de 'would' quase some na fala, mas não pule, senão vira 'I need' (preciso). Mudança de casa ou de país é 'move', não 'change'. 'Organize' tem o acento no começo: 'ÓR-ga-naiz'."
 
 [[phrase]]
 topic = "entrevista"
 level = "A1"
 family = "interview-schedule"
-ask = "Is Tuesday at ten okay for you?"
+ask = "Is Tuesday at ten okay?"
 situation = "O recrutador propõe a segunda entrevista na terça às dez e pergunta se está bom para você."
 say = "Yes, Tuesday works for me."
 short = "Yes, that works."
@@ -893,7 +893,7 @@ tip = "'Tuesday' soa 'TÚZ-dei', com o 's' de 'z'. Confirme o fuso: 'ten' é no 
 topic = "entrevista"
 level = "A1"
 family = "interview-pay"
-ask = "Is it okay if we pay you in dollars?"
+ask = "Can we pay you in dollars?"
 situation = "A vaga paga em dólares. O recrutador da empresa de fora pergunta se tudo bem para você receber em dólares."
 say = "Yes, dollars are fine."
 short = "Yes, that's fine."
@@ -908,30 +908,30 @@ level = "A1"
 family = "interview-git"
 ask = "Do you use Git every day?"
 situation = "Entrevista técnica. O entrevistador pergunta se você usa Git todo dia. Você usa."
-say = "Yes, I use Git every day."
+say = "Yes, every day."
 short = "Yes, daily."
-polished = "Yes, I use Git every day at work."
-meaning = "Sim, uso Git todo dia."
-accept = ["Yes, I use Git daily.", "Yes, every day."]
+polished = "Yes, I use Git every day."
+meaning = "Sim, todo dia."
+accept = ["Yes, I use Git daily.", "Yes, I use Git every day at work."]
 tip = "'Git' soa 'guít', com 'g' duro, não 'djít'. 'Every' tem duas sílabas: 'É-vri'."
 
 [[phrase]]
 topic = "entrevista"
 level = "A1"
 family = "interview-terraform"
-ask = "Have you used Terraform?"
-situation = "Entrevista de DevOps. O entrevistador pergunta se você já usou Terraform. Você usa no trabalho."
-say = "Yes, I use it at work."
+ask = "Do you use Terraform?"
+situation = "Entrevista de DevOps. O entrevistador pergunta se você usa Terraform. Você usa no trabalho."
+say = "I use it at work."
 short = "Yes, at work."
 polished = "Yes, I use it at work every day."
-meaning = "Sim, uso no trabalho."
-accept = ["Yes, I use Terraform at work.", "Yes, I have.", "Not yet."]
-tip = "'Have you used' soa 'hév iu iúzd'. Se ainda não usou, diga 'Not yet.'"
+meaning = "Uso no trabalho."
+accept = ["Yes, I use Terraform at work.", "Not yet.", "Yes, I use it at work.", "Yes, I do."]
+tip = "'Use' como verbo soa 'iúz', com 'z' no fim, não 'iúsi'. Se ainda não usa, diga 'Not yet.'"
 
 [[phrase]]
 topic = "entrevista"
 level = "A1"
-ask = "Sorry, could you speak a bit louder?"
+ask = "Can you speak louder, please?"
 situation = "Em plena entrevista por vídeo, o entrevistador diz que o áudio está baixo e pede que você fale mais alto."
 say = "Sure, is this better?"
 short = "Is this better?"
@@ -944,8 +944,8 @@ tip = "'Louder' soa 'LÁU-der'. 'Better' tem o 't' de 'tt' mole, quase um 'd': '
 topic = "entrevista"
 level = "A2"
 family = "interview-screen"
-ask = "I can't see your screen. Can you share it again?"
-situation = "Entrevista técnica. Você compartilhou a tela, mas o entrevistador diz que não está vendo nada e pede que você compartilhe de novo."
+ask = "I can't see your screen."
+situation = "Entrevista técnica. Você compartilhou a tela, mas o entrevistador diz que não está vendo nada."
 say = "Sorry, let me share it again."
 short = "Let me try again."
 polished = "Sorry about that, let me share it again."
@@ -983,14 +983,14 @@ tip = "Seja honesto: essa é a resposta mais segura. 'Slowly' começa direto no 
 topic = "entrevista"
 level = "A2"
 family = "interview-remote"
-ask = "Do you have a quiet place to work from home?"
-situation = "Para uma vaga 100% remota, o entrevistador pergunta se você tem um lugar tranquilo e boa internet em casa."
-say = "Yes, I have a quiet room and good internet."
-short = "Yes, I have a quiet room."
-polished = "Yes, I have a quiet room, good internet and a backup connection."
-meaning = "Sim, tenho um quarto silencioso e boa internet."
-accept = ["Yes, I have a quiet room and a good internet connection."]
-tip = "'Quiet' tem duas sílabas: 'KUAI-et'. Não confunda com 'quite' ('bastante'). 'Backup' é uma conexão reserva."
+ask = "Do you have a quiet place to work?"
+situation = "Para uma vaga 100% remota, o entrevistador pergunta se você tem um lugar tranquilo para trabalhar em casa."
+say = "Yes, I have a quiet room at home."
+short = "Yes, a quiet room."
+polished = "Yes, I have a quiet room and a good connection."
+meaning = "Sim, tenho um quarto silencioso em casa."
+accept = ["Yes, I have a quiet room and a good internet connection.", "Yes, I have a quiet room and good internet.", "Yes, I have a quiet room.", "Yes, I have a quiet room, good internet and a backup connection."]
+tip = "'Quiet' tem duas sílabas: 'KUAI-et'. Não confunda com 'quite' ('bastante')."
 
 [[phrase]]
 topic = "entrevista"
@@ -1009,7 +1009,7 @@ tip = "'Contractor' soa 'KÓN-trak-ter', com a força no começo. No Brasil, o e
 topic = "entrevista"
 level = "A2"
 family = "interview-system"
-ask = "Which operating system do you prefer for servers, and why?"
+ask = "What do you prefer for servers, and why?"
 situation = "Entrevista técnica. O entrevistador pergunta qual sistema operacional você prefere para servidores e por quê."
 say = "I prefer Linux, because it is stable."
 short = "Linux, because it's stable."

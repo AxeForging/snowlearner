@@ -25,13 +25,13 @@ accept = ["Para llevar, por favor", "¿Me lo puede poner para llevar?", "¿Me lo
 topic = "restaurante"
 level = "A1"
 situation = "Antes de anotar o pedido, o garçom pergunta se você tem alguma alergia. Você é alérgico a nozes e castanhas."
-say = "Soy alérgico a los frutos secos"
+say = "Sí, a los frutos secos"
 family = "restaurant-order"
 ask = "¿Tiene alguna alergia?"
 short = "Sin frutos secos"
-polished = "Para que lo sepa, soy alérgico a los frutos secos"
-meaning = "Sou alérgico a nozes e castanhas"
-accept = ["Soy alérgica a los frutos secos", "Tengo alergia a los frutos secos"]
+polished = "Sí, soy alérgico a los frutos secos"
+meaning = "Sim, a nozes e castanhas"
+accept = ["Soy alérgica a los frutos secos", "Tengo alergia a los frutos secos", "Soy alérgico a los frutos secos", "Para que lo sepa, soy alérgico a los frutos secos"]
 
 [[phrase]]
 topic = "restaurante"
@@ -46,12 +46,13 @@ accept = ["¿Qué me recomiendas?"]
 topic = "restaurante"
 level = "A1"
 situation = "Você chega ao restaurante com um amigo e perguntam pra quantas pessoas é a mesa."
-say = "Una mesa para dos, por favor"
+say = "Para dos, por favor"
 family = "restaurant-table"
 ask = "¿Para cuántas personas?"
 short = "Para dos"
 polished = "Buenas, ¿tiene una mesa para dos, por favor?"
-meaning = "Uma mesa pra dois, por favor"
+meaning = "Pra dois, por favor"
+accept = ["Una mesa para dos, por favor"]
 
 [[phrase]]
 topic = "restaurante"

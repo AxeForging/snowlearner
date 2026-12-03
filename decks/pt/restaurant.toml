@@ -62,14 +62,14 @@ accept = ["Estava tudo uma delícia", "Estava tudo ótimo"]
 topic = "restaurante"
 level = "A1"
 situation = "You arrive at the restaurant with a friend and they ask how many people the table is for."
-say = "Uma mesa pra dois, por favor."
+say = "Pra dois, por favor."
 family = "restaurant-table"
 ask = "Mesa pra quantos?"
 short = "Pra dois."
-polished = "Boa noite, tem uma mesa pra dois, por favor?"
-meaning = "A table for two, please."
-accept = ["Mesa pra dois, por favor", "Pra dois, por favor", "Uma mesa para dois, por favor"]
-tip = "'Tem uma mesa?' (literally 'has a table?') is how Brazilians ask if one is free."
+polished = "Boa noite, tem mesa pra dois?"
+meaning = "For two, please."
+accept = ["Mesa pra dois, por favor", "Uma mesa para dois, por favor", "Uma mesa pra dois, por favor.", "Boa noite, tem uma mesa pra dois, por favor?"]
+tip = "'Tem mesa pra dois?' (literally 'has table for two?') is how Brazilians ask if one is free."
 
 [[phrase]]
 topic = "restaurante"
@@ -78,10 +78,10 @@ situation = "Before taking your order, the waiter asks if you have any allergies
 say = "Sou alérgico a amendoim."
 family = "restaurant-order"
 ask = "Você tem alguma alergia?"
-short = "Sem amendoim, por favor."
+short = "Sem amendoim."
 polished = "Só pra avisar, sou alérgico a amendoim."
 meaning = "I'm allergic to peanuts."
-accept = ["Sou alérgica a amendoim", "Tenho alergia a amendoim"]
+accept = ["Sou alérgica a amendoim", "Tenho alergia a amendoim", "Sem amendoim, por favor."]
 tip = "A woman says 'alérgica'. 'Amendoim' ends in a nasal 'een': ah-men-doh-EEN."
 
 [[phrase]]
