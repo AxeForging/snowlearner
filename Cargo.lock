@@ -2586,7 +2586,7 @@ dependencies = [
 
 [[package]]
 name = "snowlearner"
-version = "0.1.68"
+version = "0.1.69"
 dependencies = [
  "anyhow",
  "arboard",
