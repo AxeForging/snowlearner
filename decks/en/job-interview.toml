@@ -238,6 +238,18 @@ tip = "'Question' soa 'kués-tchan', com 'tch': não 'kues-tiôn'."
 
 [[phrase]]
 topic = "entrevista"
+level = "A1"
+ask = "Sorry, I can't hear you. I think you're on mute."
+situation = "Entrevista por vídeo. Você começa a responder, mas o entrevistador não escuta nada: seu microfone está no mudo. Você liga o microfone."
+say = "Sorry, I was on mute."
+short = "I was on mute."
+polished = "Oh, sorry, I was on mute. Can you hear me now?"
+meaning = "Desculpe, eu estava no mudo."
+accept = ["Sorry, I was muted.", "Oh, sorry, I was on mute.", "Sorry, I was on mute. Can you hear me?", "Sorry about that, I was on mute."]
+tip = "'No mudo' é 'ON mute', não 'in mute'. Use o passado, 'I WAS on mute': quando você fala, já ligou o microfone. 'Mute' soa 'miút', terminando no 't' seco, sem 'i' no fim: não é 'miútchi'."
+
+[[phrase]]
+topic = "entrevista"
 level = "A2"
 situation = "Fim da entrevista. O entrevistador pergunta se você tem alguma pergunta. Você quer saber o que acontece agora no processo seletivo."
 cue = "Fim da entrevista. O entrevistador pergunta se você tem alguma pergunta. Você quer saber o que acontece agora no processo seletivo. {?} Diga: {}"
