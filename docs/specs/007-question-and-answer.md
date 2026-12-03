@@ -33,7 +33,8 @@ spacing in time (`learn/path.rs`, `001` left spaced repetition out).
      learner left after a miss): down one box, never below 1, back first;
    - answering before it is due is extra practice: a clean answer then keeps the box;
    - order: missed, then due (lower box, then the longest unseen), then new ones, then extra
-     practice on the one seen longest ago; never the same question twice in a row. New ones
+     practice on the one seen longest ago; never the same question twice in a row. "Longest"
+     counts answers, not days, so a day's extra practice goes round every question met (#311). New ones
      open while fewer than `LEARNING_SLOTS` (4) sit in boxes 1-2, at most `NEW_PER_DAY` (5) a
      day. A new question stays in boxes 1-2 until the next day, so in one day the 4 slots are
      the tighter limit.
