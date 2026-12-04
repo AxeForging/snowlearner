@@ -205,11 +205,11 @@ level = "PRE-A1"
 family = "interview-repeat"
 ask = "So, tell me about your..."
 situation = "Entrevista técnica por vídeo. A conexão falha no meio da pergunta e você não pegou nada."
-say = "Pardon?"
+say = "Sorry?"
 polished = "Sorry, can you repeat that?"
 meaning = "Como? Pode repetir?"
-accept = ["Pardon me?", "Sorry?", "Sorry, what was that?", "Sorry, say that again?", "Sorry, I didn't catch that.", "Can you repeat that?", "Excuse me?", "Sorry, could you repeat that, please?", "Sorry, you cut out."]
-tip = "'Pardon' tem a força no começo: 'PÁR-dn', não 'par-DÔN' como 'perdão'. Fale com a voz subindo, como pergunta. 'Sorry?' com a voz subindo também é 'como?', não é pedido de desculpa."
+accept = ["Pardon?", "Pardon me?", "Sorry, what was that?", "Sorry, say that again?", "Sorry, I didn't catch that.", "Can you repeat that?", "Excuse me?", "Sorry, could you repeat that, please?", "Sorry, you cut out."]
+tip = "'Sorry?' com a voz subindo, como pergunta, quer dizer 'como?', não é pedido de desculpa. Soa 'SÓ-ri', com a força no começo. 'Pardon?' também serve."
 
 [[phrase]]
 topic = "entrevista"

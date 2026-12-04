@@ -26,6 +26,13 @@ spacing in time (`learn/path.rs`, `001` left spaced repetition out).
    answer and its meaning, and the retry is a repeat, as recall already did. A pre-A1
    learner answering from memory also reads the situation (pt-BR) above the question, never
    the answer or its meaning: many pre-A1 answers are facts the situation sets (#312).
+   The question and the answer each start their own line, at every level (#323). At pre-A1
+   every question screen (repeat, recall, the reveal after a miss, the one after a pass)
+   reads: the situation, then "Pergunta:" and the question in its own colour, never
+   underlined, then "Diga:" and the answer, underlined (underlined is what the learner says),
+   then its meaning. No other answer tier is shown there; saying one still counts and the
+   "heard" line shows it. The part being read aloud lights the piece that shows it, not the
+   situation above it.
 4. **Boxes** (`learn/schedule.rs`, pure, rebuilt from the history on every pick):
    - boxes 0-5, `BOX_DAYS = [0, 0, 1, 3, 7, 21]`: box 0 never asked, box 1 back the same day,
      box 5 conquered and still back every 21 days;
@@ -166,7 +173,7 @@ history (columns kept, migration of an old file), deck (`{?}`, unique asks, fami
 families in each of the five question topics and in Spanish and Portuguese restaurant, every
 Spanish question translated for English speakers, interview cues, question and answer length
 within the level's caps and the caps growing with the level), lesson (only questions, only
-the language spoken, box footer, miss reveal, pre-A1 recall from box 2, written up to A1, conquest melts no more,
+the language spoken, box footer, miss reveal, pre-A1 recall from box 2, the pre-A1 screen lines and labels on repeat, recall, miss and pass, no answer tiers at pre-A1, the spoken part lit on its own piece, written up to A1, conquest melts no more,
 no question in the filters; the level-up offer once a day, 7 days after "not now", melting
 nothing, lower boxes kept), panel (the offer row in the status line's place, yes as a level
 change, not now changing nothing, clicks; the question boxes in PROGRESSO fit above the
