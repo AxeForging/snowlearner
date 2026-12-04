@@ -126,6 +126,9 @@ struct PhraseFile {
     /// Ties one situation's rungs across levels (#220): ASCII, kebab-case.
     #[serde(default)]
     family: Option<String>,
+    /// Wordings this `ask` shipped with before, so their answers keep counting (#331).
+    #[serde(default)]
+    former_asks: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -273,6 +276,9 @@ pub struct Phrase {
     pub ask: Option<String>,
     /// The situation this phrase is one rung of, across levels (#220).
     pub family: Option<String>,
+    /// Earlier wordings of `ask`: answers recorded under them still count
+    /// for this question (#331). Never shown or spoken.
+    pub former_asks: Vec<String>,
 }
 
 impl Phrase {
@@ -291,6 +297,7 @@ impl Phrase {
             level: None,
             ask: None,
             family: None,
+            former_asks: Vec::new(),
         }
     }
 
@@ -399,6 +406,11 @@ impl Deck {
             {
                 bail!("phrase #{} ({say:?}) has family {f:?}; use lowercase ASCII and '-'", i + 1);
             }
+            let former_asks: Vec<String> =
+                p.former_asks.into_iter().map(|a| a.trim().to_string()).filter(|a| !a.is_empty()).collect();
+            if ask.is_none() && !former_asks.is_empty() {
+                bail!("phrase #{} ({say:?}) has `former_asks` but no `ask`", i + 1);
+            }
             let cue_src = p.cue.unwrap_or_else(|| {
                 derived_cue(native, p.situation.as_deref(), file.default_cue.as_deref(), ask.is_some())
             });
@@ -425,6 +437,7 @@ impl Deck {
                 level,
                 ask,
                 family,
+                former_asks,
             });
         }
         let language_name = file.language_name.unwrap_or_else(|| file.language.clone());
@@ -1173,6 +1186,50 @@ mod tests {
                 assert!(seen.insert(key), "duplicate {:?} in {lang}", p.say);
             }
         }
+    }
+
+    /// #331: a former wording leads to one question only, and never to a
+    /// question that is still asked, or two questions would share a box.
+    #[test]
+    fn former_asks_belong_to_one_question_and_are_never_a_current_ask() {
+        for lang in Deck::builtin_languages() {
+            let deck = Deck::builtin(lang).unwrap();
+            let current: std::collections::HashSet<&str> =
+                deck.phrases.iter().filter_map(|p| p.ask.as_deref()).collect();
+            let mut former = std::collections::HashSet::new();
+            for p in &deck.phrases {
+                for f in &p.former_asks {
+                    assert!(!current.contains(f.as_str()), "{lang}: former ask {f:?} is still asked");
+                    assert!(former.insert(f.as_str()), "{lang}: former ask {f:?} is on two questions");
+                }
+            }
+        }
+    }
+
+    /// #331: the asks shortened by #312 and by the level caps (#322) keep
+    /// the progress made under their old wording.
+    #[test]
+    fn the_shortened_asks_keep_their_old_wording() {
+        let deck = Deck::builtin("en").unwrap();
+        let pinned = [
+            ("Is your English basic, intermediate or advanced?", "Basic, intermediate or advanced?"),
+            ("Can you walk me through your last deployment?", "So, tell me about your..."),
+            ("Are you working now, or between jobs?", "Are you working now?"),
+            ("Would you like juice, soda, or wine?", "Would you like juice or soda?"),
+        ];
+        for (old, new) in pinned {
+            let p = deck.phrases.iter().find(|p| p.former_asks.iter().any(|f| f == old));
+            assert_eq!(p.and_then(|p| p.ask.as_deref()), Some(new), "{old:?}");
+        }
+        let total: usize = deck.phrases.iter().map(|p| p.former_asks.len()).sum();
+        assert!(total >= 27, "27 asks were reworded by #312 and #322; only {total} are kept");
+    }
+
+    #[test]
+    fn former_asks_without_an_ask_are_rejected() {
+        let toml = format!("{HEAD}[[phrase]]\nsay='Hi.'\nmeaning='Oi.'\nformer_asks=['Hello?']");
+        let err = format!("{:#}", Deck::parse(&toml).unwrap_err());
+        assert!(err.contains("former_asks"), "{err}");
     }
 
     #[test]

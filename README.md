@@ -61,7 +61,7 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
   interviews** (25 at pre-A1, 25 at A1, 24 at A2, 11 at B1, from "Remote or in the office?"
   to "How do you deploy to production?"); Spanish and Portuguese, for the restaurant. Each
   situation climbs a family of rungs, one per level, and once a rung is reinforced its next one
-  opens first.
+  opens first. When a question is reworded, what you already answered keeps counting.
 - 📈 **Progress** (`Ctrl+Alt+P`): what you already know, what you're learning now and what
   comes next, per stage and per topic; in the question exercise, each topic's conquered and
   in-review questions. Your **streak** (days in a row with a right answer) shows there and in

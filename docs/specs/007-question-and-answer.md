@@ -19,7 +19,9 @@ spacing in time (`learn/path.rs`, `001` left spaced repetition out).
    language, never translated, unique within a deck. `family` (lowercase ASCII) ties one
    situation's rungs across levels: one topic, one phrase per level, no gap. In a cue, `{?}`
    plays the `ask`; a phrase with an `ask` and no cue gets `situation {?} Diga: {}`. The
-   interview cues now play their question through `{?}`, not a second copy.
+   interview cues now play their question through `{?}`, not a second copy. `former_asks`
+   lists the wordings an `ask` shipped with before (#331): never shown or spoken, each belongs
+   to one question and is never a current `ask` (deck test).
 3. **What is spoken and shown** — only the language: the question, and in the first boxes the
    answer to repeat. Up to A1 the question is also written; from A2 it is only heard until the
    learner answers. After a miss the caption shows the situation (pt-BR), the question, the
@@ -57,7 +59,9 @@ spacing in time (`learn/path.rs`, `001` left spaced repetition out).
    right answer.
 6. **History** — `attempts` gains `exercise`, `ask`, `tier`, `try_number`, `mode`, added with
    defaults when an older history opens. Question answers still count for their phrase
-   (`stats` by `say`), so a phrase answered as a question also climbs the path.
+   (`stats` by `say`), so a phrase answered as a question also climbs the path. A question's
+   box is rebuilt from the answers under its current `ask` and its `former_asks`, so rewording
+   a question keeps its progress (#331, `schedule::current_asks`).
 7. **First content** (English for pt-BR speakers, reviewed by `language-teacher`, interview
    drafted by `job-interviewer`): four `restaurante` families (`restaurant-drink`,
    `restaurant-table`, `restaurant-order`, `restaurant-meal-end`) and four `entrevista`

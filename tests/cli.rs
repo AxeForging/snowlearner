@@ -522,6 +522,40 @@ fn progress_prints_the_conquered_questions_of_a_seeded_history() {
     assert!(!phrases.contains("Perguntas por tema:"), "only in the question exercise: {phrases}");
 }
 
+/// #331: answers recorded before a question was reworded still count:
+/// a question conquered under its old wording shows as conquered.
+#[test]
+fn progress_counts_answers_given_under_a_former_wording_of_the_question() {
+    use snowlearner::learn::deck::Answer;
+    use snowlearner::learn::picker::{Exercise, Mode};
+    use snowlearner::store::history::Answered;
+    let home = Home::new();
+    home.config("exercise = \"questions\"\nanswer = \"complete\"\n");
+    let h = home.history();
+    let how = Answered {
+        exercise: Exercise::Questions,
+        ask: Some("Is your English basic, intermediate or advanced?".into()),
+        tier: Some(Answer::Complete),
+        try_number: 1,
+        mode: Some(Mode::Recall),
+    };
+    for days_ago in [11, 11, 10, 7, 0] {
+        let a = Attempt {
+            at: Local::now() - chrono::Duration::days(days_ago),
+            language: "en".into(),
+            say: "Intermediate.".into(),
+            meaning: "Intermediário.".into(),
+            heard: "intermediate".into(),
+            score: 1.0,
+            success: true,
+        };
+        h.record_answer(&a, &how).unwrap();
+    }
+    let out = stdout(&home.run(&["progress", "--print"]));
+    let line = out.lines().find(|l| l.contains("entrevista") && l.contains("conquistadas")).unwrap_or_default();
+    assert!(line.contains(" 1 conquistadas · "), "the interview line: {line:?}\n{out}");
+}
+
 /// #229: the practice streak shows in `progress --print`, counted from a
 /// real history: yesterday and today make two days; a miss is no practice.
 #[test]
