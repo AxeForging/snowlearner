@@ -443,7 +443,7 @@ fn progress(settings: &Settings, paths: &Paths) -> Result<()> {
     let streak = crate::learn::streak::streak(&history.success_days(&deck.language)?, today);
     let mut report = crate::learn::progress::progress(&deck.phrases, &selection, &stats).with_streak(streak);
     if settings.exercise == Exercise::Questions {
-        let log = history.question_log(&deck.language)?;
+        let log = crate::learn::schedule::current_asks(history.question_log(&deck.language)?, &deck.phrases);
         let cards = crate::learn::schedule::cards(&log, settings.answer, crate::app::lesson::MAX_TRIES);
         report = report.with_questions(&deck.phrases, &selection, &cards);
     }

@@ -661,6 +661,7 @@ situation = "O garçom oferece suco ou refrigerante, mas você só quer água."
 say = "Just water, please."
 family = "restaurant-drink"
 ask = "Would you like juice or soda?"
+former_asks = ["Would you like juice, soda, or wine?"]
 polished = "Just water for me, please."
 meaning = "Só água, por favor."
 accept = ["Just water", "Only water, please"]

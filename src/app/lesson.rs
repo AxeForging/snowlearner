@@ -567,7 +567,7 @@ impl Lesson {
     /// Every question's box, rebuilt from the history.
     fn cards(&self) -> std::collections::HashMap<String, Card> {
         let log = self.history.question_log(&self.deck.language).unwrap_or_default();
-        schedule::cards(&log, self.opts.answer, MAX_TRIES)
+        schedule::cards(&schedule::current_asks(log, &self.deck.phrases), self.opts.answer, MAX_TRIES)
     }
 
     /// Up to A1 the question is also written; from A2 it is only heard

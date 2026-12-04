@@ -173,6 +173,22 @@ pub fn cards(log: &[QuestionAttempt], asked: Answer, max_tries: u32) -> HashMap<
     cards
 }
 
+/// `log` with every answer given under a former wording of an ask moved onto
+/// that question's current ask, so rewording a question keeps its box (#331).
+pub fn current_asks(mut log: Vec<QuestionAttempt>, phrases: &[Phrase]) -> Vec<QuestionAttempt> {
+    let renamed: HashMap<&str, &str> = phrases
+        .iter()
+        .filter_map(|p| p.ask.as_deref().map(|ask| (p, ask)))
+        .flat_map(|(p, ask)| p.former_asks.iter().map(move |f| (f.as_str(), ask)))
+        .collect();
+    for a in &mut log {
+        if let Some(now) = renamed.get(a.ask.as_str()) {
+            a.ask = (*now).to_string();
+        }
+    }
+    log
+}
+
 /// `p`'s card; a phrase never asked (or with no `ask`) is in box 0.
 pub fn card_of(cards: &HashMap<String, Card>, p: &Phrase) -> Card {
     p.ask.as_ref().and_then(|a| cards.get(a)).copied().unwrap_or_default()
@@ -451,6 +467,27 @@ mod tests {
         let c = cards(&log, Answer::All, TRIES);
         assert_eq!(pick(&p, &all(&p), &c, day(1), None), Some(1), "the miss first");
         assert_ne!(pick(&p, &all(&p), &c, day(1), Some("b")), Some(1), "not right after itself");
+    }
+
+    /// #331: answers given before a question was reworded keep counting.
+    #[test]
+    fn answers_under_a_former_ask_keep_counting_after_the_rewording() {
+        let old = "Is your English basic, intermediate or advanced?";
+        let mut p = phrases(&["Basic, intermediate or advanced?", "Where are you from?"]);
+        p[0].former_asks = vec![old.into()];
+        let mut log = Vec::new();
+        clean(&mut log, old, 0);
+        clean(&mut log, "Where are you from?", 0);
+        let mapped = current_asks(log.clone(), &p);
+        clean(&mut log, "Basic, intermediate or advanced?", 1);
+        let mut mapped_then = mapped.clone();
+        mapped_then.push(log.last().unwrap().clone());
+        let c = cards(&mapped_then, Answer::All, TRIES);
+        assert_eq!(card_of(&c, &p[0]).box_index, 2, "box 1 under the old wording, box 2 under the new one");
+        assert_eq!(card_of(&c, &p[1]).box_index, 1, "a question never reworded is untouched");
+        assert!(!c.contains_key(old), "nothing is left under the old wording");
+        let first = cards(&mapped, Answer::All, TRIES);
+        assert_eq!(new_today(&first, day(0)), 2, "the reworded question is not met again as new");
     }
 
     #[test]
