@@ -587,11 +587,11 @@ family = "interview-english"
 ask = "Basic, intermediate or advanced?"
 former_asks = ["Is your English basic, intermediate or advanced?"]
 situation = "O entrevistador quer saber o seu nível de inglês e oferece três opções."
-say = "Intermediate."
-polished = "I think it's intermediate."
-meaning = "Intermediário."
-accept = ["Basic.", "Advanced.", "Upper intermediate."]
-tip = "Escolha o seu nível de verdade: 'Basic' e 'Advanced' também valem. O nível é 'intermediate', não 'intermediary'. A força cai no 'mí': 'in-ter-MÍ-di-et'."
+say = "Basic."
+polished = "My English is basic."
+meaning = "Básico."
+accept = ["Intermediate.", "Advanced.", "Upper intermediate.", "I think it's intermediate."]
+tip = "'Basic' tem 's' de 'sapo': 'BÊI-ssic', não 'bá-zic' como em 'básico'. Se o seu nível for outro, 'Intermediate' e 'Advanced' também valem."
 
 [[phrase]]
 topic = "entrevista"
