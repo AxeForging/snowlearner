@@ -50,8 +50,10 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
 - ❓ **Questions** (`exercise = "questions"`): someone asks you in the language ("Anything to
   drink?") and you answer aloud. Each question sits in a box: a clean answer moves it up and it
   comes back days later, a miss moves it down and it comes back first, like flashcards. With
-  nothing due, extra practice goes round every question you have met, the oldest first. At
-  pre-A1 a question asked from memory also shows its situation in Portuguese. Questions
+  nothing due, extra practice goes round every question you have met, the oldest first. The
+  question and the answer to say each start their own line. At pre-A1 every question screen
+  also shows its situation in Portuguese, labels the two lines "Pergunta:" and "Diga:", and
+  shows a single answer (the shorter and politer forms still count when you say them). Questions
   and answers grow with the level: at pre-A1 a question has at most 5 words and its answer
   at most 3; by B1, 10 and 12. Once
   your level's questions are reinforced, the game offers the next level; you decide in the panel.

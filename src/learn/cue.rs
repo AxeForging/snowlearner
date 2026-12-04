@@ -23,6 +23,23 @@ impl Segment {
     }
 }
 
+/// For each spoken part, the segment that shows it: the next one of the same
+/// kind and text, in order. A part shown nowhere (a question only heard) maps
+/// to `None` (#323).
+pub fn voiced(segments: &[Segment], spoken: &[Segment]) -> Vec<Option<usize>> {
+    let mut from = 0;
+    spoken
+        .iter()
+        .map(|part| {
+            let at = segments.iter().skip(from).position(|s| s == part).map(|i| from + i);
+            if let Some(i) = at {
+                from = i + 1;
+            }
+            at
+        })
+        .collect()
+}
+
 /// Parses a cue into ordered segments. A cue that never mentions the target
 /// gets the phrase appended, so every lesson ends up asking for it.
 pub fn parse(cue: &str, say: &str) -> Result<Vec<Segment>> {
@@ -144,5 +161,15 @@ mod tests {
     fn multibyte_native_text_survives_parsing() {
         let s = parse("Ação! Não é? {}", "Action").unwrap();
         assert_eq!(s[0], Native("Ação! Não é?".into()));
+    }
+
+    #[test]
+    fn voiced_maps_each_spoken_part_to_the_piece_that_shows_it() {
+        let t = |s: &str| Target(s.into());
+        let n = |s: &str| Native(s.into());
+        let shown = [n("A conexão falha."), n("Pergunta:"), t("Q?"), n("Diga:"), t("A.")];
+        assert_eq!(voiced(&shown, &[t("Q?"), t("A.")]), [Some(2), Some(4)]);
+        // A question only heard (from A2) has no written piece: its part lights nothing.
+        assert_eq!(voiced(&[n("Ouça a pergunta."), t("A.")], &[t("Q?"), t("A.")]), [None, Some(1)]);
     }
 }

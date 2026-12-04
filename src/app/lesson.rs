@@ -5,7 +5,7 @@
 
 use crate::lang::text;
 use crate::lang::{Lines, Native, T};
-use crate::learn::cue::Segment;
+use crate::learn::cue::{self, Segment};
 use crate::learn::deck::{Answer, Deck, LEVELS, PRE_A1, Phrase};
 use crate::learn::path;
 use crate::learn::picker::{self, Exercise, Mode, Practice};
@@ -142,6 +142,24 @@ enum State {
         lines: usize,
         close_at: Option<f32>,
     },
+}
+
+/// A question caption's pieces and the ones that start a line (#323).
+#[derive(Default)]
+struct QuestionView {
+    segments: Vec<Segment>,
+    breaks: Vec<usize>,
+}
+
+impl QuestionView {
+    /// Adds a line: its label (native, never spoken), then its piece.
+    fn line(&mut self, label: Option<String>, piece: Segment) {
+        if !self.segments.is_empty() {
+            self.breaks.push(self.segments.len());
+        }
+        self.segments.extend(label.map(Segment::Native));
+        self.segments.push(piece);
+    }
 }
 
 pub struct Lesson {
@@ -520,6 +538,9 @@ impl Lesson {
         let cue = self.cue_for(&p, mode);
         scene.hud.caption = Some(Caption {
             segments: cue.clone(),
+            breaks: Vec::new(),
+            question: None,
+            voiced: Vec::new(),
             say: self.shown(&p),
             active: None,
             alts: if mode == Mode::Repeat { p.alternatives(self.opts.answer, self.opts.native) } else { Vec::new() },
@@ -556,40 +577,55 @@ impl Lesson {
         rank(&self.opts.max_level) <= rank("A1")
     }
 
-    /// The question's caption: at pre-A1 in recall the situation first, then the
-    /// question (or "listen" from A2), then in repeat the answer to say.
-    fn question_caption(&self, p: &Phrase, mode: Mode) -> Vec<Segment> {
-        let ask = p.ask.clone().unwrap_or_default();
-        let lang = text::language_name(self.opts.native, &self.deck.language);
-        // A pre-A1 learner answering from memory reads the situation first: many of
-        // their answers are facts the situation sets, not the question's words (#312).
-        let mut out: Vec<Segment> = if mode == Mode::Recall && self.beginner() {
-            p.situation.iter().map(|s| Segment::Native(s.clone())).collect()
-        } else {
-            Vec::new()
-        };
-        out.push(if self.question_written() {
-            Segment::Target(ask)
-        } else {
-            Segment::Native(T::ListenQuestion.fill(self.opts.native, &[&lang]))
-        });
-        if mode == Mode::Repeat {
-            out.push(Segment::Target(self.shown(p)));
+    /// A question screen, one line per part: the situation (when `situation`),
+    /// the question (written, or "listen" when `written` is false) and the answer
+    /// to say (when `answer`). At pre-A1 the question and the answer are
+    /// labelled "Pergunta:" and "Diga:", so they never read as one sentence (#323).
+    fn question_view(&self, p: &Phrase, situation: bool, written: bool, answer: bool) -> QuestionView {
+        let n = self.opts.native;
+        let labels = self.beginner();
+        let mut view = QuestionView::default();
+        if situation {
+            view.segments.extend(p.situation.iter().map(|s| Segment::Native(s.clone())));
         }
-        out
+        let question = if written {
+            Segment::Target(p.ask.clone().unwrap_or_default())
+        } else {
+            let lang = text::language_name(n, &self.deck.language);
+            Segment::Native(T::ListenQuestion.fill(n, &[&lang]))
+        };
+        view.line(labels.then(|| T::QuestionLabel.get(n).to_string()), question);
+        if answer {
+            view.line(labels.then(|| T::CueSay.get(n).to_string()), Segment::Target(self.shown(p)));
+        }
+        view
+    }
+
+    /// The question's caption. A pre-A1 learner reads the situation first: many
+    /// of their answers are facts the situation sets, not the question's words
+    /// (#312), and in repeat it says why this is the answer (#323).
+    fn question_caption(&self, p: &Phrase, mode: Mode) -> QuestionView {
+        self.question_view(p, self.beginner(), self.question_written(), mode == Mode::Repeat)
     }
 
     /// After a miss: the situation, the question and the answer.
-    fn question_reveal(&self, p: &Phrase) -> Vec<Segment> {
-        let mut out: Vec<Segment> = p.situation.iter().map(|s| Segment::Native(s.clone())).collect();
-        out.push(Segment::Target(p.ask.clone().unwrap_or_default()));
-        out.push(Segment::Target(self.shown(p)));
-        out
+    fn question_reveal(&self, p: &Phrase) -> QuestionView {
+        self.question_view(p, true, true, true)
     }
 
     /// After a right answer: the question written, then the answer.
-    fn question_caption_written(&self, p: &Phrase) -> Vec<Segment> {
-        vec![Segment::Target(p.ask.clone().unwrap_or_default()), Segment::Target(self.shown(p))]
+    fn question_caption_written(&self, p: &Phrase) -> QuestionView {
+        self.question_view(p, false, true, true)
+    }
+
+    /// The answer tiers shown beside the asked one. None on a pre-A1 question
+    /// screen, so there is one answer to read; every tier still counts when said (#323).
+    fn alternatives(&self, p: &Phrase) -> Vec<String> {
+        if self.tiers_hidden(p) { Vec::new() } else { p.alternatives(self.opts.answer, self.opts.native) }
+    }
+
+    fn tiers_hidden(&self, p: &Phrase) -> bool {
+        self.beginner() && p.ask.is_some() && self.opts.exercise == Exercise::Questions
     }
 
     /// The question exercise: the schedule picks, only the language is spoken.
@@ -624,11 +660,15 @@ impl Lesson {
         if mode == Mode::Repeat {
             spoken.push(Segment::Target(self.shown(&p)));
         }
+        let view = self.question_caption(&p, mode);
         scene.hud.caption = Some(Caption {
-            segments: self.question_caption(&p, mode),
+            voiced: cue::voiced(&view.segments, &spoken),
+            segments: view.segments,
+            breaks: view.breaks,
+            question: if self.beginner() { p.ask.clone() } else { None },
             say: self.shown(&p),
             active: None,
-            alts: if mode == Mode::Repeat { p.alternatives(self.opts.answer, self.opts.native) } else { Vec::new() },
+            alts: if mode == Mode::Repeat { self.alternatives(&p) } else { Vec::new() },
             counted: None,
             meaning: if mode == Mode::Repeat { p.meaning.clone() } else { String::new() },
             status: Status::Speaking,
@@ -758,7 +798,7 @@ impl Lesson {
             }
             (State::Challenge { stage: Stage::Speaking, .. }, SpeechEvent::Part { index, .. }) => {
                 if let Some(c) = &mut scene.hud.caption {
-                    c.active = Some(index);
+                    c.active = if c.voiced.is_empty() { Some(index) } else { c.voiced.get(index).copied().flatten() };
                 }
             }
             (State::Challenge { stage: Stage::Speaking, .. }, SpeechEvent::Spoken { .. }) => {
@@ -820,12 +860,13 @@ impl Lesson {
                 } else {
                     matcher::score_tier(&shown, &p.say, &text, slack, &self.deck.language).words
                 };
+                let hidden = self.tiers_hidden(&p);
                 if let Some(c) = &mut scene.hud.caption {
                     c.feedback = Some(words);
                     c.heard = Some(text.clone());
                     // After a miss the phrase's tip stays through the next tries (#102).
                     c.tip = if passed { None } else { p.tip.clone() };
-                    if passed {
+                    if passed && !hidden {
                         // Now that it's said, show every other way to say it.
                         c.alts = p
                             .tiers()
@@ -1050,6 +1091,7 @@ impl Lesson {
             }
         }
         self.refresh_stats(scene);
+        let alts = self.alternatives(&p);
         if let Some(c) = &mut scene.hud.caption {
             c.active = None;
             c.listen = None;
@@ -1057,15 +1099,16 @@ impl Lesson {
             c.footer = footer;
             if question.is_some() && (over || mode == Mode::Recall) {
                 // Once answered (or missed from memory) the question shows written.
-                c.segments = if passed { self.question_caption_written(&p) } else { self.question_reveal(&p) };
+                let view = if passed { self.question_caption_written(&p) } else { self.question_reveal(&p) };
+                (c.segments, c.breaks) = (view.segments, view.breaks);
                 if !passed {
-                    c.alts = p.alternatives(self.opts.answer, self.opts.native);
+                    c.alts = alts;
                     c.meaning = p.meaning.clone();
                 }
             } else if !passed && mode == Mode::Recall {
                 // Reveal the answer so the retry becomes a repeat.
-                c.segments = p.cue_for(self.opts.answer);
-                c.alts = p.alternatives(self.opts.answer, self.opts.native);
+                (c.segments, c.breaks) = (p.cue_for(self.opts.answer), Vec::new());
+                c.alts = alts;
                 c.meaning = p.meaning.clone();
             }
         }
@@ -1120,17 +1163,24 @@ impl Lesson {
         self.silences = 0; // asked again: the next silence gets its own second chance
         let tag = self.tag(&p, Mode::Repeat);
         let shown = self.shown(&p);
+        let alts = self.alternatives(&p);
         if let Some(c) = &mut scene.hud.caption {
             c.status = Status::Speaking;
             c.feedback = None;
             c.heard = None;
             c.footer = String::new();
             c.tag = tag;
-            c.segments =
-                if card.is_some() && p.ask.is_some() { self.question_reveal(&p) } else { p.cue_for(self.opts.answer) };
-            c.alts = p.alternatives(self.opts.answer, self.opts.native);
+            let view = if card.is_some() && p.ask.is_some() {
+                self.question_reveal(&p)
+            } else {
+                QuestionView { segments: p.cue_for(self.opts.answer), breaks: Vec::new() }
+            };
+            (c.segments, c.breaks) = (view.segments, view.breaks);
+            c.alts = alts;
             c.meaning = p.meaning.clone();
-            c.active = c.segments.iter().position(|s| matches!(s, Segment::Target(t) if *t == shown));
+            // Only the answer is spoken: its part lights the answer, not the first piece.
+            c.voiced = cue::voiced(&c.segments, &[Segment::Target(shown.clone())]);
+            c.active = c.voiced[0];
         }
         let part = Utterance { text: shown, lang: self.deck.language.clone(), speed: self.target_speed() };
         jobs.push(Job::Speak { id: job, parts: vec![part] });
@@ -2829,12 +2879,141 @@ mod tests {
         assert!(parts.iter().all(|u| u.lang == "en"), "nothing in Portuguese is spoken: {parts:?}");
         let cap = f.scene.hud.caption.as_ref().unwrap();
         let shown: Vec<(bool, &str)> = cap.segments.iter().map(|s| (s.is_target(), s.text())).collect();
-        assert_eq!(shown, [(false, "O garçom pergunta o que você quer beber."), (true, "Anything to drink?")]);
+        assert_eq!(
+            shown,
+            [(false, "O garçom pergunta o que você quer beber."), (false, "Pergunta:"), (true, "Anything to drink?")]
+        );
+        assert_eq!(cap.breaks, [1], "the question starts its own line (#323)");
         assert!(cap.meaning.is_empty(), "the meaning stays hidden: {}", cap.meaning);
         let mut a1 = question_fixture("A1", Practice::Recall);
         a1.send(Input::Primary);
         let segs = &a1.scene.hud.caption.as_ref().unwrap().segments;
         assert!(segs.iter().all(|s| s.is_target()), "from A1, no situation: {segs:?}");
+    }
+
+    /// One interview question with every answer tier, at `level` for both the
+    /// item and the learner (#323).
+    fn tiered_question(level: &str, practice: Practice) -> Fixture {
+        let mut f = fixture_deck(&format!(
+            "language='en'\nnative='pt-BR'\ntitle='t'\nlanguage_name='inglês'\n[[phrase]]\nsay='Sorry?'\n\
+             ask='So, tell me about your...'\nshort='Huh?'\npolished='Sorry, can you repeat that?'\n\
+             meaning='Como?'\nsituation='A conexão falha.'\ntopic='entrevista'\nlevel='{level}'"
+        ));
+        let level = level.to_string();
+        f.lesson.set_options(
+            |o| {
+                o.exercise = Exercise::Questions;
+                o.max_level = level;
+                o.practice = practice;
+            },
+            &mut f.scene,
+        );
+        f
+    }
+
+    /// The caption's pieces as `(spoken in the language, text)`.
+    fn pieces(f: &Fixture) -> Vec<(bool, String)> {
+        let cap = f.scene.hud.caption.as_ref().unwrap();
+        cap.segments.iter().map(|s| (s.is_target(), s.text().to_string())).collect()
+    }
+
+    fn piece(target: bool, text: &str) -> (bool, String) {
+        (target, text.to_string())
+    }
+
+    #[test]
+    fn a_pre_a1_repeat_question_reads_situation_then_question_then_answer() {
+        let mut f = tiered_question(PRE_A1, Practice::Auto);
+        f.send(Input::Primary);
+        assert_eq!(
+            pieces(&f),
+            [
+                piece(false, "A conexão falha."),
+                piece(false, "Pergunta:"),
+                piece(true, "So, tell me about your..."),
+                piece(false, "Diga:"),
+                piece(true, "Sorry?"),
+            ]
+        );
+        let cap = f.scene.hud.caption.as_ref().unwrap();
+        assert_eq!(cap.breaks, [1, 3], "the question and the answer each start a line");
+        assert_eq!(cap.question.as_deref(), Some("So, tell me about your..."), "styled apart from the answer");
+        assert!(cap.alts.is_empty(), "one answer to read: {:?}", cap.alts);
+        assert_eq!(cap.meaning, "Como?");
+    }
+
+    #[test]
+    fn from_a1_question_and_answer_start_their_own_lines_without_labels() {
+        let mut f = tiered_question("A1", Practice::Repeat);
+        f.send(Input::Primary);
+        assert_eq!(pieces(&f), [piece(true, "So, tell me about your..."), piece(true, "Sorry?")]);
+        let cap = f.scene.hud.caption.as_ref().unwrap();
+        assert_eq!(cap.breaks, [1]);
+        assert_eq!(cap.question, None, "styled as before");
+        assert_eq!(cap.alts, ["curta: Huh?", "polida: Sorry, can you repeat that?"]);
+    }
+
+    /// A pre-A1 question in box 2, asked from memory.
+    fn pre_a1_recall() -> (Fixture, u64) {
+        let mut f = tiered_question(PRE_A1, Practice::Auto);
+        answered_before(&f, "Sorry?", "So, tell me about your...", 2, Mode::Repeat);
+        answered_before(&f, "Sorry?", "So, tell me about your...", 2, Mode::Repeat);
+        let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
+        (f, id)
+    }
+
+    #[test]
+    fn a_pre_a1_miss_from_memory_reveals_the_answer_on_its_own_line() {
+        let (mut f, id) = pre_a1_recall();
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        f.send(Input::Speech(SpeechEvent::Heard { id, text: "Docker.".into(), replay_seconds: 0.0 }));
+        assert_eq!(
+            pieces(&f),
+            [
+                piece(false, "A conexão falha."),
+                piece(false, "Pergunta:"),
+                piece(true, "So, tell me about your..."),
+                piece(false, "Diga:"),
+                piece(true, "Sorry?"),
+            ]
+        );
+        let cap = f.scene.hud.caption.as_ref().unwrap();
+        assert_eq!(cap.breaks, [1, 3]);
+        assert!(cap.alts.is_empty(), "{:?}", cap.alts);
+        assert_eq!(cap.meaning, "Como?");
+    }
+
+    #[test]
+    fn a_pre_a1_polished_answer_still_passes_with_no_tier_lines() {
+        let (mut f, id) = pre_a1_recall();
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        f.send(Input::Speech(SpeechEvent::Heard {
+            id,
+            text: "Sorry, can you repeat that?".into(),
+            replay_seconds: 0.0,
+        }));
+        let cap = f.scene.hud.caption.as_ref().unwrap();
+        assert_eq!(cap.status, Status::Passed, "every tier still counts");
+        assert!(cap.alts.is_empty(), "no tier lines at pre-A1: {:?}", cap.alts);
+        assert_eq!(cap.heard.as_deref(), Some("Sorry, can you repeat that?"), "what counted is shown");
+        assert_eq!(
+            pieces(&f),
+            [
+                piece(false, "Pergunta:"),
+                piece(true, "So, tell me about your..."),
+                piece(false, "Diga:"),
+                piece(true, "Sorry?"),
+            ]
+        );
+        assert_eq!(f.scene.hud.caption.as_ref().unwrap().breaks, [2]);
+    }
+
+    #[test]
+    fn the_spoken_question_is_highlighted_not_the_situation_above_it() {
+        let (mut f, id) = pre_a1_recall();
+        f.send(Input::Speech(SpeechEvent::Part { id, index: 0 }));
+        let cap = f.scene.hud.caption.as_ref().unwrap();
+        assert_eq!(cap.active, Some(2), "part 0 is the question, segment 2: {:?}", cap.segments);
     }
 
     #[test]

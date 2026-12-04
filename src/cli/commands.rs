@@ -649,6 +649,9 @@ fn lesson_caption(p: &crate::learn::deck::Phrase, native: Native, status: Status
     let repeat = T::TagRepeat.get(native);
     Caption {
         segments: p.cue.clone(),
+        breaks: Vec::new(),
+        question: None,
+        voiced: Vec::new(),
         say: p.say.clone(),
         active: p.cue.iter().position(|s| s.is_target()),
         alts: p.alternatives(crate::learn::deck::Answer::All, native),
@@ -775,6 +778,7 @@ fn snapshot(
                 use crate::learn::cue::Segment;
                 let ask = phrase.ask.clone().unwrap_or_default();
                 cap.segments = vec![Segment::Target(ask), Segment::Target(phrase.say.clone())];
+                cap.breaks = vec![1]; // the answer on its own line, as the lesson draws it (#323)
                 let topic = crate::lang::text::topic(n, &phrase.topic);
                 cap.tag = format!("{} · {} · {}", T::TagQuestion.get(n), topic, T::TagRepeat.get(n));
                 let moved = T::QuestionBox.fill(n, &[&1, &2, &T::ReturnsTomorrow.get(n)]);

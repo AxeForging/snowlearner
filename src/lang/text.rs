@@ -192,6 +192,8 @@ texts! {
     // Ends a situation in the repeat cue: "You walk in. Say: Hola."
     CueSay => "Diga:", "Say:";
     CueRepeat => "Repita:", "Repeat:";
+    // Labels the question above "Diga:" on a pre-A1 question screen (#323).
+    QuestionLabel => "Pergunta:", "Question:";
     // Recall cue: the meaning, asked in the target language.
     RecallAsk => "Diga em {0}: \"{1}\"", "Say in {0}: \"{1}\"";
     // ---------------------------------------------------------------- lesson

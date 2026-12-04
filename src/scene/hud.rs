@@ -49,6 +49,15 @@ impl Status {
 
 pub struct Caption {
     pub segments: Vec<Segment>,
+    /// Segments that start a new line: the question and the answer never
+    /// read as one sentence (#323).
+    pub breaks: Vec<usize>,
+    /// The question, drawn in its own colour and never underlined: underlined
+    /// is what the learner says (pre-A1, #323).
+    pub question: Option<String>,
+    /// The segment showing each spoken part, in order (`cue::voiced`); empty
+    /// when the parts are the segments themselves.
+    pub voiced: Vec<Option<usize>>,
     /// The phrase being practiced (target segments equal to it get feedback colors).
     pub say: String,
     /// Segment currently being read aloud.
@@ -163,6 +172,8 @@ impl Cheats {
 const INK: Rgba = hex(0xe6ecff);
 const DIM: Rgba = hex(0x8f96d8);
 const TARGET: Rgba = hex(0x9be8ff);
+/// The question asked, apart from the answer the learner says (#323).
+const QUESTION: Rgba = hex(0xffe9a8);
 /// The other answer tiers: target-blue, but quieter than the asked one.
 const ALT: Rgba = hex(0x6fb4d0);
 const HIT: Rgba = hex(0x7dff9b);
@@ -181,6 +192,8 @@ struct Token {
     text: String,
     color: Rgba,
     marked: bool,
+    /// Starts a new line (the first word of a segment in `Caption::breaks`).
+    breaks: bool,
 }
 
 impl Hud {
@@ -335,6 +348,7 @@ fn tokens(cap: &Caption) -> Vec<Token> {
             (Some(f), Segment::Target(t)) if t == &cap.say => Some(f),
             _ => None,
         };
+        let question = matches!((seg, &cap.question), (Segment::Target(t), Some(q)) if t == q && *t != cap.say);
         for (j, word) in seg.text().split_whitespace().enumerate() {
             let color = match (seg, feedback) {
                 (_, Some(f)) => {
@@ -344,17 +358,20 @@ fn tokens(cap: &Caption) -> Vec<Token> {
                         MISS
                     }
                 }
+                (Segment::Target(_), None) if question => QUESTION,
                 (Segment::Target(_), None) => TARGET,
                 (Segment::Native(_), None) if cap.active.is_some() && !active => DIM,
                 (Segment::Native(_), None) => INK,
             };
-            out.push(Token { text: word.to_string(), color, marked: active && seg.is_target() });
+            let breaks = j == 0 && cap.breaks.contains(&i);
+            out.push(Token { text: word.to_string(), color, marked: active && seg.is_target(), breaks });
         }
     }
     out
 }
 
-/// Greedy layout of colored words into lines of at most `max_w` px.
+/// Greedy layout of colored words into lines of at most `max_w` px; a token
+/// that `breaks` always starts a line.
 fn layout(tokens: &[Token], max_w: i32) -> Vec<Vec<usize>> {
     let space = font::ADVANCE;
     let mut lines: Vec<Vec<usize>> = vec![vec![]];
@@ -362,7 +379,7 @@ fn layout(tokens: &[Token], max_w: i32) -> Vec<Vec<usize>> {
     for (i, t) in tokens.iter().enumerate() {
         let tw = font::text_width(&t.text);
         let line = lines.last_mut().unwrap();
-        if !line.is_empty() && w + space + tw > max_w {
+        if !line.is_empty() && (t.breaks || w + space + tw > max_w) {
             lines.push(vec![i]);
             w = tw;
         } else {
@@ -565,6 +582,9 @@ mod tests {
                 Segment::Native("Para dizer que estou com fome, devo dizer:".into()),
                 Segment::Target("I'm hungry".into()),
             ],
+            breaks: Vec::new(),
+            question: None,
+            voiced: Vec::new(),
             say: "I'm hungry".into(),
             active: None,
             alts: Vec::new(),
@@ -615,6 +635,23 @@ mod tests {
         let lines = layout(&t, 80);
         assert!(lines.len() > 2);
         assert_eq!(lines.iter().map(Vec::len).sum::<usize>(), t.len());
+    }
+
+    #[test]
+    fn a_break_starts_a_new_line_even_when_the_words_fit() {
+        let segments = vec![Segment::Target("So,".into()), Segment::Target("Sorry?".into())];
+        let cap = Caption { segments, breaks: vec![1], ..caption(None) };
+        assert_eq!(layout(&tokens(&cap), 280), vec![vec![0], vec![1]]);
+        assert_eq!(layout(&tokens(&Caption { breaks: Vec::new(), ..cap }), 280), vec![vec![0, 1]]);
+    }
+
+    #[test]
+    fn the_question_has_its_own_colour_and_the_answer_keeps_the_target_one() {
+        let segments = vec![Segment::Target("Can you hear me?".into()), Segment::Target("I'm hungry".into())];
+        let cap = Caption { segments, question: Some("Can you hear me?".into()), ..caption(None) };
+        let t = tokens(&cap);
+        assert!(t[..4].iter().all(|t| t.color == QUESTION), "{:?}", t.iter().map(|t| t.color).collect::<Vec<_>>());
+        assert!(t[4..].iter().all(|t| t.color == TARGET));
     }
 
     #[test]

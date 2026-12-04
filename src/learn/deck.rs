@@ -994,11 +994,11 @@ mod tests {
     }
 
     /// #289: a pre-A1 learner can ask the interviewer to repeat or slow down,
-    /// and "Pardon?" opens the A1 repeat request as its next rung.
+    /// and "Sorry?" opens the A1 repeat request as its next rung.
     #[test]
-    fn interview_repair_items_load_at_pre_a1_and_pardon_opens_the_repeat_family() {
+    fn interview_repair_items_load_at_pre_a1_and_sorry_opens_the_repeat_family() {
         let deck = Deck::builtin_for("en", Native::PtBr).unwrap();
-        for say in ["Pardon?", "Slower, please."] {
+        for say in ["Sorry?", "Slower, please."] {
             let p = deck.phrases.iter().find(|p| p.say == say).unwrap_or_else(|| panic!("{say} is missing"));
             assert_eq!((p.topic.as_str(), p.level.as_deref()), ("entrevista", Some(PRE_A1)), "{say}");
             assert!(p.ask.is_some(), "{say} asks nothing");
@@ -1009,7 +1009,7 @@ mod tests {
             .filter(|p| p.family.as_deref() == Some("interview-repeat"))
             .map(|p| (p.level.as_deref().unwrap_or(""), p.say.as_str()))
             .collect();
-        assert_eq!(rungs, [(PRE_A1, "Pardon?"), ("A1", "Can you repeat that, please?")]);
+        assert_eq!(rungs, [(PRE_A1, "Sorry?"), ("A1", "Can you repeat that, please?")]);
     }
 
     /// #290: a learner can answer an interviewer honestly, each answer to its
