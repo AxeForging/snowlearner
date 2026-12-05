@@ -702,8 +702,7 @@ impl Lesson {
     /// A choice question answered with two or more of its options: that is
     /// not choosing (#350).
     fn lists_choices(&self, p: &Phrase, heard: &str) -> bool {
-        self.opts.exercise == Exercise::Questions
-            && matcher::choices_named(heard, &p.choices(&self.deck.language)) >= 2
+        self.opts.exercise == Exercise::Questions && matcher::choices_named(heard, &p.choices(&self.deck.language)) >= 2
     }
 
     fn tiers_hidden(&self, p: &Phrase) -> bool {

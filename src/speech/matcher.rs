@@ -459,11 +459,8 @@ mod tests {
             unscored: String::new(),
             choices: vec!["AWS".into(), "Azure".into(), "Google Cloud".into()],
         };
-        let lists = [
-            "I use the AWS, Azure, Google Cloud, or Oracle CI.",
-            "Azure Google Cloud.",
-            "AWS, Asia, or Google Cloud.",
-        ];
+        let lists =
+            ["I use the AWS, Azure, Google Cloud, or Oracle CI.", "Azure Google Cloud.", "AWS, Asia, or Google Cloud."];
         for list in lists {
             assert!(!cloud.accepts(list), "{list:?} names several options");
         }
