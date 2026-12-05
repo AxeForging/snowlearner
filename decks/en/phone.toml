@@ -204,7 +204,8 @@ tip = "O 'th' de 'that' é a língua entre os dentes: não 'dét' nem 'fét'. Te
 [[phrase]]
 topic = "telefone"
 level = "PRE-A1"
-situation = "O recrutador ligou para marcar a entrevista. A conversa acabou e você agradece antes de desligar."
+situation = "O recrutador ligou para marcar a entrevista. No fim, ele diz que te vê na terça. Você agradece pela ligação antes de desligar."
+ask = "See you on Tuesday."
 say = "Thanks for calling."
 polished = "Thank you for calling."
 meaning = "Obrigado por ligar."

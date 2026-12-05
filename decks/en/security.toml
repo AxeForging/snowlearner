@@ -248,10 +248,11 @@ tip = "'VPN' se diz letra por letra, com os nomes ingleses: 'vi-pi-ÉN'. Não é
 topic = "cibersegurança"
 level = "PRE-A1"
 situation = "Você compartilha a tela com um colega e o login para numa tela nova. Ele pergunta o que o sistema está pedindo."
+ask = "What's it asking for?"
 say = "MFA code."
-polished = "It's asking for the MFA code."
+polished = "It wants the MFA code."
 meaning = "O código do MFA."
-accept = ["The MFA code.", "An MFA code.", "It wants the MFA code."]
+accept = ["The MFA code.", "An MFA code.", "It's asking for the MFA code."]
 tip = "'MFA' se diz letra por letra: 'ém-éf-ÊI'. 'Code' soa 'CÔUD', com D seco no fim: não 'códi'."
 
 [[phrase]]

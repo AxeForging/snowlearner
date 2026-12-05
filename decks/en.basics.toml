@@ -936,6 +936,7 @@ accept = ["OK", "Alright", "All right"]
 topic = "trabalho"
 level = "PRE-A1"
 situation = "Um colega vê você saindo com o notebook e pergunta aonde você vai: pra reunião."
+ask = "Where are you going?"
 say = "Meeting."
 polished = "I'm going to a meeting."
 meaning = "Reunião."
@@ -945,37 +946,41 @@ accept = ["A meeting"]
 topic = "trabalho"
 level = "PRE-A1"
 situation = "O cliente pergunta como pode te mandar o contrato: por e-mail."
+ask = "How should I send it?"
 say = "Email."
-polished = "Can you send it by email?"
+polished = "By email, please."
 meaning = "E-mail."
-accept = ["By email", "E-mail"]
+accept = ["By email", "E-mail", "Email, please.", "Please send it by email."]
 
 [[phrase]]
 topic = "trabalho"
 level = "PRE-A1"
 situation = "Meio-dia, um colega pergunta aonde todo mundo foi: almoçar."
+ask = "Where is everyone?"
 say = "Lunch."
 polished = "They're all at lunch."
 meaning = "Almoço."
-accept = ["At lunch"]
+accept = ["At lunch", "They're at lunch."]
 
 [[phrase]]
 topic = "trabalho"
 level = "PRE-A1"
 situation = "O chefe pergunta se o relatório já ficou pronto, e ficou."
+ask = "Is the report done?"
 say = "Done."
 polished = "Yes, it's all done."
 meaning = "Pronto, feito."
-accept = ["It's done", "Finished"]
+accept = ["It's done", "Finished", "Yes, done.", "Yes, it's done."]
 
 [[phrase]]
 topic = "trabalho"
 level = "PRE-A1"
 situation = "Antes de começar a call, perguntam se você está pronto."
+ask = "Are you ready?"
 say = "Ready."
 polished = "Yes, I'm ready."
 meaning = "Pronto."
-accept = ["I'm ready"]
+accept = ["I'm ready", "Yes, ready."]
 
 [[phrase]]
 topic = "trabalho"
@@ -998,18 +1003,20 @@ accept = ["WiFi password?", "Wifi password"]
 [[phrase]]
 topic = "trabalho"
 level = "PRE-A1"
-situation = "Na chamada, o gerente pergunta se você está ouvindo."
+situation = "Na chamada, você ficou em silêncio e o gerente pergunta se você ainda está aí."
+ask = "Are you there?"
 say = "I'm here."
-polished = "Yes, I'm here. I can hear you."
+polished = "Yes, sorry, I'm here."
 meaning = "Estou aqui."
-accept = ["Here"]
+accept = ["Here", "Yes, I'm here."]
 
 [[phrase]]
 topic = "trabalho"
 level = "PRE-A1"
 situation = "Perguntam se você consegue terminar a tarefa hoje."
+ask = "Can you finish it today?"
 say = "Yes, I can."
-polished = "Yes, I can finish it today."
+polished = "Yes, I'll finish it today."
 meaning = "Sim, consigo."
 accept = ["Yes, I can do it"]
 
@@ -1017,6 +1024,7 @@ accept = ["Yes, I can do it"]
 topic = "trabalho"
 level = "PRE-A1"
 situation = "Um colega pergunta como falar com você mais tarde."
+ask = "How can I contact you?"
 say = "Call me."
 polished = "Call me anytime."
 meaning = "Me liga."
@@ -1028,8 +1036,9 @@ accept = ["Just call me"]
 topic = "tecnologia"
 level = "PRE-A1"
 situation = "Seu deploy de agora quebrou o login. Um colega pergunta o que fazer, e você quer voltar pra versão anterior."
+ask = "Login is broken. What now?"
 say = "Roll back!"
-polished = "We need to roll back now."
+polished = "We should roll back now."
 meaning = "Faz o rollback!"
 accept = ["Rollback!", "Roll it back!"]
 tip = "'Roll' termina com 'l' de verdade: 'rôul', não 'rôu'."
@@ -1038,6 +1047,7 @@ tip = "'Roll' termina com 'l' de verdade: 'rôul', não 'rôu'."
 topic = "tecnologia"
 level = "PRE-A1"
 situation = "O líder do time pergunta quem está de plantão hoje à noite, e é você."
+ask = "Who's on call tonight?"
 say = "I'm on call."
 polished = "I'm on call this week."
 meaning = "Estou de plantão."
@@ -1047,8 +1057,9 @@ accept = ["I'm on call tonight", "Me, I'm on call"]
 topic = "tecnologia"
 level = "PRE-A1"
 situation = "Na daily, o líder pergunta como está sua tarefa. Você não consegue avançar porque depende de outra pessoa."
+ask = "How's the task going?"
 say = "Blocked."
-polished = "I'm blocked, waiting for a review."
+polished = "I'm blocked, waiting on review."
 meaning = "Travado."
 accept = ["I'm blocked", "I'm stuck"]
 tip = "'Blocked' tem uma sílaba só: 'blókt'. O '-ed' não vira 'éd'."
@@ -1057,38 +1068,42 @@ tip = "'Blocked' tem uma sílaba só: 'blókt'. O '-ed' não vira 'éd'."
 topic = "tecnologia"
 level = "PRE-A1"
 situation = "Um colega pergunta se você já revisou o pull request dele. Você revisou e aprovou."
+ask = "Did you review my PR?"
 say = "Approved."
 polished = "I approved your pull request."
 meaning = "Aprovado."
-accept = ["It's approved", "I approved it"]
+accept = ["It's approved", "I approved it", "Yes, approved."]
 tip = "'Approved' soa como 'aprúvd'. O '-ed' não vira sílaba."
 
 [[phrase]]
 topic = "tecnologia"
 level = "PRE-A1"
 situation = "O líder pergunta se o bug que você estava corrigindo já foi resolvido. Já foi."
+ask = "Is the bug fixed?"
 say = "Fixed."
 polished = "Yes, it's fixed in production."
 meaning = "Corrigido."
-accept = ["It's fixed", "All fixed"]
+accept = ["It's fixed", "All fixed", "Yes, it's fixed."]
 tip = "'Fixed' soa como 'fíkst', uma sílaba só."
 
 [[phrase]]
 topic = "tecnologia"
 level = "PRE-A1"
 situation = "O gerente de produto pergunta no chat se a versão nova já está no ar. Você acabou de fazer o deploy."
+ask = "Is it live yet?"
 say = "Deployed."
 polished = "It's deployed to production now."
 meaning = "Deploy feito, já está no ar."
-accept = ["It's deployed", "It's live"]
+accept = ["It's deployed", "It's live", "Yes, it's live."]
 tip = "'Deployed' soa como 'diplóid'. O '-ed' não vira sílaba."
 
 [[phrase]]
 topic = "tecnologia"
 level = "PRE-A1"
 situation = "Um colega mostra a mudança dele na tela e pergunta o que você achou. Está tudo certo."
+ask = "What do you think?"
 say = "Looks good."
-polished = "Looks good to me, nice work."
+polished = "Looks good to me, thanks."
 meaning = "Está bom."
 accept = ["Looks good to me", "Looks great"]
 
@@ -1096,6 +1111,7 @@ accept = ["Looks good to me", "Looks great"]
 topic = "tecnologia"
 level = "PRE-A1"
 situation = "Um alerta disparou e o líder pergunta no chat quem pode olhar. Você vai cuidar disso."
+ask = "Can someone check this?"
 say = "On it!"
 polished = "I'm on it, checking now."
 meaning = "Deixa comigo!"
@@ -1113,7 +1129,8 @@ accept = ["Nice catch!"]
 [[phrase]]
 topic = "tecnologia"
 level = "PRE-A1"
-situation = "Um colega diz que a aplicação travou e pergunta o que fazer."
+situation = "Um colega diz que a aplicação travou e pergunta se você tem alguma ideia."
+ask = "The app froze. Any ideas?"
 say = "Restart it."
 polished = "Can you try restarting it?"
 meaning = "Reinicia."
