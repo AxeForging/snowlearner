@@ -255,6 +255,7 @@ texts! {
     RetryRecall => "Era assim: ouça e repita...", "It goes like this: listen and repeat...";
     RetryRepeat => "Ouça de novo...", "Listen again...";
     Attempt => "Tentativa {0}/{1}. {2}", "Try {0}/{1}. {2}";
+    ChooseOne => "Escolha só uma opção, ex.: {0}", "Pick just one option, e.g. {0}";
     GiveUp => "Tudo bem, vamos praticar outra depois!", "That's ok, we'll practice another one later!";
     ComboSun => "COMBO x{0}! O SOL APARECEU!", "COMBO x{0}! THE SUN IS OUT!";
     ComboComet => "COMBO x{0}! UM COMETA!", "COMBO x{0}! A COMET!";

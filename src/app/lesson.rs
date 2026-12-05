@@ -699,6 +699,12 @@ impl Lesson {
         if self.tiers_hidden(p) { Vec::new() } else { p.alternatives(self.opts.answer, self.opts.native) }
     }
 
+    /// A choice question answered with two or more of its options: that is
+    /// not choosing (#350).
+    fn lists_choices(&self, p: &Phrase, heard: &str) -> bool {
+        self.opts.exercise == Exercise::Questions && matcher::choices_named(heard, &p.choices(&self.deck.language)) >= 2
+    }
+
     fn tiers_hidden(&self, p: &Phrase) -> bool {
         self.beginner() && p.ask.is_some() && self.opts.exercise == Exercise::Questions
     }
@@ -841,7 +847,8 @@ impl Lesson {
                 c.footer = T::FooterDone.fill(self.opts.native, &[&self.opts.hotkey]);
                 c.listen = Some(Meter { level: 0.0, speaking: false, think_left: plan.think, think_total: plan.think });
             }
-            let expect = expect(&self.deck, *phrase, slack, self.opts.threshold);
+            let question = self.opts.exercise == Exercise::Questions;
+            let expect = expect(&self.deck, *phrase, slack, self.opts.threshold, question);
             jobs.push(Job::Listen { id: *job, lang: self.deck.language.clone(), plan, expect: Some(expect) });
         } else {
             *stage = Stage::Confirm;
@@ -924,7 +931,7 @@ impl Lesson {
                 let (say, heard) = (matcher::without(&p.say, name), matcher::without(&text, name));
                 let lang = &self.deck.language;
                 let (m, best) = matcher::score_any(&texts, &say, &heard, slack, lang);
-                let passed = m.passed(self.opts.threshold);
+                let passed = m.passed(self.opts.threshold) && !self.lists_choices(&p, &heard);
                 let whole = answers.iter().zip(&texts).rev().find_map(|((tier, _), a)| {
                     matcher::score_lenient(a, &heard, slack, lang).words.iter().all(|w| w.hit).then_some(*tier)
                 });
@@ -1126,7 +1133,11 @@ impl Lesson {
             let until = self.clock + RESULT_SECONDS.max(land_in + IMPACT_SETTLE);
             (Stage::Result { until }, format!("{}{next}", counted.unwrap_or_default()))
         } else if tries < MAX_TRIES {
-            let hint = if mode == Mode::Recall { T::RetryRecall } else { T::RetryRepeat }.get(n);
+            let hint = if self.lists_choices(&p, heard) {
+                T::ChooseOne.fill(n, &[&p.say])
+            } else {
+                if mode == Mode::Recall { T::RetryRecall } else { T::RetryRepeat }.get(n).to_string()
+            };
             (Stage::RetryPause { until: self.clock + RETRY_PAUSE }, T::Attempt.fill(n, &[&tries, &MAX_TRIES, &hint]))
         } else {
             (Stage::Result { until: self.clock + RESULT_SECONDS }, with_news(T::GiveUp.get(n).into()))
@@ -1357,7 +1368,7 @@ pub fn target_speed(max_level: &str) -> Speed {
 
 /// What the listener should expect: every right answer, and as a hint for a
 /// second pass, deck phrases around this one with the target last.
-fn expect(deck: &Deck, i: usize, slack: usize, threshold: f32) -> matcher::Expect {
+fn expect(deck: &Deck, i: usize, slack: usize, threshold: f32, question: bool) -> matcher::Expect {
     let p = &deck.phrases[i];
     let around = deck.phrases.iter().enumerate().skip(i.saturating_sub(3)).take(7).filter(|(j, _)| *j != i);
     let mut hint: Vec<&str> = around.map(|(_, q)| q.say.as_str()).collect();
@@ -1372,6 +1383,7 @@ fn expect(deck: &Deck, i: usize, slack: usize, threshold: f32) -> matcher::Expec
         threshold,
         hint: hint.join(" "),
         unscored: name,
+        choices: if question { p.choices(&deck.language) } else { Vec::new() },
     }
 }
 
@@ -3011,6 +3023,36 @@ mod tests {
         let answers = f.lesson.history.answers("en").unwrap();
         assert_eq!(answers.len(), 1);
         assert_eq!((answers[0].how.onset_ms, answers[0].how.level.as_deref()), (Some(1320), Some("PRE-A1")));
+    }
+
+    /// #350: saying the options back is not choosing one.
+    #[test]
+    fn a_list_of_options_is_not_a_choice() {
+        for (native, message) in [(Native::PtBr, "Escolha só uma opção"), (Native::En, "Pick just one option")] {
+            let mut f = fixture_deck(
+                "language='en'\nnative='pt-BR'\ntitle='t'\n\
+                 [[phrase]]\nsay='AWS.'\npolished='I use AWS.'\naccept=['Azure.', 'Google Cloud.']\n\
+                 ask='AWS, Azure or Google Cloud?'\nmeaning='AWS.'\n\
+                 situation='O entrevistador pergunta qual nuvem você usa.'\ntopic='entrevista'\nlevel='PRE-A1'",
+            );
+            f.lesson.set_options(
+                |o| {
+                    o.exercise = Exercise::Questions;
+                    o.max_level = "PRE-A1".into();
+                    o.native = native;
+                },
+                &mut f.scene,
+            );
+            let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
+            f.send(Input::Speech(SpeechEvent::Spoken { id }));
+            let heard = "I use the AWS, Azure, Google Cloud, or Oracle CI.";
+            f.send(Input::Speech(SpeechEvent::Heard { id, text: heard.into(), replay_seconds: 0.0 }));
+            let cap = f.scene.hud.caption.as_ref().unwrap();
+            assert_ne!(cap.status, Status::Passed, "naming every option chose none");
+            assert!(cap.footer.contains(message) && cap.footer.contains("AWS."), "{native:?}: {:?}", cap.footer);
+            let answers = f.lesson.history.answers("en").unwrap();
+            assert_eq!((answers.len(), answers[0].success, answers[0].how.try_number), (1, false, 1), "a missed try");
+        }
     }
 
     #[test]

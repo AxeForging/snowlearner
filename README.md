@@ -276,6 +276,8 @@ is said in your language and the lesson goes on by self-confirmation. Groq's mod
 (10 s when recalling from memory — `listen_seconds` tunes it), calibrates on the quietest moments,
 lets you pause ~1.8 s mid-phrase until you've said roughly what's expected, and caps the turn
 relative to when you started. Stock whisper hallucinations ("Thank you for watching", a bare "Thank you") count as silence, never as an answer.
+A choice question ("AWS, Azure or Google Cloud?") wants one option: naming two or more of them
+is a missed try, and the screen says to pick one. Extra words around one option ("I use AWS.") still count.
 Any microphone works whatever sample format it records in (some laptop mics deliver 32-bit integers).
 
 ## Platforms
