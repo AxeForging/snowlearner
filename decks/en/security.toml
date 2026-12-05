@@ -223,3 +223,43 @@ polished = "We don't think any data was taken, but we're still checking the logs
 meaning = "Achamos que nenhum dado foi levado, mas ainda estamos verificando."
 accept = ["We don't think any data was stolen, but we're still checking.", "We don't think any data was taken, but we're still looking."]
 tip = "'Data' é 'dados', não 'data' do calendário (isso é 'date'). Soa 'DÊI-ta' ou 'DÉ-ta'."
+
+[[phrase]]
+topic = "cibersegurança"
+level = "PRE-A1"
+situation = "Segunda de manhã, você não lembra a senha do sistema da empresa. Você chama o suporte de TI."
+say = "Password reset."
+polished = "I need a password reset, please."
+meaning = "Reset de senha."
+accept = ["Reset password.", "Reset my password.", "Password reset, please."]
+tip = "'Password' soa 'PÉS-uârd', com D seco no fim. 'Reset' tem S de verdade, não Z: 'RÍ-sét', não 'rezéti'."
+
+[[phrase]]
+topic = "cibersegurança"
+level = "PRE-A1"
+situation = "Primeiro dia no home office. O sistema da empresa não abre, e você pergunta ao colega se precisa se conectar à VPN."
+say = "VPN?"
+polished = "Do I need the VPN?"
+meaning = "Precisa da VPN?"
+accept = ["The VPN?", "Need the VPN?", "Do I need VPN?"]
+tip = "'VPN' se diz letra por letra, com os nomes ingleses: 'vi-pi-ÉN'. Não é 'vê-pê-ene'."
+
+[[phrase]]
+topic = "cibersegurança"
+level = "PRE-A1"
+situation = "Você compartilha a tela com um colega e o login para numa tela nova. Ele pergunta o que o sistema está pedindo."
+say = "MFA code."
+polished = "It's asking for the MFA code."
+meaning = "O código do MFA."
+accept = ["The MFA code.", "An MFA code.", "It wants the MFA code."]
+tip = "'MFA' se diz letra por letra: 'ém-éf-ÊI'. 'Code' soa 'CÔUD', com D seco no fim: não 'códi'."
+
+[[phrase]]
+topic = "cibersegurança"
+level = "PRE-A1"
+situation = "Chega um e-mail estranho dizendo que sua conta será bloqueada se você não clicar. Você mostra a tela pro colega e diz o que acha."
+say = "Phishing."
+polished = "I think it's a phishing email."
+meaning = "É phishing, um golpe por e-mail."
+accept = ["It's phishing.", "This is phishing.", "Looks like phishing."]
+tip = "'Ph' soa como 'f': 'FÍ-chin', igual a 'fishing' (pescar). Termina no som nasal, sem 'i': não é 'fíchingui'."

@@ -169,3 +169,44 @@ polished = "Could you put me through to a real person, please?"
 meaning = "Posso falar com um atendente de verdade?"
 accept = ["Could I speak to a real person?"]
 tip = "'Put me through to...' = me transfira para..."
+
+[[phrase]]
+topic = "telefone"
+level = "PRE-A1"
+situation = "Você está esperando a ligação de um recrutador. Toca um número desconhecido e você atende dizendo quem é."
+say = "{name} speaking."
+polished = "Hello, {name} speaking."
+meaning = "{name} falando."
+accept = ["Hi, {name} speaking.", "Hello, this is {name}.", "This is {name}."]
+tip = "'Speaking' aqui é 'falando', como 'Diego falando'. O 'ea' soa 'í' longo: 'spíking', não 'spê-aking'."
+
+[[phrase]]
+topic = "telefone"
+level = "PRE-A1"
+situation = "Numa ligação com o recrutador, sua internet trava e a voz fica picotando. Quando volta, você pede desculpa."
+say = "Sorry, bad connection."
+short = "Bad connection."
+polished = "Sorry, my connection is bad."
+meaning = "Desculpa, a conexão está ruim."
+accept = ["Bad connection, sorry.", "Sorry, bad line.", "Sorry, my internet is bad."]
+tip = "'Connection' soa 'conécshan': o 'tion' é 'shan', nunca 'ção'."
+
+[[phrase]]
+topic = "telefone"
+level = "PRE-A1"
+situation = "A ligação chiou bem na hora em que a pessoa disse o horário da entrevista."
+say = "Say that again?"
+polished = "Sorry, could you say that again?"
+meaning = "Pode repetir?"
+accept = ["Sorry, say that again?", "Can you say that again?", "Could you say that again?", "Sorry, can you say that again?"]
+tip = "O 'th' de 'that' é a língua entre os dentes: não 'dét' nem 'fét'. Termine subindo o tom, como pergunta."
+
+[[phrase]]
+topic = "telefone"
+level = "PRE-A1"
+situation = "O recrutador ligou para marcar a entrevista. A conversa acabou e você agradece antes de desligar."
+say = "Thanks for calling."
+polished = "Thank you for calling."
+meaning = "Obrigado por ligar."
+accept = ["Thanks for the call.", "Thank you for the call."]
+tip = "O 'th' de 'thanks' é a língua entre os dentes, soprando: não 'fénks' nem 'ténks'. 'Calling' tem L de verdade: 'cólin', não 'cóuin'."
