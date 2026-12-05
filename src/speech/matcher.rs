@@ -336,6 +336,36 @@ const NUMBER_WORDS: &[(&str, &[&str])] = &[
     ("90", &["ninety", "noventa"]),
 ];
 
+/// Reads a sign whisper wrote for a word the learner said: "GMT-3" for "GMT
+/// minus three" (#303). A `-`, U+2212 or `+` right before a digit (spaces
+/// allowed) becomes "minus" or "plus" when the target has that word. After a
+/// digit it stays: there it is a range or a sum ("3-5").
+fn read_signs(heard: &str, target: &[String]) -> String {
+    let chars: Vec<char> = heard.chars().collect();
+    let mut out = String::with_capacity(heard.len());
+    for (i, &c) in chars.iter().enumerate() {
+        let word = match c {
+            '-' | '\u{2212}' => "minus",
+            '+' => "plus",
+            _ => {
+                out.push(c);
+                continue;
+            }
+        };
+        let next = chars[i + 1..].iter().find(|c| **c != ' ');
+        let before = chars[..i].iter().rev().find(|c| **c != ' ');
+        let sign = next.is_some_and(char::is_ascii_digit) && !before.is_some_and(char::is_ascii_digit);
+        if sign && target.iter().any(|t| t == word) {
+            out.push(' ');
+            out.push_str(word);
+            out.push(' ');
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 /// Reads the heard text the way the target is written: a digit becomes the
 /// target's number word ("3" → "three" when "three" is expected), and a word
 /// the recognizer split ("yes ter day") is joined back when that spells a
@@ -404,7 +434,7 @@ pub fn score_lenient(target: &str, heard: &str, slack: usize, lang: &str) -> Mat
 /// as heard only when it was heard exactly.
 fn score_held(target: &str, heard: &str, slack: usize, lang: &str, exact: &[String]) -> MatchResult {
     let t = normalize(target);
-    let said = normalize(heard);
+    let said = normalize(&read_signs(heard, &t));
     let h = sounds(align_to_target(&t, said.clone()), lang);
     let t = sounds(t, lang);
 
@@ -852,6 +882,20 @@ mod tests {
         assert!(score("Dois cafés.", "2 cafés").passed(PASS));
         assert!(!score("Three.", "4").passed(PASS), "the wrong number is still wrong");
         assert!(!score("Tengo veinte años.", "tengo 30 años").passed(PASS));
+    }
+
+    #[test]
+    fn a_sign_before_a_digit_counts_as_the_spoken_word() {
+        // #303: whisper wrote "GMT-3" and "GMT - 3" for a clean "GMT minus three."
+        assert!(score("GMT minus three.", "GMT-3").passed(PASS));
+        assert!(score("GMT minus three.", "GMT - 3").passed(PASS));
+        assert!(score("UTC minus three.", "UTC\u{2212}3").passed(PASS));
+        assert!(score("UTC plus one.", "UTC+1").passed(PASS));
+        assert!(!score("GMT minus three.", "GMT 3").passed(PASS), "no sign, no minus");
+        assert!(!score("GMT minus three.", "GMT+3").passed(PASS), "plus is not minus");
+        // After a digit it is a range or a sum, not a sign.
+        assert_eq!(read_signs("3-5", &normalize("three minus five")), "3-5");
+        assert_eq!(read_signs("GMT-3", &normalize("GMT three")), "GMT-3", "only when the target says it");
     }
 
     #[test]

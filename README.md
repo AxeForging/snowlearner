@@ -58,7 +58,7 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
   at most 3; by B1, 10 and 12. Once
   your level's questions are reinforced, the game offers the next level; you decide in the panel.
   English has questions for the restaurant, shopping, travel, first contact and **job
-  interviews** (25 at pre-A1, 27 with your name, 25 at A1, 24 at A2, 11 at B1, from "Remote
+  interviews** (26 at pre-A1, 28 with your name, 25 at A1, 24 at A2, 11 at B1, from "Remote
   or in the office?" to "How do you deploy to production?"); Spanish and Portuguese, for the
   restaurant. Each
   situation climbs a family of rungs, one per level, and once a rung is reinforced its next one
@@ -278,6 +278,8 @@ lets you pause ~1.8 s mid-phrase until you've said roughly what's expected, and 
 relative to when you started. Stock whisper hallucinations ("Thank you for watching", a bare "Thank you") count as silence, never as an answer.
 A choice question ("AWS, Azure or Google Cloud?") wants one option: naming two or more of them
 is a missed try, and the screen says to pick one. Extra words around one option ("I use AWS.") still count.
+Numbers whisper writes as digits count as the words you said: "3" for *three*, and "GMT-3" for
+*GMT minus three*.
 Any microphone works whatever sample format it records in (some laptop mics deliver 32-bit integers).
 
 ## Platforms
