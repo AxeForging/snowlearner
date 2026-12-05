@@ -1018,6 +1018,18 @@ mod tests {
         }
     }
 
+    /// #304: a beginner who picks security or the phone starts with words
+    /// and set expressions, as the path does everywhere else. Learners with
+    /// no name saved still get a rung (one phone item greets by name).
+    #[test]
+    fn security_and_phone_start_at_pre_a1_in_english() {
+        let deck = Deck::builtin("en").unwrap().with_learner_name("");
+        for topic in ["cibersegurança", "telefone"] {
+            let n = deck.phrases.iter().filter(|p| p.topic == topic && p.level.as_deref() == Some(PRE_A1)).count();
+            assert!(n >= RUNG_MIN, "en: {topic} PRE-A1 has {n} items, a rung needs {RUNG_MIN}");
+        }
+    }
+
     /// Fewest items a level of the interview topic holds.
     const INTERVIEW_RUNG_MIN: usize = 6;
 
