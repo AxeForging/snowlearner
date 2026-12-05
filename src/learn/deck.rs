@@ -1250,6 +1250,19 @@ mod tests {
         }
     }
 
+    /// #324: an exact whisper hallucination is treated as silence, so an
+    /// answer that is one could never count.
+    #[test]
+    fn no_builtin_answer_is_a_whisper_hallucination() {
+        for lang in Deck::builtin_languages() {
+            for p in Deck::builtin(lang).unwrap().phrases {
+                for (_, a) in p.answers() {
+                    assert!(!crate::speech::matcher::is_hallucination(a), "{lang}: {:?} answers with {a:?}", p.say);
+                }
+            }
+        }
+    }
+
     #[test]
     fn builtin_decks_have_no_duplicate_phrases() {
         for lang in Deck::builtin_languages() {

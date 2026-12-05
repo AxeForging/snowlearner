@@ -826,6 +826,12 @@ impl Lesson {
                 SpeechEvent::Heard { id, text, replay_seconds },
             ) => {
                 let (phrase, tries) = (*phrase, *tries);
+                if matcher::is_hallucination(&text) {
+                    // Whisper invented "Thank you for watching" out of noise: that's silence,
+                    // even where it would match an answer (#324).
+                    self.silence(scene, jobs);
+                    return;
+                }
                 let p = self.phrase(phrase).clone();
                 let slack = if self.beginner() { matcher::BEGINNER_SLACK } else { 0 };
                 // Every tier counts. The one said is the highest whose words were
@@ -845,11 +851,6 @@ impl Lesson {
                     matcher::score_lenient(a, &heard, slack, lang).words.iter().all(|w| w.hit).then_some(*tier)
                 });
                 let said = passed.then(|| whole.unwrap_or(answers[best].0));
-                if !passed && matcher::is_hallucination(&text) {
-                    // Whisper invented "Thank you for watching" out of noise: that's silence.
-                    self.silence(scene, jobs);
-                    return;
-                }
                 // Feedback is shown on the asked phrase. When another option on
                 // screen is what counted, that option lights up instead.
                 let shown = self.shown(&p);
@@ -2316,6 +2317,24 @@ mod tests {
         let cap = f.scene.hud.caption.as_ref().unwrap();
         assert_eq!((cap.status, cap.heard.as_deref()), (Status::Silent, Some("(silêncio)")));
         assert!(f.lesson.history.day_summary("en", Local::now().date_naive()).unwrap().is_empty());
+    }
+
+    /// #324: whisper invents "Thank you" from noise; it must not pass an item
+    /// that happens to accept it, nor melt anything or climb a box.
+    #[test]
+    fn a_hallucination_never_passes_even_where_it_is_an_accepted_answer() {
+        let mut f = fixture_deck(
+            "language='en'\nnative='pt-BR'\ntitle='t'\n\
+             [[phrase]]\nsay='Thanks.'\naccept=['Thank you']\nmeaning='Obrigado.'\nsituation='O garçom traz o café.'\n\
+             topic='comida'\nlevel='PRE-A1'",
+        );
+        let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        let jobs = f.send(Input::Speech(SpeechEvent::Heard { id, text: "Thank you.".into(), replay_seconds: 0.0 }));
+        let cap = f.scene.hud.caption.as_ref().unwrap();
+        assert_ne!(cap.status, Status::Passed, "an invented transcript is no answer");
+        assert!(jobs.iter().any(|j| matches!(j, Job::Listen { .. })), "the mic reopens, as after silence: {jobs:?}");
+        assert!(f.lesson.history.day_summary("en", Local::now().date_naive()).unwrap().is_empty(), "nothing recorded");
     }
 
     #[test]
