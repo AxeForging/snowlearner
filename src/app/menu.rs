@@ -1675,7 +1675,10 @@ mod tests {
             let idle = render(&m, &s);
             let foot_y = TOP + GAME.len() as i32 * ROW_H;
             let row = |c: &Canvas| -> Vec<Option<Rgba>> {
-                (foot_y..foot_y + ROW_H).flat_map(|y| (0..WIDTH).map(move |x| (x, y))).map(|(x, y)| c.get(x, y)).collect()
+                (foot_y..foot_y + ROW_H)
+                    .flat_map(|y| (0..WIDTH).map(move |x| (x, y)))
+                    .map(|(x, y)| c.get(x, y))
+                    .collect()
             };
             assert_ne!(row(&typing), row(&idle), "the note shows in the status line");
         }
