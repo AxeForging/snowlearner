@@ -127,6 +127,7 @@ fn a_short_spanish_word_on_its_own_is_recognized_with_the_vocabulary_hint() {
             threshold: 0.72,
             hint: format!("{vocab} {word}"),
             unscored: String::new(),
+            choices: Vec::new(),
         };
         let heard = r.transcribe_expecting(&synth(word, "es", dir.path()), "es", Some(&expect)).unwrap();
         let m = matcher::score_lenient(word, &heard, 0, "es");
@@ -150,6 +151,7 @@ fn the_vocabulary_hint_does_not_turn_a_different_word_into_the_target() {
             threshold: 0.72,
             hint: format!("{vocab} {target}"),
             unscored: String::new(),
+            choices: Vec::new(),
         };
         let heard = r.transcribe_expecting(&synth(said, "es", dir.path()), "es", Some(&expect)).unwrap();
         assert!(!expect.accepts(&heard), "said {said:?}, heard {heard:?}, passed for {target:?}");
@@ -172,6 +174,7 @@ fn a_long_answer_with_another_word_does_not_pass_for_the_lessons_word() {
         threshold: 0.72,
         hint: "Water. Coffee. Beer. Tea.".into(),
         unscored: String::new(),
+        choices: Vec::new(),
     };
     let coffee = synth("Coffee for me, please.", "en-us", dir.path());
     let heard = r.transcribe_expecting(&coffee, "en", Some(&tea)).unwrap();

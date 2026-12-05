@@ -330,6 +330,40 @@ impl Phrase {
             .collect()
     }
 
+    /// The options of a choice question in `language` ("AWS, Azure or Google
+    /// Cloud?" → AWS, Azure, Google Cloud), or none when the ask offers no
+    /// choice (#350).
+    pub fn choices(&self, language: &str) -> Vec<String> {
+        let Some(ask) = &self.ask else { return Vec::new() };
+        let or = match language.split('-').next() {
+            Some("es") => "o",
+            Some("pt") => "ou",
+            _ => "or",
+        };
+        let ask = ask.trim().trim_start_matches('¿').trim_end_matches(['?', '.', '!']);
+        let between = format!(" {or} ");
+        if !ask.contains(between.as_str()) {
+            // A comma alone ("Hi, is this Alex?") offers no choice.
+            return Vec::new();
+        }
+        let mut options: Vec<String> = ask
+            .split(',')
+            .flat_map(|part| part.split(between.as_str()))
+            .map(|o| o.trim())
+            .map(|o| o.strip_prefix(&format!("{or} ")).unwrap_or(o).to_string())
+            .filter(|o| !o.is_empty())
+            .collect();
+        if options.len() < 2 {
+            return Vec::new();
+        }
+        // The first piece carries the question's lead ("Is your English
+        // basic"): keep only as many words as the shortest other option.
+        let words = options[1..].iter().map(|o| o.split_whitespace().count()).min().unwrap_or(1);
+        let first: Vec<&str> = options[0].split_whitespace().collect();
+        options[0] = first[first.len().saturating_sub(words)..].join(" ");
+        options
+    }
+
     /// The distinct tiers this phrase has: short, complete, polished.
     pub fn tiers(&self) -> Vec<(Answer, &str)> {
         self.answers().into_iter().filter(|(t, s)| *t != Answer::Complete || *s == self.say).collect()
@@ -1261,6 +1295,43 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_choice_ask_splits_into_its_options() {
+        let ask = |a: &str| Phrase { ask: Some(a.into()), ..Phrase::new("x", "") };
+        assert_eq!(ask("AWS, Azure or Google Cloud?").choices("en"), ["AWS", "Azure", "Google Cloud"]);
+        assert_eq!(ask("Remote or in the office?").choices("en"), ["Remote", "in the office"]);
+        assert_eq!(
+            ask("Is your English basic, intermediate or advanced?").choices("en"),
+            ["basic", "intermediate", "advanced"]
+        );
+        assert_eq!(ask("¿Con gas o sin gas?").choices("es"), ["Con gas", "sin gas"]);
+        assert_eq!(ask("Vai querer suco, refrigerante ou vinho?").choices("pt-BR"), ["suco", "refrigerante", "vinho"]);
+        assert!(ask("Where are you from?").choices("en").is_empty(), "no choice offered");
+        assert!(ask("Can you share your screen, please?").choices("en").is_empty(), "a comma alone is no choice");
+        assert!(ask("Hi, is this Alex?").choices("en").is_empty());
+        assert!(Phrase::new("x", "").choices("en").is_empty(), "no ask at all");
+    }
+
+    /// #350: no built-in answer may name two options, or saying it would fail.
+    #[test]
+    fn no_builtin_answer_names_two_options() {
+        let mut asks = 0;
+        for lang in Deck::builtin_languages() {
+            for p in Deck::builtin(lang).unwrap().phrases {
+                let choices = p.choices(lang);
+                if p.ask.as_deref().is_some_and(|a| a.contains(" or ") || a.contains(" o ") || a.contains(" ou ")) {
+                    assert!(choices.len() >= 2, "{lang}: {:?} should offer a choice: {choices:?}", p.ask);
+                    asks += 1;
+                }
+                for (_, a) in p.answers() {
+                    let named = crate::speech::matcher::choices_named(a, &choices);
+                    assert!(named < 2, "{lang}: {a:?} names {named} of {choices:?}");
+                }
+            }
+        }
+        assert!(asks >= 20, "the choice questions were found: {asks}");
     }
 
     #[test]

@@ -189,6 +189,9 @@ pub struct Expect {
     /// Words never scored (the learner's name, #340): `answers` and `say`
     /// come without them, and they are dropped from what is heard.
     pub unscored: String,
+    /// The options of a choice question ("AWS, Azure or Google Cloud?"):
+    /// naming two of them is not a choice (#350). Empty for other questions.
+    pub choices: Vec<String>,
 }
 
 impl Expect {
@@ -199,7 +202,7 @@ impl Expect {
     }
 
     pub fn accepts(&self, heard: &str) -> bool {
-        self.judge(heard).passed(self.threshold)
+        self.judge(heard).passed(self.threshold) && choices_named(heard, &self.choices) < 2
     }
 
     /// The first transcript, unless it misses and the hinted one (`hinted`,
@@ -282,6 +285,17 @@ const HALLUCINATIONS: &[&str] = &[
     "gracias por ver",
     "subtitulos realizados por la comunidad de amara org",
 ];
+
+/// How many different `choices` were heard, each as its words in order,
+/// compared the way `normalize` folds them (#350).
+pub fn choices_named(heard: &str, choices: &[String]) -> usize {
+    let heard = normalize(heard);
+    choices
+        .iter()
+        .map(|c| normalize(c))
+        .filter(|c| !c.is_empty() && heard.windows(c.len()).any(|w| w == c.as_slice()))
+        .count()
+}
 
 /// True when the whole transcript is one of whisper's stock hallucinations.
 pub fn is_hallucination(text: &str) -> bool {
@@ -433,6 +447,36 @@ mod tests {
 
     const PASS: f32 = 0.72;
 
+    #[test]
+    fn naming_several_options_of_a_choice_is_no_answer() {
+        let cloud = Expect {
+            answers: vec!["AWS.".into(), "Azure.".into(), "Google Cloud.".into(), "I use AWS.".into()],
+            say: "AWS.".into(),
+            lang: "en".into(),
+            slack: 0,
+            threshold: PASS,
+            hint: String::new(),
+            unscored: String::new(),
+            choices: vec!["AWS".into(), "Azure".into(), "Google Cloud".into()],
+        };
+        let lists = [
+            "I use the AWS, Azure, Google Cloud, or Oracle CI.",
+            "Azure Google Cloud.",
+            "AWS, Asia, or Google Cloud.",
+        ];
+        for list in lists {
+            assert!(!cloud.accepts(list), "{list:?} names several options");
+        }
+        for one in ["AWS.", "I use AWS.", "Google cloud."] {
+            assert!(cloud.accepts(one), "{one:?} is a choice");
+        }
+        let os = ["Linux".to_string(), "Windows".to_string()];
+        assert_eq!(choices_named("Linux. I prefer Linux.", &os), 1, "the same option twice is one choice");
+        let time = ["Full-time".to_string(), "part-time".to_string()];
+        assert_eq!(choices_named("Part time.", &time), 1, "hyphens fold, and \"time\" alone is not \"full time\"");
+        assert_eq!(choices_named("Full time or part time?", &time), 2);
+    }
+
     fn expect_pare() -> Expect {
         Expect {
             answers: vec!["¡Pare!".into()],
@@ -442,6 +486,7 @@ mod tests {
             threshold: PASS,
             hint: "Leche. Correo. ¡Pare!".into(),
             unscored: String::new(),
+            choices: Vec::new(),
         }
     }
 
@@ -458,6 +503,7 @@ mod tests {
             threshold: PASS,
             hint: String::new(),
             unscored: String::new(),
+            choices: Vec::new(),
         };
         assert!(e.accepts("I live in Brazil."));
         for heard in ["I live in Canada.", "In Canada.", "I'm based in Portugal."] {
@@ -684,6 +730,7 @@ mod tests {
             threshold: PASS,
             hint: "Big. Small.".into(),
             unscored: String::new(),
+            choices: Vec::new(),
         };
         assert_eq!(
             small.pick("Smile one, please.".into(), |_| Some("Small one, please.".into())),
@@ -774,6 +821,7 @@ mod tests {
             threshold: PASS,
             hint: "Water. Coffee. Tea.".into(),
             unscored: String::new(),
+            choices: Vec::new(),
         };
         assert!(!tea.accepts("See for me please."));
         assert_eq!(tea.pick("See for me please.".into(), |_| Some("See for me, please.".into())), "See for me please.");
