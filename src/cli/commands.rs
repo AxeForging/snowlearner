@@ -435,7 +435,7 @@ fn report(settings: &Settings, paths: &Paths, date: Option<&str>, speak: bool) -
 }
 
 fn progress(settings: &Settings, paths: &Paths) -> Result<()> {
-    let deck = Deck::load(&settings.learning, settings.native, &paths.decks_dir())?;
+    let deck = settings.deck(&paths.decks_dir())?;
     let history = History::open(&paths.db_file())?;
     let stats = history.stats(&deck.language, Local::now().date_naive())?;
     let selection = deck.selection(&settings.topics, &settings.max_level);
@@ -452,7 +452,7 @@ fn progress(settings: &Settings, paths: &Paths) -> Result<()> {
 }
 
 fn decks(settings: &Settings, paths: &Paths) -> Result<()> {
-    let deck = Deck::load(&settings.learning, settings.native, &paths.decks_dir())?;
+    let deck = settings.deck(&paths.decks_dir())?;
     println!("{} [{} → {}] {} phrases", deck.title, deck.native, deck.language, deck.phrases.len());
     for p in &deck.phrases {
         println!("  {:<32} {}", p.say, p.meaning);
@@ -594,7 +594,7 @@ fn doctor(settings: &Settings, paths: &Paths) -> Result<()> {
             crate::speech::audio::host_name()
         );
     }
-    match Deck::load(&settings.learning, settings.native, &paths.decks_dir()) {
+    match settings.deck(&paths.decks_dir()) {
         Ok(d) => println!(
             "{}deck          {} ({} phrases, {} → {})",
             ok(true),
@@ -678,7 +678,7 @@ fn snapshot_progress(settings: &Settings, paths: &Paths, out: &std::path::Path, 
     use crate::app::menu::{HEIGHT, Menu, Tab, WIDTH};
     use crate::learn::picker::PhraseStats;
     use crate::learn::schedule::{CONQUERED, Card};
-    let deck = Deck::load(&settings.learning, settings.native, &paths.decks_dir())?;
+    let deck = settings.deck(&paths.decks_dir())?;
     let selection = deck.selection(&settings.topics, &settings.max_level);
     let mut cards = std::collections::HashMap::new();
     let mut stats = std::collections::HashMap::new();
@@ -728,7 +728,7 @@ fn snapshot(
     let pace = level.unwrap_or(settings.commitment).pace();
     let mut scene = Scene::new(width, height, seed, pace, overlay);
     scene.set_native(settings.native);
-    let deck = Deck::load(&settings.learning, settings.native, &paths.decks_dir())?;
+    let deck = settings.deck(&paths.decks_dir())?;
     scene.tips = vec![T::TipHotkey.fill(settings.native, &[&settings.hotkey_challenge])];
     scene.show_orb = !overlay;
     scene.hole = (10.0, 10.0);

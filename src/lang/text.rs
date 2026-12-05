@@ -69,6 +69,7 @@ texts! {
     ItemSttEngine => "Reconhecimento", "Recognition";
     ItemSttEndpoint => "Servidor", "Server";
     ItemSttKey => "Chave", "Key";
+    ItemName => "Nome", "Name";
     ItemVoiceNative => "Minha voz", "My voice";
     ItemVoiceLearning => "Voz do idioma", "Learning voice";
     ItemTestVoices => "> Testar vozes", "> Test voices";
@@ -130,6 +131,12 @@ texts! {
     KeyChecking => "Conferindo a chave...", "Checking the key...";
     KeyWorks => "✓ Chave aceita. Enter: testar o microfone.", "✓ Key accepted. Enter: test the microphone.";
     KeyRemoved => "Chave apagada.", "Key removed.";
+    NameNone => "nenhum", "none";
+    NameAsk => "Digite seu primeiro nome · Esc pula", "Type your first name · Esc skips";
+    NameTyping => "Digite o nome · Enter salva", "Type the name · Enter saves";
+    NameSaved => "Nome salvo: a entrevista chama você por ele.", "Name saved: the interview calls you by it.";
+    NameRemoved => "Nome apagado.", "Name removed.";
+    NameInvalid => "Nome inválido: até 24 letras", "Invalid name: up to 24 letters";
     PasteFailed => "Não deu para colar: {0}", "Could not paste: {0}";
     SttKeyMissing => "O Groq precisa de uma chave: cole aqui (Ctrl+V).", "Groq needs a key: paste it here (Ctrl+V).";
     SttKeyRefused => "Chave recusada pelo servidor de reconhecimento.", "The recognition server refused the key.";

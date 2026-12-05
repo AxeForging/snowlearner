@@ -832,16 +832,19 @@ impl Lesson {
                 // all heard, not the best score: the shorter tiers sit inside the
                 // polished one, so a slip in the long answer must not hand the
                 // reward to them; the best score decides when none is whole.
+                // The learner's name is never scored (#340): it leaves the answers and what was heard.
+                let name = p.learner_name.as_deref().unwrap_or_default();
                 let answers = p.answers();
-                let texts: Vec<&str> = answers.iter().map(|(_, a)| *a).collect();
+                let texts: Vec<String> = answers.iter().map(|(_, a)| matcher::without(a, name)).collect();
+                let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
+                let (say, heard) = (matcher::without(&p.say, name), matcher::without(&text, name));
                 let lang = &self.deck.language;
-                let (m, best) = matcher::score_any(&texts, &p.say, &text, slack, lang);
+                let (m, best) = matcher::score_any(&texts, &say, &heard, slack, lang);
                 let passed = m.passed(self.opts.threshold);
-                let whole = answers
-                    .iter()
-                    .rev()
-                    .find(|(_, a)| matcher::score_lenient(a, &text, slack, lang).words.iter().all(|w| w.hit));
-                let said = passed.then(|| whole.unwrap_or(&answers[best]).0);
+                let whole = answers.iter().zip(&texts).rev().find_map(|((tier, _), a)| {
+                    matcher::score_lenient(a, &heard, slack, lang).words.iter().all(|w| w.hit).then_some(*tier)
+                });
+                let said = passed.then(|| whole.unwrap_or(answers[best].0));
                 if !passed && matcher::is_hallucination(&text) {
                     // Whisper invented "Thank you for watching" out of noise: that's silence.
                     self.silence(scene, jobs);
@@ -858,7 +861,11 @@ impl Lesson {
                         .map(|w| WordHit { word: w.to_string(), hit: other.is_none(), stand_in: None })
                         .collect()
                 } else {
-                    matcher::score_tier(&shown, &p.say, &text, slack, &self.deck.language).words
+                    let mut words = matcher::score_tier(&shown, &p.say, &text, slack, &self.deck.language).words;
+                    for w in words.iter_mut().filter(|w| matcher::is_unscored(&w.word, name)) {
+                        w.hit = true;
+                    }
+                    words
                 };
                 let hidden = self.tiers_hidden(&p);
                 if let Some(c) = &mut scene.hud.caption {
@@ -1274,13 +1281,16 @@ fn expect(deck: &Deck, i: usize, slack: usize, threshold: f32) -> matcher::Expec
     let around = deck.phrases.iter().enumerate().skip(i.saturating_sub(3)).take(7).filter(|(j, _)| *j != i);
     let mut hint: Vec<&str> = around.map(|(_, q)| q.say.as_str()).collect();
     hint.push(&p.say);
+    // The name is in the hint, so whisper spells it, but never in what is scored (#340).
+    let name = p.learner_name.clone().unwrap_or_default();
     matcher::Expect {
-        answers: p.answers().into_iter().map(|(_, a)| a.to_string()).collect(),
-        say: p.say.clone(),
+        answers: p.answers().into_iter().map(|(_, a)| matcher::without(a, &name)).collect(),
+        say: matcher::without(&p.say, &name),
         lang: deck.language.clone(),
         slack,
         threshold,
         hint: hint.join(" "),
+        unscored: name,
     }
 }
 
@@ -2456,6 +2466,48 @@ mod tests {
         assert!(e.hint.ends_with(target.as_str()), "target last, where whisper weighs it most: {:?}", e.hint);
         assert!(e.hint.contains("Leche.") || e.hint.contains("¡Pare!"), "neighbours give context: {:?}", e.hint);
         assert!(e.hint.matches(target.as_str()).count() == 1, "{:?}", e.hint);
+    }
+
+    /// #340: the learner introduces themselves by name.
+    const NAME_DECK: &str = "language='en'\nnative='pt-BR'\ntitle='t'\n\
+         [[phrase]]\nsay=\"I'm {name}.\"\npolished='My name is {name}.'\nmeaning='Sou {name}.'\n\
+         situation='Na entrevista.'\ntopic='entrevista'\nlevel='PRE-A1'";
+
+    fn name_fixture() -> Fixture {
+        let mut f = fixture(true);
+        f.lesson.set_deck(Deck::parse(NAME_DECK).unwrap().with_learner_name("Diego"), &mut f.scene);
+        f
+    }
+
+    #[test]
+    fn a_misheard_name_does_not_fail_the_introduction() {
+        for (heard, passes) in
+            [("I'm Diego.", true), ("I'm Dio.", true), ("I am the ego.", true), ("Diego.", false), ("Hello.", false)]
+        {
+            let mut f = name_fixture();
+            let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
+            assert_eq!(f.current_say(), "I'm Diego.");
+            f.send(Input::Speech(SpeechEvent::Spoken { id }));
+            f.send(Input::Speech(SpeechEvent::Heard { id, text: heard.into(), replay_seconds: 0.0 }));
+            let cap = f.scene.hud.caption.as_ref().unwrap();
+            assert_eq!(cap.status == Status::Passed, passes, "{heard:?}: {:?}", cap.status);
+            if passes {
+                continue;
+            }
+            let name = cap.feedback.as_ref().unwrap().iter().find(|w| w.word == "Diego.");
+            assert!(name.is_some_and(|w| w.hit), "the name is never marked wrong: {:?}", cap.feedback);
+        }
+    }
+
+    #[test]
+    fn the_listener_is_hinted_the_name_but_never_scores_it() {
+        let mut f = name_fixture();
+        let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
+        let jobs = f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        let [Job::Listen { expect: Some(e), .. }] = jobs.as_slice() else { panic!("{jobs:?}") };
+        assert!(e.hint.contains("Diego"), "whisper is told the name: {:?}", e.hint);
+        assert!(e.accepts("My name is Dio."), "the second pass does not fail on the name either");
+        assert!(!e.accepts("Diego."), "the name alone is not an introduction");
     }
 
     #[test]

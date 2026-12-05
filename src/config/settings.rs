@@ -3,7 +3,7 @@
 
 use super::level::Commitment;
 use crate::lang::Native;
-use crate::learn::deck::{Answer, LEVELS};
+use crate::learn::deck::{Answer, Deck, LEVELS};
 use crate::learn::picker::{Exercise, Practice};
 use crate::speech::remote::{Remote, SttEngine};
 use crate::speech::voices::TtsEngine;
@@ -109,6 +109,11 @@ pub struct Settings {
     pub replay_voice: bool,
     /// The spell hitting the frost mage is heard (#163), at the lesson voice's level.
     pub sound_effects: bool,
+    /// Your first name (#340): the interview greets you by it and asks you to
+    /// say it. Empty = none, and the phrases that need it are left out.
+    pub learner_name: String,
+    /// The panel asked for the name once (answered or skipped): never again.
+    pub learner_name_asked: bool,
 }
 
 impl Default for Settings {
@@ -153,6 +158,8 @@ impl Default for Settings {
             keep_recordings: false,
             replay_voice: false,
             sound_effects: true,
+            learner_name: String::new(),
+            learner_name_asked: false,
         }
     }
 }
@@ -184,6 +191,18 @@ pub fn normalize_topics(topics: &[String]) -> Vec<String> {
 
 pub const MODELS: &[&str] = &["tiny", "base", "small"];
 
+/// Longest first name the panel takes (#340): it shares a line with others.
+pub const LEARNER_NAME_MAX: usize = 24;
+
+/// A first name the app can say and draw: at most [`LEARNER_NAME_MAX`]
+/// characters, each one the pixel font has, and no braces (deck placeholders).
+/// Empty is fine: no name.
+pub fn learner_name_ok(name: &str) -> bool {
+    name.chars().count() <= LEARNER_NAME_MAX
+        && !name.chars().any(|c| c.is_control() || c == '{' || c == '}')
+        && crate::render::font::supports(name)
+}
+
 /// Below every range a system hands out or reserves on its own: Linux's
 /// ephemeral ports (32768–60999 by default), the Windows ports WSL takes in
 /// mirrored mode (44619–48715 on the machine that reported #84) and the
@@ -208,6 +227,7 @@ const HEADER: &str = "# snowlearner config (also editable live: `snowlearner men
     # keep_recordings: true keeps your last 20 answers as WAV in the log's folder (diagnostics)\n\
     # replay_voice: true plays your answer back when you get it right (kept in memory only)\n\
     # sound_effects: false silences the hit of the spell on the frost mage (on by default)\n\
+    # learner_name: your first name; the interview greets you by it (\"\" = none)\n\
     # ipc_port: local port for `snowlearner say|menu|quit`; change it if another program holds it\n\
     # stt_engine: local (offline) | openai | asr = a Whisper server at stt_url hears your answers\n\
     #   | groq = Groq's cloud hears them, with your API key in stt_key (console.groq.com/keys)\n\n";
@@ -236,6 +256,7 @@ impl Settings {
         let mut s: Settings = toml::from_str(&src).with_context(|| format!("invalid config {}", path.display()))?;
         s.max_level = s.max_level.trim().to_uppercase(); // "pre-a1", "b1" …
         s.topics = normalize_topics(&s.topics);
+        s.learner_name = s.learner_name.trim().to_string();
         s.validate().with_context(|| format!("invalid config {}", path.display()))?;
         if s.migrate() {
             // Once, and only when a value changed (a hand-written file is left
@@ -300,8 +321,20 @@ impl Settings {
         if !(1..=200).contains(&self.daily_goal) {
             bail!("`daily_goal` must be 1..=200, got {}", self.daily_goal);
         }
+        if !learner_name_ok(&self.learner_name) {
+            bail!(
+                "`learner_name` must be a first name of up to {LEARNER_NAME_MAX} letters the app can draw, got {:?}",
+                self.learner_name
+            );
+        }
         self.summary_at()?;
         Ok(())
+    }
+
+    /// The deck these settings practice, for this learner: in their native
+    /// language, with their name filled in (#340).
+    pub fn deck(&self, decks_dir: &Path) -> Result<Deck> {
+        Ok(Deck::load(&self.learning, self.native, decks_dir)?.with_learner_name(&self.learner_name))
     }
 
     /// The Whisper server answers go to, or None when recognition is local.
@@ -678,9 +711,28 @@ mod tests {
     /// Every key a learner sets is in the README's Configure block or its
     /// tables (#271): a delivery that adds a setting documents it. The exempt
     /// keys are set from the panel (hotkeys, the orb) or are internal.
+    /// #340: the name is the learner's first name as the pixel font draws it.
+    #[test]
+    fn the_learner_name_is_trimmed_and_must_fit_the_pixel_font() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("c.toml");
+        std::fs::write(&path, "learner_name = '  Ana Clara  '\n").unwrap();
+        assert_eq!(Settings::load(&path).unwrap().learner_name, "Ana Clara");
+        assert!(!Settings::default().learner_name_asked, "a new learner is asked once");
+        for ok in ["", "Diego", "João", "Thaís"] {
+            assert!(learner_name_ok(ok), "{ok:?}");
+        }
+        for bad in ["A".repeat(LEARNER_NAME_MAX + 1), "李".into(), "Di{ego}".into(), "Di\tego".into()] {
+            assert!(!learner_name_ok(&bad), "{bad:?}");
+            std::fs::write(&path, format!("learner_name = {:?}\n", bad)).unwrap();
+            assert!(Settings::load(&path).is_err(), "{bad:?} loads");
+        }
+    }
+
     #[test]
     fn every_setting_a_learner_sets_is_in_the_readme() {
-        const EXEMPT: &[&str] = &["config_version", "orb_x", "orb_y", "ipc_port", "match_threshold"];
+        const EXEMPT: &[&str] =
+            &["config_version", "orb_x", "orb_y", "ipc_port", "match_threshold", "learner_name_asked"];
         let readme = include_str!("../../README.md");
         let value = toml::Value::try_from(Settings::default()).unwrap();
         let missing: Vec<&String> = value

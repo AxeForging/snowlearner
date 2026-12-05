@@ -6,7 +6,7 @@
 //! Keys: ↑/↓ choose, ←/→ change, Enter act, Tab switch tab, Esc close. Mouse: click.
 
 use crate::config::level::Commitment;
-use crate::config::settings::{Settings, WindowMode};
+use crate::config::settings::{Settings, WindowMode, learner_name_ok};
 use crate::lang::text::{self, language_name, topic, topics_label};
 use crate::lang::{Native, T};
 use crate::learn::deck::{Answer, LEVELS, PRE_A1};
@@ -32,6 +32,8 @@ pub const LIST_ROWS: usize = ((HEIGHT - 15 - LIST_TOP) / ROW_H) as usize;
 pub enum Item {
     /// The learner's own language: every text, meaning and the native voice.
     Native,
+    /// The learner's first name (#340), typed in the panel.
+    Name,
     Language,
     Commitment,
     Topic,
@@ -90,6 +92,7 @@ const TABS: [(Tab, T); 4] =
 
 pub const GAME: &[Item] = &[
     Item::Native,
+    Item::Name,
     Item::Language,
     Item::Commitment,
     Item::Topic,
@@ -109,6 +112,7 @@ pub const GAME: &[Item] = &[
 /// line's place at the bottom, so the other rows keep their places.
 pub const GAME_OFFER: &[Item] = &[
     Item::Native,
+    Item::Name,
     Item::Language,
     Item::Commitment,
     Item::Topic,
@@ -412,6 +416,27 @@ impl Menu {
             self.test_result = if s.stt_key.is_empty() { T::KeyRemoved } else { T::KeyChecking }.get(s.native).into();
             return Action::Changed(Item::SttKey);
         }
+        if *target == Item::Name && matches!(key, Key::Enter | Key::Esc) {
+            let typed = buf.trim().to_string();
+            if key == Key::Esc {
+                // Skipped: never asked again, and nothing else changes.
+                self.edit = None;
+                if s.learner_name_asked {
+                    return Action::None;
+                }
+                s.learner_name_asked = true;
+                return Action::Changed(Item::Name);
+            }
+            if !learner_name_ok(&typed) {
+                self.test_result = T::NameInvalid.get(s.native).into();
+                return Action::None;
+            }
+            self.edit = None;
+            self.test_result = if typed.is_empty() { T::NameRemoved } else { T::NameSaved }.get(s.native).into();
+            s.learner_name = typed;
+            s.learner_name_asked = true;
+            return Action::Changed(Item::Name);
+        }
         if *target == Item::SttEndpoint && key == Key::Enter {
             match normalize_stt_url(buf) {
                 Some(url) => {
@@ -674,6 +699,11 @@ impl Menu {
                 self.open_key_field(T::KeyTyping, s);
                 Action::None
             }
+            Item::Name => {
+                self.edit = Some((item, s.learner_name.clone()));
+                self.test_result = T::NameTyping.get(s.native).into();
+                Action::None
+            }
             other => {
                 if other == Item::Topic || !self.choices(other, s).is_empty() {
                     self.open_list(other, s);
@@ -697,6 +727,19 @@ impl Menu {
         for c in text.chars().filter(|c| !c.is_control()) {
             self.edit_key(Key::Char(c), s);
         }
+    }
+
+    /// A learner never asked their first name gets the field open, once
+    /// (#340): true when it opened, so the app shows the panel.
+    pub fn ask_for_name(&mut self, s: &Settings) -> bool {
+        if s.learner_name_asked || !s.learner_name.is_empty() {
+            return false;
+        }
+        self.show(Tab::Game);
+        self.sel = self.items().iter().position(|i| *i == Item::Name).unwrap_or(0);
+        self.edit = Some((Item::Name, String::new()));
+        self.test_result = T::NameAsk.get(s.native).into();
+        true
     }
 
     /// Groq was just chosen without a key: the key field opens at once, so
@@ -885,6 +928,8 @@ impl Menu {
                 SttEngine::Asr => T::SttAsr.get(n).into(),
                 SttEngine::Groq => T::SttGroq.get(n).into(),
             },
+            Item::Name if s.learner_name.is_empty() => T::NameNone.get(n).into(),
+            Item::Name => s.learner_name.clone(),
             Item::SttKey if s.stt_key.trim().is_empty() => T::KeyNone.get(n).into(),
             Item::SttKey => mask_key(&s.stt_key),
             Item::SttEndpoint if s.stt_url.is_empty() => T::AddressNone.get(n).into(),
@@ -914,6 +959,7 @@ impl Menu {
 
     fn label(item: Item, native: Native) -> &'static str {
         match item {
+            Item::Name => T::ItemName,
             Item::Native => T::ItemNative,
             Item::Language => T::ItemLanguage,
             Item::Commitment => T::ItemCommitment,
@@ -1189,7 +1235,10 @@ impl Menu {
                 font::draw(c, 6, y + k as i32 * (ROW_H - 1), line, dim);
             }
         } else if self.level_offer.is_none() {
-            font::draw(c, 6, foot_y - 2, &self.status, accent);
+            // While the name is typed, what to do takes the status line's place (#340).
+            let typing_name = matches!(self.edit, Some((Item::Name, _)));
+            let line = if typing_name { &self.test_result } else { &self.status };
+            font::draw(c, 6, foot_y - 2, &fit(line, WIDTH - 12), if typing_name { hex(0xe6ecff) } else { accent });
         }
         font::draw(c, 6, c.h - 13, T::PanelFooter.get(n), dim);
     }
@@ -1591,6 +1640,74 @@ mod tests {
         assert_eq!(s.stt_key, GROQ_KEY, "saved trimmed");
         assert_eq!(m.test_result, T::KeyChecking.get(s.native), "the app checks it next");
         assert_eq!(m.value(Item::SttKey, &s), "gsk_…WXYZ", "never shown whole");
+        s.validate().unwrap();
+    }
+
+    /// #340: a new learner is asked their first name once; Esc skips it for good.
+    #[test]
+    fn the_name_is_asked_once_and_esc_skips_it_for_good() {
+        let mut m = menu();
+        let mut s = Settings::default();
+        assert!(m.ask_for_name(&s), "an empty name never asked opens the field");
+        assert_eq!((m.tab, m.item()), (Tab::Game, Item::Name));
+        assert_eq!(m.editing(), Some(""));
+        assert_eq!(m.test_result, T::NameAsk.get(s.native));
+        assert_eq!(m.key(Key::Esc, &mut s), Action::Changed(Item::Name), "the skip is saved");
+        assert!(s.learner_name_asked && s.learner_name.is_empty());
+        assert_eq!(m.editing(), None);
+        assert!(!m.ask_for_name(&s), "never asked again");
+        assert_eq!(m.value(Item::Name, &s), T::NameNone.get(s.native));
+    }
+
+    #[test]
+    fn while_the_name_is_typed_the_game_tab_says_what_to_do_on_one_line() {
+        for native in Native::ALL {
+            for note in [T::NameAsk, T::NameTyping, T::NameInvalid] {
+                let text = note.get(native);
+                assert!(font::text_width(text) <= WIDTH - 12, "{text:?} does not fit the status line");
+            }
+            let mut m = menu();
+            let s = Settings { native, ..Settings::default() };
+            m.status = "Hoje: 4/10".into();
+            m.ask_for_name(&s);
+            let typing = render(&m, &s);
+            m.edit = None;
+            let idle = render(&m, &s);
+            let foot_y = TOP + GAME.len() as i32 * ROW_H;
+            let row = |c: &Canvas| -> Vec<Option<Rgba>> {
+                (foot_y..foot_y + ROW_H)
+                    .flat_map(|y| (0..WIDTH).map(move |x| (x, y)))
+                    .map(|(x, y)| c.get(x, y))
+                    .collect()
+            };
+            assert_ne!(row(&typing), row(&idle), "the note shows in the status line");
+        }
+    }
+
+    #[test]
+    fn a_typed_name_is_saved_and_one_the_font_cannot_draw_is_refused() {
+        let mut m = menu();
+        let mut s = Settings::default();
+        m.ask_for_name(&s);
+        m.paste("  Diego ", &mut s);
+        assert_eq!(m.key(Key::Enter, &mut s), Action::Changed(Item::Name));
+        assert_eq!((s.learner_name.as_str(), s.learner_name_asked), ("Diego", true));
+        assert_eq!(m.value(Item::Name, &s), "Diego");
+        assert_eq!(m.test_result, T::NameSaved.get(s.native));
+        // Enter on the row reopens it with the name, to fix or clear.
+        select(&mut m, Item::Name);
+        assert_eq!(m.key(Key::Enter, &mut s), Action::None);
+        assert_eq!(m.editing(), Some("Diego"));
+        for _ in 0..5 {
+            m.key(Key::Backspace, &mut s);
+        }
+        m.paste("李", &mut s);
+        assert_eq!(m.key(Key::Enter, &mut s), Action::None, "refused");
+        assert_eq!(m.test_result, T::NameInvalid.get(s.native));
+        assert_eq!(s.learner_name, "Diego", "the saved name stays");
+        m.key(Key::Backspace, &mut s);
+        assert_eq!(m.key(Key::Enter, &mut s), Action::Changed(Item::Name), "an empty name clears it");
+        assert!(s.learner_name.is_empty());
         s.validate().unwrap();
     }
 

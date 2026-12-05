@@ -219,6 +219,18 @@ fn derived_cue(native: Native, situation: Option<&str>, default_cue: Option<&str
 
 pub const DEFAULT_TOPIC: &str = "geral";
 
+/// Where a phrase says the learner's first name (#340): "I'm {name}.".
+pub const NAME_SLOT: &str = "{name}";
+
+/// A deck text with a placeholder other than [`NAME_SLOT`] is a typo the
+/// learner would see as written ("{nome}"), so it fails the deck.
+fn check_placeholders(text: &str) -> Result<()> {
+    if text.replace(NAME_SLOT, "").contains(['{', '}']) {
+        bail!("unknown placeholder in {text:?}: only {NAME_SLOT} is filled in");
+    }
+    Ok(())
+}
+
 /// Which answer the learner practices: every tier shown, or a single one.
 /// A tier is `Short`, `Complete` or `Polished`; `All` only picks what is shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -279,6 +291,9 @@ pub struct Phrase {
     /// Earlier wordings of `ask`: answers recorded under them still count
     /// for this question (#331). Never shown or spoken.
     pub former_asks: Vec<String>,
+    /// The learner's name, when this phrase was filled with it (#340): its
+    /// words are never scored, so a misheard name fails nothing.
+    pub learner_name: Option<String>,
 }
 
 impl Phrase {
@@ -298,6 +313,7 @@ impl Phrase {
             ask: None,
             family: None,
             former_asks: Vec::new(),
+            learner_name: None,
         }
     }
 
@@ -353,6 +369,29 @@ impl Phrase {
             .filter(|(t, _)| *t != Answer::Complete)
             .map(|(t, s)| format!("{}: {s}", t.label(native)))
             .collect()
+    }
+
+    /// Every text of this phrase that may hold [`NAME_SLOT`] (not the cue,
+    /// which is built from them).
+    fn texts_mut(&mut self) -> impl Iterator<Item = &mut String> {
+        std::iter::once(&mut self.say)
+            .chain(&mut self.short)
+            .chain(&mut self.polished)
+            .chain(&mut self.accept)
+            .chain(std::iter::once(&mut self.meaning))
+            .chain(&mut self.situation)
+            .chain(&mut self.tip)
+            .chain(&mut self.ask)
+            .chain(&mut self.former_asks)
+            .chain(self.cue.iter_mut().map(|s| match s {
+                Segment::Native(t) | Segment::Target(t) => t,
+            }))
+    }
+
+    /// True when the phrase needs the learner's name: it says, asks or shows
+    /// [`NAME_SLOT`] somewhere (#340).
+    pub fn uses_learner_name(&self) -> bool {
+        self.clone().texts_mut().any(|t| t.contains(NAME_SLOT))
     }
 
     /// Recall-mode cue: the situation and meaning, but not the answer.
@@ -417,6 +456,21 @@ impl Deck {
             let cue = cue::parse_with(&cue_src, &say, ask.as_deref())
                 .with_context(|| format!("phrase #{} ({say:?})", i + 1))?;
             let (short, polished) = clean_tiers(&say, p.short, p.polished);
+            let texts = [Some(&say), short.as_ref(), polished.as_ref(), p.meaning.as_ref(), p.situation.as_ref()]
+                .into_iter()
+                .chain([p.tip.as_ref(), ask.as_ref()])
+                .flatten()
+                .chain(&p.accept)
+                .chain(&former_asks);
+            for t in texts {
+                check_placeholders(t).with_context(|| format!("phrase #{} ({say:?})", i + 1))?;
+            }
+            // The name is never scored (#340): an answer that is only the name asks for nothing.
+            for t in [Some(&say), short.as_ref(), polished.as_ref()].into_iter().flatten().chain(&p.accept) {
+                if t.contains(NAME_SLOT) && same_key(&t.replace(NAME_SLOT, "")).is_empty() {
+                    bail!("phrase #{} ({say:?}): {t:?} is only the name, which is never scored", i + 1);
+                }
+            }
             let topic = p.topic.map(|t| t.trim().to_lowercase()).filter(|t| !t.is_empty());
             let level = p.level.map(|l| l.trim().to_uppercase());
             if let Some(l) = &level
@@ -438,11 +492,31 @@ impl Deck {
                 ask,
                 family,
                 former_asks,
+                learner_name: None,
             });
         }
         let language_name = file.language_name.unwrap_or_else(|| file.language.clone());
         let tips = file.tips.into_iter().map(|t| t.text).collect();
         Ok(Deck { language: file.language, native: file.native, title: file.title, language_name, phrases, tips })
+    }
+
+    /// This deck for a learner called `name` (#340): [`NAME_SLOT`] becomes
+    /// the name everywhere it appears, so what is shown, spoken, judged and
+    /// recorded agree. With no name, the phrases that need one are left out
+    /// (never shown with an empty slot).
+    pub fn with_learner_name(mut self, name: &str) -> Deck {
+        let name = name.trim();
+        if name.is_empty() {
+            self.phrases.retain(|p| !p.uses_learner_name());
+            return self;
+        }
+        for p in self.phrases.iter_mut().filter(|p| p.uses_learner_name()) {
+            for t in p.texts_mut() {
+                *t = t.replace(NAME_SLOT, name);
+            }
+            p.learner_name = Some(name.to_string());
+        }
+        self
     }
 
     pub fn builtin(language: &str) -> Option<Deck> {
@@ -1239,6 +1313,74 @@ mod tests {
         for other in ["Intermediate.", "Advanced."] {
             assert!(p.accept.iter().any(|a| a == other), "{other:?} still counts");
         }
+    }
+
+    /// #340: one phrase that greets the learner by name and asks them to
+    /// introduce themselves, beside one that needs no name.
+    const NAMED: &str = "language='en'\nnative='pt-BR'\ntitle='t'\n\
+         [[phrase]]\nsay='Hello.'\nmeaning='Olá.'\nlevel='PRE-A1'\n\
+         [[phrase]]\nask='Hi, {name}.'\nsay=\"I'm {name}.\"\npolished='My name is {name}.'\n\
+         accept=['I am {name}.']\nmeaning='Sou {name}.'\nsituation='A entrevistadora chama você de {name}.'\n\
+         tip='Diga só o primeiro nome, {name}.'\ntopic='entrevista'\nlevel='PRE-A1'\nfamily='interview-greeting'";
+
+    #[test]
+    fn the_learner_name_fills_every_text_it_appears_in() {
+        let deck = Deck::parse(NAMED).unwrap().with_learner_name("Diego");
+        let p = &deck.phrases[1];
+        assert_eq!(p.ask.as_deref(), Some("Hi, Diego."));
+        assert_eq!(p.say, "I'm Diego.");
+        assert_eq!(p.polished.as_deref(), Some("My name is Diego."));
+        assert_eq!(p.accept, vec!["I am Diego."]);
+        assert_eq!(p.meaning, "Sou Diego.");
+        assert_eq!(p.situation.as_deref(), Some("A entrevistadora chama você de Diego."));
+        assert_eq!(p.tip.as_deref(), Some("Diga só o primeiro nome, Diego."));
+        let cue: Vec<&str> = p.cue.iter().map(|s| s.text()).collect();
+        assert!(cue.iter().all(|t| !t.contains("{name}")), "{cue:?}");
+        assert!(cue.contains(&"Hi, Diego.") && cue.contains(&"I'm Diego."), "{cue:?}");
+        assert_eq!(p.learner_name.as_deref(), Some("Diego"), "scoring knows which words are the name");
+        assert_eq!(deck.phrases[0].learner_name, None);
+    }
+
+    #[test]
+    fn without_a_name_the_phrases_that_need_one_are_left_out() {
+        for blank in ["", "   "] {
+            let deck = Deck::parse(NAMED).unwrap().with_learner_name(blank);
+            let says: Vec<&str> = deck.phrases.iter().map(|p| p.say.as_str()).collect();
+            assert_eq!(says, vec!["Hello."], "never shown with an empty slot");
+        }
+    }
+
+    #[test]
+    fn an_unknown_placeholder_or_a_name_alone_fails_the_deck() {
+        for (field, bad) in [("say", "Hi, {nome}."), ("meaning", "Oi {user}."), ("tip", "Use {}.")] {
+            let fields = [("say", "Hi."), ("meaning", "Oi."), ("tip", "Sorria.")];
+            let lines: Vec<String> =
+                fields.iter().map(|(k, v)| format!("{k}='{}'", if *k == field { bad } else { v })).collect();
+            let toml = format!("{HEAD}[[phrase]]\n{}", lines.join("\n"));
+            let err = format!("{:#}", Deck::parse(&toml).unwrap_err());
+            assert!(err.contains("placeholder"), "{field} = {bad:?}: {err}");
+        }
+        // Once the name is not scored, a tier that is only the name asks for nothing.
+        for tier in ["short", "polished"] {
+            let toml = format!("{HEAD}[[phrase]]\nsay=\"I'm {{name}}.\"\nmeaning='Sou.'\n{tier}='{{name}}.'");
+            let err = format!("{:#}", Deck::parse(&toml).unwrap_err());
+            assert!(err.contains("only the name"), "{tier}: {err}");
+        }
+    }
+
+    /// #340: the interview opens with the learner's name, both ways.
+    #[test]
+    fn a_beginner_is_greeted_by_name_and_introduces_themselves() {
+        let deck = Deck::builtin("en").unwrap();
+        let pre_a1 = |p: &&Phrase| p.topic == "entrevista" && p.level.as_deref() == Some(PRE_A1) && p.ask.is_some();
+        let intro = deck.phrases.iter().filter(pre_a1).find(|p| p.say.contains("{name}"));
+        let intro = intro.expect("a PRE-A1 interview item where the learner says their name");
+        assert!(!intro.ask.as_deref().unwrap().contains("{name}"), "the name is asked for, not given");
+        let greeting = deck.phrases.iter().filter(pre_a1).find(|p| p.ask.as_deref().unwrap().contains("{name}"));
+        let greeting = greeting.expect("a PRE-A1 interview item where the interviewer says the learner's name");
+        assert!(!greeting.say.contains("{name}"), "the learner answers the greeting without repeating their name");
+        let unnamed = deck.with_learner_name("");
+        assert!(unnamed.phrases.iter().all(|p| !p.uses_learner_name()), "nothing left with an empty slot");
     }
 
     #[test]
