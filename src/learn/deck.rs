@@ -1225,6 +1225,22 @@ mod tests {
         assert!(total >= 27, "27 asks were reworded by #312 and #322; only {total} are kept");
     }
 
+    /// #332: a beginner is not told to claim a level they don't have; the
+    /// other levels still count for whoever has them.
+    #[test]
+    fn a_beginner_answers_the_level_question_truthfully() {
+        let deck = Deck::builtin("en").unwrap();
+        let p = deck
+            .phrases
+            .iter()
+            .find(|p| p.family.as_deref() == Some("interview-english") && p.level.as_deref() == Some(PRE_A1))
+            .expect("the PRE-A1 rung of interview-english");
+        assert_eq!(p.say, "Basic.");
+        for other in ["Intermediate.", "Advanced."] {
+            assert!(p.accept.iter().any(|a| a == other), "{other:?} still counts");
+        }
+    }
+
     #[test]
     fn former_asks_without_an_ask_are_rejected() {
         let toml = format!("{HEAD}[[phrase]]\nsay='Hi.'\nmeaning='Oi.'\nformer_asks=['Hello?']");
