@@ -1145,6 +1145,17 @@ mod tests {
         assert_eq!(rungs, [(PRE_A1, "Sorry?"), ("A1", "Can you repeat that, please?")]);
     }
 
+    /// #303: a beginner can say their time zone the way remote teams ask it,
+    /// in a rung of its own: `interview-location` already has "Brazil." at pre-A1.
+    #[test]
+    fn time_zone_answer_loads_at_pre_a1_with_its_question() {
+        let deck = Deck::builtin_for("en", Native::PtBr).unwrap();
+        let p = deck.phrases.iter().find(|p| p.say == "GMT minus three.").expect("the time-zone answer is missing");
+        assert_eq!((p.topic.as_str(), p.level.as_deref()), ("entrevista", Some(PRE_A1)));
+        assert_eq!(p.ask.as_deref(), Some("What's your time zone?"));
+        assert_eq!(p.family, None);
+    }
+
     /// #290: a learner can answer an interviewer honestly, each answer to its
     /// own question: an honest no about a tool from pre-A1, and "I'm not
     /// sure." at A1, where Cambridge's A2 Key list puts "I'm (not) sure.".

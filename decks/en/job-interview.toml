@@ -41,6 +41,17 @@ tip = "'Sou do Brasil' é 'I'm FROM Brazil', não 'I'm of Brazil'. E 'Brazil' te
 [[phrase]]
 topic = "entrevista"
 level = "PRE-A1"
+ask = "What's your time zone?"
+situation = "O recrutador quer marcar a próxima conversa e pergunta qual é o seu fuso horário."
+say = "GMT minus three."
+polished = "I'm on GMT minus three."
+meaning = "GMT menos três."
+accept = ["UTC minus three.", "I'm in GMT minus three."]
+tip = "Diga as letras em inglês: 'dji-em-TI', não 'gê-eme-tê'. 'Minus' soa 'MÁI-nus', não 'mínus'. Quem é de fora não conhece 'horário de Brasília': diga o número."
+
+[[phrase]]
+topic = "entrevista"
+level = "PRE-A1"
 family = "interview-intro"
 ask = "Can you hear me?"
 situation = "Entrevista por vídeo. Antes de tudo, o entrevistador testa o áudio e pergunta se você o escuta."
