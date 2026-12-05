@@ -26,7 +26,10 @@ Status: approved in chat (2026-09-27).
 - **Manual**: the practice hotkey / orb click while listening = "done".
 - **Visible**: live level meter + "speaking" indicator in the caption.
 - **Whisper junk filter**: transcripts that are only a known hallucination
-  ("Thank you for watching", "Legendas pela comunidade Amara.org"…) count as silence.
+  ("Thank you for watching", "Legendas pela comunidade Amara.org"…) count as silence, checked
+  before scoring: an exact "Thank you" never passes, even for an item that would accept it
+  (#324). So no built-in answer is a known hallucination (deck test). Whisper only runs once
+  the endpointer heard speech-level sound, so a silent room cannot produce one; a cough or a TV can.
 - **Silence** (`Lesson::silence`, #98): nothing heard, or only a known hallucination, is never an
   attempt. The first silence of a question opens the mic again at once ("Hã? Fala de novo!"):
   the learner may just have been slow to start. A second silence in a row shows *NÃO OUVI NADA*

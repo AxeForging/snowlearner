@@ -64,8 +64,8 @@ situation = "Um desconhecido segura a porta pra você passar."
 say = "Thanks."
 polished = "Thank you so much."
 meaning = "Obrigado."
-accept = ["Thank you", "Thanks a lot"]
-tip = "O 'th' é com a língua entre os dentes: 'thanks', não 'fenks'."
+accept = ["Thanks a lot", "Thank you very much"]
+tip = "Prefira 'thanks' ou 'thank you so much'. O 'th' é com a língua entre os dentes: 'thanks', não 'fenks'."
 
 [[phrase]]
 topic = "primeiros contatos"
