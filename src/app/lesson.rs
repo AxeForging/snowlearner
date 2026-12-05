@@ -144,6 +144,52 @@ enum State {
     },
 }
 
+/// One trace line for a new challenge (#333): why it came, where it stood,
+/// and the lines and labels on screen (labels in brackets, the language quoted).
+fn challenge_note(
+    why: Option<schedule::Reason>,
+    card: Option<Card>,
+    mode: Mode,
+    level: &str,
+    p: &Phrase,
+    cap: &Caption,
+) -> String {
+    let why = why.map_or("phrase", schedule::Reason::key);
+    let boxed = card.map_or_else(|| "-".to_string(), |c| c.box_index.to_string());
+    let mode = match mode {
+        Mode::Repeat => "repeat",
+        Mode::Recall => "recall",
+    };
+    let mut lines = vec![String::new()];
+    for (i, seg) in cap.segments.iter().enumerate() {
+        if cap.breaks.contains(&i) {
+            lines.push(String::new());
+        }
+        let line = lines.last_mut().expect("one line at least");
+        if !line.is_empty() {
+            line.push(' ');
+        }
+        match seg {
+            Segment::Native(t) => line.push_str(&format!("[{t}]")),
+            Segment::Target(t) => line.push_str(&format!("{t:?}")),
+        }
+    }
+    let mut note = format!(
+        "challenge: why={why} box={boxed} mode={mode} level={level} item={} topic={} tag={:?} lines={}",
+        p.level.as_deref().unwrap_or("-"),
+        p.topic,
+        cap.tag,
+        lines.join(" / ")
+    );
+    if !cap.alts.is_empty() {
+        note.push_str(&format!(" alts={:?}", cap.alts.join(" | ")));
+    }
+    if !cap.meaning.is_empty() {
+        note.push_str(&format!(" meaning={:?}", cap.meaning));
+    }
+    note
+}
+
 /// A question caption's pieces and the ones that start a line (#323).
 #[derive(Default)]
 struct QuestionView {
@@ -183,9 +229,35 @@ pub struct Lesson {
     last_ask: Option<String>,
     /// "Today: N to review, M new" was shown since the options last changed.
     outlook_shown: bool,
+    /// When speech began in the answer being heard, from `Thinking` (#333).
+    onset_ms: Option<u32>,
+    /// What the last challenge showed and why it came, for the trace (#333).
+    trace_note: Option<String>,
 }
 
 impl Lesson {
+    /// The note the last challenge left for the trace, once (#333). The app
+    /// writes it with the time; the lesson only says what was on screen.
+    pub fn take_trace_note(&mut self) -> Option<String> {
+        self.trace_note.take()
+    }
+
+    /// Leaves the trace note for the challenge just shown, and forgets the
+    /// last answer's onset.
+    fn note_challenge(
+        &mut self,
+        why: Option<schedule::Reason>,
+        card: Option<Card>,
+        mode: Mode,
+        p: &Phrase,
+        scene: &Scene,
+    ) {
+        self.onset_ms = None;
+        if let Some(cap) = &scene.hud.caption {
+            self.trace_note = Some(challenge_note(why, card, mode, &self.opts.max_level, p, cap));
+        }
+    }
+
     pub fn new(deck: Deck, opts: Options, history: History) -> Lesson {
         let today = Local::now().date_naive();
         let done_today = history
@@ -210,6 +282,8 @@ impl Lesson {
             silences: 0,
             last_ask: None,
             outlook_shown: false,
+            onset_ms: None,
+            trace_note: None,
         }
     }
 
@@ -554,6 +628,7 @@ impl Lesson {
             tag: self.tag(&p, mode),
             listen: None,
         });
+        self.note_challenge(None, None, mode, &p, scene);
         jobs.push(Job::Speak { id: job, parts: self.parts(&cue) });
     }
 
@@ -633,8 +708,9 @@ impl Lesson {
         let today = Local::now().date_naive();
         let questions = self.questions();
         let cards = self.cards();
-        let picked = schedule::pick(&self.deck.phrases, &questions, &cards, today, self.last_ask.as_deref());
-        let Some(i) = picked else {
+        let picked =
+            schedule::pick_with_reason(&self.deck.phrases, &questions, &cards, today, self.last_ask.as_deref());
+        let Some((i, why)) = picked else {
             scene.hud.toast(T::NoQuestions.get(self.opts.native), 4.0);
             return;
         };
@@ -679,6 +755,7 @@ impl Lesson {
             tag: self.tag(&p, mode),
             listen: None,
         });
+        self.note_challenge(Some(why), Some(card), mode, &p, scene);
         jobs.push(Job::Speak { id: job, parts: self.parts(&spoken) });
     }
 
@@ -815,7 +892,8 @@ impl Lesson {
                     m.speaking |= speaking;
                 }
             }
-            (State::Challenge { stage: Stage::Listening, .. }, SpeechEvent::Thinking { .. }) => {
+            (State::Challenge { stage: Stage::Listening, .. }, SpeechEvent::Thinking { onset_ms, .. }) => {
+                self.onset_ms = onset_ms;
                 if let Some(c) = &mut scene.hud.caption {
                     c.status = Status::Thinking;
                 }
@@ -1020,6 +1098,8 @@ impl Lesson {
             tier: said,
             try_number: tries + 1,
             mode: Some(mode),
+            level: Some(self.opts.max_level.clone()),
+            onset_ms: self.onset_ms.take(),
         };
         let attempt = Attempt {
             at: Local::now(),
@@ -2849,6 +2929,7 @@ mod tests {
             tier: Some(Answer::Complete),
             try_number: 1,
             mode: Some(mode),
+            ..Answered::default()
         };
         f.lesson.history.record_answer(&attempt, &how).unwrap();
     }
@@ -2900,6 +2981,36 @@ mod tests {
         let log = f.lesson.history.question_log("en").unwrap();
         assert_eq!(log.len(), 1);
         assert_eq!(log[0].ask, "Anything to drink?");
+    }
+
+    #[test]
+    fn a_challenge_tells_the_trace_why_it_came_and_what_it_shows() {
+        let mut f = question_fixture("PRE-A1", Practice::Auto);
+        assert_eq!(f.lesson.take_trace_note(), None, "nothing asked yet");
+        f.send(Input::Primary);
+        let note = f.lesson.take_trace_note().expect("a new question leaves a note");
+        for part in [
+            "challenge: why=new box=0 mode=repeat level=PRE-A1 item=PRE-A1 topic=restaurante",
+            "\"Anything to drink?\"",
+            "\"Water.\"",
+            "meaning=\"Água.\"",
+        ] {
+            assert!(note.contains(part), "{part:?} missing from {note:?}");
+        }
+        assert!(note.contains("[") && note.contains(" / "), "the labels and line breaks shown: {note:?}");
+        assert_eq!(f.lesson.take_trace_note(), None, "one note per challenge");
+    }
+
+    #[test]
+    fn the_onset_heard_is_recorded_with_the_answer() {
+        let mut f = question_fixture("PRE-A1", Practice::Auto);
+        let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        f.send(Input::Speech(SpeechEvent::Thinking { id, onset_ms: Some(1320) }));
+        f.send(Input::Speech(SpeechEvent::Heard { id, text: "Water.".into(), replay_seconds: 0.0 }));
+        let answers = f.lesson.history.answers("en").unwrap();
+        assert_eq!(answers.len(), 1);
+        assert_eq!((answers[0].how.onset_ms, answers[0].how.level.as_deref()), (Some(1320), Some("PRE-A1")));
     }
 
     #[test]

@@ -36,21 +36,62 @@ pub struct Answered {
     /// 1 for the first try at a question.
     pub try_number: u32,
     pub mode: Option<Mode>,
+    /// The learner's level when it was asked (`max_level`, #333).
+    pub level: Option<String>,
+    /// Milliseconds from the mic opening to the start of speech (#333).
+    pub onset_ms: Option<u32>,
 }
 
 impl Default for Answered {
     fn default() -> Answered {
-        Answered { exercise: Exercise::Phrases, ask: None, tier: None, try_number: 1, mode: None }
+        Answered {
+            exercise: Exercise::Phrases,
+            ask: None,
+            tier: None,
+            try_number: 1,
+            mode: None,
+            level: None,
+            onset_ms: None,
+        }
     }
 }
 
-/// Columns #220 added, with the type and default an old history gets.
-const ANSWERED_COLUMNS: [(&str, &str); 5] = [
+/// One answer as the history keeps it, for `report --answers` (#333).
+#[derive(Debug, Clone, PartialEq)]
+pub struct AnswerRecord {
+    pub at: DateTime<Local>,
+    pub day: NaiveDate,
+    pub say: String,
+    pub heard: String,
+    pub success: bool,
+    pub how: Answered,
+}
+
+impl AnswerRecord {
+    /// The question answer the schedule replays, if it was one.
+    pub fn question(&self) -> Option<QuestionAttempt> {
+        let ask = self.how.ask.clone().filter(|_| self.how.exercise == Exercise::Questions)?;
+        Some(QuestionAttempt {
+            ask,
+            day: self.day,
+            success: self.success,
+            tier: self.how.tier,
+            try_number: self.how.try_number,
+            mode: self.how.mode.unwrap_or(Mode::Repeat),
+        })
+    }
+}
+
+/// Columns added since the first history (#220, #333), with the type and
+/// default an old history gets.
+const ANSWERED_COLUMNS: [(&str, &str); 7] = [
     ("exercise", "TEXT NOT NULL DEFAULT 'phrases'"),
     ("ask", "TEXT"),
     ("tier", "TEXT"),
     ("try_number", "INTEGER NOT NULL DEFAULT 1"),
     ("mode", "TEXT"),
+    ("level", "TEXT"),
+    ("onset_ms", "INTEGER"),
 ];
 
 fn tier_key(t: Answer) -> &'static str {
@@ -68,6 +109,18 @@ fn tier_of(s: &str) -> Option<Answer> {
         "polished" => Some(Answer::Polished),
         _ => None,
     }
+}
+
+fn mode_of(s: &str) -> Option<Mode> {
+    match s {
+        "repeat" => Some(Mode::Repeat),
+        "recall" => Some(Mode::Recall),
+        _ => None,
+    }
+}
+
+fn exercise_of(s: &str) -> Exercise {
+    if s == Exercise::Questions.key() { Exercise::Questions } else { Exercise::Phrases }
 }
 
 fn mode_key(m: Mode) -> &'static str {
@@ -159,8 +212,8 @@ impl History {
     pub fn record_answer(&self, a: &Attempt, how: &Answered) -> Result<()> {
         self.conn.execute(
             "INSERT INTO attempts (at, day, language, say, meaning, heard, score, success,
-                                   exercise, ask, tier, try_number, mode)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                                   exercise, ask, tier, try_number, mode, level, onset_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
             params![
                 a.at.to_rfc3339(),
                 a.at.date_naive().to_string(),
@@ -175,6 +228,8 @@ impl History {
                 how.tier.map(tier_key),
                 how.try_number,
                 how.mode.map(mode_key),
+                how.level,
+                how.onset_ms,
             ],
         )?;
         Ok(())
@@ -199,6 +254,34 @@ impl History {
             let Ok(day) = day.parse::<NaiveDate>() else { continue };
             let mode = if mode.as_deref() == Some("recall") { Mode::Recall } else { Mode::Repeat };
             out.push(QuestionAttempt { ask, day, success, tier: tier.as_deref().and_then(tier_of), try_number, mode });
+        }
+        Ok(out)
+    }
+
+    /// Every answer in `language`, oldest first, with how it was asked (#333).
+    pub fn answers(&self, language: &str) -> Result<Vec<AnswerRecord>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT at, day, say, heard, success, exercise, ask, tier, try_number, mode, level, onset_ms
+             FROM attempts WHERE language = ?1 ORDER BY id",
+        )?;
+        let rows = stmt.query_map(params![language], |r| {
+            let how = Answered {
+                exercise: exercise_of(&r.get::<_, String>(5)?),
+                ask: r.get(6)?,
+                tier: r.get::<_, Option<String>>(7)?.as_deref().and_then(tier_of),
+                try_number: r.get(8)?,
+                mode: r.get::<_, Option<String>>(9)?.as_deref().and_then(mode_of),
+                level: r.get(10)?,
+                onset_ms: r.get(11)?,
+            };
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get(2)?, r.get(3)?, r.get(4)?, how))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (at, day, say, heard, success, how) = row?;
+            // A row whose time no longer parses is skipped, never invented.
+            let (Ok(at), Ok(day)) = (DateTime::parse_from_rfc3339(&at), day.parse::<NaiveDate>()) else { continue };
+            out.push(AnswerRecord { at: at.with_timezone(&Local), day, say, heard, success, how });
         }
         Ok(out)
     }
@@ -380,6 +463,7 @@ mod tests {
             tier: Some(Answer::Short),
             try_number: 2,
             mode: Some(Mode::Recall),
+            ..Answered::default()
         };
         h.record_answer(&attempt(27, 9, "en", "Yes, I'm ready.", 1.0, true), &how).unwrap();
         h.record(&attempt(27, 10, "en", "Hello.", 1.0, true)).unwrap();
@@ -397,6 +481,70 @@ mod tests {
             "phrase attempts stay out of the question log"
         );
         assert_eq!(h.stats("en", at(27, 0).date_naive()).unwrap().len(), 2, "both still count for the phrases");
+    }
+
+    #[test]
+    fn an_answer_keeps_its_level_and_onset() {
+        let (_d, h) = db();
+        let how = Answered {
+            exercise: Exercise::Questions,
+            ask: Some("Ready?".into()),
+            tier: Some(Answer::Complete),
+            mode: Some(Mode::Repeat),
+            level: Some("A1".into()),
+            onset_ms: Some(1320),
+            ..Answered::default()
+        };
+        h.record_answer(&attempt(27, 9, "en", "Yes, I'm ready.", 1.0, true), &how).unwrap();
+        h.record(&attempt(27, 10, "en", "Hello.", 0.2, false)).unwrap();
+        h.record(&attempt(27, 11, "es", "Hola.", 1.0, true)).unwrap();
+        let answers = h.answers("en").unwrap();
+        assert_eq!(answers.len(), 2, "one language, oldest first");
+        assert_eq!(answers[0].how, how);
+        assert_eq!((answers[0].at, answers[0].day), (at(27, 9), at(27, 9).date_naive()));
+        assert_eq!((answers[1].say.as_str(), answers[1].success), ("Hello.", false));
+        assert_eq!(answers[1].how, Answered::default(), "a phrase answer, nothing more known");
+        assert_eq!(answers[0].question(), h.question_log("en").unwrap().first().cloned());
+        assert_eq!(answers[1].question(), None);
+    }
+
+    #[test]
+    fn a_history_from_before_level_and_onset_opens_without_loss() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.sqlite3");
+        {
+            let c = Connection::open(&path).unwrap();
+            c.execute_batch(
+                "CREATE TABLE attempts (id INTEGER PRIMARY KEY, at TEXT NOT NULL, day TEXT NOT NULL,
+                     language TEXT NOT NULL, say TEXT NOT NULL, meaning TEXT NOT NULL, heard TEXT NOT NULL,
+                     score REAL NOT NULL, success INTEGER NOT NULL, exercise TEXT NOT NULL DEFAULT 'phrases',
+                     ask TEXT, tier TEXT, try_number INTEGER NOT NULL DEFAULT 1, mode TEXT);
+                 INSERT INTO attempts (at, day, language, say, meaning, heard, score, success,
+                                       exercise, ask, tier, try_number, mode)
+                     VALUES ('2026-09-27T09:00:00-03:00', '2026-09-27', 'en', 'Water.', 'Água.', 'water', 1.0, 1,
+                             'questions', 'Anything to drink?', 'short', 2, 'recall');",
+            )
+            .unwrap();
+        }
+        let h = History::open(&path).unwrap();
+        let answers = h.answers("en").unwrap();
+        assert_eq!(answers.len(), 1);
+        let how = &answers[0].how;
+        assert_eq!(
+            (how.ask.as_deref(), how.tier, how.try_number, how.mode),
+            (Some("Anything to drink?"), Some(Answer::Short), 2, Some(Mode::Recall)),
+            "what was kept before is all still there"
+        );
+        assert_eq!((how.level.as_deref(), how.onset_ms), (None, None), "unknown, never invented");
+        h.record_answer(
+            &attempt(27, 11, "en", "Water.", 1.0, true),
+            &Answered { level: Some("pre-A1".into()), onset_ms: Some(900), ..Answered::default() },
+        )
+        .unwrap();
+        drop(h);
+        let h = History::open(&path).expect("opens again once migrated");
+        assert_eq!(h.answers("en").unwrap()[1].how.onset_ms, Some(900));
+        assert_eq!(h.question_log("en").unwrap().len(), 1);
     }
 
     #[test]

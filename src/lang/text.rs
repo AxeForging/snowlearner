@@ -327,6 +327,28 @@ texts! {
     MageSlide => "Aaah! Escorrega!", "Aaah! Slippery!";
     MageSnowboard => "Que pista boa de esqui!", "Nice ski slope you made!";
     MageGoStudy => "Estuda {0}, hein?", "Go study {0}, eh?";
+    // ---------------------------------------------------------------- report (CLI, #333)
+    ReportDate => "%d/%m/%Y", "%Y-%m-%d";
+    ReportTitle => "Resumo de {0} ({1})", "Summary for {0} ({1})";
+    ReportNone => "  Nenhuma frase praticada.", "  No phrases practiced.";
+    ReportRow => "  {0} {1} = {2}  ({3}/{4} acertos)", "  {0} {1} = {2}  ({3}/{4} right)";
+    ReportLearned => "  {0} de {1} frases acertadas", "  {0} of {1} phrases right";
+    ReportAnswersTitle => "Respostas de {0} ({1})", "Answers on {0} ({1})";
+    ReportNoAnswers => "  Nenhuma resposta neste dia.", "  No answers on this day.";
+    ReportTry => "tentativa {0}", "try {0}";
+    ReportBox => "caixa {0}", "box {0}";
+    ReportBoxMove => "caixa {0} → {1}", "box {0} → {1}";
+    ReportWhyMissed => "errada antes", "missed before";
+    ReportWhyDue => "revisão", "due";
+    ReportWhyNew => "nova", "new";
+    ReportWhyExtra => "extra", "extra";
+    ReportOnset => "fala em {0} s", "spoke at {0} s";
+    ReportGapSeconds => "+{0} s", "+{0} s";
+    ReportGapMinutes => "+{0} min", "+{0} min";
+    ReportExtraShare => "  Extras: {0}% das perguntas ({1} de {2})", "  Extra: {0}% of questions ({1} of {2})";
+    ReportFirstTry => "  Certas de primeira: {0}% ({1} de {2})", "  Right on the first try: {0}% ({1} of {2})";
+    ReportRecallShare => "  De memória: {0}% das respostas ({1} de {2})", "  From memory: {0}% of answers ({1} of {2})";
+    ReportSlots => "  Novas hoje: {0} de {1} · em aprendizado: {2} de {3}", "  New today: {0} of {1} · learning: {2} of {3}";
 }
 
 lines! {
@@ -565,7 +587,8 @@ mod tests {
     #[test]
     fn english_texts_are_not_left_in_portuguese() {
         // A key copied without translating would read the same in both.
-        let same_ok = [T::ModeAuto, T::Today, T::PanelTitle, T::RecapDate];
+        // "extra" is the same word in both (#333).
+        let same_ok = [T::ModeAuto, T::Today, T::PanelTitle, T::RecapDate, T::ReportWhyExtra];
         for t in T::ALL.iter().filter(|t| !same_ok.contains(t)) {
             if t.get(Native::PtBr).chars().filter(|c| c.is_alphabetic()).count() > 3 {
                 assert_ne!(t.get(Native::PtBr), t.get(Native::En), "{t:?} is not translated");

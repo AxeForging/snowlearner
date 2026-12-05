@@ -4,7 +4,9 @@ use chrono::Local;
 use snowlearner::config::settings::Settings;
 use snowlearner::control::ipc::{self, Command};
 use snowlearner::lang::T;
-use snowlearner::store::history::{Attempt, History};
+use snowlearner::learn::deck::Answer;
+use snowlearner::learn::picker::{Exercise, Mode};
+use snowlearner::store::history::{Answered, Attempt, History};
 use std::process::{Command as Proc, Output};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -141,6 +143,79 @@ fn report_shows_practiced_phrases_with_marks() {
     assert!(out.contains("✓ I'm hungry"), "{out}");
     assert!(out.contains("✗ Good morning"), "{out}");
     assert!(out.contains("1 de 2"), "{out}");
+}
+
+/// A day of answers as the app records them: a new question missed once and
+/// then said short, then a phrase (#333).
+fn answered_day(home: &Home, language: &str) -> String {
+    let day = chrono::NaiveDate::from_ymd_opt(2026, 12, 4).unwrap();
+    let at = |h, m, s| day.and_hms_opt(h, m, s).unwrap().and_local_timezone(Local).unwrap();
+    let h = home.history();
+    let attempt = |at, say: &str, ok: bool| Attempt {
+        at,
+        language: language.into(),
+        say: say.into(),
+        meaning: "m".into(),
+        heard: say.into(),
+        score: if ok { 1.0 } else { 0.2 },
+        success: ok,
+    };
+    let asked = |try_number, tier, onset_ms| Answered {
+        exercise: Exercise::Questions,
+        ask: Some("Anything to drink?".into()),
+        tier,
+        try_number,
+        mode: Some(Mode::Repeat),
+        level: Some("PRE-A1".into()),
+        onset_ms,
+    };
+    h.record_answer(&attempt(at(9, 0, 0), "Water.", false), &asked(1, None, None)).unwrap();
+    h.record_answer(&attempt(at(9, 0, 40), "Water.", true), &asked(2, Some(Answer::Short), Some(1320))).unwrap();
+    h.record_answer(&attempt(at(9, 5, 0), "Hello.", true), &Answered::default()).unwrap();
+    day.to_string()
+}
+
+#[test]
+fn report_answers_lists_each_answer_with_its_box_move_and_summary() {
+    let home = Home::new();
+    let day = answered_day(&home, "en");
+    let o = home.run(&["report", "--answers", "--date", &day]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let out = stdout(&o);
+    let lines: Vec<&str> = out.lines().collect();
+    assert!(lines[0].starts_with("Respostas de 04/12/2026 (en)"), "{out}");
+    let first = lines.iter().find(|l| l.contains("09:00:00")).expect("the first try");
+    for part in ["Anything to drink?", "repita", "tentativa 1", "✗", "caixa 0", "nova"] {
+        assert!(first.contains(part), "{part:?} in {first:?}");
+    }
+    let second = lines.iter().find(|l| l.contains("09:00:40")).expect("the second try");
+    for part in ["tentativa 2", "✓ curta", "caixa 0 → 1", "fala em 1.3 s", "+40 s"] {
+        assert!(second.contains(part), "{part:?} in {second:?}");
+    }
+    let phrase = lines.iter().find(|l| l.contains("09:05:00")).expect("the phrase");
+    assert!(phrase.contains("Hello.") && phrase.contains("+4 min") && !phrase.contains("caixa"), "{phrase:?}");
+    for part in [
+        "Extras: 0% das perguntas (0 de 1)",
+        "Certas de primeira: 0% (0 de 1)",
+        "De memória: 0% das respostas (0 de 3)",
+        "Novas hoje: 1 de 5 · em aprendizado: 1 de 4",
+    ] {
+        assert!(out.contains(part), "{part:?} missing:\n{out}");
+    }
+}
+
+#[test]
+fn report_speaks_the_learners_language() {
+    let home = Home::new();
+    home.config("native = \"en\"\nlearning = \"pt-BR\"\n");
+    let day = answered_day(&home, "pt-BR");
+    let out = stdout(&home.run(&["report", "--answers", "--date", &day]));
+    for part in ["Answers on 2026-12-04 (pt-BR)", "try 2", "✓ short", "box 0 → 1", "spoke at 1.3 s", "first try"] {
+        assert!(out.contains(part), "{part:?} missing:\n{out}");
+    }
+    let summary = stdout(&home.run(&["report", "--date", &day]));
+    assert!(summary.contains("Summary for 2026-12-04 (pt-BR)") && summary.contains("phrases right"), "{summary}");
+    assert!(!out.contains("caixa") && !summary.contains("acertos"), "no Portuguese for an English speaker");
 }
 
 #[test]
@@ -486,9 +561,6 @@ fn the_question_exercise_is_accepted_and_a_history_from_before_still_counts() {
 /// from the boxes a real history rebuilds.
 #[test]
 fn progress_prints_the_conquered_questions_of_a_seeded_history() {
-    use snowlearner::learn::deck::Answer;
-    use snowlearner::learn::picker::{Exercise, Mode};
-    use snowlearner::store::history::Answered;
     let home = Home::new();
     home.config("exercise = \"questions\"\nanswer = \"complete\"\n");
     let h = home.history();
@@ -498,6 +570,7 @@ fn progress_prints_the_conquered_questions_of_a_seeded_history() {
         tier: Some(Answer::Complete),
         try_number: 1,
         mode: Some(Mode::Recall),
+        ..Answered::default()
     };
     // Boxes 1 and 2 the first day, then 1, 3 and 7 days apart: conquered.
     for days_ago in [11, 11, 10, 7, 0] {
@@ -526,9 +599,6 @@ fn progress_prints_the_conquered_questions_of_a_seeded_history() {
 /// a question conquered under its old wording shows as conquered.
 #[test]
 fn progress_counts_answers_given_under_a_former_wording_of_the_question() {
-    use snowlearner::learn::deck::Answer;
-    use snowlearner::learn::picker::{Exercise, Mode};
-    use snowlearner::store::history::Answered;
     let home = Home::new();
     home.config("exercise = \"questions\"\nanswer = \"complete\"\n");
     let h = home.history();
@@ -538,6 +608,7 @@ fn progress_counts_answers_given_under_a_former_wording_of_the_question() {
         tier: Some(Answer::Complete),
         try_number: 1,
         mode: Some(Mode::Recall),
+        ..Answered::default()
     };
     for days_ago in [11, 11, 10, 7, 0] {
         let a = Attempt {

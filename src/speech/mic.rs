@@ -16,6 +16,8 @@ pub struct Recording {
     /// 16 kHz mono, ready for whisper.
     pub samples: Vec<f32>,
     pub heard_speech: bool,
+    /// Seconds from the mic opening to the start of speech (#333).
+    pub onset: Option<f32>,
 }
 
 pub fn default_input_name() -> Option<String> {
@@ -111,16 +113,13 @@ pub fn record(
     };
     drop(stream);
     let heard_s = mono.len() as f32 / rate as f32;
-    trace::line(format_args!(
-        "mic closed after {heard_s:.1} s: peak level {peak:.4}, speech gate {:.4}, speech {}",
-        endpoint.threshold(),
-        if heard { "yes" } else { "no" }
-    ));
+    let onset = endpoint.onset_seconds();
+    trace::line(format_args!("{}", trace::mic_closed(heard_s, onset, peak, endpoint.threshold(), heard)));
     trace::line(format_args!(
         "mic delivered {chunks} blocks of {:.0} ms on average, {:.0} ms apart at most",
         heard_s * 1000.0 / chunks.max(1) as f32,
         widest.as_secs_f32() * 1000.0
     ));
     on_level(0.0, false);
-    Ok(Recording { samples: resample(&mono, rate, WHISPER_RATE), heard_speech: heard })
+    Ok(Recording { samples: resample(&mono, rate, WHISPER_RATE), heard_speech: heard, onset })
 }

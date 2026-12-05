@@ -12,7 +12,7 @@ use crate::control::{
 };
 use crate::lang::{Native, T};
 use crate::learn::deck::Deck;
-use crate::learn::picker::Exercise;
+use crate::learn::picker::{Exercise, Mode};
 use crate::render::{canvas::Canvas, png_out};
 use crate::scene::Scene;
 use crate::scene::hud::{Caption, Status};
@@ -42,7 +42,7 @@ pub fn dispatch(cli: Cli) -> Result<()> {
         Cmd::Grab => remote(&settings, Command::Grab),
         Cmd::Progress { print: false } if remote(&settings, Command::Progress).is_ok() => Ok(()),
         Cmd::Progress { .. } => progress(&settings, &paths),
-        Cmd::Report { date, speak } => report(&settings, &paths, date.as_deref(), speak),
+        Cmd::Report { date, speak, answers } => report(&settings, &paths, date.as_deref(), speak, answers),
         Cmd::Decks => decks(&settings, &paths),
         Cmd::Config { action: ConfigAction::Init { force } } => {
             let file = paths.config_file();
@@ -399,21 +399,25 @@ fn parse_day(date: Option<&str>) -> Result<NaiveDate> {
     }
 }
 
-fn report(settings: &Settings, paths: &Paths, date: Option<&str>, speak: bool) -> Result<()> {
+fn report(settings: &Settings, paths: &Paths, date: Option<&str>, speak: bool, answers: bool) -> Result<()> {
     let day = parse_day(date)?;
     let history = History::open(&paths.db_file())?;
+    if answers {
+        return report_answers(settings, paths, &history, day);
+    }
+    let n = settings.native;
     let rows = history.day_summary(&settings.learning, day)?;
-    println!("Resumo de {} ({})", day.format("%d/%m/%Y"), settings.learning);
+    println!("{}", T::ReportTitle.fill(n, &[&day.format(T::ReportDate.get(n)), &settings.learning]));
     if rows.is_empty() {
-        println!("  Nenhuma frase praticada.");
+        println!("{}", T::ReportNone.get(n));
         return Ok(());
     }
     for r in &rows {
         let mark = if r.successes > 0 { "✓" } else { "✗" };
-        println!("  {mark} {} = {}  ({}/{} acertos)", r.say, r.meaning, r.successes, r.attempts);
+        println!("{}", T::ReportRow.fill(n, &[&mark, &r.say, &r.meaning, &r.successes, &r.attempts]));
     }
     let learned = rows.iter().filter(|r| r.successes > 0).count();
-    println!("  {learned} de {} frases acertadas", rows.len());
+    println!("{}", T::ReportLearned.fill(n, &[&learned, &rows.len()]));
     if speak {
         let tts = settings.voice();
         tts.speak(
@@ -431,6 +435,106 @@ fn report(settings: &Settings, paths: &Paths, date: Option<&str>, speak: bool) -
             )?;
         }
     }
+    Ok(())
+}
+
+/// `part` of `whole` as a whole percentage (0 when there is no whole).
+fn percent(part: usize, whole: usize) -> usize {
+    (part * 100 + whole / 2).checked_div(whole).unwrap_or(0)
+}
+
+/// `report --answers` (#333): one line per answer on `day`, with its box
+/// move and why it came rebuilt from the whole history, then how the day went.
+fn report_answers(settings: &Settings, paths: &Paths, history: &History, day: NaiveDate) -> Result<()> {
+    use crate::learn::schedule::{self, Reason};
+    let n = settings.native;
+    println!("{}", T::ReportAnswersTitle.fill(n, &[&day.format(T::ReportDate.get(n)), &settings.learning]));
+    let upto: Vec<_> = history.answers(&settings.learning)?.into_iter().filter(|a| a.day <= day).collect();
+    let (rows, log): (Vec<usize>, Vec<_>) =
+        upto.iter().enumerate().filter_map(|(i, a)| Some((i, a.question()?))).unzip();
+    // A question reworded since keeps its answers (#331), as in the app.
+    let deck = settings.deck(&paths.decks_dir()).ok();
+    let log = match &deck {
+        Some(deck) => schedule::current_asks(log, &deck.phrases),
+        None => log,
+    };
+    let max_tries = crate::app::lesson::MAX_TRIES;
+    let steps: std::collections::HashMap<usize, schedule::Step> =
+        rows.into_iter().zip(schedule::steps(&log, settings.answer, max_tries)).collect();
+    let cards = schedule::cards(&log, settings.answer, max_tries);
+    let today: Vec<(usize, _)> = upto.iter().enumerate().filter(|(_, a)| a.day == day).collect();
+    if today.is_empty() {
+        println!("{}", T::ReportNoAnswers.get(n));
+        return Ok(());
+    }
+    let mut previous: Option<chrono::DateTime<Local>> = None;
+    for &(i, a) in &today {
+        let mut parts: Vec<String> = Vec::new();
+        if let Some(mode) = a.how.mode {
+            parts.push(if mode == Mode::Recall { T::TagRecall } else { T::TagRepeat }.get(n).to_string());
+        }
+        parts.push(T::ReportTry.fill(n, &[&a.how.try_number]));
+        parts.push(match (a.success, a.how.tier) {
+            (true, Some(tier)) => format!("✓ {}", tier.label(n)),
+            (true, None) => "✓".to_string(),
+            (false, _) => "✗".to_string(),
+        });
+        if let Some(step) = steps.get(&i) {
+            parts.push(match step.after {
+                Some(after) => T::ReportBoxMove.fill(n, &[&step.before, &after]),
+                None => T::ReportBox.fill(n, &[&step.before]),
+            });
+            if let Some(why) = step.reason {
+                let why = match why {
+                    Reason::Missed => T::ReportWhyMissed,
+                    Reason::Due => T::ReportWhyDue,
+                    Reason::New => T::ReportWhyNew,
+                    Reason::Extra => T::ReportWhyExtra,
+                };
+                parts.push(why.get(n).to_string());
+            }
+        }
+        if let Some(ms) = a.how.onset_ms {
+            parts.push(T::ReportOnset.fill(n, &[&format!("{:.1}", ms as f32 / 1000.0)]));
+        }
+        if let Some(prev) = previous {
+            let gap = (a.at - prev).num_seconds().max(0);
+            parts.push(if gap < 120 {
+                T::ReportGapSeconds.fill(n, &[&gap])
+            } else {
+                T::ReportGapMinutes.fill(n, &[&(gap / 60)])
+            });
+        }
+        previous = Some(a.at);
+        let what = a.how.ask.as_deref().unwrap_or(&a.say);
+        println!("  {}  {what}  · {}", a.at.format("%H:%M:%S"), parts.join(" · "));
+    }
+    // Each question asked counts once, at its first try.
+    let (mut asked, mut extra, mut first_right) = (0, 0, 0);
+    for &(i, a) in &today {
+        let Some(why) = steps.get(&i).and_then(|s| s.reason) else { continue };
+        asked += 1;
+        extra += usize::from(why == Reason::Extra);
+        first_right += usize::from(a.success);
+    }
+    let recall = today.iter().filter(|(_, a)| a.how.mode == Some(Mode::Recall)).count();
+    println!("{}", T::ReportExtraShare.fill(n, &[&percent(extra, asked), &extra, &asked]));
+    println!("{}", T::ReportFirstTry.fill(n, &[&percent(first_right, asked), &first_right, &asked]));
+    println!("{}", T::ReportRecallShare.fill(n, &[&percent(recall, today.len()), &recall, &today.len()]));
+    // Counted as the app counts them: the questions in the learner's topics and level.
+    let learning = match &deck {
+        Some(deck) => deck
+            .selection(&settings.topics, &settings.max_level)
+            .into_iter()
+            .filter(|&i| deck.phrases[i].ask.is_some() && schedule::card_of(&cards, &deck.phrases[i]).is_learning())
+            .count(),
+        None => cards.values().filter(|c| c.is_learning()).count(),
+    };
+    let new = schedule::new_today(&cards, day);
+    println!(
+        "{}",
+        T::ReportSlots.fill(n, &[&new, &schedule::NEW_PER_DAY, &learning, &crate::learn::path::LEARNING_SLOTS])
+    );
     Ok(())
 }
 
