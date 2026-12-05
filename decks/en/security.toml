@@ -241,7 +241,7 @@ situation = "Primeiro dia no home office. O sistema da empresa não abre, e voc�
 say = "VPN?"
 polished = "Do I need the VPN?"
 meaning = "Precisa da VPN?"
-accept = ["The VPN?", "Need the VPN?", "Do I need VPN?"]
+accept = ["The VPN?", "Need the VPN?", "Do I need VPN?", "VPNs?"]
 tip = "'VPN' se diz letra por letra, com os nomes ingleses: 'vi-pi-ÉN'. Não é 'vê-pê-ene'."
 
 [[phrase]]
@@ -261,5 +261,5 @@ situation = "Chega um e-mail estranho dizendo que sua conta será bloqueada se v
 say = "Phishing."
 polished = "I think it's a phishing email."
 meaning = "É phishing, um golpe por e-mail."
-accept = ["It's phishing.", "This is phishing.", "Looks like phishing."]
+accept = ["It's phishing.", "This is phishing.", "Looks like phishing.", "Fishing."]
 tip = "'Ph' soa como 'f': 'FÍ-chin', igual a 'fishing' (pescar). Termina no som nasal, sem 'i': não é 'fíchingui'."
