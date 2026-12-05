@@ -123,6 +123,11 @@ impl Endpointer {
         self.started_at.is_some()
     }
 
+    /// Seconds from the mic opening to the start of speech, once heard (#333).
+    pub fn onset_seconds(&self) -> Option<f32> {
+        self.started_at.map(|frame| frame as f32 / FRAMES_PER_S as f32)
+    }
+
     /// Ends the turn now (learner pressed "done").
     pub fn finish(&mut self) -> Status {
         if self.status == Status::Listening {
@@ -299,6 +304,17 @@ mod tests {
         let mut mono = crate::speech::resample::to_mono(&stereo, 2);
         crate::speech::highpass::HighPass::new(RATE).process(&mut mono);
         mono
+    }
+
+    #[test]
+    fn the_onset_is_when_speech_began_not_when_the_mic_opened() {
+        // 2 s of thinking, then the answer: the trace must say 2 s, not the
+        // whole time the mic stayed open (#333).
+        let mut e = Endpointer::new(RATE, short());
+        assert_eq!(e.onset_seconds(), None, "nothing said yet");
+        play(&mut e, &cat(&[room(2.0, NOISE), word(0.6, 0.05), room(3.0, NOISE)]));
+        let onset = e.onset_seconds().expect("speech was heard");
+        assert!((onset - 2.0).abs() <= 0.1, "began at {onset:.2} s, said at 2.0 s");
     }
 
     #[test]

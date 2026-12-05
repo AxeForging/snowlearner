@@ -72,8 +72,11 @@ pub enum SpeechEvent {
         level: f32,
         speaking: bool,
     },
+    /// Speech was heard and is being transcribed; it began `onset_ms` after
+    /// the mic opened (#333).
     Thinking {
         id: u64,
+        onset_ms: Option<u32>,
     },
     Heard {
         id: u64,
@@ -106,7 +109,7 @@ impl SpeechEvent {
             SpeechEvent::Part { id, .. }
             | SpeechEvent::Spoken { id }
             | SpeechEvent::Level { id, .. }
-            | SpeechEvent::Thinking { id }
+            | SpeechEvent::Thinking { id, .. }
             | SpeechEvent::Heard { id, .. }
             | SpeechEvent::NoSpeech { id }
             | SpeechEvent::Failed { id, .. }
@@ -363,7 +366,7 @@ fn listen(
         if !rec.heard_speech {
             return Ok(None);
         }
-        notify(SpeechEvent::Thinking { id });
+        notify(SpeechEvent::Thinking { id, onset_ms: rec.onset.map(|s| (s * 1000.0).round() as u32) });
         if cfg.replay {
             *kit.kept = Some((id, super::replay::spoken_part(&rec.samples, super::resample::WHISPER_RATE).to_vec()));
         }

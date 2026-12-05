@@ -81,6 +81,10 @@ pub enum Cmd {
         /// Also read it aloud.
         #[arg(long)]
         speak: bool,
+        /// One line per answer (time, question, mode, try, box move, why it
+        /// came, when you began to speak), then how the day went.
+        #[arg(long, conflicts_with = "speak")]
+        answers: bool,
     },
     /// List the phrases of a deck.
     Decks,

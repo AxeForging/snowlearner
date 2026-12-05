@@ -45,6 +45,60 @@ pub struct QuestionAttempt {
     pub mode: Mode,
 }
 
+/// Why a question came up (#333): what `pick` found, in the order it looks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reason {
+    /// Every try failed the last time it was asked.
+    Missed,
+    /// Its box's interval has passed.
+    Due,
+    /// Never asked before.
+    New,
+    /// Asked again before it was due: extra practice.
+    Extra,
+}
+
+impl Reason {
+    /// The word the trace uses.
+    pub fn key(self) -> &'static str {
+        match self {
+            Reason::Missed => "missed",
+            Reason::Due => "due",
+            Reason::New => "new",
+            Reason::Extra => "extra",
+        }
+    }
+}
+
+/// Why a question standing at `card` would come up on `day`.
+pub fn reason(card: Card, day: NaiveDate) -> Reason {
+    if card.is_new() {
+        Reason::New
+    } else if card.last_failed {
+        Reason::Missed
+    } else if card.is_due(day) {
+        Reason::Due
+    } else {
+        Reason::Extra
+    }
+}
+
+/// One answer's place in the schedule, rebuilt from history (#333).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Step {
+    /// The question's box when this answer was given.
+    pub before: u8,
+    /// Its box once the question is over, on the answer that ends it.
+    pub after: Option<u8>,
+    /// Why it came, on a question's first try.
+    pub reason: Option<Reason>,
+}
+
+/// One `Step` per answer in `log`, replayed the way `cards` replays it.
+pub fn steps(log: &[QuestionAttempt], asked: Answer, max_tries: u32) -> Vec<Step> {
+    replay(log, asked, max_tries).1
+}
+
 /// How a question went, from its first try to a pass or the last try.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Grade {
@@ -142,35 +196,45 @@ pub fn grade(tries: &[&QuestionAttempt], asked: Answer, box_index: u8) -> Grade 
 /// Every question's card, replaying `log` in order. A question's tries run
 /// from a first try to a pass or `max_tries`; tries cut short count as a miss.
 pub fn cards(log: &[QuestionAttempt], asked: Answer, max_tries: u32) -> HashMap<String, Card> {
+    replay(log, asked, max_tries).0
+}
+
+/// The replay behind `cards` and `steps`, so the two never disagree.
+fn replay(log: &[QuestionAttempt], asked: Answer, max_tries: u32) -> (HashMap<String, Card>, Vec<Step>) {
     let mut cards: HashMap<String, Card> = HashMap::new();
-    let mut open: HashMap<&str, Vec<&QuestionAttempt>> = HashMap::new();
+    let mut steps: Vec<Step> = Vec::with_capacity(log.len());
+    let mut open: HashMap<&str, Vec<usize>> = HashMap::new();
     let mut seen = 0;
-    let mut close = |cards: &mut HashMap<String, Card>, tries: Vec<&QuestionAttempt>| {
-        let Some(last) = tries.last() else { return };
-        let card = cards.entry(last.ask.clone()).or_default();
-        *card = card.after(grade(&tries, asked, card.box_index), tries[0].day);
+    let mut close = |cards: &mut HashMap<String, Card>, steps: &mut [Step], tries: Vec<usize>| {
+        let Some(&last) = tries.last() else { return };
+        let group: Vec<&QuestionAttempt> = tries.iter().map(|&i| &log[i]).collect();
+        let card = cards.entry(log[last].ask.clone()).or_default();
+        *card = card.after(grade(&group, asked, card.box_index), group[0].day);
         seen += 1;
         card.last_seen = seen;
+        steps[last].after = Some(card.box_index);
     };
-    for a in log {
+    for (i, a) in log.iter().enumerate() {
         if a.try_number <= 1
             && let Some(prev) = open.remove(a.ask.as_str())
         {
-            close(&mut cards, prev);
+            close(&mut cards, &mut steps, prev);
         }
-        let tries = open.entry(a.ask.as_str()).or_default();
-        tries.push(a);
+        let card = cards.get(&a.ask).copied().unwrap_or_default();
+        let first = !open.contains_key(a.ask.as_str());
+        steps.push(Step { before: card.box_index, after: None, reason: first.then(|| reason(card, a.day)) });
+        open.entry(a.ask.as_str()).or_default().push(i);
         if a.success || a.try_number >= max_tries {
             let done = open.remove(a.ask.as_str()).unwrap_or_default();
-            close(&mut cards, done);
+            close(&mut cards, &mut steps, done);
         }
     }
-    let mut left: Vec<Vec<&QuestionAttempt>> = open.into_values().collect();
-    left.sort_by_key(|t| t.first().map(|a| a.day));
+    let mut left: Vec<Vec<usize>> = open.into_values().collect();
+    left.sort_by_key(|t| t.first().map(|&i| log[i].day));
     for tries in left {
-        close(&mut cards, tries);
+        close(&mut cards, &mut steps, tries);
     }
-    cards
+    (cards, steps)
 }
 
 /// `log` with every answer given under a former wording of an ask moved onto
@@ -230,6 +294,17 @@ pub fn pick(
     day: NaiveDate,
     last: Option<&str>,
 ) -> Option<usize> {
+    pick_with_reason(phrases, questions, cards, day, last).map(|(i, _)| i)
+}
+
+/// `pick`, with why the question came.
+pub fn pick_with_reason(
+    phrases: &[Phrase],
+    questions: &[usize],
+    cards: &HashMap<String, Card>,
+    day: NaiveDate,
+    last: Option<&str>,
+) -> Option<(usize, Reason)> {
     let fresh: Vec<usize> =
         questions.iter().copied().filter(|&i| questions.len() == 1 || phrases[i].ask.as_deref() != last).collect();
     let card = |i: usize| card_of(cards, &phrases[i]);
@@ -244,7 +319,8 @@ pub fn pick(
         unseen().find(|&i| lower_rung_reinforced(phrases, cards, &phrases[i])).or_else(|| unseen().next())
     };
     let extra = || fresh.iter().copied().filter(|&i| !card(i).is_new()).min_by_key(|&i| card(i).last_seen);
-    missed.or_else(due).or_else(new).or_else(extra).or_else(|| fresh.first().copied())
+    let i = missed.or_else(due).or_else(new).or_else(extra).or_else(|| fresh.first().copied())?;
+    Some((i, reason(card(i), day)))
 }
 
 /// How a question is practiced: in the first boxes the answer is heard
@@ -591,6 +667,57 @@ mod tests {
         assert!(c.values().all(|c| c.box_index == 2));
         let next = pick(&p, &all(&p), &c, day(0), None).unwrap();
         assert!(next < 4, "four in learning: no new question opens (got {:?})", p[next].ask);
+    }
+
+    #[test]
+    fn each_pick_says_why_it_came() {
+        let p = phrases(&["a", "b", "c"]);
+        let why = |log: &[QuestionAttempt], d: i64, last: Option<&str>| {
+            pick_with_reason(&p, &all(&p), &cards(log, Answer::All, TRIES), day(d), last)
+        };
+        let mut log = Vec::new();
+        assert_eq!(why(&log, 0, None), Some((0, Reason::New)), "nothing met yet");
+        clean(&mut log, "a", 0);
+        missed(&mut log, "b", 0);
+        assert_eq!(why(&log, 1, None), Some((1, Reason::Missed)), "the miss first");
+        assert_eq!(why(&log, 1, Some("b")), Some((0, Reason::Due)), "box 1 is due the next day");
+        let p = phrases(&["a"]);
+        let mut log = Vec::new();
+        clean(&mut log, "a", 0);
+        clean(&mut log, "a", 0);
+        let c = cards(&log, Answer::All, TRIES);
+        assert_eq!(
+            pick_with_reason(&p, &all(&p), &c, day(0), Some("a")),
+            Some((0, Reason::Extra)),
+            "box 2 before its day"
+        );
+    }
+
+    #[test]
+    fn steps_rebuild_every_box_move_the_cards_end_at() {
+        let mut log = Vec::new();
+        clean(&mut log, "a", 0);
+        log.push(try_("b", 0, 1, false, Mode::Repeat));
+        log.push(try_("b", 0, 2, true, Mode::Repeat));
+        clean(&mut log, "a", 0);
+        missed(&mut log, "a", 1);
+        let s = steps(&log, Answer::All, TRIES);
+        let step = |before, after, reason| Step { before, after, reason };
+        assert_eq!(
+            s,
+            vec![
+                step(0, Some(1), Some(Reason::New)),
+                step(0, None, Some(Reason::New)),
+                step(0, Some(1), None),
+                step(1, Some(2), Some(Reason::Due)),
+                step(2, None, Some(Reason::Due)),
+                step(2, None, None),
+                step(2, Some(1), None),
+            ],
+            "box before every answer, the move on the answer that ends a question, why on a first try"
+        );
+        let c = cards(&log, Answer::All, TRIES);
+        assert_eq!((c["a"].box_index, c["b"].box_index), (1, 1), "the cards end where the steps do");
     }
 
     #[test]

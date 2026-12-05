@@ -90,6 +90,7 @@ impl AudioLists {
 }
 
 pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Result<()> {
+    crate::speech::trace::line(format_args!("{}", crate::speech::trace::started(env!("CARGO_PKG_VERSION"))));
     // The port first: when it is taken, nothing else has been opened yet.
     let port = settings.ipc_port;
     let claimed = ipc::claim(port).map_err(|e| {
@@ -425,6 +426,9 @@ impl App {
         let Some(scene) = &mut self.scene else { return };
         for job in self.lesson.handle(input, scene) {
             self.speech.send(job);
+        }
+        if let Some(note) = self.lesson.take_trace_note() {
+            crate::speech::trace::line(format_args!("{note}"));
         }
     }
 

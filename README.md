@@ -160,6 +160,7 @@ none (hotkey confirms your answer, CPU-only drawing). `SNOWLEARNER_RENDERER=cpu|
 | Magic hand (15 s) | hold `Ctrl+Alt` · `Ctrl+Alt+G` | `snowlearner grab` |
 | Pause (black hole) / resume | right-click the orb · `P` | `snowlearner pause` |
 | Today's recap | `Ctrl+Alt+J` · `S` | `snowlearner summary` |
+| What you practiced on a day | — | `snowlearner report` (`--answers` one line per answer, `--date YYYY-MM-DD`) |
 | Shortcut cheat sheet | hover the orb · hold `Ctrl+Alt` | — |
 | Quit | — | `snowlearner quit` |
 
@@ -171,6 +172,52 @@ Window mode extras: `H` help, `1`–`4` commitment, `L` switch language, click c
 
 **Commitment level (*compromisso*)**: `chill | steady | committed | relentless` — how often the
 mage attacks, summons and nudges you, and how much each answer melts (12–25%).
+
+### Check your practice
+
+`snowlearner report` lists the phrases of a day with how many you got right. `snowlearner report
+--answers` goes answer by answer, in your own language:
+
+```
+  04:47:41  Linux or Windows?  · repita · tentativa 1 · ✗ · caixa 1 · revisão · +11 s
+  04:47:49  Linux or Windows?  · repita · tentativa 2 · ✓ completa · caixa 1 → 1 · fala em 1.2 s · +8 s
+  Extras: 56% das perguntas (14 de 25)
+  Certas de primeira: 88% (22 de 25)
+  De memória: 62% das respostas (18 de 29)
+  Novas hoje: 3 de 5 · em aprendizado: 4 de 4
+```
+
+Each line shows:
+- the time and the question;
+- the mode: heard first, or from memory;
+- the try and the result, with the answer tier you said;
+- the box before → after, shown on the answer that ends the question;
+- why the question came: missed before, due, new, or extra (asked before it was due);
+- when you began to speak after the mic opened;
+- the time since the previous answer.
+
+The last lines say how the day went:
+- the share of extra questions;
+- how many you got right on the first try;
+- how many answers you gave from memory;
+- the new questions met against the 5 a day;
+- the questions still being learned against the 4 open at once.
+
+The boxes and the reasons are rebuilt from your history with the app's own rules. Nothing leaves
+your machine.
+
+**The trace** goes to `snowlearner.log` on Windows (`snowlearner config path`). On Linux, started
+from the app menu, it goes to your user journal (`journalctl --user | grep snowlearner`). Run
+from a terminal, it goes nowhere unless you redirect it (`snowlearner run 2> trace.log`).
+
+It records, one timestamped line per step:
+- the version, once per run;
+- one `challenge:` line per question: why it came (`why=missed|due|new|extra`, or `phrase`),
+  its box, the mode, your level, the item's level, the topic, and the lines and labels on screen
+  (labels in brackets, the language you learn in quotes);
+- what was spoken, when the mic opened, and `mic closed after N s: began at X s` (X is when your
+  voice started);
+- both recognition passes and what was heard.
 
 ## Audio & voices
 
