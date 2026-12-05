@@ -109,9 +109,12 @@ pub fn send(port: u16, cmd: Command) -> Result<()> {
         format!("snowlearner is not running (nothing on 127.0.0.1:{port}) — start it with `snowlearner`")
     })?;
     stream.set_read_timeout(Some(Duration::from_secs(2)))?;
-    stream.write_all(format!("{}\n", cmd.as_str()).as_bytes())?;
+    // A program that is not snowlearner may reset the connection instead of
+    // answering (#356): say what that means, not only the OS error.
+    let foreign = || format!("port {port} is used by another program; change `ipc_port` in the config");
+    stream.write_all(format!("{}\n", cmd.as_str()).as_bytes()).with_context(foreign)?;
     let mut reply = String::new();
-    BufReader::new(&stream).read_line(&mut reply)?;
+    BufReader::new(&stream).read_line(&mut reply).with_context(foreign)?;
     match reply.trim() {
         r if r == format!("{GREETING} ok") => Ok(()),
         r if r.starts_with(GREETING) => bail!("app refused the command: {r}"),
@@ -154,6 +157,22 @@ mod tests {
         std::thread::spawn(move || {
             if let Ok((mut s, _)) = listener.accept() {
                 let _ = s.write_all(b"HTTP/1.1 400 Bad Request\n");
+            }
+        });
+        let err = format!("{:#}", send(port, Command::Challenge).unwrap_err());
+        assert!(err.contains("another program"), "{err}");
+    }
+
+    #[test]
+    fn a_program_that_resets_the_connection_is_called_foreign() {
+        // #356: closing with the command still unread resets the connection,
+        // which surfaced as a raw "forcibly closed" OS error.
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            if let Ok((s, _)) = listener.accept() {
+                std::thread::sleep(Duration::from_millis(50));
+                drop(s);
             }
         });
         let err = format!("{:#}", send(port, Command::Challenge).unwrap_err());
