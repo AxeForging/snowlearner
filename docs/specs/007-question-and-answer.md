@@ -157,9 +157,24 @@ spacing in time (`learn/path.rs`, `001` left spaced repetition out).
     pre-A1 only 3 asks ("So, tell me about your...", "Basic, intermediate or advanced?", "Do you
     have the link?") and no `say`.
 
+16. **The learner's name** (#340, asked by the learner on 2026-12-05: "Hello Diego"). The
+    config key `learner_name` (panel: JOGO → *Nome*) holds a first name of up to 24
+    characters the pixel font draws. On a start with no name and `learner_name_asked` still
+    false, the panel opens on that field once; Enter saves it, Esc skips it for good. A deck
+    text may say `{name}` (`Deck::with_learner_name`, applied wherever the learner's deck
+    loads: the lesson, `progress`, the panel counts); any other `{…}` outside a cue fails the
+    deck, and so does an answer that is only the name. The name's words are never scored:
+    they leave the answers and what was heard before matching, the miss feedback never marks
+    them, and they are in the whisper hint. Without a name, the phrases with `{name}` are left
+    out. Boxes and path progress keep the filled text, so changing the name restarts those
+    items. Two pre-A1 interview items (no family: `interview-greeting` and `interview-intro`
+    already have that rung): "Hello, {name}." → "Hi." on the video call, and "What's your
+    name?" → "I'm {name}." at the reception on interview day.
+    The phone screening "Hi, is this Alex?" keeps its fixed name.
+
 ## Not in this change
 More topics (`trabalho`, `tecnologia` and the rest; other topics in Spanish and Portuguese),
-the top-bar widget (rest of 006), personal answers from settings.
+the top-bar widget (rest of 006), personal answers from settings beyond the name.
 
 ## Sources and judgment
 The growing gaps follow Cepeda et al. 2006 (the best gap grows with how long you must
@@ -186,6 +201,8 @@ rebuilt from a log; the streak line and its "practice today"), streak (none, tod
 from yesterday, a missed day, repeats; history: other languages and misses ignored), HUD
 (the streak in the corner),
 matcher ("I live in Canada" never passes for "I live in
-Brazil."), binary (`exercise = "questions"` accepted; an old history still counts; `progress --print`
+Brazil."), the name (filled everywhere, left out without one, unknown placeholders and a
+name-only answer rejected, a misheard name passing, the hint holding it, asked once in the
+panel), binary (`exercise = "questions"` accepted; an old history still counts; `progress --print`
 shows the conquered questions of a seeded history, only in the question exercise; it shows
 the streak of a seeded history, alive from yesterday and two days once today has a right answer).

@@ -104,7 +104,7 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Resul
         eprintln!("{note}");
     }
 
-    let deck = Deck::load(&settings.learning, settings.native, &paths.decks_dir())?;
+    let deck = settings.deck(&paths.decks_dir())?;
     let history = History::open(&paths.db_file())?;
     let event_loop = build_event_loop(&resolved)?;
     let proxy = event_loop.create_proxy();
@@ -633,7 +633,7 @@ impl App {
                 // Your own language changes every text, the cue voice and the deck's meanings.
                 scene.set_native(n);
                 self.lesson.set_options(|o| o.native = n, scene);
-                match Deck::load(&self.settings.learning, n, &self.paths.decks_dir()) {
+                match self.settings.deck(&self.paths.decks_dir()) {
                     Ok(deck) => {
                         self.menu.topics = deck.topic_counts(&self.settings.max_level);
                         self.settings.topics.clear();
@@ -648,6 +648,18 @@ impl App {
                 }
                 self.speech.send(Job::Configure(Box::new(VoiceSettings::from(&self.settings, &self.paths))));
             }
+            // The interview now calls you by it, or leaves out what needs it (#340).
+            Item::Name => match self.settings.deck(&self.paths.decks_dir()) {
+                Ok(deck) => {
+                    self.menu.topics = deck.topic_counts(&self.settings.max_level);
+                    self.lesson.set_deck(deck, scene);
+                    // A skip (Esc on the first start) says nothing; the panel already closed the field.
+                    if !self.settings.learner_name.is_empty() {
+                        scene.hud.toast(T::NameSaved.get(n), 3.0);
+                    }
+                }
+                Err(e) => scene.hud.toast(T::DeckUnavailable.fill(n, &[&format!("{e:#}")]), 5.0),
+            },
             Item::Commitment => {
                 self.commitment = self.settings.commitment;
                 let pace = self.commitment.pace();
@@ -1147,6 +1159,10 @@ impl ApplicationHandler<UserEvent> for App {
         // A hotkey another program holds does nothing: say so instead of the welcome.
         if let Some(taken) = self.menu.keys_taken.first() {
             scene.hud.toast(T::KeyTakenToast.fill(n, &[taken]), 8.0);
+        }
+        // A new learner is asked their first name, once (#340).
+        if self.menu.ask_for_name(&self.settings) {
+            self.want_menu = true;
         }
         self.scene = Some(scene);
         self.fit_topic();

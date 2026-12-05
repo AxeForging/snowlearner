@@ -58,10 +58,16 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
   at most 3; by B1, 10 and 12. Once
   your level's questions are reinforced, the game offers the next level; you decide in the panel.
   English has questions for the restaurant, shopping, travel, first contact and **job
-  interviews** (25 at pre-A1, 25 at A1, 24 at A2, 11 at B1, from "Remote or in the office?"
-  to "How do you deploy to production?"); Spanish and Portuguese, for the restaurant. Each
+  interviews** (25 at pre-A1, 27 with your name, 25 at A1, 24 at A2, 11 at B1, from "Remote
+  or in the office?" to "How do you deploy to production?"); Spanish and Portuguese, for the
+  restaurant. Each
   situation climbs a family of rungs, one per level, and once a rung is reinforced its next one
   opens first. When a question is reworded, what you already answered keeps counting.
+- 👋 **Your name**: on the first start the panel asks your first name (Esc skips it; the
+  *Nome* row changes or clears it later). The interviewer then calls you by it and asks you to
+  say it ("I'm Diego."). The name itself is never graded, so a misheard name never fails an
+  answer. Without a name, the questions that need one are left out; changing it later starts
+  those questions over.
 - 📈 **Progress** (`Ctrl+Alt+P`): what you already know, what you're learning now and what
   comes next, per stage and per topic; in the question exercise, each topic's conquered and
   in-review questions. Your **streak** (days in a row with a right answer) shows there and in
@@ -267,6 +273,7 @@ model = "base"           # tiny | base | small
 keep_recordings = false  # true = keep your last 20 answers as WAV (see below)
 replay_voice = false     # true = hear your answer played back when you get it right (memory only); panel: ÁUDIO
 sound_effects = true     # false = no impact sound when the spell hits the frost mage; panel: ÁUDIO
+learner_name = ""        # your first name: the interviewer calls you by it ("" = none); panel: JOGO → Nome
 ```
 
 `keep_recordings` is for diagnosing what the speech model heard. Each answer it transcribes

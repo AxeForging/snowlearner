@@ -186,13 +186,16 @@ pub struct Expect {
     pub threshold: f32,
     /// Initial prompt for the second pass: deck vocabulary around the target.
     pub hint: String,
+    /// Words never scored (the learner's name, #340): `answers` and `say`
+    /// come without them, and they are dropped from what is heard.
+    pub unscored: String,
 }
 
 impl Expect {
     /// How `heard` scores against the best of the answers, as the lesson judges it.
     pub fn judge(&self, heard: &str) -> MatchResult {
         let answers: Vec<&str> = self.answers.iter().map(String::as_str).collect();
-        score_any(&answers, &self.say, heard, self.slack, &self.lang).0
+        score_any(&answers, &self.say, &without(heard, &self.unscored), self.slack, &self.lang).0
     }
 
     pub fn accepts(&self, heard: &str) -> bool {
@@ -211,6 +214,22 @@ impl Expect {
             _ => first,
         }
     }
+}
+
+/// `text` without the words of `unscored` (compared as `normalize` folds
+/// them), the rest as written: "I'm Diego." without "Diego" is "I'm" (#340).
+pub fn without(text: &str, unscored: &str) -> String {
+    if normalize(unscored).is_empty() {
+        return text.to_string();
+    }
+    text.split_whitespace().filter(|w| !is_unscored(w, unscored)).collect::<Vec<_>>().join(" ")
+}
+
+/// True when `word` (one written word) is one of the words of `unscored`.
+pub fn is_unscored(word: &str, unscored: &str) -> bool {
+    let drop = normalize(unscored);
+    let parts = normalize(word);
+    !drop.is_empty() && !parts.is_empty() && parts.iter().all(|p| drop.contains(p))
 }
 
 /// Best score over the accepted answers of the phrase `say`; returns it with
@@ -422,6 +441,7 @@ mod tests {
             slack: 0,
             threshold: PASS,
             hint: "Leche. Correo. ¡Pare!".into(),
+            unscored: String::new(),
         }
     }
 
@@ -437,6 +457,7 @@ mod tests {
             slack: 0,
             threshold: PASS,
             hint: String::new(),
+            unscored: String::new(),
         };
         assert!(e.accepts("I live in Brazil."));
         for heard in ["I live in Canada.", "In Canada.", "I'm based in Portugal."] {
@@ -662,6 +683,7 @@ mod tests {
             slack: BEGINNER_SLACK,
             threshold: PASS,
             hint: "Big. Small.".into(),
+            unscored: String::new(),
         };
         assert_eq!(
             small.pick("Smile one, please.".into(), |_| Some("Small one, please.".into())),
@@ -751,6 +773,7 @@ mod tests {
             slack: BEGINNER_SLACK,
             threshold: PASS,
             hint: "Water. Coffee. Tea.".into(),
+            unscored: String::new(),
         };
         assert!(!tea.accepts("See for me please."));
         assert_eq!(tea.pick("See for me please.".into(), |_| Some("See for me, please.".into())), "See for me please.");

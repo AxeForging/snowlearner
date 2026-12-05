@@ -556,6 +556,23 @@ fn progress_counts_answers_given_under_a_former_wording_of_the_question() {
     assert!(line.contains(" 1 conquistadas · "), "the interview line: {line:?}\n{out}");
 }
 
+/// #340: the questions that need the learner's name count only once there is
+/// one: without it they are never asked, so they are not owed either.
+#[test]
+fn progress_counts_the_questions_that_need_a_name_only_once_the_learner_gives_one() {
+    let total = |config: &str| -> usize {
+        let home = Home::new();
+        home.config(&format!("exercise = \"questions\"\nmax_level = \"PRE-A1\"\n{config}"));
+        let out = stdout(&home.run(&["progress", "--print"]));
+        let line = out.lines().find(|l| l.contains("entrevista") && l.contains("conquistadas")).unwrap_or_default();
+        let of = line.rsplit_once(" de ").map(|(_, n)| n.trim()).unwrap_or_default();
+        of.parse().unwrap_or_else(|_| panic!("no total in {line:?}\n{out}"))
+    };
+    let without = total("");
+    let with = total("learner_name = \"Diego\"\nlearner_name_asked = true\n");
+    assert_eq!(with, without + 2, "the greeting by name and the self-introduction");
+}
+
 /// #229: the practice streak shows in `progress --print`, counted from a
 /// real history: yesterday and today make two days; a miss is no practice.
 #[test]

@@ -7,6 +7,28 @@
 [[phrase]]
 topic = "entrevista"
 level = "PRE-A1"
+ask = "Hello, {name}."
+situation = "Entrevista por vídeo. O entrevistador entra na chamada e cumprimenta você pelo nome."
+say = "Hi."
+polished = "Hi, nice to meet you."
+meaning = "Oi."
+accept = ["Hello.", "Hi, how are you?", "Hello, nice to meet you.", "Hi, thanks for having me."]
+tip = "Responda o cumprimento sem repetir o seu nome. O H de 'Hi' é só um sopro leve, como o 'r' de 'rato': 'rái'."
+
+[[phrase]]
+topic = "entrevista"
+level = "PRE-A1"
+ask = "What's your name?"
+situation = "Dia da entrevista presencial. Você chega na recepção da empresa e a recepcionista pergunta o seu nome."
+say = "I'm {name}."
+polished = "My name is {name}."
+meaning = "Eu sou {name}."
+accept = ["I am {name}.", "It's {name}.", "My name's {name}."]
+tip = "Diga só o primeiro nome. 'I'm' é uma sílaba só, 'áim': não 'i-êm'. 'Name' soa 'nêim'."
+
+[[phrase]]
+topic = "entrevista"
+level = "PRE-A1"
 family = "interview-location"
 ask = "Where are you from?"
 situation = "Entrevista por vídeo com uma empresa de fora. Para quebrar o gelo, o entrevistador pergunta de onde você é."
