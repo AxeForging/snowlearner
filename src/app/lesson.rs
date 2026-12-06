@@ -6,7 +6,7 @@
 use crate::lang::text;
 use crate::lang::{Lines, Native, T};
 use crate::learn::cue::{self, Segment};
-use crate::learn::deck::{Answer, Deck, LEVELS, PRE_A1, Phrase, TopicCount};
+use crate::learn::deck::{Answer, Deck, LEVELS, PRE_A1, Phrase, TopicCount, TopicLevels};
 use crate::learn::path;
 use crate::learn::picker::{self, Exercise, Mode, Practice};
 use crate::learn::schedule::{self, CONQUERED, Card};
@@ -335,6 +335,11 @@ impl Lesson {
     /// has there: what the panel's checklist offers.
     pub fn topics(&self) -> Vec<TopicCount> {
         self.deck.topic_counts(&self.opts.max_level)
+    }
+
+    /// What each level adds to every topic, for the panel's level list (#376).
+    pub fn topic_levels(&self) -> Vec<TopicLevels> {
+        self.deck.topic_levels()
     }
 
     /// Unticks topics with nothing at the current level ("trabalho" at

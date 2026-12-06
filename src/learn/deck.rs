@@ -213,6 +213,14 @@ pub struct TopicCount {
     pub questions: usize,
 }
 
+/// A topic and what each level holds of it on its own, in `LEVELS` order:
+/// phrases and questions, as in `TopicCount` (#376).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TopicLevels {
+    pub key: String,
+    pub at: Vec<(usize, usize)>,
+}
+
 /// The cue a phrase gets without its own: the situation then "Say:", or the
 /// deck's default ("Repeat: {}").
 fn derived_cue(native: Native, situation: Option<&str>, default_cue: Option<&str>, ask: bool) -> String {
@@ -763,6 +771,25 @@ impl Deck {
             };
             out[at].phrases += 1;
             out[at].questions += usize::from(p.ask.is_some());
+        }
+        out
+    }
+
+    /// Each topic and what every level adds to it, in deck order. An item
+    /// without a level counts at A1, the first level `selection` lets it in.
+    pub fn topic_levels(&self) -> Vec<TopicLevels> {
+        let mut out: Vec<TopicLevels> = Vec::new();
+        for p in &self.phrases {
+            let level = p.level.as_deref().and_then(|l| LEVELS.iter().position(|x| *x == l)).unwrap_or(1);
+            let at = match out.iter().position(|t| t.key == p.topic) {
+                Some(at) => at,
+                None => {
+                    out.push(TopicLevels { key: p.topic.clone(), at: vec![(0, 0); LEVELS.len()] });
+                    out.len() - 1
+                }
+            };
+            out[at].at[level].0 += 1;
+            out[at].at[level].1 += usize::from(p.ask.is_some());
         }
         out
     }
@@ -1911,6 +1938,37 @@ mod tests {
         assert_eq!(counts(PRE_A1), vec![("viagem".to_string(), 1)]);
         assert_eq!(counts("A1"), vec![("viagem".to_string(), 2), ("trabalho".to_string(), 1)]);
         assert_eq!(counts("C2"), vec![("viagem".to_string(), 2), ("trabalho".to_string(), 2)]);
+    }
+
+    /// #376: what each level holds on its own, an unleveled item at A1,
+    /// adding up to what `selection` takes at every level.
+    #[test]
+    fn topic_levels_say_what_each_level_adds() {
+        let d = Deck::parse(&format!(
+            "{HEAD}[[phrase]]\nsay='a'\nmeaning='x'\ntopic='viagem'\nlevel='PRE-A1'\nask='a?'\n\
+             [[phrase]]\nsay='b'\nmeaning='x'\ntopic='trabalho'\nlevel='B1'\n\
+             [[phrase]]\nsay='c'\nmeaning='x'\ntopic='viagem'\n\
+             [[phrase]]\nsay='d'\nmeaning='x'\ntopic='viagem'\nlevel='A1'\nask='d?'"
+        ))
+        .unwrap();
+        let levels = d.topic_levels();
+        let viagem = levels.iter().find(|t| t.key == "viagem").unwrap();
+        assert_eq!(viagem.at, [(1, 1), (2, 1), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0)]);
+        let trabalho = levels.iter().find(|t| t.key == "trabalho").unwrap();
+        assert_eq!(trabalho.at[3], (1, 0), "B1");
+        let real = Deck::builtin_for("en", Native::PtBr).unwrap();
+        let mine: Vec<String> = ["entrevista", "trabalho", "tecnologia"].map(String::from).to_vec();
+        let levels = real.topic_levels();
+        let (mut phrases, mut questions) = (0, 0);
+        for (i, level) in LEVELS.iter().enumerate() {
+            for t in levels.iter().filter(|t| mine.contains(&t.key)) {
+                phrases += t.at[i].0;
+                questions += t.at[i].1;
+            }
+            let sel = real.selection(&mine, level);
+            let asked = sel.iter().filter(|&&i| real.phrases[i].ask.is_some()).count();
+            assert_eq!((phrases, questions), (sel.len(), asked), "up to {level}");
+        }
     }
 
     /// #372: the checklist counts phrases and questions apart, so a topic

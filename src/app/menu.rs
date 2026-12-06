@@ -9,7 +9,7 @@ use crate::config::level::Commitment;
 use crate::config::settings::{Settings, WindowMode, learner_name_ok};
 use crate::lang::text::{self, language_name, topic, topics_label};
 use crate::lang::{Native, T};
-use crate::learn::deck::{Answer, LEVELS, PRE_A1, TopicCount};
+use crate::learn::deck::{Answer, LEVELS, PRE_A1, TopicCount, TopicLevels};
 use crate::learn::picker::{Exercise, Practice};
 use crate::learn::progress::{Progress, Tally};
 use crate::render::canvas::{Canvas, Rgba, hex};
@@ -217,6 +217,9 @@ pub struct Menu {
     /// Topics with something at the current level, each with how many
     /// phrases and questions it has there (the checklist adds "all topics").
     pub topics: Vec<TopicCount>,
+    /// Every topic with what each level adds to it: the level list counts
+    /// the ticked ones (#376).
+    pub levels: Vec<TopicLevels>,
     pub mics: Vec<String>,
     pub speakers: Vec<String>,
     pub voices_native: Vec<String>,
@@ -376,6 +379,7 @@ impl Menu {
             sel: 0,
             languages,
             topics,
+            levels: Vec::new(),
             mics: Vec::new(),
             speakers: Vec::new(),
             voices_native: Vec::new(),
@@ -1054,6 +1058,11 @@ impl Menu {
         options: &[Settings],
     ) -> (String, bool, Option<(usize, usize)>) {
         let n = s.native;
+        if item == Item::Level && !self.levels.is_empty() {
+            let ticked = |t: &&TopicLevels| s.topics.is_empty() || s.topics.contains(&t.key);
+            let adds = self.levels.iter().filter(ticked).fold((0, 0), |(p, q), t| (p + t.at[row].0, q + t.at[row].1));
+            return (self.value(item, &options[row]), Some(row) == self.current(item, s, options), Some(adds));
+        }
         if item != Item::Topic {
             return (self.value(item, &options[row]), Some(row) == self.current(item, s, options), None);
         }
@@ -1096,13 +1105,22 @@ impl Menu {
         // The count column of the exercise being practiced is lit (#372).
         let questions = s.exercise == Exercise::Questions;
         let (phrase_col, question_col) = Self::count_columns(n, right);
-        if checklist {
+        // The level list counts what each level adds (#376).
+        let per_level = list.item == Item::Level && !self.levels.is_empty();
+        if checklist || per_level {
             let (ph, qh) = (T::ColumnPhrases.get(n), T::ColumnQuestions.get(n));
             font::draw(c, phrase_col - font::text_width(ph), TOP - 2, ph, if questions { dim } else { accent });
             font::draw(c, question_col - font::text_width(qh), TOP - 2, qh, if questions { accent } else { dim });
-            let x = 6 + font::text_width(label) + 8;
-            let hint = fit(T::ChecklistNoneIsAll.get(n), phrase_col - font::text_width(ph) - 8 - x);
-            font::draw(c, x, TOP - 2, &hint, dim);
+            let hint = if checklist {
+                Some(T::ChecklistNoneIsAll)
+            } else {
+                (!s.topics.is_empty()).then_some(T::TickedTopics)
+            };
+            if let Some(hint) = hint {
+                let x = 6 + font::text_width(label) + 8;
+                let hint = fit(hint.get(n), phrase_col - font::text_width(ph) - 8 - x);
+                font::draw(c, x, TOP - 2, &hint, dim);
+            }
         }
         for row in list.top..(list.top + LIST_ROWS).min(len) {
             let y = LIST_TOP + (row - list.top) as i32 * ROW_H;
@@ -1125,11 +1143,12 @@ impl Menu {
                     c.rect(x + 2, y + 4, 4, 4, gold);
                 }
                 x += 12;
-            } else if on {
+            } else if on && counts.is_none() {
                 font::draw(c, right - font::text_width("✓"), y - 2, "✓", gold);
             }
             let room = match counts {
-                Some((p, _)) => Self::topic_room(n, right, p),
+                Some((p, _)) if checklist => Self::topic_room(n, right, p),
+                Some((p, _)) => Self::topic_room(n, right, p) + 12 - if on { 10 } else { 0 },
                 None => right - x - 6 - if on { 10 } else { 0 },
             };
             // A topic with nothing for this exercise stays tickable, dimmed.
@@ -1143,11 +1162,18 @@ impl Menu {
             } else {
                 ink
             };
-            font::draw(c, x, y - 2, &fit(&text, room), col);
+            let text = fit(&text, room);
+            font::draw(c, x, y - 2, &text, col);
+            if on && !checklist && counts.is_some() {
+                // The ✓ sits beside the name, clear of the counts.
+                font::draw(c, x + font::text_width(&text) + 4, y - 2, "✓", gold);
+            }
             if let Some((p, q)) = counts {
                 let lit = if here { hex(0xffffff) } else { accent };
                 let (pc, qc) = if questions { (dim, lit) } else { (lit, dim) };
-                let (p, q) = (p.to_string(), q.to_string());
+                // Past pre-A1 a level row shows what it adds to the one before.
+                let plus = if per_level && row > 0 { "+" } else { "" };
+                let (p, q) = (format!("{plus}{p}"), format!("{plus}{q}"));
                 font::draw(c, phrase_col - font::text_width(&p), y - 2, &p, pc);
                 font::draw(c, question_col - font::text_width(&q), y - 2, &q, qc);
             }
@@ -2276,6 +2302,30 @@ mod tests {
         assert_eq!(m.list.unwrap().cursor, 1, "the cursor follows the click");
     }
 
+    /// #376: each level row counts what that level adds, over the ticked
+    /// topics or every topic when none is ticked.
+    #[test]
+    fn the_level_list_counts_what_each_level_adds_for_the_ticked_topics() {
+        let mut m = menu();
+        let at = |pre: (usize, usize), a1: (usize, usize)| {
+            let mut at = vec![(0, 0); LEVELS.len()];
+            (at[0], at[1]) = (pre, a1);
+            at
+        };
+        m.levels = vec![
+            TopicLevels { key: "trabalho".into(), at: at((3, 2), (5, 1)) },
+            TopicLevels { key: "viagem".into(), at: at((1, 0), (2, 2)) },
+        ];
+        let mut s = Settings::default();
+        select(&mut m, Item::Level);
+        m.key(Key::Enter, &mut s);
+        let options = m.choices(Item::Level, &s);
+        let row = |m: &Menu, s: &Settings, r: usize| m.list_row(Item::Level, r, s, &options).2;
+        assert_eq!((row(&m, &s, 0), row(&m, &s, 1), row(&m, &s, 2)), (Some((4, 2)), Some((7, 3)), Some((0, 0))));
+        s.topics = vec!["trabalho".into()];
+        assert_eq!((row(&m, &s, 0), row(&m, &s, 1)), (Some((3, 2)), Some((5, 1))), "only the ticked topic");
+    }
+
     #[test]
     fn the_checklist_counts_phrases_and_questions_per_topic_at_the_level() {
         let mut m = menu();
@@ -2351,6 +2401,7 @@ mod tests {
     fn the_topic_checklist_renders_with_the_real_deck() {
         let deck = crate::learn::deck::Deck::builtin("en").unwrap();
         let mut m = Menu::new(vec!["en".into(), "es".into()], deck.topic_counts("A1"));
+        m.levels = deck.topic_levels();
         let mut s = Settings { max_level: "A1".into(), ..Default::default() };
         select(&mut m, Item::Topic);
         m.key(Key::Enter, &mut s);
@@ -2393,8 +2444,23 @@ mod tests {
             m.key(Key::Enter, &mut q);
             quiz.push((native, render(&m, &q)));
         }
+        // #376: the level list with the counts of three ticked topics.
+        let mut by_level = Vec::new();
+        for native in [Native::PtBr, Native::En] {
+            let mut q = Settings { max_level: PRE_A1.into(), exercise: Exercise::Questions, native, ..s.clone() };
+            q.topics = ["entrevista", "trabalho", "tecnologia"].map(String::from).to_vec();
+            m.key(Key::Esc, &mut q);
+            select(&mut m, Item::Level);
+            m.key(Key::Enter, &mut q);
+            by_level.push((native, render(&m, &q)));
+        }
+        assert!(font::supports("+0123456789"), "the level counts draw");
         if let Ok(dir) = std::env::var("SNOWLEARNER_PANEL_PNG") {
             let dir = std::path::Path::new(&dir);
+            for (native, c) in &by_level {
+                crate::render::png_out::write(c, 3, &dir.join(format!("panel-levels-questions-{}.png", native.code())))
+                    .unwrap();
+            }
             for (native, c) in &quiz {
                 crate::render::png_out::write(c, 3, &dir.join(format!("panel-topics-questions-{}.png", native.code())))
                     .unwrap();
