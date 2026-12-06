@@ -51,7 +51,10 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
 - ❓ **Questions** (`exercise = "questions"`): someone asks you in the language ("Anything to
   drink?") and you answer aloud. Each question sits in a box: a clean answer moves it up and it
   comes back days later, a miss moves it down and it comes back first, like flashcards. With
-  nothing due, extra practice goes round every question you have met, the oldest first. The
+  nothing due, extra practice goes round every question you have met, the oldest first. Up to 5
+  new questions a day, and only while fewer than 4 are still being learned: a question met today
+  stays in learning until tomorrow, so on a busy day the rest is review. The first question of a
+  session says how many are due and how many new ones can still come today. The
   question and the answer to say each start their own line. At pre-A1 every question screen
   also shows its situation in Portuguese, labels the two lines "Pergunta:" and "Diga:", and
   shows a single answer (the shorter and politer forms still count when you say them). Questions

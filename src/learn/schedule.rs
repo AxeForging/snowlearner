@@ -337,7 +337,8 @@ pub fn mode_for(practice: Practice, card: Card, beginner: bool) -> Mode {
     }
 }
 
-/// What today holds: questions due for review and new ones still to meet.
+/// What today holds: questions due for review and the new ones that can
+/// still open today (`NEW_PER_DAY` and the free learning slots allowing).
 pub fn outlook(
     phrases: &[Phrase],
     questions: &[usize],
@@ -346,7 +347,11 @@ pub fn outlook(
 ) -> (usize, usize) {
     let due = questions.iter().filter(|&&i| card_of(cards, &phrases[i]).is_due(day)).count();
     let unseen = questions.iter().filter(|&&i| card_of(cards, &phrases[i]).is_new()).count();
-    (due, unseen.min(NEW_PER_DAY.saturating_sub(new_today(cards, day))))
+    // A question met today stays in the learning boxes until tomorrow, so the
+    // free slots bound today's new ones as much as `NEW_PER_DAY` does (#364).
+    let learning = questions.iter().filter(|&&i| card_of(cards, &phrases[i]).is_learning()).count();
+    let open = NEW_PER_DAY.saturating_sub(new_today(cards, day)).min(LEARNING_SLOTS.saturating_sub(learning));
+    (due, unseen.min(open))
 }
 
 /// Questions at a level that must exist before moving up is offered; a level
@@ -754,6 +759,24 @@ mod tests {
         clean(&mut log, "a", 0);
         let c = cards(&log, Answer::All, TRIES);
         assert_eq!(outlook(&p, &all(&p), &c, day(0)), (1, 2));
+    }
+
+    /// #364: four questions still being learned fill the slots, so no new one
+    /// opens today, and the day's outlook must not promise one.
+    #[test]
+    fn the_outlook_promises_no_new_question_while_the_learning_slots_are_full() {
+        let p = phrases(&["a", "b", "c", "d", "e", "f"]);
+        let mut log = Vec::new();
+        for ask in ["a", "b", "c", "d"] {
+            clean(&mut log, ask, 0);
+            clean(&mut log, ask, 0);
+        }
+        let c = cards(&log, Answer::All, TRIES);
+        assert!(["a", "b", "c", "d"].iter().all(|a| c[*a].is_learning()));
+        assert!(new_today(&c, day(0)) < NEW_PER_DAY, "the day's new ones are not used up");
+        assert_eq!(outlook(&p, &all(&p), &c, day(0)).1, 0, "the slots are full");
+        let (_, why) = pick_with_reason(&p, &all(&p), &c, day(0), None).unwrap();
+        assert_ne!(why, Reason::New, "pick agrees with the outlook");
     }
 
     /// Questions `(ask, topic, level)` and their boxes.
