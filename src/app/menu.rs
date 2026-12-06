@@ -1111,11 +1111,8 @@ impl Menu {
             let (ph, qh) = (T::ColumnPhrases.get(n), T::ColumnQuestions.get(n));
             font::draw(c, phrase_col - font::text_width(ph), TOP - 2, ph, if questions { dim } else { accent });
             font::draw(c, question_col - font::text_width(qh), TOP - 2, qh, if questions { accent } else { dim });
-            let hint = if checklist {
-                Some(T::ChecklistNoneIsAll)
-            } else {
-                (!s.topics.is_empty()).then_some(T::TickedTopics)
-            };
+            let hint =
+                if checklist { Some(T::ChecklistNoneIsAll) } else { (!s.topics.is_empty()).then_some(T::TickedTopics) };
             if let Some(hint) = hint {
                 let x = 6 + font::text_width(label) + 8;
                 let hint = fit(hint.get(n), phrase_col - font::text_width(ph) - 8 - x);
