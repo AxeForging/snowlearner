@@ -6,7 +6,7 @@
 use crate::lang::text;
 use crate::lang::{Lines, Native, T};
 use crate::learn::cue::{self, Segment};
-use crate::learn::deck::{Answer, Deck, LEVELS, PRE_A1, Phrase};
+use crate::learn::deck::{Answer, Deck, LEVELS, PRE_A1, Phrase, TopicCount};
 use crate::learn::path;
 use crate::learn::picker::{self, Exercise, Mode, Practice};
 use crate::learn::schedule::{self, CONQUERED, Card};
@@ -333,7 +333,7 @@ impl Lesson {
 
     /// Topics with something at the current level and how many items each
     /// has there: what the panel's checklist offers.
-    pub fn topics(&self) -> Vec<(String, usize)> {
+    pub fn topics(&self) -> Vec<TopicCount> {
         self.deck.topic_counts(&self.opts.max_level)
     }
 
@@ -342,7 +342,7 @@ impl Lesson {
     /// setting. Topics the deck doesn't have at all are unticked quietly.
     /// Untick them all and every topic is in again.
     pub fn drop_empty_topics(&mut self, scene: &mut Scene) -> Vec<String> {
-        let open: Vec<String> = self.topics().into_iter().map(|(t, _)| t).collect();
+        let open: Vec<String> = self.topics().into_iter().map(|t| t.key).collect();
         let (keep, gone): (Vec<String>, Vec<String>) = self.opts.topics.iter().cloned().partition(|t| open.contains(t));
         if gone.is_empty() {
             return gone;
@@ -1914,7 +1914,8 @@ mod tests {
         f.lesson.set_deck(Deck::parse(&deck).unwrap(), &mut f.scene);
         let ticked = ["trabalho", "restaurante", "sumido"].map(String::from).to_vec();
         f.lesson.set_options(|o| o.topics = ticked, &mut f.scene);
-        assert_eq!(f.lesson.topics(), vec![("restaurante".into(), 1)], "the panel offers only what exists at pre-A1");
+        let offered: Vec<String> = f.lesson.topics().into_iter().map(|t| t.key).collect();
+        assert_eq!(offered, ["restaurante"], "the panel offers only what exists at pre-A1");
         assert_eq!(f.lesson.drop_empty_topics(&mut f.scene), ["trabalho"], "a topic the deck lacks goes quietly");
         assert_eq!(f.lesson.options().topics, ["restaurante"], "what still has items stays ticked");
         f.lesson.set_options(|o| o.topics = vec!["trabalho".into()], &mut f.scene);

@@ -204,6 +204,15 @@ struct OverlayPhrase {
     cue: Option<String>,
 }
 
+/// A topic and what it holds at a level: every item, for the phrase
+/// exercise, and the items with an `ask`, for the question exercise (#372).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TopicCount {
+    pub key: String,
+    pub phrases: usize,
+    pub questions: usize,
+}
+
 /// The cue a phrase gets without its own: the situation then "Say:", or the
 /// deck's default ("Repeat: {}").
 fn derived_cue(native: Native, situation: Option<&str>, default_cue: Option<&str>, ask: bool) -> String {
@@ -736,19 +745,24 @@ impl Deck {
 
     /// Topics with something to practice at `max_level`, in deck order.
     pub fn topics_at(&self, max_level: &str) -> Vec<String> {
-        self.topic_counts(max_level).into_iter().map(|(t, _)| t).collect()
+        self.topic_counts(max_level).into_iter().map(|t| t.key).collect()
     }
 
-    /// Each topic with something at `max_level` and how many items it has
-    /// there, in deck order: what the panel's topic checklist shows.
-    pub fn topic_counts(&self, max_level: &str) -> Vec<(String, usize)> {
-        let mut out: Vec<(String, usize)> = Vec::new();
+    /// Each topic with something at `max_level` and what it holds there, in
+    /// deck order: what the panel's topic checklist shows.
+    pub fn topic_counts(&self, max_level: &str) -> Vec<TopicCount> {
+        let mut out: Vec<TopicCount> = Vec::new();
         for i in self.selection(&[], max_level) {
-            let t = &self.phrases[i].topic;
-            match out.iter_mut().find(|(k, _)| k == t) {
-                Some((_, n)) => *n += 1,
-                None => out.push((t.clone(), 1)),
-            }
+            let p = &self.phrases[i];
+            let at = match out.iter().position(|t| t.key == p.topic) {
+                Some(at) => at,
+                None => {
+                    out.push(TopicCount { key: p.topic.clone(), phrases: 0, questions: 0 });
+                    out.len() - 1
+                }
+            };
+            out[at].phrases += 1;
+            out[at].questions += usize::from(p.ask.is_some());
         }
         out
     }
@@ -1891,9 +1905,24 @@ mod tests {
              [[phrase]]\nsay='d'\nmeaning='x'\ntopic='trabalho'\nlevel='A1'"
         ))
         .unwrap();
-        assert_eq!(d.topic_counts(PRE_A1), vec![("viagem".to_string(), 1)]);
-        assert_eq!(d.topic_counts("A1"), vec![("viagem".to_string(), 2), ("trabalho".to_string(), 1)]);
-        assert_eq!(d.topic_counts("C2"), vec![("viagem".to_string(), 2), ("trabalho".to_string(), 2)]);
+        let counts = |level: &str| -> Vec<(String, usize)> {
+            d.topic_counts(level).into_iter().map(|t| (t.key, t.phrases)).collect()
+        };
+        assert_eq!(counts(PRE_A1), vec![("viagem".to_string(), 1)]);
+        assert_eq!(counts("A1"), vec![("viagem".to_string(), 2), ("trabalho".to_string(), 1)]);
+        assert_eq!(counts("C2"), vec![("viagem".to_string(), 2), ("trabalho".to_string(), 2)]);
+    }
+
+    /// #372: the checklist counts phrases and questions apart, so a topic
+    /// with no question ("rotina e transporte" at pre-A1) shows it.
+    #[test]
+    fn topic_counts_tell_phrases_from_questions() {
+        let d = Deck::builtin_for("en", Native::PtBr).unwrap();
+        let counts = d.topic_counts(PRE_A1);
+        let of = |key: &str| counts.iter().find(|t| t.key == key).map(|t| (t.phrases, t.questions)).unwrap();
+        assert_eq!(of("rotina e transporte"), (11, 0));
+        assert_eq!(of("trabalho"), (10, 8));
+        assert_eq!(of("entrevista"), (28, 28));
     }
 
     #[test]

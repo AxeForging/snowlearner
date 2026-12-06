@@ -44,7 +44,8 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
 - 🗣️ Everything is a **real situation** (meetings, travel, restaurant, doctor, phone, security
   at work, small talk…; in English, phone calls and security at work start at pre-A1 too, with
   *Say that again?* and *Password reset.*), and you tick the topics you want in the panel (Enter on any option lists them all,
-  with how many items each topic has at your level): new items you hear and repeat, known ones you say **from memory**. Missed ones come
+  with how many phrases and how many questions each topic has at your level; the count of the exercise you practice is lit,
+  and a topic with none for it is dimmed): new items you hear and repeat, known ones you say **from memory**. Missed ones come
   back until you get them. Answers are checked by **how they sound** (Spanish *poyo* is *pollo*,
   accents never matter), and a slip of a letter or two doesn't count against you; a longer
   answer counts only when the word the lesson teaches is in it.

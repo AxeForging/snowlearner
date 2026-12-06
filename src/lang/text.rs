@@ -95,7 +95,9 @@ texts! {
     TopicsCount => "{0} temas", "{0} topics";
     PickerFooter => "↑↓ Enter: escolher  Esc: voltar", "↑↓ Enter: pick  Esc: back";
     ChecklistFooter => "↑↓ Enter: marcar  Esc: pronto", "↑↓ Enter: tick  Esc: done";
-    ChecklistNoneIsAll => "Nada marcado = todos os temas", "Nothing ticked = all topics";
+    ChecklistNoneIsAll => "nenhum = todos", "none = all";
+    ColumnPhrases => "frases", "phrases";
+    ColumnQuestions => "perguntas", "questions";
     LevelBeginner => "pré-A1 · iniciante", "pre-A1 · beginner";
     LevelUpTo => "até {0}", "up to {0}";
     PracticeAuto => "automático", "automatic";

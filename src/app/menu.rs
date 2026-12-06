@@ -9,7 +9,7 @@ use crate::config::level::Commitment;
 use crate::config::settings::{Settings, WindowMode, learner_name_ok};
 use crate::lang::text::{self, language_name, topic, topics_label};
 use crate::lang::{Native, T};
-use crate::learn::deck::{Answer, LEVELS, PRE_A1};
+use crate::learn::deck::{Answer, LEVELS, PRE_A1, TopicCount};
 use crate::learn::picker::{Exercise, Practice};
 use crate::learn::progress::{Progress, Tally};
 use crate::render::canvas::{Canvas, Rgba, hex};
@@ -215,8 +215,8 @@ pub struct Menu {
     pub sel: usize,
     pub languages: Vec<String>,
     /// Topics with something at the current level, each with how many
-    /// items it has there (the checklist adds "all topics" itself).
-    pub topics: Vec<(String, usize)>,
+    /// phrases and questions it has there (the checklist adds "all topics").
+    pub topics: Vec<TopicCount>,
     pub mics: Vec<String>,
     pub speakers: Vec<String>,
     pub voices_native: Vec<String>,
@@ -370,7 +370,7 @@ fn draw_questions(c: &mut Canvas, p: &Progress, mut y: i32, n: Native, [ink, dim
 }
 
 impl Menu {
-    pub fn new(languages: Vec<String>, topics: Vec<(String, usize)>) -> Menu {
+    pub fn new(languages: Vec<String>, topics: Vec<TopicCount>) -> Menu {
         Menu {
             tab: Tab::Game,
             sel: 0,
@@ -523,7 +523,7 @@ impl Menu {
             ),
             // ← → pick one topic at a time; the checklist ticks several.
             Item::Topic => {
-                let one = self.topics.iter().map(|(t, _)| vec![t.clone()]);
+                let one = self.topics.iter().map(|t| vec![t.key.clone()]);
                 each(s, std::iter::once(Vec::new()).chain(one), |c, t| c.topics = t)
             }
             Item::Level => each(s, LEVELS, |c, l| c.max_level = l.to_string()),
@@ -616,7 +616,7 @@ impl Menu {
     /// Enter on a choice row: its list opens on the current option.
     fn open_list(&mut self, item: Item, s: &Settings) {
         let cursor = if item == Item::Topic {
-            s.topics.first().and_then(|t| self.topics.iter().position(|(k, _)| k == t)).map_or(0, |i| i + 1)
+            s.topics.first().and_then(|t| self.topics.iter().position(|k| &k.key == t)).map_or(0, |i| i + 1)
         } else {
             self.current(item, s, &self.choices(item, s)).unwrap_or(0)
         };
@@ -632,9 +632,9 @@ impl Menu {
         if list.item == Item::Topic {
             match row.checked_sub(1).and_then(|i| self.topics.get(i)) {
                 None => s.topics.clear(),
-                Some((clicked, _)) => {
-                    let ticked = |t: &String| s.topics.contains(t) != (t == clicked);
-                    s.topics = self.topics.iter().map(|(t, _)| t).filter(|t| ticked(t)).cloned().collect();
+                Some(clicked) => {
+                    let ticked = |t: &String| s.topics.contains(t) != (*t == clicked.key);
+                    s.topics = self.topics.iter().map(|t| &t.key).filter(|t| ticked(t)).cloned().collect();
                 }
             }
             self.list = Some(List { cursor: row, ..list }.scrolled(self.list_len(Item::Topic, s)));
@@ -1044,16 +1044,40 @@ impl Menu {
     }
 
     /// Row `row` of an open list: its text, whether it is the current option
-    /// (or ticked), and the item count a topic has at this level.
-    fn list_row(&self, item: Item, row: usize, s: &Settings, options: &[Settings]) -> (String, bool, Option<usize>) {
+    /// (or ticked), and, for a topic, how many phrases and questions it has
+    /// at this level (#372).
+    fn list_row(
+        &self,
+        item: Item,
+        row: usize,
+        s: &Settings,
+        options: &[Settings],
+    ) -> (String, bool, Option<(usize, usize)>) {
         let n = s.native;
         if item != Item::Topic {
             return (self.value(item, &options[row]), Some(row) == self.current(item, s, options), None);
         }
         match row.checked_sub(1).and_then(|i| self.topics.get(i)) {
-            None => (T::AllTopics.get(n).into(), s.topics.is_empty(), Some(self.topics.iter().map(|(_, k)| k).sum())),
-            Some((t, count)) => (topic(n, t), s.topics.contains(t), Some(*count)),
+            None => {
+                let sum = self.topics.iter().fold((0, 0), |(p, q), t| (p + t.phrases, q + t.questions));
+                (T::AllTopics.get(n).into(), s.topics.is_empty(), Some(sum))
+            }
+            Some(t) => (topic(n, &t.key), s.topics.contains(&t.key), Some((t.phrases, t.questions))),
         }
+    }
+
+    /// Where the checklist's two count columns end, phrases then questions,
+    /// for a list whose rows end at `right`: each column is as wide as its
+    /// header (#372).
+    fn count_columns(n: Native, right: i32) -> (i32, i32) {
+        let questions = right;
+        (questions - font::text_width(T::ColumnQuestions.get(n)) - 4, questions)
+    }
+
+    /// The width a topic name has in the checklist, between its box and its
+    /// phrase count (`phrases`).
+    fn topic_room(n: Native, right: i32, phrases: usize) -> i32 {
+        Self::count_columns(n, right).0 - font::text_width(&phrases.to_string()) - 4 - (10 + 12)
     }
 
     /// An open list over the rows: header, every option (scrolling when
@@ -1065,15 +1089,21 @@ impl Menu {
         let checklist = list.item == Item::Topic;
         let label = Self::label(list.item, n);
         font::draw(c, 6, TOP - 2, label, gold);
-        if checklist {
-            let x = 6 + font::text_width(label) + 8;
-            let hint = fit(T::ChecklistNoneIsAll.get(n), WIDTH - x - 6);
-            font::draw(c, WIDTH - font::text_width(&hint) - 6, TOP - 2, &hint, dim);
-        }
         let options = if checklist { Vec::new() } else { self.choices(list.item, s) };
         let len = self.list_len(list.item, s);
         let scrolls = len > LIST_ROWS;
         let right = WIDTH - if scrolls { 10 } else { 6 };
+        // The count column of the exercise being practiced is lit (#372).
+        let questions = s.exercise == Exercise::Questions;
+        let (phrase_col, question_col) = Self::count_columns(n, right);
+        if checklist {
+            let (ph, qh) = (T::ColumnPhrases.get(n), T::ColumnQuestions.get(n));
+            font::draw(c, phrase_col - font::text_width(ph), TOP - 2, ph, if questions { dim } else { accent });
+            font::draw(c, question_col - font::text_width(qh), TOP - 2, qh, if questions { accent } else { dim });
+            let x = 6 + font::text_width(label) + 8;
+            let hint = fit(T::ChecklistNoneIsAll.get(n), phrase_col - font::text_width(ph) - 8 - x);
+            font::draw(c, x, TOP - 2, &hint, dim);
+        }
         for row in list.top..(list.top + LIST_ROWS).min(len) {
             let y = LIST_TOP + (row - list.top) as i32 * ROW_H;
             let here = row == list.cursor;
@@ -1083,8 +1113,7 @@ impl Menu {
                     font::draw(c, 3, y - 2, ">", hex(0xffffff));
                 }
             }
-            let (text, on, count) = self.list_row(list.item, row, s, &options);
-            let count = count.map(|k| k.to_string()).unwrap_or_default();
+            let (text, on, counts) = self.list_row(list.item, row, s, &options);
             let mut x = 10;
             if checklist {
                 let col = if on { gold } else { dim };
@@ -1099,23 +1128,28 @@ impl Menu {
             } else if on {
                 font::draw(c, right - font::text_width("✓"), y - 2, "✓", gold);
             }
-            let room = right - x - font::text_width(&count) - 6 - if on && !checklist { 10 } else { 0 };
+            let room = match counts {
+                Some((p, _)) => Self::topic_room(n, right, p),
+                None => right - x - 6 - if on { 10 } else { 0 },
+            };
+            // A topic with nothing for this exercise stays tickable, dimmed.
+            let empty = counts.is_some_and(|(p, q)| if questions { q == 0 } else { p == 0 });
             let col = if here {
                 hex(0xffffff)
             } else if on {
                 gold
+            } else if empty {
+                dim
             } else {
                 ink
             };
             font::draw(c, x, y - 2, &fit(&text, room), col);
-            if !count.is_empty() {
-                font::draw(
-                    c,
-                    right - font::text_width(&count),
-                    y - 2,
-                    &count,
-                    if here { hex(0xffffff) } else { accent },
-                );
+            if let Some((p, q)) = counts {
+                let lit = if here { hex(0xffffff) } else { accent };
+                let (pc, qc) = if questions { (dim, lit) } else { (lit, dim) };
+                let (p, q) = (p.to_string(), q.to_string());
+                font::draw(c, phrase_col - font::text_width(&p), y - 2, &p, pc);
+                font::draw(c, question_col - font::text_width(&q), y - 2, &q, qc);
             }
         }
         if scrolls {
@@ -1248,8 +1282,12 @@ impl Menu {
 mod tests {
     use super::*;
 
+    fn count(key: &str, phrases: usize, questions: usize) -> TopicCount {
+        TopicCount { key: key.into(), phrases, questions }
+    }
+
     fn menu() -> Menu {
-        let mut m = Menu::new(vec!["en".into(), "es".into()], vec![("trabalho".into(), 12), ("viagem".into(), 8)]);
+        let mut m = Menu::new(vec!["en".into(), "es".into()], vec![count("trabalho", 12, 5), count("viagem", 8, 0)]);
         m.mics = vec!["USB Mic".into(), "Laptop Mic".into()];
         m.voices_learning = vec!["af_heart".into(), "am_adam".into()];
         m
@@ -1277,7 +1315,7 @@ mod tests {
     }
 
     fn full_menu() -> Menu {
-        Menu::new(vec!["en".into(), "es".into(), "pt-BR".into()], vec![("trabalho".into(), 5)])
+        Menu::new(vec!["en".into(), "es".into(), "pt-BR".into()], vec![count("trabalho", 5, 0)])
     }
 
     #[test]
@@ -2239,13 +2277,13 @@ mod tests {
     }
 
     #[test]
-    fn the_checklist_counts_items_per_topic_at_the_level() {
+    fn the_checklist_counts_phrases_and_questions_per_topic_at_the_level() {
         let mut m = menu();
         let mut s = Settings::default();
         select(&mut m, Item::Topic);
         m.key(Key::Enter, &mut s);
-        let counts: Vec<Option<usize>> = (0..3).map(|r| m.list_row(Item::Topic, r, &s, &[]).2).collect();
-        assert_eq!(counts, [Some(20), Some(12), Some(8)], "all = the sum");
+        let counts: Vec<Option<(usize, usize)>> = (0..3).map(|r| m.list_row(Item::Topic, r, &s, &[]).2).collect();
+        assert_eq!(counts, [Some((20, 5)), Some((12, 5)), Some((8, 0))], "all = the sums (#372)");
         m.key(Key::Esc, &mut s);
         select(&mut m, Item::Level);
         m.key(Key::Enter, &mut s);
@@ -2257,7 +2295,7 @@ mod tests {
 
     #[test]
     fn a_long_list_scrolls_to_keep_the_cursor_on_screen() {
-        let topics: Vec<(String, usize)> = (0..30).map(|i| (format!("tema {i:02}"), i + 1)).collect();
+        let topics: Vec<TopicCount> = (0..30).map(|i| count(&format!("tema {i:02}"), i + 1, 0)).collect();
         let mut m = Menu::new(vec!["en".into()], topics);
         let mut s = Settings::default();
         select(&mut m, Item::Topic);
@@ -2336,8 +2374,31 @@ mod tests {
         m.key(Key::Up, &mut s); // from the first ticked topic, past "all", wraps to the last
         assert!(m.list.unwrap().top > 0, "scrolled down to the last topic");
         let scrolled = render(&m, &s);
+        // #372: every topic name fits beside both count columns, scrolling
+        // or not, and the questions view renders in both languages.
+        for native in [Native::PtBr, Native::En] {
+            for t in deck.topic_counts("A1") {
+                let name = topic(native, &t.key);
+                let room = Menu::topic_room(native, WIDTH - 10, t.phrases);
+                assert!(font::text_width(&name) <= room, "{native:?}: {name:?} is cut");
+            }
+        }
+        m.topics = deck.topic_counts("A1");
+        let mut quiz = Vec::new();
+        for native in [Native::PtBr, Native::En] {
+            let mut q = Settings { max_level: "A1".into(), exercise: Exercise::Questions, native, ..s.clone() };
+            q.topics = vec!["trabalho".into()];
+            m.key(Key::Esc, &mut q);
+            select(&mut m, Item::Topic);
+            m.key(Key::Enter, &mut q);
+            quiz.push((native, render(&m, &q)));
+        }
         if let Ok(dir) = std::env::var("SNOWLEARNER_PANEL_PNG") {
             let dir = std::path::Path::new(&dir);
+            for (native, c) in &quiz {
+                crate::render::png_out::write(c, 3, &dir.join(format!("panel-topics-questions-{}.png", native.code())))
+                    .unwrap();
+            }
             crate::render::png_out::write(&checklist, 3, &dir.join("panel-topics.png")).unwrap();
             crate::render::png_out::write(&levels, 3, &dir.join("panel-levels.png")).unwrap();
             crate::render::png_out::write(&scrolled, 3, &dir.join("panel-topics-scrolled.png")).unwrap();
