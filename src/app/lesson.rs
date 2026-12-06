@@ -3397,4 +3397,23 @@ mod tests {
         assert!(asks.contains(&"Where are you based?".to_string()), "{asks:?}");
         assert_eq!(f.lesson.level_offer(), None, "the A1 question is new: nothing to offer yet");
     }
+
+    /// #360: a pre-A1 learner on the question exercise who picks a work topic
+    /// gets questions from it, not the "no questions" toast.
+    #[test]
+    fn work_topics_have_questions_at_pre_a1_in_english() {
+        let mut f = fixture(true);
+        f.lesson.set_deck(Deck::builtin_for("en", Native::PtBr).unwrap(), &mut f.scene);
+        f.lesson.set_options(
+            |o| {
+                o.exercise = Exercise::Questions;
+                o.max_level = PRE_A1.into();
+            },
+            &mut f.scene,
+        );
+        for topic in ["trabalho", "tecnologia", "cibersegurança", "telefone"] {
+            f.lesson.set_options(|o| o.topics = vec![topic.into()], &mut f.scene);
+            assert!(!f.lesson.questions().is_empty(), "{topic} has no question at pre-A1");
+        }
+    }
 }
