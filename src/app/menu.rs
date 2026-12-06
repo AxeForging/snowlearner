@@ -1046,7 +1046,13 @@ impl Menu {
     /// Row `row` of an open list: its text, whether it is the current option
     /// (or ticked), and, for a topic, how many phrases and questions it has
     /// at this level (#372).
-    fn list_row(&self, item: Item, row: usize, s: &Settings, options: &[Settings]) -> (String, bool, Option<(usize, usize)>) {
+    fn list_row(
+        &self,
+        item: Item,
+        row: usize,
+        s: &Settings,
+        options: &[Settings],
+    ) -> (String, bool, Option<(usize, usize)>) {
         let n = s.native;
         if item != Item::Topic {
             return (self.value(item, &options[row]), Some(row) == self.current(item, s, options), None);
