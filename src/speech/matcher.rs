@@ -202,7 +202,7 @@ impl Expect {
     }
 
     pub fn accepts(&self, heard: &str) -> bool {
-        self.judge(heard).passed(self.threshold) && choices_named(heard, &self.choices) < 2
+        self.judge(heard).passed(self.threshold) && !lists_choices(heard, &self.choices, &self.lang)
     }
 
     /// The first transcript, unless it misses and the hinted one (`hinted`,
@@ -285,6 +285,24 @@ const HALLUCINATIONS: &[&str] = &[
     "gracias por ver",
     "subtitulos realizados por la comunidad de amara org",
 ];
+
+/// The word that joins the options of a choice question in `lang`.
+pub fn choice_word(lang: &str) -> &'static str {
+    match lang.split('-').next() {
+        Some("es") => "o",
+        Some("pt") => "ou",
+        _ => "or",
+    }
+}
+
+/// True when `heard` answers a choice question (`choices`, in `lang`) by
+/// listing its options instead of picking one: two of them named (#350), or
+/// the question's own "or" heard, which survives when whisper garbles one of
+/// the options ("Good time or part time." for "Full-time or part-time?", #368).
+pub fn lists_choices(heard: &str, choices: &[String], lang: &str) -> bool {
+    choices.len() >= 2
+        && (choices_named(heard, choices) >= 2 || normalize(heard).iter().any(|w| w == choice_word(lang)))
+}
 
 /// How many different `choices` were heard, each as its words in order,
 /// compared the way `normalize` folds them (#350).
@@ -502,6 +520,34 @@ mod tests {
         let time = ["Full-time".to_string(), "part-time".to_string()];
         assert_eq!(choices_named("Part time.", &time), 1, "hyphens fold, and \"time\" alone is not \"full time\"");
         assert_eq!(choices_named("Full time or part time?", &time), 2);
+    }
+
+    /// #368: the question read back with one option garbled ("Good time" for
+    /// "Full-time") names a single option, but its "or" gives it away.
+    #[test]
+    fn a_choice_read_back_with_a_garbled_option_is_no_answer() {
+        let time = Expect {
+            answers: vec!["Full-time.".into(), "Part-time.".into(), "I'm looking for full-time work.".into()],
+            say: "Full-time.".into(),
+            lang: "en".into(),
+            slack: 0,
+            threshold: PASS,
+            hint: String::new(),
+            unscored: String::new(),
+            choices: vec!["Full-time".into(), "part-time".into()],
+        };
+        for read_back in ["Good time or part time.", "time full time or time if possible. If possible."] {
+            assert!(!time.accepts(read_back), "{read_back:?} reads the options back");
+        }
+        for one in ["Part time.", "Full-time.", "I'm looking for full-time work."] {
+            assert!(time.accepts(one), "{one:?} is a choice");
+        }
+        let gas = ["Con gas".to_string(), "sin gas".to_string()];
+        assert!(lists_choices("Con gas o sin.", &gas, "es"));
+        assert!(!lists_choices("Sin gas, por favor.", &gas, "es"));
+        let juice = ["suco".to_string(), "vinho".to_string()];
+        assert!(lists_choices("Suco ou vim.", &juice, "pt-BR"));
+        assert!(!lists_choices("Or maybe later.", &[], "en"), "\"or\" is free when the ask offers no choice");
     }
 
     fn expect_pare() -> Expect {

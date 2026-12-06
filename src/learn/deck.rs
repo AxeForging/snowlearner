@@ -335,11 +335,7 @@ impl Phrase {
     /// choice (#350).
     pub fn choices(&self, language: &str) -> Vec<String> {
         let Some(ask) = &self.ask else { return Vec::new() };
-        let or = match language.split('-').next() {
-            Some("es") => "o",
-            Some("pt") => "ou",
-            _ => "or",
-        };
+        let or = crate::speech::matcher::choice_word(language);
         let ask = ask.trim().trim_start_matches('¿').trim_end_matches(['?', '.', '!']);
         let between = format!(" {or} ");
         if !ask.contains(between.as_str()) {
@@ -1337,7 +1333,8 @@ mod tests {
         assert!(Phrase::new("x", "").choices("en").is_empty(), "no ask at all");
     }
 
-    /// #350: no built-in answer may name two options, or saying it would fail.
+    /// #350, #368: no built-in answer may name two options or say the
+    /// question's "or", or saying it would fail.
     #[test]
     fn no_builtin_answer_names_two_options() {
         let mut asks = 0;
@@ -1349,8 +1346,8 @@ mod tests {
                     asks += 1;
                 }
                 for (_, a) in p.answers() {
-                    let named = crate::speech::matcher::choices_named(a, &choices);
-                    assert!(named < 2, "{lang}: {a:?} names {named} of {choices:?}");
+                    let lists = crate::speech::matcher::lists_choices(a, &choices, lang);
+                    assert!(!lists, "{lang}: {a:?} lists the options of {choices:?}");
                 }
             }
         }

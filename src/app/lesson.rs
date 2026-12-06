@@ -699,10 +699,11 @@ impl Lesson {
         if self.tiers_hidden(p) { Vec::new() } else { p.alternatives(self.opts.answer, self.opts.native) }
     }
 
-    /// A choice question answered with two or more of its options: that is
-    /// not choosing (#350).
+    /// A choice question answered by listing its options: that is not
+    /// choosing (#350, #368).
     fn lists_choices(&self, p: &Phrase, heard: &str) -> bool {
-        self.opts.exercise == Exercise::Questions && matcher::choices_named(heard, &p.choices(&self.deck.language)) >= 2
+        let lang = &self.deck.language;
+        self.opts.exercise == Exercise::Questions && matcher::lists_choices(heard, &p.choices(lang), lang)
     }
 
     fn tiers_hidden(&self, p: &Phrase) -> bool {
@@ -3053,6 +3054,35 @@ mod tests {
             let answers = f.lesson.history.answers("en").unwrap();
             assert_eq!((answers.len(), answers[0].success, answers[0].how.try_number), (1, false, 1), "a missed try");
         }
+    }
+
+    /// #368: whisper garbled "Full" into "Good", so only "part time" is an
+    /// option heard, and it is an accepted answer; the "or" still shows the
+    /// question was read back.
+    #[test]
+    fn a_choice_read_back_with_a_garbled_option_is_not_a_choice() {
+        let mut f = fixture_deck(
+            "language='en'\nnative='pt-BR'\ntitle='t'\n\
+             [[phrase]]\nsay='Full-time.'\npolished='I am looking for full-time work.'\naccept=['Part-time.']\n\
+             ask='Full-time or part-time?'\nmeaning='Período integral.'\n\
+             situation='O entrevistador pergunta qual é a jornada que você procura.'\ntopic='entrevista'\nlevel='PRE-A1'",
+        );
+        f.lesson.set_options(
+            |o| {
+                o.exercise = Exercise::Questions;
+                o.max_level = "PRE-A1".into();
+            },
+            &mut f.scene,
+        );
+        let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        let heard = "Good time or part time.";
+        f.send(Input::Speech(SpeechEvent::Heard { id, text: heard.into(), replay_seconds: 0.0 }));
+        let cap = f.scene.hud.caption.as_ref().unwrap();
+        assert_ne!(cap.status, Status::Passed, "reading the options back chose none");
+        assert!(cap.footer.contains("Escolha só uma opção"), "{:?}", cap.footer);
+        let answers = f.lesson.history.answers("en").unwrap();
+        assert_eq!((answers.len(), answers[0].success), (1, false), "a missed try");
     }
 
     #[test]
