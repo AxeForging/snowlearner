@@ -98,6 +98,7 @@ texts! {
     ChecklistNoneIsAll => "nenhum = todos", "none = all";
     ColumnPhrases => "frases", "phrases";
     ColumnQuestions => "perguntas", "questions";
+    TickedTopics => "temas marcados", "ticked topics";
     LevelBeginner => "pré-A1 · iniciante", "pre-A1 · beginner";
     LevelUpTo => "até {0}", "up to {0}";
     PracticeAuto => "automático", "automatic";

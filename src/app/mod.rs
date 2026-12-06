@@ -177,6 +177,7 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Resul
     };
     let languages = available_languages(&paths, &settings.learning);
     let mut menu = Menu::new(languages, deck.topic_counts(&settings.max_level));
+    menu.levels = deck.topic_levels();
     menu.keys_taken = hotkeys.as_ref().map(|h| taken_keys(h, &settings)).unwrap_or_default();
     let lesson = Lesson::new(deck, opts, history);
 
@@ -640,6 +641,7 @@ impl App {
                 match self.settings.deck(&self.paths.decks_dir()) {
                     Ok(deck) => {
                         self.menu.topics = deck.topic_counts(&self.settings.max_level);
+                        self.menu.levels = deck.topic_levels();
                         self.settings.topics.clear();
                         self.lesson.set_options(|o| o.topics.clear(), scene);
                         self.lesson.set_deck(deck, scene);
@@ -656,6 +658,7 @@ impl App {
             Item::Name => match self.settings.deck(&self.paths.decks_dir()) {
                 Ok(deck) => {
                     self.menu.topics = deck.topic_counts(&self.settings.max_level);
+                    self.menu.levels = deck.topic_levels();
                     self.lesson.set_deck(deck, scene);
                     // A skip (Esc on the first start) says nothing; the panel already closed the field.
                     if !self.settings.learner_name.is_empty() {
@@ -774,6 +777,7 @@ impl App {
     /// to find a phrase. Topics the deck doesn't have are dropped quietly.
     fn fit_topic(&mut self) {
         self.menu.topics = self.lesson.topics();
+        self.menu.levels = self.lesson.topic_levels();
         let Some(scene) = &mut self.scene else { return };
         let dropped = self.lesson.drop_empty_topics(scene);
         let kept = &self.lesson.options().topics;

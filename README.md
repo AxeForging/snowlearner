@@ -41,6 +41,8 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
 - 🪜 You start from **zero**: first single words (*hello, water, thanks*), then short
   expressions (*good morning, the check please*), and only then full phrases — pre-A1 (no
   English at all) to B2. A few new items at a time; learning one opens the next, and it tells you so.
+  The panel's level list says how much each level holds for the topics you ticked: pre-A1 its own
+  phrases and questions, every level above what it adds (*up to A1 +54 +25*).
 - 🗣️ Everything is a **real situation** (meetings, travel, restaurant, doctor, phone, security
   at work, small talk…; in English, phone calls and security at work start at pre-A1 too, with
   *Say that again?* and *Password reset.*), and you tick the topics you want in the panel (Enter on any option lists them all,
