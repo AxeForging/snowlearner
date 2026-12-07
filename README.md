@@ -30,7 +30,7 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
   spell lands right after it, with an impact sound you can turn off there too (*Efeitos
   sonoros*, Sound effects).
 - ⚔️ A **warrior** tries to survive: builds *fogueiras*, sword-fights frost slimes and bats
-  (every swing sweeps down from overhead behind a trail of the cut), gives you tips (false friends, pronunciation traps), slides down steep snow piles — and freezes
+  (every swing sweeps down from overhead behind a trail of the cut), gives you tips (false friends, pronunciation traps), skis down steep snow piles and coasts up the next one as far as his speed carries him — and freezes
   solid if you ignore him. What the characters say on their own (tips, taunts, friends' shouts)
   waits until you leave mouse and keyboard alone: half a minute for a one-line bubble, five
   minutes for a longer one, and it goes as soon as you're back. Replies to you always show

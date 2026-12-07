@@ -270,6 +270,9 @@ pub struct Scene {
     grabbed: Option<(hand::Who, f32, f32)>,
     lift_mage: Option<hand::Lift>,
     lift_warrior: Option<hand::Lift>,
+    /// Their run down (and up) the snow while sliding or snowboarding (#384).
+    mage_run: Option<slide::Run>,
+    warrior_run: Option<slide::Run>,
     paused: bool,
     /// Pause black-hole animation state.
     vortex: vortex::Phase,
@@ -364,6 +367,8 @@ impl Scene {
             grabbed: None,
             lift_mage: None,
             lift_warrior: None,
+            mage_run: None,
+            warrior_run: None,
             paused: false,
             vortex: vortex::Phase::Open,
             hole: (w as f32 - 14.0, 14.0),
@@ -961,6 +966,9 @@ impl Scene {
             d => d.signum(), // toward the lower side
         };
         self.mage.board(dir);
+        if self.mage.act == mage::Act::Board {
+            self.mage_run = Some(slide::Run::new(dir, slide::V_BOARD, self.snow.height_at(center)));
+        }
         let go_study = T::MageGoStudy.fill(n, &[&study]);
         self.ambient_say(hand::Who::Mage, T::MageSnowboard.get(n), mage::BOARD_S * 0.6);
         if self.may_say(&go_study) {
@@ -1131,6 +1139,7 @@ impl Scene {
 
         // Mage.
         let roll = self.rng.f32();
+        let mage_was_at = self.mage.x;
         let mage_event = if self.lift_mage.is_some() {
             self.mage.tick_bubble(dt);
             None
@@ -1174,16 +1183,23 @@ impl Scene {
             }
             None => {}
         }
-        let can = self.lift_mage.is_none() && self.mage.act == mage::Act::Walk;
-        let slid = self.slide(can, self.mage.x, mage::WIDTH, self.mage.dir, 2.0, dt);
-        if let Some(x) = slid {
+        let boarding = self.mage.act == mage::Act::Board;
+        let can = self.lift_mage.is_none() && (self.mage.act == mage::Act::Walk || boarding);
+        // A run moves him on its own: his walk this frame does not count.
+        let from = if self.mage_run.is_some() { mage_was_at } else { self.mage.x };
+        let ride =
+            if boarding && self.mage_run.is_none() { Ride::Walk } else { self.ride(hand::Who::Mage, can, from, dt) };
+        if let Ride::At(x) = ride {
             self.mage.x = x;
+            self.mage.dir = self.mage_run.map_or(self.mage.dir, |r| r.dir);
             // Only when nobody talks: two bubbles at once overlap.
-            if !self.mage.sliding && self.mage.bubble.is_none() && self.warrior.bubble.is_none() {
+            if !boarding && !self.mage.sliding && self.mage.bubble.is_none() && self.warrior.bubble.is_none() {
                 self.ambient_say(hand::Who::Mage, T::MageSlide.get(self.native), 2.0);
             }
+        } else if boarding {
+            self.mage.land();
         }
-        self.mage.sliding = slid.is_some();
+        self.mage.sliding = !boarding && matches!(ride, Ride::At(_));
         let charge = self.mage.charge_level();
         if charge > 0.0 && self.rng.chance(0.8) {
             let feet = self.feet_y(self.mage.x + mage::WIDTH as f32 / 2.0);
@@ -1373,6 +1389,7 @@ impl Scene {
                 .min_by(|a, b| (a.center() - wc).abs().total_cmp(&(b.center() - wc).abs()))
                 .map(Mob::center)
         };
+        let warrior_was_at = self.warrior.x;
         let warrior_event = if self.lift_warrior.is_some() {
             self.warrior.tick_bubble(dt);
             None
@@ -1386,17 +1403,22 @@ impl Scene {
             None => {}
         }
         let can = self.lift_warrior.is_none() && self.warrior.act == warrior::Act::Wander;
-        let slid = self.slide(can, self.warrior.x, warrior::WIDTH, self.warrior.dir, 4.0, dt);
-        if self.warrior.sliding && slid.is_none() && self.rng.chance(TUMBLE_CHANCE) {
-            self.warrior.tumble(); // the ski run ends in a fall now and then
-        }
-        if let Some(x) = slid {
-            self.warrior.x = x;
-            if !self.warrior.sliding && self.warrior.bubble.is_none() && self.mage.bubble.is_none() {
-                self.ambient_say(hand::Who::Warrior, T::WarriorSlide.get(self.native), 2.0);
+        // A run moves him on its own: his walk this frame does not count.
+        let from = if self.warrior_run.is_some() { warrior_was_at } else { self.warrior.x };
+        let ride = self.ride(hand::Who::Warrior, can, from, dt);
+        match ride {
+            Ride::At(x) => {
+                self.warrior.x = x;
+                self.warrior.dir = self.warrior_run.map_or(self.warrior.dir, |r| r.dir);
+                if !self.warrior.sliding && self.warrior.bubble.is_none() && self.mage.bubble.is_none() {
+                    self.ambient_say(hand::Who::Warrior, T::WarriorSlide.get(self.native), 2.0);
+                }
             }
+            // A fast ending, or a crash into the edge, is a fall now and then.
+            Ride::Ended(end) if end.fast && self.rng.chance(TUMBLE_CHANCE) => self.warrior.tumble(),
+            _ => {}
         }
-        self.warrior.sliding = slid.is_some();
+        self.warrior.sliding = matches!(ride, Ride::At(_));
         let wc = self.warrior.x + warrior::WIDTH as f32 / 2.0;
         let frozen = self.warrior.act == warrior::Act::Frozen;
         let mut bites = 0;
@@ -1624,21 +1646,51 @@ impl Scene {
         settled
     }
 
-    /// Where someone at `x` heading `dir` ends up this frame if the pile ahead
-    /// is steep enough to slide (`slide::steep`), kicking up a little snow;
-    /// None when they just walk. `margin` keeps them on screen.
-    fn slide(&mut self, can: bool, x: f32, width: i32, dir: f32, margin: f32, dt: f32) -> Option<f32> {
-        let feet = x + width as f32 / 2.0;
-        if !can || !slide::steep(&self.snow, feet, dir, self.h as f32 * ICE_LINE) {
-            return None;
+    /// One frame of `who`, standing at `x`: a run starts where the pile ahead
+    /// is steep (`slide::steep`) and carries on with its momentum
+    /// (`slide::Run`, #384), kicking up a little snow. `can` false (lifted,
+    /// busy) drops the run. Riding moves no snow.
+    fn ride(&mut self, who: hand::Who, can: bool, x: f32, dt: f32) -> Ride {
+        let (width, dir, margin, mut run) = match who {
+            hand::Who::Mage => (mage::WIDTH, self.mage.dir, 2.0, self.mage_run.take()),
+            hand::Who::Warrior => (warrior::WIDTH, self.warrior.dir, 4.0, self.warrior_run.take()),
+        };
+        let half = width as f32 / 2.0;
+        let (feet, lo, hi) = (x + half, margin + half, self.w as f32 - half - margin);
+        let starts = can
+            && run.is_none()
+            && (lo..=hi).contains(&(feet + dir)) // room to go: not against the edge
+            && slide::steep(&self.snow, feet, dir, self.h as f32 * ICE_LINE);
+        if starts {
+            run = Some(slide::Run::new(dir, slide::V_START, self.snow.height_at(feet)));
         }
-        let to = (x + dir * slide::SPEED * dt).clamp(margin, self.w as f32 - width as f32 - margin);
-        if self.rng.chance(0.5) {
-            let (vx, vy) = (-dir * self.rng.range(10.0, 30.0), self.rng.range(-30.0, -10.0));
-            let y = self.feet_y(feet);
-            self.particles.push(Particle::new(Kind::Shard, feet - dir * 4.0, y - 1.0, vx, vy, 0.5, hex(0xffffff)));
+        let ride = match run.as_mut() {
+            Some(r) if can => match r.step(&self.snow, feet, lo, hi, dt) {
+                Ok(to) => {
+                    let back = -r.dir;
+                    if self.rng.chance(0.5) {
+                        let (vx, vy) = (back * self.rng.range(10.0, 30.0), self.rng.range(-30.0, -10.0));
+                        let y = self.feet_y(feet);
+                        let shard = Particle::new(Kind::Shard, feet + back * 4.0, y - 1.0, vx, vy, 0.5, hex(0xffffff));
+                        self.particles.push(shard);
+                    }
+                    Ride::At(to - half)
+                }
+                Err(end) => {
+                    run = None;
+                    Ride::Ended(end)
+                }
+            },
+            _ => {
+                run = None;
+                Ride::Walk
+            }
+        };
+        match who {
+            hand::Who::Mage => self.mage_run = run,
+            hand::Who::Warrior => self.warrior_run = run,
         }
-        Some(to)
+        ride
     }
 
     /// Somewhere across the screen, not right on top of the mage.
@@ -2165,8 +2217,19 @@ pub const ICE_LINE: f32 = 0.30;
 pub const DEEP_PILE_SLOWDOWN: f32 = 0.65;
 /// How far each side of the frost mage the snowboard looks for downhill (px).
 const BOARD_LOOK: f32 = 24.0;
-/// Share of ski runs that end with the warrior tumbling (#117).
-const TUMBLE_CHANCE: f32 = 1.0 / 3.0;
+/// Share of ski runs ending fast, or in a crash into the edge, that end with
+/// the warrior tumbling (#117); a run that slows to a stop never does (#384).
+const TUMBLE_CHANCE: f32 = 0.5;
+
+/// What a rider does this frame (#384).
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Ride {
+    Walk,
+    /// Riding a run: where they are now (left edge, px).
+    At(f32),
+    /// The run just ended.
+    Ended(slide::End),
+}
 
 /// Edge-snow coverage at which the glass is fully frosted over.
 const GLASS_FULL_AT: f32 = 0.6;
@@ -3297,18 +3360,89 @@ mod tests {
         assert_eq!(s.snow.total(), before);
     }
 
-    #[test]
-    fn some_ski_runs_end_in_a_tumble() {
-        let tumbles = (0..12)
+    /// Tumbles out of 12 seeds when the warrior's run starts at `speed` with his feet at `x`, on bare ground.
+    fn tumbles_from(x: f32, speed: f32) -> usize {
+        (0..12)
             .filter(|seed| {
-                let mut s = on_a_peak(*seed, false, 0.8);
-                (0..90).any(|_| {
+                let mut s = Scene::new(240, 135, *seed, Commitment::Steady.pace(), true);
+                s.warrior.x = x - warrior::WIDTH as f32 / 2.0;
+                s.warrior_run = Some(slide::Run::new(1.0, speed, 0.0));
+                (0..60).any(|_| {
                     s.step(1.0 / 30.0);
                     s.warrior.act == warrior::Act::Tumble
                 })
             })
-            .count();
-        assert!((1..12).contains(&tumbles), "now and then, not always: {tumbles}/12");
+            .count()
+    }
+
+    #[test]
+    fn a_crash_into_the_edge_tumbles_now_and_then_and_a_slow_stop_never() {
+        let crashes = tumbles_from(220.0, slide::V_MAX);
+        assert!((1..12).contains(&crashes), "now and then, not always: {crashes}/12");
+        assert_eq!(tumbles_from(120.0, slide::V_START), 0, "nobody falls standing still");
+    }
+
+    #[test]
+    fn a_ski_run_carries_him_past_the_foot_of_the_pile_and_faces_the_way_he_goes() {
+        let mut s = on_a_peak(18, false, 0.8);
+        let top = s.warrior.x + warrior::WIDTH as f32 / 2.0;
+        let (mut seen, mut far) = (false, 0.0_f32);
+        for _ in 0..(slide::MAX_RUN_S * 30.0) as i32 + 30 {
+            s.step(1.0 / 30.0);
+            if let Some(run) = s.warrior_run {
+                seen = true;
+                assert_eq!(s.warrior.dir, run.dir, "faces downhill, not back at his walk");
+                assert!(s.warrior.sliding, "on his skis the whole run");
+            }
+            far = far.max((s.warrior.x + warrior::WIDTH as f32 / 2.0 - top).abs());
+        }
+        assert!(seen && s.warrior_run.is_none(), "a run that ends");
+        // The peak is 28 px at 0.8 px/px: its foot is 35 px away.
+        assert!(far > 50.0, "coasts on past the foot of the pile: {far}");
+    }
+
+    #[test]
+    fn the_snowboard_rides_on_momentum_never_above_where_it_started_then_he_walks() {
+        let mut s = snowed(3, 0.8);
+        s.set_practicing(true); // no new snowfall under the board
+        for f in &mut s.flakes {
+            f.falling = false;
+        }
+        let center = s.mage.x + mage::WIDTH as f32 / 2.0;
+        s.snow.add(center - BOARD_LOOK, 30.0, 6.0);
+        s.idle_nudge("inglês");
+        assert_eq!(s.mage.act, mage::Act::Board);
+        let start = s.snow.height_at(center);
+        let mut frames = 0;
+        while s.mage.act == mage::Act::Board {
+            s.step(1.0 / 30.0);
+            frames += 1;
+            assert!(s.snow.height_at(s.mage.x + mage::WIDTH as f32 / 2.0) <= start, "never above the start");
+            assert!(frames as f32 <= (slide::MAX_RUN_S + 0.1) * 30.0, "the ride ends");
+        }
+        assert!(frames > 15, "a ride, not a hop: {frames} frames");
+        assert!(s.mage.x + mage::WIDTH as f32 / 2.0 - center > 20.0, "away from the higher side");
+        assert!(!s.mage.busy(), "back to walking (or watching the lesson)");
+    }
+
+    #[test]
+    fn a_ski_run_moves_no_snow() {
+        let mut s = on_a_peak(18, false, 0.8);
+        s.set_practicing(true); // no new snowfall or ice
+        s.warrior.act = warrior::Act::Frozen; // held still while the last flakes land
+        for _ in 0..(6.0 * 30.0) as i32 {
+            s.step(1.0 / 30.0);
+        }
+        s.warrior.act = warrior::Act::Wander;
+        s.warrior.warmth = 1.0;
+        let before = s.snow.total();
+        let mut rode = false;
+        for _ in 0..(slide::MAX_RUN_S * 30.0) as i32 {
+            s.step(1.0 / 30.0);
+            rode |= s.warrior.sliding;
+        }
+        assert!(rode);
+        assert_eq!(s.snow.total(), before);
     }
 
     #[test]
