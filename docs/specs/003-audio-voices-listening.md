@@ -86,6 +86,13 @@ Status: approved in chat (2026-09-27).
   the lesson voice's reference level, on its own output stream so it overlaps the replay
   instead of waiting in the speech worker's queue. Nothing is queued while the mic is
   open; a speaker that cannot open a second stream skips the sound and logs it.
+  The scene's own sounds (#387) follow two rules. What a right answer earns, the warrior's
+  finishing strike (a whoosh) or its arrow (a twang, then a thunk), is heard like the hit.
+  The rest, a slide or snowboard run starting (a hiss, once per run) and his fall, is heard
+  only while a lesson is open, so nothing sounds while the learner works. His ordinary
+  swings are never heard, and neither are his own shots (opening arrows, the owl): he only
+  takes them outside a lesson (#385). Each plays under the voice
+  (`effects::offset_db`): strike −6 dB, arrow hit −8, twang −10, slide and fall −12.
 
 ## Voices & engines (`tts_engine`)
 | engine | how | voices listed from |

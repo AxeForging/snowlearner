@@ -28,7 +28,9 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
   the snow, arms flailing, melting it as they run. Turn on *Ouvir minha resposta* (Hear my
   answer) in the panel's **ÁUDIO** tab and you first hear your own answer played back; the
   spell lands right after it, with an impact sound you can turn off there too (*Efeitos
-  sonoros*, Sound effects).
+  sonoros*, Sound effects). The warrior's finishing strike or arrow is heard with it; in a
+  lesson the slides and his falls are heard too, quieter, and while you work the scene
+  stays silent.
 - ⚔️ A **warrior** tries to survive: builds *fogueiras*, sword-fights frost slimes and bats
   (every swing sweeps down from overhead behind a trail of the cut), meets each monster still
   coming with one arrow from his **bow**, takes a shot at the ice owl when nothing else is after
@@ -340,7 +342,7 @@ summary_time = "21:00"
 model = "base"           # tiny | base | small
 keep_recordings = false  # true = keep your last 20 answers as WAV (see below)
 replay_voice = false     # true = hear your answer played back when you get it right (memory only); panel: ÁUDIO
-sound_effects = true     # false = no impact sound when the spell hits the frost mage; panel: ÁUDIO
+sound_effects = true     # false = no sound effects (spell hits, strikes, arrows, slides); panel: ÁUDIO
 learner_name = ""        # your first name: the interviewer calls you by it ("" = none); panel: JOGO → Nome
 ```
 
