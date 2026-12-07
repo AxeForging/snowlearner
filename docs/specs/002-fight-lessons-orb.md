@@ -69,6 +69,14 @@ screen, and there was no way to tweak it while running (hotkeys didn't work on W
    glass thaws, the frost mage staggers and the warrior strikes as for a hit; the sound
    is its own lighter burst (`Sound::Summon`). The comet and the summon share one
    spawn/step/draw of fire people (`spawn_embers`, `step_embers`, `draw_embers`).
+   A cast that does not summon takes a form (#388, `scene::form::Form`), drawn on its own
+   seeded stream at release, every cast on its own: the fireball 40%, a **fire pillar**
+   (a crack glows under the frost mage, then a column rises from it), a **phoenix** (a fire
+   bird on a high arc, diving on him) or a **flame wave** (a flame skimming the snow, rearing
+   up at the end) 20% each; overall the fireball 30%, fire people 25%, each form 15%. Every
+   form flies the fireball's flight to the same point and lands the same hit (melt, flash,
+   `Sound::Impact`) at the same instant; what it leaves behind is gone within a second.
+   Meteor rain was dropped from #388 (it read as the comet) and moved to #397.
    New snow sticks less the deeper the pile (#170): at the ice line a cube, icicle or
    flake leaves only 35% of what it would on bare ground (`DEEP_PILE_SLOWDOWN`), so at
    Steady (one cube every 6 s) a clear screen took about 48 min to freeze at the edges

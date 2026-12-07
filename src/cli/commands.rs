@@ -956,6 +956,20 @@ fn snapshot(
                 }),
             ));
         }
+        Scenario::Forms => {
+            use crate::scene::form::Form;
+            scene.snow.dust(height as f32 * crate::scene::ICE_LINE * 0.6);
+            scene.set_practicing(true);
+            for (i, form) in Form::NEW.into_iter().enumerate() {
+                script.push((
+                    0.3 + 1.8 * i as f32,
+                    Box::new(move |s: &mut Scene| {
+                        s.form_next(form);
+                        s.celebrate(1.0, crate::scene::pyro::Spell::Fireball, 0.0);
+                    }),
+                ));
+            }
+        }
         Scenario::Progress => unreachable!("drawn by snapshot_progress"),
     }
     let mut canvas = Canvas::new(width, height);

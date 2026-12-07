@@ -161,6 +161,8 @@ pub enum Scenario {
     Summon,
     /// The question exercise: an interview question, the answer, its box move.
     Question,
+    /// Three right answers in the spell's other forms: fire pillar, phoenix, flame wave.
+    Forms,
     /// The control panel on its PROGRESSO tab, at the panel's own size (one frame).
     Progress,
 }
