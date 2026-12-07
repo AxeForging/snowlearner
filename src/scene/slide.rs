@@ -62,13 +62,16 @@ impl Run {
     /// next, or how the run ended. Going down adds momentum, every px costs
     /// some; a step that would rise above the start turns them back (they
     /// coast back down), so they never end up higher than they began.
-    pub fn step(&mut self, snow: &Snow, x: f32, lo: f32, hi: f32, dt: f32) -> Result<f32, End> {
+    /// `view` is how many scene pixels make one pixel of the 270-row view
+    /// the numbers here are tuned on: a run looks the same at any
+    /// `pixel_scale` (#181), as fast on screen and as far up the next pile.
+    pub fn step(&mut self, snow: &Snow, x: f32, lo: f32, hi: f32, dt: f32, view: f32) -> Result<f32, End> {
         self.t += dt;
         let speed = self.speed();
         if self.t > MAX_RUN_S || speed < V_STOP {
             return Err(End { fast: speed >= FAST_END });
         }
-        let to = x + self.dir * speed * dt;
+        let to = x + self.dir * speed * view * dt;
         if to < lo || to > hi {
             return Err(End { fast: speed >= FAST_END / 2.0 }); // into the screen's edge: a crash
         }
@@ -77,7 +80,8 @@ impl Run {
             self.dir = -self.dir;
             return Ok(x);
         }
-        self.momentum = (self.momentum + GRAVITY * (here - there) - FRICTION * (to - x).abs()).min(V_MAX * V_MAX / 2.0);
+        let (drop, went) = ((here - there) / view, (to - x).abs() / view);
+        self.momentum = (self.momentum + GRAVITY * drop - FRICTION * went).min(V_MAX * V_MAX / 2.0);
         Ok(to)
     }
 }
@@ -138,7 +142,7 @@ mod tests {
     fn ride_out(snow: &Snow, mut run: Run, mut x: f32, width: f32) -> (Vec<(f32, f32, f32)>, End) {
         let mut path = vec![];
         loop {
-            match run.step(snow, x, 0.0, width - 1.0, 1.0 / 30.0) {
+            match run.step(snow, x, 0.0, width - 1.0, 1.0 / 30.0, 1.0) {
                 Ok(to) => {
                     x = to;
                     path.push((x, snow.height_at(x), run.speed()));

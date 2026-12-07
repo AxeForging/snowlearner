@@ -1665,7 +1665,7 @@ impl Scene {
             run = Some(slide::Run::new(dir, slide::V_START, self.snow.height_at(feet)));
         }
         let ride = match run.as_mut() {
-            Some(r) if can => match r.step(&self.snow, feet, lo, hi, dt) {
+            Some(r) if can => match r.step(&self.snow, feet, lo, hi, dt, view_scale(self.h)) {
                 Ok(to) => {
                     let back = -r.dir;
                     if self.rng.chance(0.5) {
@@ -3984,9 +3984,15 @@ mod tests {
     fn at_pixel_scale_2_the_screen_fills_in_the_same_time() {
         // #181: 960x540 froze Steady in 287 min and Committed in 105 (123 and 38 at 480x270).
         // The wind's drifts against a wall still differ a little, mostly in the refill.
+        // The scene is chaotic: one seed swings ±12% on its own, so the sizes
+        // are compared on the mean of three (#384).
         let near = |a: f32, b: f32, by: f32| (a / b - 1.0).abs() <= by;
+        let mean = |w: i32, h: i32, pace: Pace| {
+            let runs: Vec<(f32, f32)> = (7..=9).map(|seed| refill_minutes_on(w, h, pace, seed)).collect();
+            (runs.iter().map(|r| r.0).sum::<f32>() / 3.0, runs.iter().map(|r| r.1).sum::<f32>() / 3.0)
+        };
         for (c, window) in [(Commitment::Steady, 105.0..=180.0), (Commitment::Committed, 35.0..=45.0)] {
-            let (small, fine) = (refill_minutes(c.pace(), 7), refill_minutes_on(960, 540, c.pace(), 7));
+            let (small, fine) = (mean(480, 270, c.pace()), mean(960, 540, c.pace()));
             let close = near(fine.0, small.0, 0.15) && near(fine.1, small.1, 0.3);
             assert!(window.contains(&fine.0) && close, "{c:?}: {fine:?} at 960x540, {small:?} at 480x270");
         }
