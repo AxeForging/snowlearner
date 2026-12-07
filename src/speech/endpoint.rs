@@ -128,6 +128,17 @@ impl Endpointer {
         self.started_at.map(|frame| frame as f32 / FRAMES_PER_S as f32)
     }
 
+    /// The answer was already under way when the mic opened (#380): speech
+    /// from the very first frames, so its start was said before capture began
+    /// and whisper only gets the tail ("Time." for "Full-time.").
+    pub fn cut_in(&self) -> bool {
+        // Speech that began at the end of the guard, loud from the first frames.
+        // Echo of the voice followed by a later answer starts too late to count.
+        let gate = self.threshold();
+        let from_the_start = self.history.iter().take(ONSET_WINDOW).filter(|&&r| r > gate).count();
+        self.started_at.is_some_and(|s| s < self.guard + ONSET_WINDOW) && from_the_start >= SPEECH_FRAMES_TO_START
+    }
+
     /// Ends the turn now (learner pressed "done").
     pub fn finish(&mut self) -> Status {
         if self.status == Status::Listening {
@@ -340,6 +351,41 @@ mod tests {
         let mut e = Endpointer::new(RATE, ListenPlan::for_phrase(1, false));
         play(&mut e, &word(0.6, 0.05));
         assert_eq!(play(&mut e, &room(4.0, NOISE)), Status::Done { speech: true });
+    }
+
+    #[test]
+    fn an_answer_already_under_way_when_the_mic_opens_was_cut_in() {
+        // "Full-time" said over the end of the question: the mic caught only "time" (#380).
+        let mut e = Endpointer::new(RATE, ListenPlan::for_phrase(1, true));
+        play(&mut e, &cat(&[word(0.45, 0.1), room(3.0, NOISE)]));
+        assert!(e.started(), "the tail is still heard");
+        assert!(e.cut_in(), "its start was said before the mic opened");
+    }
+
+    #[test]
+    fn an_answer_after_a_quiet_start_was_not_cut_in() {
+        for lead in [0.1, 0.3, 1.5] {
+            let mut e = Endpointer::new(RATE, ListenPlan::for_phrase(1, true));
+            play(&mut e, &cat(&[room(lead, NOISE), word(0.5, 0.05), room(3.0, NOISE)]));
+            assert!(e.started(), "heard after {lead} s");
+            assert!(!e.cut_in(), "{lead} s of quiet came first: the whole answer was captured");
+        }
+    }
+
+    #[test]
+    fn the_voices_echo_before_a_later_answer_is_not_a_cut_in() {
+        let mut e = Endpointer::new(RATE, short());
+        e.feed(&tone(0.2, 0.4)); // echo inside the guard window
+        play(&mut e, &cat(&[room(1.5, NOISE), word(0.6, 0.05), room(3.0, NOISE)]));
+        assert!(e.started());
+        assert!(!e.cut_in(), "the loud start was the voice, and the answer began later");
+    }
+
+    #[test]
+    fn silence_is_not_a_cut_in() {
+        let mut e = Endpointer::new(RATE, short());
+        play(&mut e, &room(7.0, NOISE));
+        assert!(!e.cut_in());
     }
 
     #[test]
