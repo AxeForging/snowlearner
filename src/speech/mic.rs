@@ -18,6 +18,8 @@ pub struct Recording {
     pub heard_speech: bool,
     /// Seconds from the mic opening to the start of speech (#333).
     pub onset: Option<f32>,
+    /// The answer was already under way when the mic opened (#380).
+    pub cut_in: bool,
 }
 
 pub fn default_input_name() -> Option<String> {
@@ -113,13 +115,13 @@ pub fn record(
     };
     drop(stream);
     let heard_s = mono.len() as f32 / rate as f32;
-    let onset = endpoint.onset_seconds();
-    trace::line(format_args!("{}", trace::mic_closed(heard_s, onset, peak, endpoint.threshold(), heard)));
+    let (onset, cut_in) = (endpoint.onset_seconds(), endpoint.cut_in());
+    trace::line(format_args!("{}", trace::mic_closed(heard_s, onset, cut_in, peak, endpoint.threshold(), heard)));
     trace::line(format_args!(
         "mic delivered {chunks} blocks of {:.0} ms on average, {:.0} ms apart at most",
         heard_s * 1000.0 / chunks.max(1) as f32,
         widest.as_secs_f32() * 1000.0
     ));
     on_level(0.0, false);
-    Ok(Recording { samples: resample(&mono, rate, WHISPER_RATE), heard_speech: heard, onset })
+    Ok(Recording { samples: resample(&mono, rate, WHISPER_RATE), heard_speech: heard, onset, cut_in })
 }

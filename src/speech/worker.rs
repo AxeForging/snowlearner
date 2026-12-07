@@ -73,10 +73,11 @@ pub enum SpeechEvent {
         speaking: bool,
     },
     /// Speech was heard and is being transcribed; it began `onset_ms` after
-    /// the mic opened (#333).
+    /// the mic opened (#333); `cut_in` when it was already under way then (#380).
     Thinking {
         id: u64,
         onset_ms: Option<u32>,
+        cut_in: bool,
     },
     Heard {
         id: u64,
@@ -366,7 +367,8 @@ fn listen(
         if !rec.heard_speech {
             return Ok(None);
         }
-        notify(SpeechEvent::Thinking { id, onset_ms: rec.onset.map(|s| (s * 1000.0).round() as u32) });
+        let onset_ms = rec.onset.map(|s| (s * 1000.0).round() as u32);
+        notify(SpeechEvent::Thinking { id, onset_ms, cut_in: rec.cut_in });
         if cfg.replay {
             *kit.kept = Some((id, super::replay::spoken_part(&rec.samples, super::resample::WHISPER_RATE).to_vec()));
         }

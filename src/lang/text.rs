@@ -246,6 +246,7 @@ texts! {
     MicUnavailable => "Microfone/reconhecimento indisponível: {0}", "Microphone/recognition unavailable: {0}";
     MageHeardNothing => "Hã? Não ouvi nada!", "Huh? I heard nothing!";
     MageSayAgain => "Hã? Fala de novo!", "Huh? Say it again!";
+    CutIn => "Não contou: você começou a falar antes de o microfone abrir. Espere a pergunta terminar.", "Not counted: you started speaking before the mic opened. Let the question finish first.";
     Silence => "(silêncio)", "(silence)";
     FooterSilence => "{0} ou clique no orbe para tentar de novo · fecha em {1} s",
         "{0} or click the orb to try again · closes in {1} s";

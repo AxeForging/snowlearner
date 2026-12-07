@@ -231,6 +231,10 @@ pub struct Lesson {
     outlook_shown: bool,
     /// When speech began in the answer being heard, from `Thinking` (#333).
     onset_ms: Option<u32>,
+    /// The answer being heard was already under way when the mic opened (#380).
+    cut_in: bool,
+    /// This question already heard a cut-in miss again: the next one counts.
+    cut_in_heard_again: bool,
     /// What the last challenge showed and why it came, for the trace (#333).
     trace_note: Option<String>,
 }
@@ -253,6 +257,7 @@ impl Lesson {
         scene: &Scene,
     ) {
         self.onset_ms = None;
+        self.cut_in = false;
         if let Some(cap) = &scene.hud.caption {
             self.trace_note = Some(challenge_note(why, card, mode, &self.opts.max_level, p, cap));
         }
@@ -283,6 +288,8 @@ impl Lesson {
             last_ask: None,
             outlook_shown: false,
             onset_ms: None,
+            cut_in: false,
+            cut_in_heard_again: false,
             trace_note: None,
         }
     }
@@ -609,6 +616,7 @@ impl Lesson {
         let job = self.job_id();
         self.state = State::Challenge { phrase: i, mode, stage: Stage::Speaking, tries: 0, job, card: None };
         self.silences = 0;
+        self.cut_in_heard_again = false;
         self.idle_for = 0.0;
         scene.set_practicing(true);
         let ask = self.line(if mode == Mode::Recall { Lines::MageAskRecall } else { Lines::MageAskRepeat });
@@ -739,6 +747,7 @@ impl Lesson {
         let job = self.job_id();
         self.state = State::Challenge { phrase: i, mode, stage: Stage::Speaking, tries: 0, job, card: Some(card) };
         self.silences = 0;
+        self.cut_in_heard_again = false;
         self.idle_for = 0.0;
         scene.set_practicing(true);
         let ask = self.line(if mode == Mode::Recall { Lines::MageAskRecall } else { Lines::MageAskRepeat });
@@ -905,8 +914,9 @@ impl Lesson {
                     m.speaking |= speaking;
                 }
             }
-            (State::Challenge { stage: Stage::Listening, .. }, SpeechEvent::Thinking { onset_ms, .. }) => {
+            (State::Challenge { stage: Stage::Listening, .. }, SpeechEvent::Thinking { onset_ms, cut_in, .. }) => {
                 self.onset_ms = onset_ms;
+                self.cut_in = cut_in;
                 if let Some(c) = &mut scene.hud.caption {
                     c.status = Status::Thinking;
                 }
@@ -938,6 +948,15 @@ impl Lesson {
                 let lang = &self.deck.language;
                 let (m, best) = matcher::score_any(&texts, &say, &heard, slack, lang);
                 let passed = m.passed(self.opts.threshold) && !self.lists_choices(&p, &heard);
+                if !passed && std::mem::take(&mut self.cut_in) && !self.cut_in_heard_again {
+                    // Its start was said before the mic opened, so whisper got only
+                    // the tail: not a try. Heard again once per question (#380).
+                    self.cut_in_heard_again = true;
+                    scene.mage_say(T::MageSayAgain.get(self.opts.native), 2.5);
+                    scene.hud.toast(T::CutIn.get(self.opts.native), 6.0);
+                    self.after_cue(scene, jobs);
+                    return;
+                }
                 let whole = answers.iter().zip(&texts).rev().find_map(|((tier, _), a)| {
                     matcher::score_lenient(a, &heard, slack, lang).words.iter().all(|w| w.hit).then_some(*tier)
                 });
@@ -3025,11 +3044,64 @@ mod tests {
         let mut f = question_fixture("PRE-A1", Practice::Auto);
         let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
         f.send(Input::Speech(SpeechEvent::Spoken { id }));
-        f.send(Input::Speech(SpeechEvent::Thinking { id, onset_ms: Some(1320) }));
+        f.send(Input::Speech(SpeechEvent::Thinking { id, onset_ms: Some(1320), cut_in: false }));
         f.send(Input::Speech(SpeechEvent::Heard { id, text: "Water.".into(), replay_seconds: 0.0 }));
         let answers = f.lesson.history.answers("en").unwrap();
         assert_eq!(answers.len(), 1);
         assert_eq!((answers[0].how.onset_ms, answers[0].how.level.as_deref()), (Some(1320), Some("PRE-A1")));
+    }
+
+    /// Answers `heard` to the open question, said from before the mic opened or not (#380).
+    fn answer_cut_in(f: &mut Fixture, id: u64, heard: &str, cut_in: bool) -> Vec<Job> {
+        f.send(Input::Speech(SpeechEvent::Thinking { id, onset_ms: Some(260), cut_in }));
+        f.send(Input::Speech(SpeechEvent::Heard { id, text: heard.into(), replay_seconds: 0.0 }))
+    }
+
+    #[test]
+    fn a_miss_begun_before_the_mic_opened_is_heard_again_without_counting() {
+        // "Time." for "Full-time.": the start was said over the end of the question (#380).
+        let mut f = question_fixture("PRE-A1", Practice::Auto);
+        let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        let jobs = answer_cut_in(&mut f, id, "Time.", true);
+        assert!(listens(&jobs, id), "the mic opens again on the same question: {jobs:?}");
+        assert_eq!(f.scene.hud.caption.as_ref().unwrap().status, Status::Listening);
+        assert_eq!(toast(&f), T::CutIn.get(Native::PtBr));
+        assert!(f.lesson.history.answers("en").unwrap().is_empty(), "not a try");
+        assert!(f.tick(RETRY_PAUSE + 0.2).is_empty(), "no miss retry was scheduled");
+    }
+
+    #[test]
+    fn a_second_cut_in_miss_on_the_same_question_counts() {
+        let mut f = question_fixture("PRE-A1", Practice::Auto);
+        let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        answer_cut_in(&mut f, id, "Time.", true);
+        let jobs = answer_cut_in(&mut f, id, "Time.", true);
+        assert!(!listens(&jobs, id), "heard again once, never in a loop");
+        let answers = f.lesson.history.answers("en").unwrap();
+        assert_eq!(answers.len(), 1, "the second one is a try");
+        assert!(!answers[0].success);
+    }
+
+    #[test]
+    fn a_cut_in_answer_that_passes_counts_as_usual() {
+        let mut f = question_fixture("PRE-A1", Practice::Auto);
+        let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        answer_cut_in(&mut f, id, "Water.", true);
+        let answers = f.lesson.history.answers("en").unwrap();
+        assert_eq!(answers.len(), 1);
+        assert!(answers[0].success);
+    }
+
+    #[test]
+    fn a_miss_begun_after_the_mic_opened_still_counts() {
+        let mut f = question_fixture("PRE-A1", Practice::Auto);
+        let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        answer_cut_in(&mut f, id, "Time.", false);
+        assert_eq!(f.lesson.history.answers("en").unwrap().len(), 1);
     }
 
     /// #350: saying the options back is not choosing one.
