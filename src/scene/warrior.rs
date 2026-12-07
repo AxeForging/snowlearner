@@ -137,6 +137,57 @@ pub const TUMBLE_S: f32 = 1.6;
 const TUMBLE_SPEED: f32 = 22.0;
 /// How long the finishing strike's arc stays on screen (s).
 pub const FINISH_SHOW: f32 = 0.45;
+/// How long a sword swing shows (s): the blade sweeps from overhead through
+/// `SWORD_SLASH` (for `SLASH_FOR`) to `SWORD_FORWARD`, leaving a trail (#386).
+/// Only the drawing; a strike still comes every 0.6 s.
+const SWING_SHOW: f32 = 0.3;
+const SLASH_FOR: f32 = 0.08;
+/// Where the trail starts (rad, screen y down): just behind straight up.
+const TRAIL_FROM: f32 = -1.75;
+/// Where the trail reaches while the blade is in `SWORD_SLASH`, and in `SWORD_FORWARD`.
+const TRAIL_SLASH: f32 = -0.75;
+const TRAIL_FORWARD: f32 = 0.3;
+/// The trail's band around the hand (px): dithered inside, a solid edge at
+/// `TRAIL_OUT`, about the blade's reach and below the warmth meter.
+const TRAIL_IN: f32 = 5.0;
+const TRAIL_OUT: f32 = 11.0;
+const TRAIL: Rgba = hex(0x9be8ff);
+
+const SWORD_PAL: &[(char, Rgba)] =
+    &[('W', hex(0xf4f7ff)), ('L', hex(0x9aa4b8)), ('G', hex(0xffd64a)), ('H', hex(0x6b3f1d)), ('Y', hex(0xc9a24a))];
+
+/// A pose of the sword: its rows (facing right) and where his hand holds it.
+struct Sword {
+    rows: &'static [&'static str],
+    hand: (i32, i32),
+}
+
+/// Raised between swings: a pointed blade with a light and a dark edge, the
+/// crossguard, the grip in his hand and the pommel (#386).
+const SWORD_UP: Sword = Sword {
+    rows: &[".W..", ".WL.", ".WL.", ".WL.", ".WL.", ".WL.", ".WL.", ".WL.", "GGGG", ".HH.", ".HH.", ".YY."],
+    hand: (1, 10),
+};
+/// Halfway down the cut, pointing up and forward.
+const SWORD_SLASH: Sword = Sword {
+    rows: &[
+        ".........W",
+        "........WL",
+        ".......WL.",
+        "......WL..",
+        ".....WL...",
+        "..G.WL....",
+        "...G......",
+        "..H.G.....",
+        ".H........",
+        "Y.........",
+    ],
+    hand: (1, 8),
+};
+/// The cut landing: the blade straight out at the foe, its tip angled.
+const SWORD_FORWARD: Sword =
+    Sword { rows: &["...G.........", "YHHGWWWWWWWWW", "YHHGLLLLLLLL.", "...G........."], hand: (1, 2) };
+
 /// How long the bow is out on a right answer (s), and the time left on it
 /// when the arrow leaves: a short draw, then the bow lingers after the shot.
 pub const BOW_SHOW: f32 = 0.6;
@@ -299,7 +350,7 @@ impl Warrior {
                     None
                 } else if self.swing_cd <= 0.0 {
                     self.swing_cd = 0.6;
-                    self.swing_t = 0.25;
+                    self.swing_t = SWING_SHOW;
                     Some(Event::Strike { x: center + self.dir * 8.0 })
                 } else {
                     None
@@ -376,26 +427,7 @@ impl Warrior {
         }
 
         if self.act == Act::Fight {
-            // Sword: raised between swings, slashing forward on a strike.
-            let hand_x = if flip { x + 1 } else { x + WIDTH - 2 };
-            let hand_y = body_top + 9;
-            let dir = if flip { -1 } else { 1 };
-            let (blade, hilt) = (hex(0xdfe6f0), hex(0xffd64a));
-            c.set(hand_x, hand_y, hilt);
-            if self.swing_t > 0.0 {
-                for k in 1..=7 {
-                    c.set(hand_x + dir * k, hand_y, blade);
-                }
-                for k in 0..5 {
-                    c.set(hand_x + dir * (3 + k), hand_y - 4 + k, hex(0x9be8ff));
-                }
-            } else {
-                for k in 1..=6 {
-                    c.set(hand_x, hand_y - k, blade);
-                }
-                c.set(hand_x - 1, hand_y - 1, hilt);
-                c.set(hand_x + 1, hand_y - 1, hilt);
-            }
+            self.draw_sword(c, if flip { x + 1 } else { x + WIDTH - 2 }, body_top + 9, flip);
         }
         if self.finish_t > 0.0 {
             // Finishing strike (#113): a wide arc from overhead down to the
@@ -489,6 +521,44 @@ impl Warrior {
 }
 
 impl Warrior {
+    /// The sword in the hand at (`hand_x`, `hand_y`): raised between swings;
+    /// on a swing it sweeps down to the front behind a fading trail (#386).
+    fn draw_sword(&self, c: &mut Canvas, hand_x: i32, hand_y: i32, flip: bool) {
+        let (pose, reach) = if self.swing_t <= 0.0 {
+            (&SWORD_UP, None)
+        } else if self.swing_t > SWING_SHOW - SLASH_FOR {
+            (&SWORD_SLASH, Some(TRAIL_SLASH))
+        } else {
+            (&SWORD_FORWARD, Some(TRAIL_FORWARD))
+        };
+        if let Some(to) = reach {
+            self.draw_trail(c, hand_x, hand_y, flip, to);
+        }
+        let width = pose.rows.iter().map(|r| r.len()).max().unwrap_or(0) as i32;
+        let left = if flip { hand_x - (width - 1 - pose.hand.0) } else { hand_x - pose.hand.0 };
+        c.sprite(pose.rows, SWORD_PAL, left, hand_y - pose.hand.1, flip);
+    }
+
+    /// The cut's trail: a crescent around the hand from overhead to the blade,
+    /// a solid edge with a dithered inside that thins as the swing ends.
+    fn draw_trail(&self, c: &mut Canvas, hand_x: i32, hand_y: i32, flip: bool, to: f32) {
+        let dir = if flip { -1.0 } else { 1.0 };
+        let fade = self.swing_t / SWING_SHOW;
+        let (cx, cy) = (hand_x as f32, hand_y as f32);
+        for i in 0..=40 {
+            let a = TRAIL_FROM + (to - TRAIL_FROM) * i as f32 / 40.0;
+            let mut r = TRAIL_IN;
+            while r <= TRAIL_OUT {
+                let (px, py) = ((cx + dir * a.cos() * r).round() as i32, (cy + a.sin() * r).round() as i32);
+                let inside = (r - TRAIL_IN) / (TRAIL_OUT - TRAIL_IN);
+                if r >= TRAIL_OUT || crate::render::canvas::bayer(px, py) < fade * inside {
+                    c.set(px, py, TRAIL);
+                }
+                r += 1.0;
+            }
+        }
+    }
+
     /// The bow held out in front: a curved stave and its string, with the
     /// arrow nocked until it leaves.
     fn draw_bow(&self, c: &mut Canvas, x: i32, feet_y: i32, flip: bool) {
@@ -704,6 +774,89 @@ mod tests {
         run(&mut w, FINISH_SHOW + 0.05, 0.0, false);
         assert!(!w.finishing());
         assert_eq!(ahead(&draw(&w)), 0, "gone once it fades");
+    }
+
+    /// Pixels the sword adds to a warrior standing at x = 20 facing `dir`, swinging with `swing_t` left.
+    fn sword_pixels(dir: f32, swing_t: f32) -> Vec<(i32, i32)> {
+        let draw = |act: Act| {
+            let mut w = Warrior::new(20.0);
+            w.dir = dir;
+            w.act = act;
+            w.swing_t = swing_t;
+            let mut c = Canvas::new(60, 50);
+            w.draw(&mut c, 40.0, 0.0);
+            assert!(c.bytes().chunks(4).all(|p| p[3] == 0 || p[3] == 255), "1-bit alpha");
+            c
+        };
+        let (armed, bare) = (draw(Act::Fight), draw(Act::Wander));
+        cells().filter(|&(x, y)| armed.get(x, y) != bare.get(x, y)).collect()
+    }
+
+    /// Every (x, y) of the 60 x 50 canvas the sword tests draw on.
+    fn cells() -> impl Iterator<Item = (i32, i32)> {
+        (0..50).flat_map(|y| (0..60).map(move |x| (x, y)))
+    }
+
+    #[test]
+    fn the_raised_sword_is_a_sword_taller_than_his_head() {
+        // Was a 6 px rod with two dots of guard (9 px); now blade, guard, grip and pommel (#386).
+        let sword = sword_pixels(1.0, 0.0);
+        assert!(sword.len() >= 20, "a sword, not a rod: {} px", sword.len());
+        let top = sword.iter().map(|p| p.1).min().unwrap();
+        let bottom = sword.iter().map(|p| p.1).max().unwrap();
+        assert!(bottom - top >= 11, "tall: {} rows", bottom - top + 1);
+        let widest = (top..=bottom).map(|y| sword.iter().filter(|p| p.1 == y).count()).max().unwrap();
+        assert!(widest >= 4, "a crossguard wider than the blade");
+        assert_eq!(sword.iter().filter(|p| p.1 == top).count(), 1, "a pointed tip");
+    }
+
+    #[test]
+    fn a_swing_sweeps_down_to_the_foe_behind_a_trail_that_fades() {
+        let mut w = Warrior::new(20.0);
+        w.foe = Some(31.0);
+        let mut frames = Vec::new();
+        for _ in 0..30 {
+            let struck = matches!(w.step(1.0 / 30.0, 0.0, false, 0.0, 200.0, 0.5), Some(Event::Strike { .. }));
+            if struck || !frames.is_empty() {
+                frames.push(w.swing_t);
+            }
+        }
+        let poses: Vec<Vec<(i32, i32)>> = frames.iter().map(|&t| sword_pixels(1.0, t)).collect();
+        let mut distinct: Vec<&Vec<(i32, i32)>> = Vec::new();
+        for p in &poses {
+            if distinct.last() != Some(&p) {
+                distinct.push(p);
+            }
+        }
+        assert!(distinct.len() >= 3, "slash, cut and back up: {} poses", distinct.len());
+        assert!(frames.iter().filter(|&&t| t > 0.0).count() >= 8, "seen for about 0.3 s");
+
+        let trail = |dir: f32, t: f32| {
+            let mut w = Warrior::new(20.0);
+            w.dir = dir;
+            w.act = Act::Fight;
+            w.swing_t = t;
+            let mut c = Canvas::new(60, 50);
+            w.draw(&mut c, 40.0, 0.0);
+            let ahead = |x: i32| if dir > 0.0 { x > 26 } else { x < 26 };
+            let lit: Vec<(i32, i32)> = cells().filter(|&(x, y)| c.get(x, y) == Some(TRAIL)).collect();
+            let front = lit.iter().filter(|p| ahead(p.0)).count();
+            (front, lit.len() - front)
+        };
+        for dir in [1.0, -1.0] {
+            let (ahead, behind) = trail(dir, SWING_SHOW - 0.1);
+            assert!(ahead >= 20 && ahead > behind * 3, "the trail is on the foe's side ({dir}): {ahead} vs {behind}");
+            assert!(trail(dir, 0.02).0 < ahead, "it thins as the swing ends");
+            assert_eq!(trail(dir, 0.0), (0, 0), "gone between swings");
+        }
+        // The warmth meter (3 rows ending 3 above his head) stays clear of the trail.
+        let mut w = Warrior::new(20.0);
+        w.act = Act::Fight;
+        w.swing_t = SWING_SHOW;
+        let mut c = Canvas::new(60, 50);
+        w.draw(&mut c, 40.0, 0.0);
+        let meter_bottom = 40 - (UPPER.len() + LEGS_STAND.len()) as i32 - 3;
+        assert!(!cells().any(|(x, y)| y <= meter_bottom && c.get(x, y) == Some(TRAIL)), "nothing over the meter");
     }
 
     #[test]
