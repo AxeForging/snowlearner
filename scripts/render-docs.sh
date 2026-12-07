@@ -75,7 +75,7 @@ overlay_clip() { # name scenario seconds-before frames level
 
 overlay_clip overlay lesson 240 75 committed
 clip lesson lesson 120 75 committed
-clip fight fight 30 60 steady
+clip fight fight 39 135 steady
 clip snowstorm snowstorm 30 90 relentless
 clip comet comet 30 75 steady
 clip summon summon 30 75 steady
