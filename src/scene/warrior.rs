@@ -124,6 +124,8 @@ pub struct Warrior {
     finish_t: f32,
     /// Time left with the bow out (#118); the arrow leaves at `LOOSE_AT`.
     bow_t: f32,
+    /// The bow is raised at something overhead (the ice owl, #385).
+    aim_up: bool,
     /// Sliding down a steep pile (set by the scene): crouched, no steps.
     pub sliding: bool,
 }
@@ -192,8 +194,9 @@ const SWORD_FORWARD: Sword =
 /// when the arrow leaves: a short draw, then the bow lingers after the shot.
 pub const BOW_SHOW: f32 = 0.6;
 const LOOSE_AT: f32 = 0.4;
-/// The bow hand, in px above his feet.
+/// The bow hand, in px above his feet: in front, or raised overhead (#385).
 const BOW_HAND: f32 = 7.0;
+const BOW_HAND_UP: f32 = 12.0;
 
 impl Warrior {
     pub fn new(x: f32) -> Self {
@@ -211,6 +214,7 @@ impl Warrior {
             swing_t: 0.0,
             finish_t: 0.0,
             bow_t: 0.0,
+            aim_up: false,
             sliding: false,
         }
     }
@@ -284,11 +288,18 @@ impl Warrior {
         self.finish_t = FINISH_SHOW;
     }
 
-    /// A right answer lets him shoot the bat at `bat_x` (#118): he faces it
-    /// and draws the bow; `Event::Shoot` follows when the arrow leaves.
-    pub fn shoot(&mut self, bat_x: f32) {
-        self.dir = if bat_x >= self.x + WIDTH as f32 / 2.0 { 1.0 } else { -1.0 };
+    /// He shoots at the mob at `mob_x` (#118, #385): he faces it and draws
+    /// the bow, standing still; `Event::Shoot` follows when the arrow leaves.
+    pub fn shoot(&mut self, mob_x: f32) {
+        self.dir = if mob_x >= self.x + WIDTH as f32 / 2.0 { 1.0 } else { -1.0 };
         self.bow_t = BOW_SHOW;
+        self.aim_up = false;
+    }
+
+    /// As `shoot`, at something flying overhead around `x` (the ice owl, #385).
+    pub fn shoot_up(&mut self, x: f32) {
+        self.shoot(x);
+        self.aim_up = true;
     }
 
     /// The bow is out.
@@ -310,7 +321,7 @@ impl Warrior {
         if drawn > LOOSE_AT && self.bow_t <= LOOSE_AT {
             self.tick_bubble(dt);
             let x = self.x + WIDTH as f32 / 2.0 + self.dir * (WIDTH as f32 / 2.0 + 2.0);
-            return Some(Event::Shoot { x, y: BOW_HAND });
+            return Some(Event::Shoot { x, y: if self.aim_up { BOW_HAND_UP } else { BOW_HAND } });
         }
         if let Some(b) = &mut self.bubble {
             b.left -= dt;
@@ -336,6 +347,7 @@ impl Warrior {
             self.set(Act::Fight);
         }
         match self.act {
+            Act::Fight if self.bow_t > 0.0 && self.foe.is_some() => None, // stands still to shoot
             Act::Fight => {
                 let Some(foe) = self.foe else {
                     self.set(Act::Wander);
@@ -564,7 +576,8 @@ impl Warrior {
     fn draw_bow(&self, c: &mut Canvas, x: i32, feet_y: i32, flip: bool) {
         let dir = if flip { -1 } else { 1 };
         let hand = if flip { x - 2 } else { x + WIDTH + 1 };
-        let y = feet_y - BOW_HAND as i32;
+        let held = if self.aim_up { BOW_HAND_UP } else { BOW_HAND };
+        let y = feet_y - held as i32;
         let (wood, string) = (hex(0x8b5a2b), hex(0xdfe6f0));
         for j in -4..=4_i32 {
             let bend = match j.abs() {
@@ -582,7 +595,9 @@ impl Warrior {
         if self.bow_t > LOOSE_AT {
             for k in 0..5 {
                 let color = if k == 4 { hex(0xffffff) } else { wood };
-                c.set(hand - dir * (1 + pull) + dir * k, y, color);
+                // Nocked level in front, or pointing up and forward at the sky.
+                let up = if self.aim_up { k } else { 0 };
+                c.set(hand - dir * (1 + pull) + dir * k, y - up, color);
             }
         }
     }
@@ -947,5 +962,33 @@ mod tests {
         assert_eq!(shots.len(), 1, "one arrow");
         assert!(shots[0].0 < 50.0, "from the bow, in front: {:?}", shots[0]);
         assert!(!w.aiming(), "the bow goes away");
+    }
+
+    #[test]
+    fn at_the_owl_the_bow_is_raised_and_he_stands_still_to_shoot_even_mid_fight() {
+        let shot = |up: bool| {
+            let mut w = Warrior::new(50.0);
+            w.foe = Some(120.0);
+            if up {
+                w.shoot_up(120.0)
+            } else {
+                w.shoot(120.0)
+            };
+            let mut c = Canvas::new(80, 40);
+            w.draw(&mut c, 34.0, 0.0);
+            assert!(c.bytes().chunks(4).all(|p| p[3] == 0 || p[3] == 255), "1-bit alpha");
+            let high = c.opaque_in(56, 12, 8, 8);
+            let mut y = None;
+            for _ in 0..30 {
+                if let Some(Event::Shoot { y: at, .. }) = w.step(1.0 / 30.0, 0.0, false, 0.0, 200.0, 0.5) {
+                    y = Some(at);
+                    assert_eq!(w.x, 50.0, "stood still until the arrow left");
+                }
+            }
+            (high, y.expect("one arrow"))
+        };
+        let ((level, low), (raised, high)) = (shot(false), shot(true));
+        assert!(high > low, "the arrow leaves from higher up: {low} then {high}");
+        assert!(raised > level, "the bow is drawn higher: {level} then {raised}");
     }
 }

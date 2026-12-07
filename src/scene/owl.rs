@@ -1,6 +1,8 @@
 //! Coruja de gelo: once the snow is deep, the frost mage now and then summons
 //! one ice owl. It flies across the screen dropping snowballs that pile up
-//! more snow, then leaves through the far side.
+//! more snow, then leaves through the far side. The warrior may shoot at it
+//! once per pass (#385): a hit only startles it, a jolt, quick flaps and a
+//! few feathers, and it flies on along the same course dropping the same snow.
 
 use super::ice::ICE_PAL;
 use crate::render::canvas::{Canvas, Rgba, hex};
@@ -19,6 +21,13 @@ const SPEED: f32 = 38.0;
 const THROW_EVERY: f32 = 0.9;
 const WIDTH: i32 = 9;
 const GRAVITY: f32 = 90.0;
+/// How long a hit shows on the owl (s): the jolt up and the quick flaps.
+pub const STARTLE_S: f32 = 0.6;
+/// The jolt up when hit (px), easing back over `STARTLE_S`.
+const JOLT: f32 = 5.0;
+/// Feathers knocked loose by a hit, drifting down for `FEATHER_S` (s).
+const FEATHERS: usize = 7;
+const FEATHER_S: f32 = 1.4;
 
 const PAL: &[(char, Rgba)] = &[
     ('W', hex(0xffffff)),
@@ -39,18 +48,25 @@ pub struct Owl {
     pub dir: f32,
     t: f32,
     throw_in: f32,
+    /// The warrior already shot at it on this pass (#385).
+    pub shot_at: bool,
+    /// Where it was hit and how long ago (s): drawing only, never its course.
+    hit: Option<((f32, f32), f32)>,
 }
 
 impl Owl {
     /// Enters just off the left or right edge of a `w`-wide screen at height `y`.
     pub fn new(from_left: bool, w: f32, y: f32) -> Self {
         let (x, dir) = if from_left { (-(WIDTH as f32), 1.0) } else { (w, -1.0) };
-        Owl { x, y, dir, t: 0.0, throw_in: THROW_EVERY * 0.5 }
+        Owl { x, y, dir, t: 0.0, throw_in: THROW_EVERY * 0.5, shot_at: false, hit: None }
     }
 
     /// Flies on; returns where a snowball leaves its talons, only while on screen.
     pub fn step(&mut self, dt: f32, w: f32) -> Option<(f32, f32)> {
         self.t += dt;
+        if let Some((_, since)) = &mut self.hit {
+            *since += dt;
+        }
         self.x += self.dir * SPEED * dt;
         self.throw_in -= dt;
         let on_screen = self.x >= 0.0 && self.x <= w - WIDTH as f32;
@@ -61,6 +77,21 @@ impl Owl {
         None
     }
 
+    /// Where an arrow aims: the middle of its body.
+    pub fn center(&self) -> (f32, f32) {
+        (self.x + WIDTH as f32 / 2.0, self.y + 4.0)
+    }
+
+    /// An arrow hit it: it jolts and loses a few feathers, nothing else.
+    pub fn startle(&mut self) {
+        self.hit = Some((self.center(), 0.0));
+    }
+
+    /// Still showing the hit.
+    pub fn startled(&self) -> bool {
+        self.hit.is_some_and(|(_, since)| since < STARTLE_S)
+    }
+
     /// Out through the far side.
     pub fn gone(&self, w: f32) -> bool {
         (self.dir > 0.0 && self.x > w) || (self.dir < 0.0 && self.x < -(WIDTH as f32))
@@ -68,9 +99,31 @@ impl Owl {
 
     pub fn draw(&self, c: &mut Canvas) {
         let bob = (self.t * 6.0).sin() * 1.5;
+        let shock = self.hit.map_or(0.0, |(_, since)| (1.0 - since / STARTLE_S).max(0.0));
+        let flaps = if shock > 0.0 { 14.0 } else { 5.0 };
         // By index, not `if … else`: that form made rustc run out of memory on Windows.
-        let wings = [WINGS_UP, WINGS_DOWN][(self.t * 5.0) as usize % 2];
-        c.sprite(wings, PAL, self.x.round() as i32, (self.y + bob).round() as i32, self.dir < 0.0);
+        let wings = [WINGS_UP, WINGS_DOWN][(self.t * flaps) as usize % 2];
+        let y = self.y + bob - JOLT * shock;
+        c.sprite(wings, PAL, self.x.round() as i32, y.round() as i32, self.dir < 0.0);
+        self.draw_feathers(c);
+    }
+
+    /// Feathers fanning out from where it was hit, then drifting down and
+    /// swaying; a fixed pattern, so a hit never draws on the scene's dice.
+    fn draw_feathers(&self, c: &mut Canvas) {
+        let Some(((x, y), since)) = self.hit.filter(|&(_, since)| since < FEATHER_S) else {
+            return;
+        };
+        for i in 0..FEATHERS {
+            let k = i as f32 / (FEATHERS - 1) as f32 - 0.5;
+            let spread = 1.0 - (-since * 4.0).exp();
+            let fx = x + k * 16.0 * spread + (since * 5.0 + i as f32).sin() * 1.5;
+            let fy = y - 3.0 * spread + since * (10.0 + i as f32 % 3.0 * 3.0);
+            let col = [PAL[0].1, PAL[1].1, PAL[2].1][i % 3];
+            let (fx, fy) = (fx.round() as i32, fy.round() as i32);
+            c.set(fx, fy, col);
+            c.set(fx + 1, fy, col);
+        }
     }
 }
 
@@ -130,6 +183,30 @@ mod tests {
         }
         assert!(o.gone(200.0));
         assert!(o.x < 0.0);
+    }
+
+    #[test]
+    fn a_hit_startles_it_with_feathers_but_its_course_and_snowballs_stay_the_same() {
+        let (mut calm, mut hit) = (Owl::new(true, 200.0, 20.0), Owl::new(true, 200.0, 20.0));
+        let dt = 1.0 / 30.0;
+        let lit = |o: &Owl| {
+            let mut c = Canvas::new(200, 60);
+            o.draw(&mut c);
+            assert!(c.bytes().chunks(4).all(|p| p[3] == 0 || p[3] == 255), "1-bit alpha");
+            c.bytes().chunks(4).filter(|p| p[3] == 255).count()
+        };
+        for frame in 0..(30 * 8) {
+            if frame == 60 {
+                hit.startle();
+                assert!(hit.startled());
+            }
+            if frame == 66 {
+                assert!(lit(&hit) > lit(&calm), "feathers around it");
+            }
+            assert_eq!(calm.step(dt, 200.0), hit.step(dt, 200.0), "the same snowballs, frame {frame}");
+            assert_eq!((calm.x, calm.y), (hit.x, hit.y), "the same course");
+        }
+        assert!(!hit.startled(), "it gets over it");
     }
 
     #[test]

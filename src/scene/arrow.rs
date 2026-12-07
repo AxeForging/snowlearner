@@ -1,7 +1,9 @@
 //! The warrior's arrow (#118): on a right answer, a bat out of sword reach is
 //! shot down. The arrow flies an arc from his bow to the bat in `FLIGHT_S`,
 //! following the bat while it flies; the scene kills the bat when it lands.
-//! It never touches the snow.
+//! It never touches the snow. Since #385 he also shoots on his own: an
+//! opening arrow at a monster still coming (one hp), and one at the ice owl
+//! overhead (it only startles it).
 
 use crate::render::canvas::{Canvas, hex};
 
@@ -12,17 +14,33 @@ const ARC: (f32, f32) = (6.0, 0.15);
 /// Shaft length (px), tip included.
 const SHAFT: i32 = 8;
 
+/// What an arrow is shot at (#385).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Aim {
+    /// A monster: `lethal` (a right answer) kills it, otherwise it costs one hp.
+    Mob { lethal: bool },
+    /// The ice owl overhead: a hit only startles it.
+    Owl,
+}
+
 pub struct Arrow {
     from: (f32, f32),
     /// Where it lands: the bat it follows, re-aimed by the scene each frame.
     pub to: (f32, f32),
     t: f32,
     done: bool,
+    pub aim_at: Aim,
 }
 
 impl Arrow {
     pub fn new(from: (f32, f32), to: (f32, f32)) -> Self {
-        Arrow { from, to, t: 0.0, done: false }
+        Arrow { from, to, t: 0.0, done: false, aim_at: Aim::Mob { lethal: true } }
+    }
+
+    /// The same arrow, shot at `aim_at`.
+    pub fn shot_at(mut self, aim_at: Aim) -> Self {
+        self.aim_at = aim_at;
+        self
     }
 
     /// Follows the bat to `to`.
