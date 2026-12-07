@@ -4,6 +4,11 @@
 //! heaviest ones, a rumble. Heavier spells last longer and sit lower; the comet
 //! is the heaviest. Each is brought to the lesson voice's level before it
 //! plays (`loudness`). Pure: the app plays what this returns.
+//!
+//! The scene's own sounds (#387) are lighter: a whoosh of noise swept through
+//! a band (the blade, the snow), a short plucked tone (the bowstring), a
+//! small thunk. Each sits some dB under the voice (`offset_db`), so the
+//! spell's hit stays the loudest thing the learner hears.
 
 use super::loudness;
 use crate::scene::pyro::Spell;
@@ -31,8 +36,15 @@ struct Recipe {
     crackle_tau: f32,
     /// Share of low rumble (0 = none).
     rumble: f32,
+    /// Share of whoosh: noise through a band swept from `whoosh_hz.0` to
+    /// `whoosh_hz.1` (Hz), swelling and fading over the sound (0 = none).
+    whoosh: f32,
+    whoosh_hz: (f32, f32),
     seed: u64,
 }
+
+/// No whoosh: the spell's sounds.
+const STILL: (f32, (f32, f32)) = (0.0, (0.0, 0.0));
 
 fn recipe(sound: Sound) -> Recipe {
     match sound {
@@ -44,6 +56,8 @@ fn recipe(sound: Sound) -> Recipe {
             crackle: 0.6,
             crackle_tau: 0.05,
             rumble: 0.0,
+            whoosh: STILL.0,
+            whoosh_hz: STILL.1,
             seed: 1,
         },
         Sound::Impact(Spell::Fireball) => Recipe {
@@ -54,6 +68,8 @@ fn recipe(sound: Sound) -> Recipe {
             crackle: 0.45,
             crackle_tau: 0.08,
             rumble: 0.0,
+            whoosh: STILL.0,
+            whoosh_hz: STILL.1,
             seed: 2,
         },
         Sound::Impact(Spell::Blaze) => Recipe {
@@ -64,6 +80,8 @@ fn recipe(sound: Sound) -> Recipe {
             crackle: 0.4,
             crackle_tau: 0.12,
             rumble: 0.3,
+            whoosh: STILL.0,
+            whoosh_hz: STILL.1,
             seed: 3,
         },
         // A summon bursts rather than hits (#276): a light, high whoosh and a
@@ -82,9 +100,76 @@ fn recipe(sound: Sound) -> Recipe {
                 crackle: 0.9,
                 crackle_tau: 0.12 + 0.03 * k,
                 rumble: 0.0,
+                whoosh: STILL.0,
+                whoosh_hz: STILL.1,
                 seed: 5 + k as u64,
             }
         }
+        // The blade: a fast high whoosh, rising then falling, and no thump.
+        Sound::Swing => Recipe {
+            secs: 0.18,
+            from_hz: 0.0,
+            to_hz: 0.0,
+            thump_tau: 0.01,
+            crackle: 0.0,
+            crackle_tau: 0.01,
+            rumble: 0.0,
+            whoosh: 1.0,
+            whoosh_hz: (1800.0, 4200.0),
+            seed: 11,
+        },
+        // The bowstring: a short pluck that barely falls, a breath of air.
+        Sound::ArrowLoose => Recipe {
+            secs: 0.12,
+            from_hz: 360.0,
+            to_hz: 300.0,
+            thump_tau: 0.03,
+            crackle: 0.0,
+            crackle_tau: 0.01,
+            rumble: 0.0,
+            whoosh: 0.25,
+            whoosh_hz: (2500.0, 1500.0),
+            seed: 12,
+        },
+        // The arrow lands: a quick knock, higher and drier than any spell.
+        Sound::ArrowHit => Recipe {
+            secs: 0.12,
+            from_hz: 420.0,
+            to_hz: 170.0,
+            thump_tau: 0.02,
+            crackle: 0.3,
+            crackle_tau: 0.02,
+            rumble: 0.0,
+            whoosh: 0.0,
+            whoosh_hz: (0.0, 0.0),
+            seed: 13,
+        },
+        // Snow under skis or a board: a soft hiss sliding down in pitch.
+        Sound::Slide => Recipe {
+            secs: 0.4,
+            from_hz: 0.0,
+            to_hz: 0.0,
+            thump_tau: 0.01,
+            crackle: 0.0,
+            crackle_tau: 0.01,
+            rumble: 0.0,
+            whoosh: 1.0,
+            whoosh_hz: (900.0, 450.0),
+            seed: 14,
+        },
+        // The fall: a soft low thud and a crunch of snow.
+        Sound::Tumble => Recipe {
+            secs: 0.3,
+            from_hz: 130.0,
+            to_hz: 70.0,
+            thump_tau: 0.05,
+            crackle: 0.5,
+            crackle_tau: 0.06,
+            rumble: 0.0,
+            whoosh: 0.4,
+            whoosh_hz: (700.0, 400.0),
+            seed: 15,
+        },
         Sound::Comet => Recipe {
             secs: 1.8,
             from_hz: 120.0,
@@ -93,6 +178,8 @@ fn recipe(sound: Sound) -> Recipe {
             crackle: 0.35,
             crackle_tau: 0.2,
             rumble: 0.7,
+            whoosh: STILL.0,
+            whoosh_hz: STILL.1,
             seed: 4,
         },
     }
@@ -110,6 +197,7 @@ pub fn render(sound: Sound) -> Vec<f32> {
     let n = (r.secs * RATE as f32) as usize;
     let (hiss_pole, rumble_pole) = (pole(1500.0), pole(90.0));
     let (mut phase, mut low, mut rumble, mut pop) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+    let (mut band_hi, mut band_lo) = (0.0f32, 0.0f32);
     let fade = (FADE_S * RATE as f32) as usize;
     (0..n)
         .map(|i| {
@@ -129,16 +217,41 @@ pub fn render(sound: Sound) -> Vec<f32> {
             // The rumble: low-passed noise that swells and fades over the sound.
             rumble = rumble_pole * rumble + (1.0 - rumble_pole) * white;
             let swell = (1.0 - (-t / 0.03).exp()) * (-t / (r.secs / 3.0)).exp();
+            // The whoosh: the noise between two low-passes an octave apart,
+            // the band swept across the sound, swelling and fading.
+            let mut whoosh = 0.0;
+            if r.whoosh > 0.0 {
+                let k = t / r.secs;
+                let hz = r.whoosh_hz.0 + (r.whoosh_hz.1 - r.whoosh_hz.0) * k;
+                let (top, bottom) = (pole(hz * 1.4), pole(hz * 0.7));
+                band_hi = top * band_hi + (1.0 - top) * white;
+                band_lo = bottom * band_lo + (1.0 - bottom) * white;
+                whoosh = (band_hi - band_lo) * 4.0 * (std::f32::consts::PI * k).sin().powi(2);
+            }
             let tail = if i + fade >= n { (n - i) as f32 / fade as f32 } else { 1.0 };
             let attack = 1.0 - (-t / ATTACK_S).exp();
-            (thump + r.crackle * crackle + r.rumble * 12.0 * rumble * swell) * tail * attack
+            let thump = if r.from_hz > 0.0 { thump } else { 0.0 };
+            (thump + r.crackle * crackle + r.rumble * 12.0 * rumble * swell + r.whoosh * whoosh) * tail * attack
         })
         .collect()
 }
 
-/// The sound at `reference` LUFS (the lesson voice's level), never clipping.
+/// How far under the lesson voice a sound plays (dB, #387): the spell's
+/// hits at its level, the scene's own sounds lower, the frequent ones lowest.
+pub fn offset_db(sound: Sound) -> f32 {
+    match sound {
+        Sound::Impact(_) | Sound::Comet | Sound::Summon(_) => 0.0,
+        Sound::Swing => -6.0,
+        Sound::ArrowHit => -8.0,
+        Sound::ArrowLoose => -10.0,
+        Sound::Slide | Sound::Tumble => -12.0,
+    }
+}
+
+/// The sound at `reference` LUFS (the lesson voice's level) plus its
+/// `offset_db`, never clipping.
 pub fn at_level(sound: Sound, reference: f32) -> Vec<f32> {
-    loudness::match_level(&render(sound), RATE, reference)
+    loudness::match_level(&render(sound), RATE, reference + offset_db(sound))
 }
 
 #[cfg(test)]
@@ -150,6 +263,9 @@ mod tests {
     /// The fire mage's summon (#276), by tier.
     const SUMMONS: [Sound; 3] =
         [Sound::Summon(Spell::Spark), Sound::Summon(Spell::Fireball), Sound::Summon(Spell::Blaze)];
+
+    /// The scene's own sounds (#387).
+    const SCENE: [Sound; 5] = [Sound::Swing, Sound::ArrowLoose, Sound::ArrowHit, Sound::Slide, Sound::Tumble];
 
     /// Share of the energy under ~150 Hz.
     fn low_share(v: &[f32]) -> f32 {
@@ -176,10 +292,11 @@ mod tests {
     fn every_sound_plays_at_the_voice_level_without_clipping() {
         // SAPI's level and the learner's Kokoro voice, measured for #162.
         for reference in [loudness::SYSTEM_VOICE, -25.0] {
-            for s in ALL.into_iter().chain(SUMMONS) {
+            for s in ALL.into_iter().chain(SUMMONS).chain(SCENE) {
                 let v = at_level(s, reference);
                 let l = loudness::level(&v, RATE).unwrap();
-                assert!((l - reference).abs() <= 1.0, "{s:?} at {l} LUFS for {reference}");
+                let want = reference + offset_db(s);
+                assert!((l - want).abs() <= 1.0, "{s:?} at {l} LUFS for {want}");
                 let peak = v.iter().fold(0.0f32, |m, x| m.max(x.abs()));
                 assert!(peak <= loudness::CEILING + 1e-6, "{s:?} peaks at {peak}");
             }
@@ -188,7 +305,7 @@ mod tests {
 
     #[test]
     fn a_sound_starts_and_ends_without_a_click() {
-        for s in ALL.into_iter().chain(SUMMONS) {
+        for s in ALL.into_iter().chain(SUMMONS).chain(SCENE) {
             let v = render(s);
             assert!(v[0].abs() < 0.05 && v[v.len() - 1].abs() < 1e-3, "{s:?}: {} … {}", v[0], v[v.len() - 1]);
         }
@@ -209,5 +326,31 @@ mod tests {
     fn the_same_sound_is_the_same_every_time() {
         assert_eq!(render(Sound::Comet), render(Sound::Comet));
         assert_ne!(render(Sound::Comet), render(Sound::Impact(Spell::Blaze)));
+    }
+
+    #[test]
+    fn the_scene_sounds_play_under_the_spell_and_are_short() {
+        for s in SCENE {
+            assert!(offset_db(s) <= -6.0, "{s:?} under the voice and the hit");
+            assert!(render(s).len() as f32 <= 0.4 * RATE as f32, "{s:?} short");
+            let (hit, it) = (at_level(Sound::Impact(Spell::Spark), -20.0), at_level(s, -20.0));
+            let (l_hit, l_it) = (loudness::level(&hit, RATE).unwrap(), loudness::level(&it, RATE).unwrap());
+            assert!(l_it < l_hit - 5.0, "{s:?}: {l_it} vs the lightest hit {l_hit}");
+        }
+        // The swing repeats in a lesson's fights: the shortest of them, and no low end.
+        assert!(render(Sound::Swing).len() < render(Sound::Slide).len());
+        assert!(low_share(&render(Sound::Swing)) < 0.01, "{}", low_share(&render(Sound::Swing)));
+    }
+
+    #[test]
+    fn every_sound_is_its_own_and_the_same_every_time() {
+        let all: Vec<Sound> = ALL.into_iter().chain(SUMMONS).chain(SCENE).collect();
+        for (i, &a) in all.iter().enumerate() {
+            assert_eq!(render(a), render(a), "{a:?} renders the same");
+            for &b in &all[i + 1..] {
+                assert_ne!(render(a), render(b), "{a:?} vs {b:?}");
+            }
+            assert!(all.iter().filter(|&&b| b.name() == a.name()).count() == 1, "{a:?} has its own name");
+        }
     }
 }

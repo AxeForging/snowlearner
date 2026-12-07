@@ -226,7 +226,7 @@ const HEADER: &str = "# snowlearner config (also editable live: `snowlearner men
     # topics: [] for all, or e.g. [\"trabalho\", \"viagem\"]    max_level: PRE-A1, A1..C2\n\
     # keep_recordings: true keeps your last 20 answers as WAV in the log's folder (diagnostics)\n\
     # replay_voice: true plays your answer back when you get it right (kept in memory only)\n\
-    # sound_effects: false silences the hit of the spell on the frost mage (on by default)\n\
+    # sound_effects: false silences the effects: the spell's hit, the warrior's strike and arrows, slides (on by default)\n\
     # learner_name: your first name; the interview greets you by it (\"\" = none)\n\
     # ipc_port: local port for `snowlearner say|menu|quit`; change it if another program holds it\n\
     # stt_engine: local (offline) | openai | asr = a Whisper server at stt_url hears your answers\n\

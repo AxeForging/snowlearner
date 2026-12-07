@@ -657,9 +657,19 @@ impl Scene {
         std::mem::take(&mut self.sounds)
     }
 
+    /// What a right answer earns (the spell, the finishing strike, its
+    /// arrow): heard whenever the mic is closed.
     fn sound(&mut self, s: Sound) {
         if !self.listening {
             self.sounds.push(s);
+        }
+    }
+
+    /// The rest of the scene (#387): heard only while a lesson is open, so
+    /// nothing sounds while the learner works.
+    fn ambient_sound(&mut self, s: Sound) {
+        if self.practicing {
+            self.sound(s);
         }
     }
 
@@ -842,6 +852,7 @@ impl Scene {
         m.hit(wc);
         let mc = m.center();
         self.warrior.finish(mc);
+        self.sound(Sound::Swing);
         let y = self.feet_y(mc) - 6.0;
         for i in 0..24 {
             let (vx, vy) = (self.rng.range(-35.0, 35.0), self.rng.range(-60.0, -15.0));
@@ -973,6 +984,7 @@ impl Scene {
         self.mage.board(dir);
         if self.mage.act == mage::Act::Board {
             self.mage_run = Some(slide::Run::new(dir, slide::V_BOARD, self.snow.height_at(center)));
+            self.ambient_sound(Sound::Slide);
         }
         let go_study = T::MageGoStudy.fill(n, &[&study]);
         self.ambient_say(hand::Who::Mage, T::MageSnowboard.get(n), mage::BOARD_S * 0.6);
@@ -1421,7 +1433,10 @@ impl Scene {
                 }
             }
             // A fast ending, or a crash into the edge, is a fall now and then.
-            Ride::Ended(end) if end.fast && self.rng.chance(TUMBLE_CHANCE) => self.warrior.tumble(),
+            Ride::Ended(end) if end.fast && self.rng.chance(TUMBLE_CHANCE) => {
+                self.warrior.tumble();
+                self.ambient_sound(Sound::Tumble);
+            }
             _ => {}
         }
         self.warrior.sliding = matches!(ride, Ride::At(_));
@@ -1669,6 +1684,7 @@ impl Scene {
             && slide::steep(&self.snow, feet, dir, self.h as f32 * ICE_LINE);
         if starts {
             run = Some(slide::Run::new(dir, slide::V_START, self.snow.height_at(feet)));
+            self.ambient_sound(Sound::Slide);
         }
         let ride = match run.as_mut() {
             Some(r) if can => match r.step(&self.snow, feet, lo, hi, dt, view_scale(self.h)) {
@@ -1836,6 +1852,17 @@ impl Scene {
             },
         };
         self.arrows.push(Arrow::new((x, self.feet_y(x) - up), to).shot_at(aim));
+        self.arrow_sound(aim, Sound::ArrowLoose);
+    }
+
+    /// A right answer's arrow is heard like its spell; his own shots only
+    /// in a lesson (#387), which today means never: he takes them outside one.
+    fn arrow_sound(&mut self, aim: Aim, s: Sound) {
+        if aim == (Aim::Mob { lethal: true }) {
+            self.sound(s);
+        } else {
+            self.ambient_sound(s);
+        }
     }
 
     /// Arrows follow their target. One that lands on a mob costs it one hp,
@@ -1859,6 +1886,7 @@ impl Scene {
             if aim == Aim::Owl {
                 if let Some(o) = self.owl.as_mut().filter(|o| (o.center().0 - x).abs() <= ARROW_HIT) {
                     o.startle();
+                    self.arrow_sound(aim, Sound::ArrowHit);
                 }
                 continue;
             }
@@ -1871,6 +1899,7 @@ impl Scene {
                 self.mobs[i].hp = 1;
             }
             let died = self.mobs[i].hit(wc);
+            self.arrow_sound(aim, Sound::ArrowHit);
             if died && !lethal {
                 self.warrior.warmth = (self.warrior.warmth + KILL_WARMTH).min(1.0);
             }
@@ -3581,6 +3610,89 @@ mod tests {
                 })
             })
             .count()
+    }
+
+    /// Steps `s` for `seconds`: every sound queued, in order.
+    fn heard_for(s: &mut Scene, seconds: f32) -> Vec<Sound> {
+        let mut heard = vec![];
+        for _ in 0..(seconds * 30.0) as i32 {
+            s.step(1.0 / 30.0);
+            heard.extend(s.take_sounds());
+        }
+        heard
+    }
+
+    #[test]
+    fn a_right_answers_strike_and_arrow_are_heard_even_outside_a_lesson() {
+        let mut s = with_a_mob(5, 6.0);
+        right_answer(&mut s);
+        let heard = s.take_sounds();
+        assert_eq!(heard.iter().filter(|&&x| x == Sound::Swing).count(), 1, "the finishing strike: {heard:?}");
+        assert!(heard.contains(&Sound::Impact(Spell::Fireball)), "with the spell's hit");
+
+        let mut s = with_a_mob(5, -60.0);
+        right_answer(&mut s);
+        let mut heard = s.take_sounds();
+        heard.extend(heard_for(&mut s, 1.5));
+        assert_eq!(s.mobs_out(), 0, "shot down");
+        let count = |x: Sound| heard.iter().filter(|&&h| h == x).count();
+        assert_eq!((count(Sound::ArrowLoose), count(Sound::ArrowHit)), (1, 1), "{heard:?}");
+        assert_eq!(count(Sound::Swing), 0, "an arrow, not a sword");
+    }
+
+    #[test]
+    fn outside_a_lesson_his_own_fight_shots_and_falls_are_silent() {
+        let mut s = with_a_mob(5, -80.0);
+        s.owl = Some(owl::Owl::new(true, 240.0, 20.0));
+        assert_eq!(heard_for(&mut s, 8.0), vec![], "an opening arrow, the owl and plain swings, unheard");
+        let mut s = on_a_peak(18, false, 0.8);
+        assert_eq!(heard_for(&mut s, 4.0), vec![], "a slide, unheard");
+    }
+
+    #[test]
+    fn in_a_lesson_each_slide_and_fall_is_heard_once_and_plain_swings_never() {
+        // A mob he fights with plain swings (he shoots nothing of his own in a lesson, #385).
+        let mut s = with_a_mob(5, 6.0);
+        s.set_practicing(true);
+        assert_eq!(heard_for(&mut s, 4.0), vec![], "plain swings");
+        // A slide: one sound per run, not one per frame.
+        let mut s = on_a_peak(18, false, 0.8);
+        s.set_practicing(true);
+        let (mut runs, mut slides) = (0, 0);
+        for _ in 0..(4.0 * 30.0) as i32 {
+            let riding = s.warrior_run.is_some();
+            s.step(1.0 / 30.0);
+            runs += usize::from(!riding && s.warrior_run.is_some());
+            slides += s.take_sounds().iter().filter(|&&x| x == Sound::Slide).count();
+        }
+        assert!(runs >= 1 && slides == runs, "{slides} slide sounds for {runs} runs");
+        // A fall at the end of a fast run.
+        let (mut falls, mut thuds) = (0, 0);
+        for seed in 0..12 {
+            let mut s = Scene::new(240, 135, seed, Commitment::Steady.pace(), true);
+            s.set_practicing(true);
+            s.warrior.x = 220.0 - warrior::WIDTH as f32 / 2.0;
+            s.warrior_run = Some(slide::Run::new(1.0, slide::V_MAX, 0.0));
+            for _ in 0..60 {
+                let was = s.warrior.act;
+                s.step(1.0 / 30.0);
+                falls += usize::from(was != warrior::Act::Tumble && s.warrior.act == warrior::Act::Tumble);
+                thuds += s.take_sounds().iter().filter(|&&x| x == Sound::Tumble).count();
+            }
+        }
+        assert!(falls >= 1 && thuds == falls, "{thuds} thuds for {falls} falls");
+    }
+
+    #[test]
+    fn nothing_of_the_scene_is_heard_while_listening() {
+        let mut s = with_a_mob(5, -80.0);
+        s.set_practicing(true);
+        s.set_listening(true);
+        assert_eq!(heard_for(&mut s, 6.0), vec![]);
+        let mut s = with_a_mob(5, 6.0);
+        s.set_listening(true);
+        right_answer(&mut s);
+        assert!(!s.take_sounds().contains(&Sound::Swing));
     }
 
     #[test]
