@@ -87,6 +87,8 @@ pub struct Mob {
     pub height: f32,
     /// How close it gets to the warrior before biting (px from his center).
     pub reach: f32,
+    /// The warrior already shot his opening arrow at it (#385).
+    pub shot_at: bool,
     t: f32,
     hurt: f32,
     bite_cd: f32,
@@ -103,6 +105,7 @@ impl Mob {
             phase: rng.range(0.0, std::f32::consts::TAU),
             height: rng.range(14.0, 26.0),
             reach: rng.range(REACH.0, REACH.1),
+            shot_at: false,
             t: 0.0,
             hurt: 0.0,
             bite_cd: BITE_EVERY * 0.5,

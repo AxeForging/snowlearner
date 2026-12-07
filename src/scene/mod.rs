@@ -29,7 +29,7 @@ use std::cell::RefCell;
 use crate::config::level::Pace;
 use crate::lang::{Lines, Native, T};
 use crate::render::canvas::{CLEAR, Canvas, hex};
-use arrow::Arrow;
+use arrow::{Aim, Arrow};
 use backdrop::{Backdrop, GROUND_BAND};
 use blanket::Blanket;
 use comet::Comet;
@@ -233,8 +233,10 @@ pub struct Scene {
     last_spell: Option<Spell>,
     icicles: Vec<Icicle>,
     mobs: Vec<Mob>,
-    /// The warrior's arrows in flight, each after a bat (#118).
+    /// The warrior's arrows in flight (#118, #385).
     arrows: Vec<Arrow>,
+    /// The shot his bow is drawn for: around which x, and at what (#385).
+    shot: Option<(f32, Aim)>,
     next_mobs: f32,
     /// The frost mage's ice owl, one at most, and its snowballs (capped).
     owl: Option<owl::Owl>,
@@ -345,6 +347,7 @@ impl Scene {
             icicles: Vec::new(),
             mobs: Vec::new(),
             arrows: Vec::new(),
+            shot: None,
             next_mobs: 40.0_f32.min(pace.mobs_every),
             owl: None,
             snowballs: Vec::with_capacity(owl::MAX_SNOWBALLS),
@@ -805,8 +808,9 @@ impl Scene {
     }
 
     /// A right answer reached the warrior: he finishes the nearest mob within
-    /// `FINISH_REACH`, whatever hp it had left (#113); with none in reach and
-    /// a bat the nearest mob, he shoots it (#118). The snow is untouched.
+    /// `FINISH_REACH`, whatever hp it had left (#113); when the nearest mob is
+    /// out of reach, a bat (#118) or anything still coming (#385), he shoots
+    /// it and the arrow kills it. The snow is untouched.
     fn finishing_strike(&mut self) -> bool {
         if self.lift_warrior.is_some() || self.warrior.act == warrior::Act::Frozen {
             return false;
@@ -818,11 +822,12 @@ impl Scene {
             .filter(|m| m.fighting())
             .min_by(|a, b| (a.center() - wc).abs().total_cmp(&(b.center() - wc).abs()));
         if let Some(m) = nearest
-            && m.kind == mobs::Kind::Bat
             && (m.center() - wc).abs() > FINISH_REACH
             && (0.0..=self.w as f32).contains(&m.center())
         {
-            self.warrior.shoot(m.center());
+            let at = m.center();
+            self.warrior.shoot(at);
+            self.shot = Some((at, Aim::Mob { lethal: true }));
             return true;
         }
         let Some(m) = self
@@ -1389,6 +1394,7 @@ impl Scene {
                 .min_by(|a, b| (a.center() - wc).abs().total_cmp(&(b.center() - wc).abs()))
                 .map(Mob::center)
         };
+        self.open_fire();
         let warrior_was_at = self.warrior.x;
         let warrior_event = if self.lift_warrior.is_some() {
             self.warrior.tick_bubble(dt);
@@ -1753,49 +1759,123 @@ impl Scene {
         self.ambient_say(hand::Who::Warrior, T::WarriorMobs.get(self.native), 2.5);
     }
 
-    /// Where a bat is, in the air over its column.
-    fn bat_point(&self, m: &Mob) -> (f32, f32) {
-        (m.center(), self.feet_y(m.center()) - m.height + 2.0)
+    /// Where an arrow hits a mob: a bat in the air over its column, a
+    /// slime just above the snow.
+    fn mob_point(&self, m: &Mob) -> (f32, f32) {
+        let feet = self.feet_y(m.center());
+        match m.kind {
+            mobs::Kind::Bat => (m.center(), feet - m.height + 2.0),
+            mobs::Kind::Slime => (m.center(), feet - 3.0),
+        }
     }
 
-    /// The nearest bat still fighting to `x`, within `within` px.
-    fn bat_near(&self, x: f32, within: f32) -> Option<usize> {
+    /// The nearest mob still fighting to `x`, within `within` px.
+    fn mob_near(&self, x: f32, within: f32) -> Option<usize> {
         self.mobs
             .iter()
             .enumerate()
-            .filter(|(_, m)| m.fighting() && m.kind == mobs::Kind::Bat && (m.center() - x).abs() <= within)
+            .filter(|(_, m)| m.fighting() && (m.center() - x).abs() <= within)
             .min_by(|(_, a), (_, b)| (a.center() - x).abs().total_cmp(&(b.center() - x).abs()))
             .map(|(i, _)| i)
     }
 
-    /// The arrow leaves the bow at `x`, `up` px above his feet, after the
-    /// nearest bat (#118). No bat left: nothing to shoot.
-    fn loose(&mut self, x: f32, up: f32) {
-        let Some(i) = self.bat_near(x, self.w as f32) else {
+    /// He shoots on his own (#385): one opening arrow at each mob still
+    /// coming, `BOW_RANGE` away, and with no mob to fight one arrow per pass
+    /// at the ice owl. Never during a lesson (the right answer's arrow is the
+    /// lesson's), nor frozen, held, tumbling, sliding or with the bow out.
+    fn open_fire(&mut self) {
+        let free = matches!(self.warrior.act, warrior::Act::Wander | warrior::Act::Fight)
+            && self.lift_warrior.is_none()
+            && self.warrior_run.is_none()
+            && !self.warrior.aiming();
+        if self.practicing || !free {
             return;
-        };
-        let to = self.bat_point(&self.mobs[i]);
-        self.arrows.push(Arrow::new((x, self.feet_y(x) - up), to));
+        }
+        let wc = self.warrior.x + warrior::WIDTH as f32 / 2.0;
+        let w = self.w as f32;
+        let coming = self
+            .mobs
+            .iter_mut()
+            .filter(|m| m.fighting() && !m.shot_at && (0.0..=w).contains(&m.center()))
+            .filter(|m| (BOW_RANGE.0..=BOW_RANGE.1).contains(&(m.center() - wc).abs()))
+            .min_by(|a, b| (a.center() - wc).abs().total_cmp(&(b.center() - wc).abs()));
+        if let Some(m) = coming {
+            m.shot_at = true;
+            let at = m.center();
+            self.warrior.shoot(at);
+            self.shot = Some((at, Aim::Mob { lethal: false }));
+            return;
+        }
+        if self.warrior.foe.is_some() {
+            return;
+        }
+        if let Some(o) = &mut self.owl
+            && !o.shot_at
+            && (0.0..=w).contains(&o.center().0)
+        {
+            o.shot_at = true;
+            let at = o.center().0;
+            self.warrior.shoot_up(at);
+            self.shot = Some((at, Aim::Owl));
+        }
     }
 
-    /// Arrows follow their bat; one that lands kills it in a burst of sparks.
+    /// The arrow leaves the bow at `x`, `up` px above his feet, toward the
+    /// shot the bow was drawn for (a bat when nothing says, #118). Its
+    /// target gone: nothing to shoot.
+    fn loose(&mut self, x: f32, up: f32) {
+        let (at, aim) = self.shot.take().unwrap_or((x, Aim::Mob { lethal: true }));
+        let to = match aim {
+            Aim::Owl => match &self.owl {
+                Some(o) => o.center(),
+                None => return,
+            },
+            Aim::Mob { .. } => match self.mob_near(at, self.w as f32) {
+                Some(i) => self.mob_point(&self.mobs[i]),
+                None => return,
+            },
+        };
+        self.arrows.push(Arrow::new((x, self.feet_y(x) - up), to).shot_at(aim));
+    }
+
+    /// Arrows follow their target. One that lands on a mob costs it one hp,
+    /// or kills it when shot for a right answer; on the owl it only startles it.
     fn fly_arrows(&mut self, dt: f32) {
         for k in 0..self.arrows.len() {
-            if let Some(i) = self.bat_near(self.arrows[k].to.0, ARROW_FOLLOW) {
-                let to = self.bat_point(&self.mobs[i]);
+            let aim = self.arrows[k].aim_at;
+            let follow = match aim {
+                Aim::Owl => self.owl.as_ref().map(owl::Owl::center),
+                Aim::Mob { .. } => {
+                    self.mob_near(self.arrows[k].to.0, ARROW_FOLLOW).map(|i| self.mob_point(&self.mobs[i]))
+                }
+            };
+            if let Some(to) = follow {
                 self.arrows[k].aim(to);
             }
             if !self.arrows[k].step(dt) {
                 continue;
             }
             let (x, y) = self.arrows[k].to;
-            let Some(i) = self.bat_near(x, ARROW_HIT) else {
+            if aim == Aim::Owl {
+                if let Some(o) = self.owl.as_mut().filter(|o| (o.center().0 - x).abs() <= ARROW_HIT) {
+                    o.startle();
+                }
+                continue;
+            }
+            let Some(i) = self.mob_near(x, ARROW_HIT) else {
                 continue;
             };
             let wc = self.warrior.x + warrior::WIDTH as f32 / 2.0;
-            self.mobs[i].hp = 1;
-            self.mobs[i].hit(wc);
-            for j in 0..18 {
+            let lethal = aim == (Aim::Mob { lethal: true });
+            if lethal {
+                self.mobs[i].hp = 1;
+            }
+            let died = self.mobs[i].hit(wc);
+            if died && !lethal {
+                self.warrior.warmth = (self.warrior.warmth + KILL_WARMTH).min(1.0);
+            }
+            let sparks = if died { 18 } else { 6 };
+            for j in 0..sparks {
                 let (vx, vy) = (self.rng.range(-35.0, 35.0), self.rng.range(-50.0, 10.0));
                 let col = hex([0xffffff, 0x9be8ff, 0xfff4b0, 0xffc13d][j % 4]);
                 self.particles.push(Particle::new(Kind::Ember, x, y, vx, vy, 0.7, col));
@@ -1811,7 +1891,7 @@ impl Scene {
         let wc = self.warrior.x + warrior::WIDTH as f32 / 2.0;
         let mc = m.center();
         if m.hit(wc) {
-            self.warrior.warmth = (self.warrior.warmth + 0.08).min(1.0);
+            self.warrior.warmth = (self.warrior.warmth + KILL_WARMTH).min(1.0);
             let y = self.feet_y(mc) - 6.0;
             for i in 0..14 {
                 let (vx, vy) = (self.rng.range(-25.0, 25.0), self.rng.range(-50.0, -15.0));
@@ -2174,10 +2254,15 @@ const MOB_WAVE_SPLIT: f32 = 0.35;
 /// How far from the warrior's center a right answer's finishing strike
 /// reaches (px): the mob he is fighting, even knocked back, not one still coming.
 const FINISH_REACH: f32 = 24.0;
-/// An arrow keeps following a bat that moved this far from where it aimed (px).
+/// An arrow keeps following a mob that moved this far from where it aimed (px).
 const ARROW_FOLLOW: f32 = 24.0;
-/// An arrow that lands this close to a bat kills it (px).
+/// An arrow that lands this close to its target hits it (px).
 const ARROW_HIT: f32 = 8.0;
+/// How far from the warrior's center a mob still coming gets his opening
+/// arrow (px, #385): past the sword's reach, close enough to aim.
+const BOW_RANGE: (f32, f32) = (40.0, 110.0);
+/// Warmth a kill gives the warrior, by sword or by his own arrow.
+const KILL_WARMTH: f32 = 0.08;
 
 fn ground_at(snow: &Snow, transparent: bool, h: i32, x: f32) -> f32 {
     let g = if transparent { h as f32 } else { (h - GROUND_BAND) as f32 };
@@ -2558,7 +2643,7 @@ mod tests {
     }
 
     #[test]
-    fn a_right_answer_finishes_the_mob_in_reach_and_spares_one_still_coming() {
+    fn a_right_answer_finishes_the_mob_in_reach_and_shoots_one_still_coming() {
         let mut s = with_a_mob(5, 6.0);
         assert!(s.mobs[0].hp > 1, "a slime takes more than one swing");
         right_answer(&mut s);
@@ -2566,11 +2651,19 @@ mod tests {
         assert!(s.warrior.finishing(), "the arc shows");
         assert_eq!(s.warrior.bubble.as_ref().unwrap().text, T::WarriorFinish.get(s.native));
 
+        // Out of reach, a slime gets the arrow too (#385), and it kills it.
         let mut far = with_a_mob(5, 60.0);
         right_answer(&mut far);
-        assert_eq!(far.mobs_out(), 1, "out of reach");
-        assert!(!far.warrior.finishing());
-        assert_eq!(far.warrior.bubble.as_ref().unwrap().text, T::WarriorWarm.get(far.native));
+        assert!(far.warrior.aiming() && !far.warrior.finishing(), "the bow, not the sword");
+        assert_eq!(far.warrior.bubble.as_ref().unwrap().text, T::WarriorFinish.get(far.native));
+        run(&mut far, 1.5);
+        assert_eq!(far.mobs_out(), 0, "a right answer's arrow kills whatever hp it had");
+
+        let mut off = with_a_mob(5, 0.0);
+        off.mobs[0].x = off.w as f32 + 20.0;
+        right_answer(&mut off);
+        assert!(!off.warrior.aiming(), "a mob still off screen is not shot");
+        assert_eq!(off.warrior.bubble.as_ref().unwrap().text, T::WarriorWarm.get(off.native));
     }
 
     #[test]
@@ -2613,13 +2706,10 @@ mod tests {
     }
 
     #[test]
-    fn a_slime_out_of_reach_gets_no_arrow_and_one_in_reach_still_gets_the_sword() {
-        for (gap, sword) in [(60.0, false), (6.0, true)] {
-            let mut s = with_a_mob(5, gap);
-            right_answer(&mut s);
-            assert!(!s.warrior.aiming(), "no bow for a slime");
-            assert_eq!(s.warrior.finishing(), sword);
-        }
+    fn a_mob_in_reach_still_gets_the_sword_not_the_bow() {
+        let mut s = with_a_mob(5, 6.0);
+        right_answer(&mut s);
+        assert!(s.warrior.finishing() && !s.warrior.aiming(), "a slime in reach gets the sword");
         let mut s = with_a_bat(5, 10.0);
         right_answer(&mut s);
         assert!(s.warrior.finishing() && !s.warrior.aiming(), "a bat in reach gets the sword");
@@ -2628,6 +2718,124 @@ mod tests {
         s.mobs[0].x = s.w as f32 + 20.0;
         right_answer(&mut s);
         assert!(!s.warrior.aiming(), "a bat still off screen is not shot");
+    }
+
+    /// Steps `s` for `seconds`: how many arrows he shot.
+    fn arrows_shot(s: &mut Scene, seconds: f32) -> usize {
+        let mut shot = 0;
+        for _ in 0..(seconds * 30.0) as i32 {
+            let flying = s.arrows.len();
+            s.step(1.0 / 30.0);
+            shot += s.arrows.len().saturating_sub(flying);
+        }
+        shot
+    }
+
+    #[test]
+    fn a_mob_still_coming_gets_one_opening_arrow_for_one_hp_then_the_sword() {
+        for (kind, gap) in [(mobs::Kind::Slime, -80.0), (mobs::Kind::Bat, -100.0)] {
+            let mut s = if kind == mobs::Kind::Bat { with_a_bat(5, gap) } else { with_a_mob(5, gap) };
+            let full = s.mobs[0].hp;
+            s.step(1.0 / 30.0);
+            assert!(s.warrior.aiming(), "{kind:?}: the bow comes out on its own");
+            assert_eq!(s.warrior.dir, gap.signum(), "{kind:?}: facing it");
+            assert_eq!(arrows_shot(&mut s, 1.0), 1, "{kind:?}: one arrow");
+            assert_eq!(s.mobs[0].hp, full - 1, "{kind:?}: it costs one hp");
+            assert_eq!(arrows_shot(&mut s, 6.0), 0, "{kind:?}: one opening arrow per mob");
+            assert!(s.mobs_out() == 0 || s.mobs[0].hp < full - 1, "{kind:?}: then the sword");
+        }
+    }
+
+    #[test]
+    fn the_opening_arrow_waits_for_the_range_and_skips_what_the_sword_reaches() {
+        for (gap, shoots) in [(-20.0, false), (-45.0, true), (-100.0, true), (-130.0, false)] {
+            let mut s = with_a_mob(5, gap);
+            s.open_fire();
+            assert_eq!(s.warrior.aiming(), shoots, "a slime {gap} px away");
+        }
+    }
+
+    #[test]
+    fn an_opening_arrow_that_kills_warms_him_like_the_sword() {
+        let mut s = with_a_bat(5, -80.0);
+        s.mobs[0].hp = 1;
+        s.warrior.warmth = 0.5;
+        assert_eq!(arrows_shot(&mut s, 1.2), 1);
+        assert_eq!(s.mobs_out(), 0, "shot down");
+        assert!(s.warrior.warmth > 0.5 + KILL_WARMTH * 0.8, "warmer: {}", s.warrior.warmth);
+    }
+
+    #[test]
+    fn no_shot_of_his_own_during_a_lesson_or_frozen_held_tumbling_or_sliding() {
+        let still = |what: &str, set: &dyn Fn(&mut Scene)| {
+            let mut s = with_a_mob(5, -80.0);
+            s.owl = Some(owl::Owl::new(true, 240.0, 20.0));
+            s.owl.as_mut().unwrap().x = 60.0;
+            set(&mut s);
+            s.open_fire();
+            assert!(s.shot.is_none() && !s.mobs[0].shot_at, "{what}");
+            assert!(!s.owl.as_ref().unwrap().shot_at, "{what}");
+        };
+        still("practicing", &|s| s.practicing = true);
+        still("frozen", &|s| s.warrior.act = warrior::Act::Frozen);
+        still("held by the magic hand", &|s| s.lift_warrior = Some(hand::Lift::new(60.0)));
+        still("tumbling", &|s| s.warrior.tumble());
+        still("sliding", &|s| s.warrior_run = Some(slide::Run::new(1.0, slide::V_START, 10.0)));
+        still("bow already out", &|s| {
+            s.warrior.shoot(0.0);
+            s.shot = None;
+            s.mobs[0].shot_at = false;
+        });
+        let mut s = with_a_mob(5, -80.0);
+        s.open_fire();
+        assert!(s.warrior.aiming() && s.mobs[0].shot_at, "free, he shoots");
+    }
+
+    #[test]
+    fn with_no_mob_to_fight_he_shoots_the_owl_once_a_pass_and_it_only_startles() {
+        let mut s = Scene::new(240, 135, 5, Commitment::Steady.pace(), true);
+        let mut o = owl::Owl::new(true, 240.0, 20.0);
+        o.x = 60.0;
+        s.owl = Some(o);
+        let mut startled = false;
+        let mut shot = 0;
+        while s.owl.is_some() {
+            let flying = s.arrows.len();
+            s.step(1.0 / 30.0);
+            shot += s.arrows.len().saturating_sub(flying);
+            startled |= s.owl.as_ref().is_some_and(owl::Owl::startled);
+        }
+        assert_eq!(shot, 1, "one arrow a pass");
+        assert!(startled, "the arrow startles it");
+
+        let mut s = with_a_mob(5, 20.0);
+        s.owl = Some(owl::Owl::new(true, 240.0, 20.0));
+        s.owl.as_mut().unwrap().x = 60.0;
+        s.warrior.foe = Some(s.mobs[0].center());
+        s.open_fire();
+        assert!(!s.warrior.aiming(), "a mob to fight comes first");
+    }
+
+    #[test]
+    fn a_startled_owl_drops_the_same_snow() {
+        let pass = |startle: bool| {
+            let mut s = snowed(3, owl::PILE_LEVEL * 0.8);
+            s.next_owl = 1000.0;
+            let mut o = owl::Owl::new(true, 240.0, 20.0);
+            o.shot_at = true; // only the startle differs between the two passes
+            s.owl = Some(o);
+            for frame in 0.. {
+                if frame == 90 && startle {
+                    s.owl.as_mut().unwrap().startle();
+                }
+                s.step(1.0 / 30.0);
+                if s.owl.is_none() && s.snowballs.is_empty() {
+                    break;
+                }
+            }
+            (0..240).map(|x| s.snow.height_at(x as f32)).collect::<Vec<f32>>()
+        };
+        assert_eq!(pass(false), pass(true));
     }
 
     #[test]
