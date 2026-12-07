@@ -1,6 +1,10 @@
 //! Sliding down a steep snow pile: the warrior and the frost mage stop
 //! walking and slide on their boots, shouting once as the slide starts
 //! (unless they are already saying something: lesson lines and tips win).
+//!
+//! A slide is a run with momentum (#384): it gains speed going down, keeps
+//! it on the flat and climbs the next relief as far as that speed carries,
+//! never above where it started. The frost mage's snowboard rides the same way.
 
 use super::snow::Snow;
 
@@ -11,8 +15,76 @@ const REACH: f32 = 4.0;
 /// Snow under the feet needed to slide at all, as a share of the ice line's
 /// height: bare ground or a dusting never slides.
 pub const MIN_DEPTH: f32 = 0.1;
-/// Sliding speed, px/s, on top of their walk.
-pub const SPEED: f32 = 26.0;
+/// Momentum gained per px of drop, and lost per px travelled (in speed²/2).
+const GRAVITY: f32 = 100.0;
+const FRICTION: f32 = 30.0;
+/// Top speed (px/s): 2 px a frame, still readable.
+pub const V_MAX: f32 = 60.0;
+/// Below this the run is over and they walk on (the warrior's own walk, px/s).
+const V_STOP: f32 = 7.0;
+/// Speed a slide starts at, and the kick that starts a snowboard ride (px/s).
+/// The pile is whole pixels: a slope of `SLOPE` drops 1 px every 2 columns,
+/// and slower than this the flat column between drops stops a slide at birth.
+pub const V_START: f32 = 20.0;
+pub const V_BOARD: f32 = 50.0;
+/// No run lasts longer than this (s): a show, not a distraction.
+pub const MAX_RUN_S: f32 = 4.0;
+/// A run ending at least this fast (px/s) ends fast; into the screen's edge,
+/// half as fast is enough (a crash).
+const FAST_END: f32 = 30.0;
+
+/// A rider's run: where it heads, its momentum and the height it started at.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Run {
+    pub dir: f32,
+    momentum: f32,
+    start: f32,
+    t: f32,
+}
+
+/// How a run ended: `fast` when still quick, or stopped by the screen's edge.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct End {
+    pub fast: bool,
+}
+
+impl Run {
+    /// A run toward `dir` (±1) at `speed` px/s, from snow `start` px deep.
+    pub fn new(dir: f32, speed: f32, start: f32) -> Self {
+        Run { dir: dir.signum(), momentum: (speed * speed / 2.0).min(V_MAX * V_MAX / 2.0), start, t: 0.0 }
+    }
+
+    pub fn speed(&self) -> f32 {
+        (2.0 * self.momentum).max(0.0).sqrt()
+    }
+
+    /// One frame for feet at `x`, kept within `lo..=hi`: where the feet go
+    /// next, or how the run ended. Going down adds momentum, every px costs
+    /// some; a step that would rise above the start turns them back (they
+    /// coast back down), so they never end up higher than they began.
+    /// `view` is how many scene pixels make one pixel of the 270-row view
+    /// the numbers here are tuned on: a run looks the same at any
+    /// `pixel_scale` (#181), as fast on screen and as far up the next pile.
+    pub fn step(&mut self, snow: &Snow, x: f32, lo: f32, hi: f32, dt: f32, view: f32) -> Result<f32, End> {
+        self.t += dt;
+        let speed = self.speed();
+        if self.t > MAX_RUN_S || speed < V_STOP {
+            return Err(End { fast: speed >= FAST_END });
+        }
+        let to = x + self.dir * speed * view * dt;
+        if to < lo || to > hi {
+            return Err(End { fast: speed >= FAST_END / 2.0 }); // into the screen's edge: a crash
+        }
+        let (here, there) = (snow.height_at(x), snow.height_at(to));
+        if there > self.start {
+            self.dir = -self.dir;
+            return Ok(x);
+        }
+        let (drop, went) = ((here - there) / view, (to - x).abs() / view);
+        self.momentum = (self.momentum + GRAVITY * drop - FRICTION * went).min(V_MAX * V_MAX / 2.0);
+        Ok(to)
+    }
+}
 
 /// Is the pile steep going down from `x` in direction `dir` (±1)?
 /// `ice_line` is the ice line's height in pixels.
@@ -53,6 +125,87 @@ mod tests {
         assert!(!steep(&peak(100, 40.0, 50.0, 0.25, 30.0), 45.0, -1.0, 40.0), "gentle slope");
         assert!(!steep(&peak(100, 40.0, 50.0, 0.8, 3.0), 50.0, 1.0, 40.0), "too little snow under the feet");
         assert!(!steep(&Snow::new(100, 40.0), 50.0, 1.0, 40.0));
+    }
+
+    /// A `width`-column pile `height(column)` px deep (whole grains).
+    fn pile(width: i32, cap: f32, height: impl Fn(f32) -> f32) -> Snow {
+        let mut s = Snow::new(width, cap);
+        for i in 0..width {
+            for _ in 0..height(i as f32).max(0.0).round() as i32 {
+                s.add_grain(i as f32);
+            }
+        }
+        s
+    }
+
+    /// Every frame of `run` from feet at `x` until it ends: (x, snow height, speed), and how it ended.
+    fn ride_out(snow: &Snow, mut run: Run, mut x: f32, width: f32) -> (Vec<(f32, f32, f32)>, End) {
+        let mut path = vec![];
+        loop {
+            match run.step(snow, x, 0.0, width - 1.0, 1.0 / 30.0, 1.0) {
+                Ok(to) => {
+                    x = to;
+                    path.push((x, snow.height_at(x), run.speed()));
+                }
+                Err(end) => return (path, end),
+            }
+        }
+    }
+
+    #[test]
+    fn a_longer_slope_ends_faster_than_a_shorter_one() {
+        let at_bottom = |height: f32| {
+            let s = peak(200, 60.0, 100.0, 0.8, height);
+            let (path, _) = ride_out(&s, Run::new(1.0, V_START, s.height_at(100.0)), 100.0, 200.0);
+            path.iter().find(|p| p.1 == 0.0).map(|p| p.2).expect("reaches the bottom")
+        };
+        let (short, long) = (at_bottom(12.0), at_bottom(28.0));
+        assert!(long > short + 5.0, "speed builds with the drop: {short} then {long}");
+        assert!(short > V_START, "a slide speeds up: {short}");
+    }
+
+    #[test]
+    fn the_run_climbs_the_next_relief_higher_after_a_faster_descent() {
+        // A peak at column 40, the flat, then a hill rising from column 85.
+        let climb = |height: f32| {
+            let s = pile(240, 80.0, |i| (height - (i - 40.0).abs() * 0.8).max((i - 85.0) * 0.5));
+            let (path, end) = ride_out(&s, Run::new(1.0, V_START, s.height_at(40.0)), 40.0, 240.0);
+            assert!(!end.fast, "it slows to a stop on the hill");
+            path.iter().filter(|p| p.0 > 85.0).map(|p| p.1).fold(0.0, f32::max)
+        };
+        let (low, high) = (climb(20.0), climb(28.0));
+        assert!(low > 0.0, "it carries up the other side: {low}");
+        assert!(high > low + 2.0, "higher after a longer descent: {low} then {high}");
+    }
+
+    #[test]
+    fn a_run_never_ends_up_higher_than_it_started_and_coasts_back() {
+        // A snowboard kick on a flat pile 10 px deep, toward a ramp rising from column 110.
+        let s = pile(240, 80.0, |i| 10.0 + ((i - 110.0) * 0.5).max(0.0));
+        let start = s.height_at(100.0);
+        let (path, _) = ride_out(&s, Run::new(1.0, V_BOARD, start), 100.0, 240.0);
+        assert!(path.iter().all(|p| p.1 <= start), "never above {start}");
+        let far = path.iter().map(|p| p.0).fold(0.0, f32::max);
+        assert!(path.last().unwrap().0 < far - 10.0, "turned back down the way it came");
+    }
+
+    #[test]
+    fn speed_and_time_stay_capped_on_a_long_slope() {
+        let s = peak(400, 200.0, 0.0, 0.5, 150.0);
+        let (path, end) = ride_out(&s, Run::new(1.0, V_START, s.height_at(2.0)), 2.0, 400.0);
+        assert!(path.iter().all(|p| p.2 <= V_MAX + 1e-3), "top speed");
+        assert!(path.iter().any(|p| p.2 > V_MAX - 1.0), "reaches it");
+        assert!(path.len() as f32 <= MAX_RUN_S * 30.0 + 1.0, "{} frames", path.len());
+        assert!(end.fast, "cut off while still fast");
+    }
+
+    #[test]
+    fn a_slow_stop_ends_slow_and_a_crash_into_the_edge_ends_fast() {
+        let flat = Snow::new(100, 40.0);
+        let (path, end) = ride_out(&flat, Run::new(1.0, V_START, 0.0), 50.0, 100.0);
+        assert!(!end.fast && path.len() < 30, "coasts to a stop on the flat in under 1 s: {}", path.len());
+        let (_, end) = ride_out(&flat, Run::new(1.0, V_MAX, 0.0), 95.0, 100.0);
+        assert!(end.fast, "a crash");
     }
 
     #[test]

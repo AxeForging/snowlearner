@@ -93,10 +93,9 @@ const THROW: f32 = 0.16;
 const RECOVER: f32 = 0.3;
 const SUMMON: f32 = 1.4;
 const STAGGER: f32 = 1.0;
-/// How long a snowboard ride lasts (s).
+/// About how long a snowboard ride lasts (s), to time its taunt. The ride
+/// itself runs on momentum and ends when it runs out (`slide::Run`, #384).
 pub const BOARD_S: f32 = 3.5;
-/// Snowboard speed (px/s), well past his walk.
-const BOARD_SPEED: f32 = 34.0;
 /// The board is this much longer than his boots on each side (px).
 const BOARD_OVERHANG: i32 = 2;
 
@@ -205,11 +204,19 @@ impl Mage {
         }
     }
 
-    /// Rides a snowboard toward `dir` (±1) for `BOARD_S`, when not busy (#117).
+    /// Steps on a snowboard facing `dir` (±1), when not busy (#117). The scene
+    /// rides him (`slide::Run`) until `land`.
     pub fn board(&mut self, dir: f32) {
         if !self.busy() {
             self.dir = if dir < 0.0 { -1.0 } else { 1.0 };
             self.set(Act::Board);
+        }
+    }
+
+    /// Off the snowboard: the ride is over (#384), back to what he was doing.
+    pub fn land(&mut self) {
+        if self.act == Act::Board {
+            self.set(self.rest());
         }
     }
 
@@ -256,13 +263,6 @@ impl Mage {
             Act::Summon if self.t > SUMMON => {
                 self.set(Act::Walk);
                 Some(Event::Summoned)
-            }
-            Act::Board => {
-                self.x = (self.x + self.dir * BOARD_SPEED * dt).clamp(min_x, max_x);
-                if self.t > BOARD_S {
-                    self.set(self.rest());
-                }
-                None
             }
             Act::Stagger => {
                 // Knocked back, away from where he faces.
@@ -538,12 +538,12 @@ mod tests {
     }
 
     #[test]
-    fn a_snowboard_ride_runs_downhill_then_he_walks_again_and_says_both_lines() {
+    fn on_the_snowboard_until_he_lands_and_he_says_both_lines() {
         let mut m = Mage::new(100.0);
         m.board(-1.0);
+        assert_eq!(m.dir, -1.0);
         m.say("one", 1.0);
         m.say_next("two", 1.0);
-        let x0 = m.x;
         let mut heard = vec![];
         for _ in 0..(BOARD_S * 30.0) as i32 + 2 {
             m.step(1.0 / 30.0, 10.0, 0.0, 200.0, 0.5);
@@ -553,9 +553,11 @@ mod tests {
                 heard.push(b.text.clone());
             }
         }
-        assert!(x0 - m.x > 60.0, "fast and to the left: {}", x0 - m.x);
-        assert_eq!(m.act, Act::Walk);
+        assert_eq!(m.act, Act::Board, "the scene's run decides when it ends");
+        assert_eq!(m.x, 100.0, "the scene moves him, not his walk");
         assert_eq!(heard, ["one", "two"]);
+        m.land();
+        assert_eq!(m.act, Act::Walk);
         m.board(1.0);
         m.start_throw(false);
         assert_eq!(m.act, Act::Board, "busy riding: no throw");
