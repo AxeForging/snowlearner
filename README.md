@@ -18,7 +18,9 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
   and summons **snowmen** and **penguins** that burst frost onto the screen edges; once the snow
   is deep, an **ice owl** flies over dropping snowballs. He asks the questions — and taunts you.
 - 🔥 Start a lesson and your **fire mage** teleports in. Answer out loud; get it right and a
-  fireball melts part of the ice. Every phrase comes **short, complete and polished**: the fuller
+  fireball melts part of the ice — or, now and then, the same spell comes as a **fire pillar**
+  rising under the frost mage, a **phoenix** diving on him or a **flame wave** running along
+  the snow, drawn at random, each melting exactly what the fireball would. Every phrase comes **short, complete and polished**: the fuller
   your answer, the bigger the spell and the more it melts. About one right answer in four the
   fireball **bursts into fire people** where it lands instead (3, 4 or 6, by how full your
   answer was), flung all over the screen: each thaws its own patch, melting together the same
@@ -106,9 +108,9 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
 |---|---|---|
 | ![comet](docs/img/comet.webp) | ![summon](docs/img/summon.webp) | ![black hole](docs/img/blackhole.webp) |
 
-| Questions: an interview question, your answer, its box | Progress: stages, streak, conquered questions |
-|---|---|
-| ![a question](docs/img/question.webp) | ![progress](docs/img/progress.png) |
+| Questions: an interview question, your answer, its box | Progress: stages, streak, conquered questions | The spell's other forms: pillar, phoenix, flame wave |
+|---|---|---|
+| ![a question](docs/img/question.webp) | ![progress](docs/img/progress.png) | ![spell forms](docs/img/forms.webp) |
 
 No cloud, no LLM required: recognition is whisper.cpp running offline. A Whisper server you run,
 or Groq's cloud with your own key, can do it instead (`stt_engine`, below); only then does your

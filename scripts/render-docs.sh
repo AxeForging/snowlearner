@@ -79,6 +79,7 @@ clip fight fight 39 135 steady
 clip snowstorm snowstorm 30 90 relentless
 clip comet comet 30 75 steady
 clip summon summon 30 75 steady
+clip forms forms 30 84 steady
 clip blackhole blackhole 150 80 relentless
 clip question question 120 75 committed
 

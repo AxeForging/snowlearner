@@ -7,6 +7,7 @@ pub mod backdrop;
 pub mod blanket;
 pub mod comet;
 pub mod fire;
+pub mod form;
 pub mod friends;
 pub mod frost;
 pub mod glass;
@@ -16,6 +17,8 @@ pub mod ice;
 pub mod mage;
 pub mod mobs;
 pub mod owl;
+pub mod phoenix;
+pub mod pillar;
 pub mod pyro;
 pub mod rng;
 pub mod slide;
@@ -23,6 +26,7 @@ pub mod snow;
 pub mod sound;
 pub mod vortex;
 pub mod warrior;
+pub mod wave;
 
 use std::cell::RefCell;
 
@@ -34,6 +38,7 @@ use backdrop::{Backdrop, GROUND_BAND};
 use blanket::Blanket;
 use comet::Comet;
 use fire::{Fire, Flash};
+use form::Form;
 use friends::Friend;
 use frost::{Edge, Frost};
 use glass::Glass;
@@ -80,6 +85,11 @@ struct Fireball {
     spell: Spell,
     /// Bursts into fire people where it lands instead of hitting (#276).
     summon: bool,
+    /// The shape it takes on the way (#388), from the fire mage's hands to
+    /// the frost mage: every form lands there, the same hit, at `flight`.
+    form: Form,
+    from: (f32, f32),
+    to: (f32, f32),
 }
 
 /// What the frost mage's summon ritual is for.
@@ -176,6 +186,10 @@ const SUMMON_ODDS: f32 = 0.25;
 /// Summoned fire people on screen at once, at most: a cast that would pass it
 /// throws the fireball.
 const MAX_SUMMONED: usize = 12;
+/// The fire mage's spell forms (#388): the chance a cast takes one of the
+/// new forms (`Form::NEW`, shared equally) instead of the fireball, rolled
+/// afresh for every cast. A summon always flies as a fireball.
+const FORM_ODDS: f32 = 0.6;
 /// How long the learner must be away from mouse and keyboard (s) before a
 /// one-line ambient bubble shows (#260: 3 min at first; the learner found a
 /// short line harmless after half a minute).
@@ -260,6 +274,10 @@ pub struct Scene {
     summon_odds: f32,
     /// Its own dice, so a summon never shifts the rest of the scene's.
     summon_rng: Rng,
+    /// The spell's form (#388), drawn on its own stream like the summon.
+    form_odds: f32,
+    form_rng: Rng,
+    force_form: Option<Form>,
     /// The next cast summons if nothing is in the way (`summon_next`).
     force_summon: bool,
     /// Sounds queued for the app to play (#163).
@@ -362,6 +380,9 @@ impl Scene {
             embers: Vec::new(),
             summon_odds: SUMMON_ODDS,
             summon_rng: Rng::new(seed ^ 0x5u64.rotate_left(60)),
+            form_odds: FORM_ODDS,
+            form_rng: Rng::new(seed ^ 0x6u64.rotate_left(60)),
+            force_form: None,
             force_summon: false,
             sounds: Vec::new(),
             listening: false,
@@ -765,6 +786,79 @@ impl Scene {
         self.spell_landed(x);
     }
 
+    /// One frame of a spell flying in one of the new forms (#388): where it
+    /// is, and the little fire it leaves on the way (drawn only).
+    fn fly_form(&mut self, i: usize) {
+        let fb = &self.fireballs[i];
+        let (form, spell, from, to) = (fb.form, fb.spell, fb.from, fb.to);
+        let k = (fb.age / fb.flight).min(1.0);
+        let (x, y) = form.at(spell, from, to, k, |x| self.feet_y(x));
+        self.fireballs[i].x = x;
+        self.fireballs[i].y = y;
+        let col = hex(*self.rng.pick(&[0xfff4b0, 0xffc13d, 0xff7a2a]));
+        match form {
+            Form::FlameWave => {
+                let (vx, vy) = (self.rng.range(-4.0, 4.0), self.rng.range(-14.0, -4.0));
+                self.particles.push(Particle::new(Kind::Ember, x, y, vx, vy, wave::TRAIL_S, col));
+            }
+            Form::Phoenix if self.rng.chance(0.7) => {
+                let (vx, vy) = (self.rng.range(-8.0, 8.0), self.rng.range(-6.0, 8.0));
+                self.particles.push(Particle::new(Kind::Ember, x, y, vx, vy, 0.35, col));
+            }
+            Form::FirePillar if k < pillar::CRACK && self.rng.chance(0.3) => {
+                let gx = to.0 + self.rng.range(-6.0, 6.0) * k;
+                let gy = self.feet_y(gx);
+                self.particles.push(Particle::new(Kind::Ember, gx, gy, 0.0, self.rng.range(-12.0, -4.0), 0.3, col));
+            }
+            _ => {}
+        }
+    }
+
+    /// After a new form's hit (#388): a pillar leaves embers rising where it
+    /// stood, a phoenix scatters into sparks. Gone within a second.
+    fn form_landed(&mut self, fb: &Fireball) {
+        let (n, column) = match fb.form {
+            Form::FirePillar => (6 * fb.spell.radius() as usize, true),
+            Form::Phoenix => (8, false),
+            Form::Fireball | Form::FlameWave => return,
+        };
+        let ground = self.feet_y(fb.to.0);
+        for i in 0..n {
+            let col = hex([0xfff4b0, 0xffc13d, 0xff7a2a][i % 3]);
+            let (x, y, vx, vy) = if column {
+                let y = ground - self.rng.range(0.0, 10.0 + 6.0 * fb.spell.radius() as f32);
+                (fb.to.0 + self.rng.range(-3.0, 3.0), y, self.rng.range(-5.0, 5.0), self.rng.range(-30.0, -10.0))
+            } else {
+                let a = self.rng.range(0.0, std::f32::consts::TAU);
+                (fb.x, fb.y, a.cos() * 30.0, a.sin() * 30.0)
+            };
+            let life = self.rng.range(0.3, 0.8);
+            self.particles.push(Particle::new(Kind::Ember, x, y, vx, vy, life, col));
+        }
+    }
+
+    /// A spell on its way, in its form (#388).
+    fn draw_spell(&self, c: &mut Canvas, fb: &Fireball) {
+        let k = (fb.age / fb.flight).min(1.0);
+        let dir = if fb.to.0 >= fb.from.0 { 1.0 } else { -1.0 };
+        match fb.form {
+            Form::Fireball => {
+                let (r, x, y) = (fb.spell.radius(), fb.x.round() as i32, fb.y.round() as i32);
+                c.glow(fb.x, fb.y, 3.0 * r as f32, 0.8, hex(0xff7a2a));
+                c.rect(x - r, y - r, 2 * r, 2 * r, hex(0xffc13d));
+                c.rect(x - r / 2, y - r / 2, r.max(1), r.max(1), hex(0xfff4b0));
+            }
+            Form::FirePillar => pillar::draw(c, fb.spell, fb.to.0, self.feet_y(fb.to.0), k, self.time),
+            Form::Phoenix => {
+                let before = fb.form.at(fb.spell, fb.from, fb.to, (k - 0.05).max(0.0), |x| self.feet_y(x));
+                let (bx, by) = (before.0 - fb.x, before.1 - fb.y);
+                let len = bx.hypot(by).max(0.01);
+                phoenix::draw(c, fb.spell, (fb.x, fb.y), dir, (bx / len, by / len), self.time);
+            }
+            Form::FlameWave => wave::draw(c, fb.spell, (fb.x, fb.y), dir, self.time),
+        }
+    }
+
     /// What every landed spell does, a hit or a summon: the frost mage
     /// staggers if it was near him, and the warrior warms and strikes.
     fn spell_landed(&mut self, x: f32) {
@@ -786,6 +880,21 @@ impl Scene {
         let room = self.embers.len() + spell.embers() <= MAX_SUMMONED;
         let roll = self.summon_rng.f32() < self.summon_odds;
         self.snow.total() > 1.0 && room && (forced || roll)
+    }
+
+    /// The form of this cast (#388), rolled as it is released: every cast on
+    /// its own, unless `form_next` asked for one (then `true`).
+    fn form_due(&mut self) -> (Form, bool) {
+        let rolled = Form::roll(&mut self.form_rng, self.form_odds);
+        match self.force_form.take() {
+            Some(form) => (form, true),
+            None => (rolled, false),
+        }
+    }
+
+    /// The next cast takes `form`, and does not summon: for the README clip.
+    pub fn form_next(&mut self, form: Form) {
+        self.force_form = Some(form);
     }
 
     /// The next cast summons, if nothing is in the way: for the README clip.
@@ -1256,8 +1365,10 @@ impl Scene {
             let ty = self.feet_y(tx) - 12.0;
             // A held spell lands when it was due, never faster than its own flight.
             let flight = self.flight_from(x).max(self.land_in.take().unwrap_or(0.0));
-            // Fireball or summon is decided as the spell leaves his hands (#276).
-            let summon = self.summon_due(spell);
+            // Its form, and fireball or summon, are decided as the spell leaves his hands (#276, #388).
+            let (form, forced) = self.form_due();
+            let summon = self.summon_due(spell) && !forced;
+            let form = if summon { Form::Fireball } else { form };
             let g = 60.0;
             self.fireballs.push(Fireball {
                 x,
@@ -1269,20 +1380,28 @@ impl Scene {
                 power,
                 spell,
                 summon,
+                form,
+                from: (x, y),
+                to: (tx, ty),
             });
         }
         let mut hits = Vec::new();
-        for (i, fb) in self.fireballs.iter_mut().enumerate() {
+        for i in 0..self.fireballs.len() {
+            let fb = &mut self.fireballs[i];
             fb.age += dt;
-            fb.x += fb.vx * dt;
-            fb.vy += 60.0 * dt;
-            fb.y += fb.vy * dt;
-            if self.rng.chance(0.9) {
-                let col = hex(*self.rng.pick(&[0xfff4b0, 0xffc13d, 0xff7a2a]));
-                let (vx, vy) = (self.rng.range(-10.0, 10.0), self.rng.range(-20.0, 5.0));
-                self.particles.push(Particle::new(Kind::Ember, fb.x, fb.y, vx, vy, 0.4, col));
+            if fb.form == Form::Fireball {
+                fb.x += fb.vx * dt;
+                fb.vy += 60.0 * dt;
+                fb.y += fb.vy * dt;
+                if self.rng.chance(0.9) {
+                    let col = hex(*self.rng.pick(&[0xfff4b0, 0xffc13d, 0xff7a2a]));
+                    let (vx, vy) = (self.rng.range(-10.0, 10.0), self.rng.range(-20.0, 5.0));
+                    self.particles.push(Particle::new(Kind::Ember, fb.x, fb.y, vx, vy, 0.4, col));
+                }
+            } else {
+                self.fly_form(i);
             }
-            if fb.age >= fb.flight {
+            if self.fireballs[i].age >= self.fireballs[i].flight {
                 hits.push(i);
             }
         }
@@ -1292,6 +1411,7 @@ impl Scene {
                 self.summon_landed(fb.x, fb.y, fb.power, fb.spell);
             } else {
                 self.impact(fb.x, fb.y, fb.power, fb.spell);
+                self.form_landed(&fb);
             }
         }
 
@@ -2194,10 +2314,7 @@ impl Scene {
         let px = self.pyro.x + mage::WIDTH as f32 / 2.0;
         self.pyro.draw(c, self.feet_y(px), self.time);
         for fb in &self.fireballs {
-            let (r, x, y) = (fb.spell.radius(), fb.x.round() as i32, fb.y.round() as i32);
-            c.glow(fb.x, fb.y, 3.0 * r as f32, 0.8, hex(0xff7a2a));
-            c.rect(x - r, y - r, 2 * r, 2 * r, hex(0xffc13d));
-            c.rect(x - r / 2, y - r / 2, r.max(1), r.max(1), hex(0xfff4b0));
+            self.draw_spell(c, fb);
         }
         for cube in &self.cubes {
             cube.draw(c);
@@ -4054,6 +4171,114 @@ mod tests {
             assert!(melted <= fireball + 1e-2, "{spell:?}: summon {melted} > fireball {fireball}");
             assert!(melted > 0.5 * budget, "{spell:?}: they really melt: {melted} of {budget}");
         }
+    }
+
+    /// A right answer cast in `form` (#388), stepped until it lands: what it
+    /// sounded like, when, how much it melted, and where it flashed.
+    fn land_form(seed: u64, spell: Spell, form: Form) -> (Vec<Sound>, f32, f32, (f32, f32)) {
+        let mut s = snowy(seed);
+        s.summon_odds = 0.0;
+        s.form_odds = 0.0;
+        s.form_next(form);
+        let (before, flashes) = (s.snow.total(), s.flashes.len());
+        let (heard, t) = cast_and_land(&mut s, spell, 0.0);
+        assert_eq!(s.flashes.len(), flashes + 1, "{form:?} {spell:?}: one flash");
+        let f = s.flashes.last().unwrap();
+        (heard, t, before - s.snow.total(), (f.x, f.y))
+    }
+
+    #[test]
+    fn every_form_lands_the_fireballs_hit_when_and_where_it_does() {
+        for spell in [Spell::Spark, Spell::Fireball, Spell::Blaze] {
+            let (_, t, melted, at) = land_form(4, spell, Form::Fireball);
+            for form in Form::NEW {
+                let (heard, ft, fmelted, fat) = land_form(4, spell, form);
+                assert_eq!(heard, vec![Sound::Impact(spell)], "{form:?} {spell:?}: the hit's sound, once");
+                assert!((ft - t).abs() < 1e-4, "{form:?} {spell:?}: lands at {ft}, the fireball at {t}");
+                assert!((fmelted - melted).abs() < 1e-3, "{form:?} {spell:?}: melts {fmelted}, the fireball {melted}");
+                assert!(
+                    (fat.0 - at.0).abs() < 3.0 && (fat.1 - at.1).abs() < 3.0,
+                    "{form:?}: flash at {fat:?} vs {at:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_form_is_drawn_per_cast_and_a_summon_flies_as_a_fireball() {
+        let mut s = snowy(5);
+        let forms: Vec<Form> = (0..2000).map(|_| s.form_due().0).collect();
+        let share = |f: Form| forms.iter().filter(|&&x| x == f).count() as f32 / forms.len() as f32;
+        for f in Form::NEW {
+            assert!((0.15..0.25).contains(&share(f)), "{f:?}: {}", share(f));
+            assert!(share(Form::Fireball) > share(f), "the fireball stays the most common");
+        }
+        let mut again = snowy(5);
+        assert_eq!((0..2000).map(|_| again.form_due().0).collect::<Vec<Form>>(), forms, "the same for a seed");
+
+        // A summon flies as a fireball, whatever form was rolled.
+        let mut s = snowy(5);
+        s.form_odds = 1.0;
+        s.summon_next();
+        s.celebrate(1.0, Spell::Fireball, 0.0);
+        while s.fireballs.is_empty() {
+            s.step(1.0 / 60.0);
+        }
+        assert!(s.fireballs[0].summon && s.fireballs[0].form == Form::Fireball);
+        // A form asked for (the README clip) is that form, never a summon.
+        let mut s = snowy(5);
+        s.summon_odds = 1.0;
+        s.form_next(Form::Phoenix);
+        s.celebrate(1.0, Spell::Fireball, 0.0);
+        while s.fireballs.is_empty() {
+            s.step(1.0 / 60.0);
+        }
+        assert!(!s.fireballs[0].summon && s.fireballs[0].form == Form::Phoenix);
+    }
+
+    #[test]
+    fn every_form_is_drawn_on_screen_at_every_tier_and_its_embers_go_within_a_second() {
+        for spell in [Spell::Spark, Spell::Fireball, Spell::Blaze] {
+            for form in Form::NEW {
+                let mut s = snowy(6);
+                s.summon_odds = 0.0;
+                s.form_next(form);
+                s.celebrate(1.0, spell, 0.0);
+                let mut most = 0;
+                let mut landed = false;
+                for _ in 0..(3.0 * 60.0) as i32 {
+                    s.step(1.0 / 60.0);
+                    if let Some(fb) = s.fireballs.first() {
+                        let mut c = Canvas::new(s.w, s.h);
+                        s.draw_spell(&mut c, fb);
+                        assert!(c.bytes().chunks(4).all(|p| p[3] == 0 || p[3] == 255), "{form:?} {spell:?}: 1-bit");
+                        most = most.max(c.bytes().chunks(4).filter(|p| p[3] == 255).count());
+                    }
+                    if !s.take_sounds().is_empty() {
+                        landed = true;
+                        break;
+                    }
+                }
+                assert!(landed && most >= 12, "{form:?} {spell:?}: {most} px at most");
+                run(&mut s, 1.05);
+                let left = s.particles.iter().filter(|p| p.kind == Kind::Ember).count();
+                assert_eq!(left, 0, "{form:?} {spell:?}: embers a second after the hit");
+            }
+        }
+    }
+
+    #[test]
+    fn a_miss_fizzles_whatever_form_was_asked_for() {
+        let mut s = snowy(5);
+        s.form_next(Form::FirePillar);
+        let before = s.snow.total();
+        s.miss();
+        for _ in 0..(2.0 * 60.0) as i32 {
+            s.step(1.0 / 60.0);
+            assert!(s.fireballs.is_empty(), "no spell leaves his hands");
+        }
+        assert!(!s.take_sounds().iter().any(|x| matches!(x, Sound::Impact(_))));
+        assert!(s.snow.total() >= before - 1e-3, "nothing melts");
     }
 
     #[test]
