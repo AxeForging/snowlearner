@@ -110,3 +110,19 @@ fn a_missing_release_explains_what_failed() {
     assert!(!o.status.success());
     assert!(text(&o).contains("não consegui baixar"), "{}", text(&o));
 }
+
+#[test]
+fn a_release_still_without_this_systems_archive_says_to_try_again_soon() {
+    // Linux and Windows are published first; the macOS archive joins the release later (#414).
+    let root = tempfile::tempdir().unwrap();
+    let dist = release_dir(root.path());
+    std::fs::remove_file(dist.join(format!("snowlearner-{TARGET}.tar.gz"))).unwrap();
+    std::fs::write(dist.join("snowlearner-x86_64-pc-windows-msvc.zip"), b"other system").unwrap();
+    let o = install(root.path(), &serve(dist), &["--no-model"]);
+    assert!(!o.status.success());
+    let out = text(&o);
+    assert!(out.contains("pode estar sendo publicado ainda"), "{out}");
+    assert!(out.contains("tente de novo em alguns minutos"), "{out}");
+    assert!(out.contains("SNOWLEARNER_VERSION="), "{out}");
+    assert!(!root.path().join("bin/snowlearner").exists());
+}

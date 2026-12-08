@@ -318,7 +318,9 @@ Any microphone works whatever sample format it records in (some laptop mics deli
 | Recognition | whisper.cpp | whisper.cpp | whisper.cpp | whisper.cpp |
 
 Tested hands-on on Fedora 42 and a second GNOME Wayland machine, and on Windows 11; macOS binaries are built by the
-release workflow on every `v*` tag (CI itself runs on Linux: `gh workflow run ci`).
+release workflow on every `v*` tag (CI itself runs on Linux: `gh workflow run ci`). A release goes out as soon as
+Linux and Windows are built; the macOS archive joins it when its runner frees up, and until then the
+installer on a Mac says to try again in a few minutes.
 
 ## Configure
 

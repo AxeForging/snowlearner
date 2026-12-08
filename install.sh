@@ -45,7 +45,12 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT INT TERM
 
 echo "Baixando snowlearner ($target)..."
-fetch "$base/$asset" "$tmp/$asset" || fail "não consegui baixar $base/$asset"
+# A release goes out as soon as Linux and Windows are built; the macOS archive joins it
+# minutes later (#414), so a missing archive is most likely one still being published.
+fetch "$base/$asset" "$tmp/$asset" ||
+    fail "não consegui baixar $base/$asset
+O arquivo para este sistema ($target) pode estar sendo publicado ainda: tente de novo em alguns minutos,
+ou instale uma versão anterior com SNOWLEARNER_VERSION=vX.Y.Z (veja https://github.com/$REPO/releases)."
 fetch "$base/$asset.sha256" "$tmp/$asset.sha256" || fail "não consegui baixar o checksum"
 
 expected="$(cut -d ' ' -f 1 <"$tmp/$asset.sha256")"

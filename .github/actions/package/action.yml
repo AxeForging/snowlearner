@@ -1,0 +1,43 @@
+name: build and package
+description: Builds the release binary for one target and packages it with its .sha256, as an artifact named after the target.
+inputs:
+  target: { required: true, description: Rust target triple }
+  archive: { required: true, description: tar.gz or zip }
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@stable
+    - if: runner.os == 'Linux'
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y libasound2-dev libclang-dev libxkbcommon-dev libwayland-dev
+    # MSVC only: the `cmake` crate replaces CMake's Release flags with its own, and those
+    # carry no optimization flag, so whisper.cpp was compiled unoptimized and recognition
+    # ran about 5.5x slower than on Linux (#58). Giving the flags ourselves stops that.
+    # Dashes, not slashes: Git Bash rewrites a value that starts with a slash into a path.
+    - if: runner.os == 'Windows'
+      shell: bash
+      run: |
+        echo "CMAKE_C_FLAGS_RELEASE=-MD -O2 -Ob2 -DNDEBUG" >> "$GITHUB_ENV"
+        echo "CMAKE_CXX_FLAGS_RELEASE=-MD -O2 -Ob2 -DNDEBUG" >> "$GITHUB_ENV"
+    - shell: bash
+      run: cargo build --release --locked
+    - name: package
+      shell: bash
+      run: |
+        name=snowlearner-${{ inputs.target }}
+        mkdir "$name"
+        cp README.md LICENSE "$name"/
+        if [ "${{ inputs.archive }}" = zip ]; then
+          cp target/release/snowlearner.exe "$name"/
+          7z a "$name.zip" "$name" >/dev/null
+          file="$name.zip"
+        else
+          cp target/release/snowlearner "$name"/
+          tar -czf "$name.tar.gz" "$name"
+          file="$name.tar.gz"
+        fi
+        if command -v sha256sum >/dev/null; then sha256sum "$file" > "$file.sha256"; else shasum -a 256 "$file" > "$file.sha256"; fi
+    - uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.target }}
+        path: snowlearner-${{ inputs.target }}.*
