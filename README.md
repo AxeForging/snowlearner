@@ -74,8 +74,9 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
   your level's questions are reinforced, the game offers the next level; you decide in the panel.
   English has questions for the restaurant, shopping, travel, first contact and **job
   interviews** (26 at pre-A1, 28 with your name, 25 at A1, 24 at A2, 11 at B1, from "Remote
-  or in the office?" to "How do you deploy to production?"), and at pre-A1 for **work** (8,
-  "Is the report done?") and **tech** (9, "Is the bug fixed?"), plus one for security and one
+  or in the office?" to "How do you deploy to production?"), and for **work** (8 at pre-A1,
+  "Is the report done?"; 3 at A1, "When will it be ready?") and **tech** (9 at pre-A1, "Is the
+  bug fixed?"; 7 at A1, "Is it deployed yet?" → "Not yet, in ten minutes."), plus one for security and one
   for the phone; Spanish and Portuguese, for the restaurant. Work items where you speak
   first ("Wi-Fi password?", "Phishing.") stay phrases. Each
   situation climbs a family of rungs, one per level, and once a rung is reinforced its next one
