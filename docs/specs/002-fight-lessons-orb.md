@@ -130,7 +130,9 @@ screen, and there was no way to tweak it while running (hotkeys didn't work on W
 7. **Warrior vs mobs** — frost slimes/bats come from the edges; the warrior fights with his
    sword (bites chill him, wins warm him). A right answer finishes the mob in sword reach
    (#113); with none in reach and a bat the nearest mob, he draws a bow and an arrow
-   flies an arc to the bat and brings it down (#118). No snow moves.
+   flies an arc to the bat and brings it down (#118). While the bow is out the sword is
+   put away; the bow, its drawn string and the nocked arrow point at the target, and the
+   cut's trail and finishing arc burn in fire colors (#401). No snow moves.
 8. **Control** — magic orb (overlay: its own draggable window; window mode: in-scene):
    click = practice, Ctrl+click = panel, right-click = pause. Panel window edits settings
    live and saves them. Pause = black hole: the frame trembles, then is warped into the

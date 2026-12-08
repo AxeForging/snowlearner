@@ -34,8 +34,8 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
   lesson the slides and his falls are heard too, quieter, and while you work the scene
   stays silent.
 - ⚔️ A **warrior** tries to survive: builds *fogueiras*, sword-fights frost slimes and bats
-  (every swing sweeps down from overhead behind a trail of the cut), meets each monster still
-  coming with one arrow from his **bow**, takes a shot at the ice owl when nothing else is after
+  (every swing sweeps down from overhead behind a burning trail of the cut), meets each monster still
+  coming with one arrow from his **bow** (the sword put away, bow in hand, the arrow aimed at it), takes a shot at the ice owl when nothing else is after
   him (it only startles it: the snowballs keep coming); a right answer lets him finish the
   monster he is fighting or shoot down one out of reach. He gives you tips (false friends,
   pronunciation traps), skis down steep snow piles and coasts up the next one as far as his speed carries him — and freezes

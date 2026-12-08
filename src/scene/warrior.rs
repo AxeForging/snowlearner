@@ -153,7 +153,22 @@ const TRAIL_FORWARD: f32 = 0.3;
 /// `TRAIL_OUT`, about the blade's reach and below the warmth meter.
 const TRAIL_IN: f32 = 5.0;
 const TRAIL_OUT: f32 = 11.0;
-const TRAIL: Rgba = hex(0x9be8ff);
+/// The warrior's fire (#401): the cut's edge burns hottest, its inside
+/// cools from yellow to orange to red, never ice blue.
+const FIRE: [Rgba; 4] = [hex(0xfff4b0), hex(0xffc13d), hex(0xff7a2a), hex(0xd93a2a)];
+
+/// The fire colour at `inside` (0 at the hand side of a cut, 1 at its edge).
+fn fire_at(inside: f32) -> Rgba {
+    if inside >= 1.0 {
+        FIRE[0]
+    } else if inside >= 0.66 {
+        FIRE[1]
+    } else if inside >= 0.33 {
+        FIRE[2]
+    } else {
+        FIRE[3]
+    }
+}
 
 const SWORD_PAL: &[(char, Rgba)] =
     &[('W', hex(0xf4f7ff)), ('L', hex(0x9aa4b8)), ('G', hex(0xffd64a)), ('H', hex(0x6b3f1d)), ('Y', hex(0xc9a24a))];
@@ -197,6 +212,11 @@ const LOOSE_AT: f32 = 0.4;
 /// The bow hand, in px above his feet: in front, or raised overhead (#385).
 const BOW_HAND: f32 = 7.0;
 const BOW_HAND_UP: f32 = 12.0;
+/// The bow's size (px): half its stave, how far the string is drawn back, and
+/// the nocked arrow's length (#401).
+const BOW_HALF: f32 = 6.0;
+const BOW_PULL: f32 = 4.0;
+const ARROW_LEN: f32 = 11.0;
 
 impl Warrior {
     pub fn new(x: f32) -> Self {
@@ -438,7 +458,8 @@ impl Warrior {
             c.set(if flip { front - 1 } else { front + SKI_TIP }, y - 1, ski);
         }
 
-        if self.act == Act::Fight {
+        // The sword is put away while the bow is out (#401).
+        if self.act == Act::Fight && self.bow_t <= 0.0 {
             self.draw_sword(c, if flip { x + 1 } else { x + WIDTH - 2 }, body_top + 9, flip);
         }
         if self.finish_t > 0.0 {
@@ -451,10 +472,9 @@ impl Warrior {
                 let a = -1.9 + 2.5 * i as f32 / 48.0;
                 for r in [11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0] {
                     let (px, py) = ((cx + dir * a.cos() * r).round() as i32, (cy + a.sin() * r).round() as i32);
-                    if r >= 16.0 {
-                        c.set(px, py, hex(0xffffff));
-                    } else if crate::render::canvas::bayer(px, py) < fade * (r - 10.0) / 6.0 {
-                        c.set(px, py, hex(0x9be8ff));
+                    let inside = (r - 10.0) / 6.0;
+                    if r >= 16.0 || crate::render::canvas::bayer(px, py) < fade * inside {
+                        c.set(px, py, fire_at(inside));
                     }
                 }
             }
@@ -564,40 +584,61 @@ impl Warrior {
                 let (px, py) = ((cx + dir * a.cos() * r).round() as i32, (cy + a.sin() * r).round() as i32);
                 let inside = (r - TRAIL_IN) / (TRAIL_OUT - TRAIL_IN);
                 if r >= TRAIL_OUT || crate::render::canvas::bayer(px, py) < fade * inside {
-                    c.set(px, py, TRAIL);
+                    c.set(px, py, fire_at(inside));
                 }
                 r += 1.0;
             }
         }
     }
 
-    /// The bow held out in front: a curved stave and its string, with the
-    /// arrow nocked until it leaves.
+    /// The bow held out in front (#401): a tall stave bent toward the foe, its
+    /// string drawn back and the arrow nocked, pointing at what he shoots;
+    /// tilted up and forward at the owl. The string snaps straight on the loose.
     fn draw_bow(&self, c: &mut Canvas, x: i32, feet_y: i32, flip: bool) {
-        let dir = if flip { -1 } else { 1 };
-        let hand = if flip { x - 2 } else { x + WIDTH + 1 };
+        let dir = if flip { -1.0 } else { 1.0 };
+        let hand = (if flip { x - 2 } else { x + WIDTH + 1 }) as f32;
         let held = if self.aim_up { BOW_HAND_UP } else { BOW_HAND };
-        let y = feet_y - held as i32;
-        let (wood, string) = (hex(0x8b5a2b), hex(0xdfe6f0));
-        for j in -4..=4_i32 {
-            let bend = match j.abs() {
-                0 | 1 => 1,
-                2 | 3 => 0,
-                _ => -1,
-            };
-            c.set(hand + dir * bend, y + j, wood);
+        let y = feet_y as f32 - held;
+        // Along the aim (u) and across it (v, down when level).
+        let (ax, ay, px, py) = if self.aim_up {
+            let k = std::f32::consts::FRAC_1_SQRT_2;
+            (dir * k, -k, k, dir * k)
+        } else {
+            (dir, 0.0, 0.0, 1.0)
+        };
+        let mut put = |u: f32, v: f32, color: Rgba| {
+            c.set((hand + ax * u + px * v).round() as i32, (y + ay * u + py * v).round() as i32, color);
+        };
+        let (wood, grip, string) = (hex(0xe0a050), hex(0x6b3f1d), hex(0xdfe6f0));
+        let drawn = self.bow_t > LOOSE_AT;
+        let pull = if drawn { BOW_PULL } else { 0.0 };
+        let mut v = -BOW_HALF;
+        while v <= BOW_HALF {
+            put(-0.5 - pull * (1.0 - v.abs() / BOW_HALF), v, string);
+            v += 0.5;
         }
-        let pull = if self.bow_t > LOOSE_AT { 2 } else { 0 };
-        for j in -3..=3_i32 {
-            let back = pull * (3 - j.abs()) / 3;
-            c.set(hand - dir * (1 + back), y + j, string);
+        // The stave over the string, its belly toward the foe.
+        let mut v = -BOW_HALF;
+        while v <= BOW_HALF {
+            let bend = 3.0 * (1.0 - (v / BOW_HALF).powi(2)) - 0.5;
+            put(bend, v, if v.abs() <= 1.0 { grip } else { wood });
+            v += 0.5;
         }
-        if self.bow_t > LOOSE_AT {
-            for k in 0..5 {
-                let color = if k == 4 { hex(0xffffff) } else { wood };
-                // Nocked level in front, or pointing up and forward at the sky.
-                let up = if self.aim_up { k } else { 0 };
-                c.set(hand - dir * (1 + pull) + dir * k, y - up, color);
+        if drawn {
+            let (tail, len) = (-0.5 - pull, ARROW_LEN);
+            let mut u = 0.0;
+            while u <= len {
+                let color = if u >= len - 1.0 {
+                    FIRE[0]
+                } else if u >= len - 2.0 {
+                    FIRE[1]
+                } else if u < 2.0 {
+                    FIRE[3]
+                } else {
+                    string
+                };
+                put(tail + u, 0.0, color);
+                u += 0.5;
             }
         }
     }
@@ -854,7 +895,8 @@ mod tests {
             let mut c = Canvas::new(60, 50);
             w.draw(&mut c, 40.0, 0.0);
             let ahead = |x: i32| if dir > 0.0 { x > 26 } else { x < 26 };
-            let lit: Vec<(i32, i32)> = cells().filter(|&(x, y)| c.get(x, y) == Some(TRAIL)).collect();
+            let lit: Vec<(i32, i32)> =
+                cells().filter(|&(x, y)| c.get(x, y).is_some_and(|p| FIRE.contains(&p))).collect();
             let front = lit.iter().filter(|p| ahead(p.0)).count();
             (front, lit.len() - front)
         };
@@ -871,7 +913,10 @@ mod tests {
         let mut c = Canvas::new(60, 50);
         w.draw(&mut c, 40.0, 0.0);
         let meter_bottom = 40 - (UPPER.len() + LEGS_STAND.len()) as i32 - 3;
-        assert!(!cells().any(|(x, y)| y <= meter_bottom && c.get(x, y) == Some(TRAIL)), "nothing over the meter");
+        assert!(
+            !cells().any(|(x, y)| y <= meter_bottom && c.get(x, y).is_some_and(|p| FIRE.contains(&p))),
+            "nothing over the meter"
+        );
     }
 
     #[test]
@@ -990,5 +1035,64 @@ mod tests {
         let ((level, low), (raised, high)) = (shot(false), shot(true));
         assert!(high > low, "the arrow leaves from higher up: {low} then {high}");
         assert!(raised > level, "the bow is drawn higher: {level} then {raised}");
+    }
+
+    #[test]
+    fn the_cut_and_the_finishing_arc_burn_in_fire_colours_never_ice_blue() {
+        let ice = hex(0x9be8ff);
+        for (swing, finish) in [(SWING_SHOW, 0.0), (SWING_SHOW - 0.1, 0.0), (0.0, FINISH_SHOW), (0.0, 0.1)] {
+            let mut w = Warrior::new(20.0);
+            w.act = Act::Fight;
+            w.swing_t = swing;
+            w.finish_t = finish;
+            let mut c = Canvas::new(60, 50);
+            w.draw(&mut c, 40.0, 0.0);
+            assert!(!cells().any(|(x, y)| c.get(x, y) == Some(ice)), "no ice blue ({swing}, {finish})");
+            let fire = cells().filter(|&(x, y)| c.get(x, y).is_some_and(|p| FIRE.contains(&p))).count();
+            assert!(fire >= 15, "it burns ({swing}, {finish}): {fire} px");
+            let hottest = cells().filter(|&(x, y)| c.get(x, y) == Some(FIRE[0])).count();
+            assert!(hottest >= 8, "a hot edge ({swing}, {finish}): {hottest} px");
+        }
+    }
+
+    #[test]
+    fn with_the_bow_out_the_sword_is_put_away_and_the_arrow_points_at_the_foe() {
+        let blade = SWORD_PAL[0].1;
+        let draw = |w: &Warrior| {
+            let mut c = Canvas::new(80, 40);
+            w.draw(&mut c, 34.0, 0.0);
+            c
+        };
+        let in_front = |c: &Canvas, color: Rgba, ahead: bool| {
+            (0..40)
+                .flat_map(|y| (0..80).map(move |x| (x, y)))
+                .filter(|&(x, y)| c.get(x, y) == Some(color) && (x < 50) == ahead)
+                .count()
+        };
+        let mut w = Warrior::new(50.0);
+        w.foe = Some(10.0);
+        w.act = Act::Fight;
+        w.dir = -1.0;
+        assert!(in_front(&draw(&w), blade, true) + in_front(&draw(&w), blade, false) > 0, "the sword, while fighting");
+        w.shoot(10.0);
+        assert!(w.aiming() && w.act == Act::Fight);
+        let c = draw(&w);
+        assert_eq!(in_front(&c, blade, true) + in_front(&c, blade, false), 0, "no sword while the bow is out");
+        assert!(
+            in_front(&c, FIRE[0], true) >= 1 && in_front(&c, FIRE[0], false) == 0,
+            "the arrow's tip toward the foe"
+        );
+        assert!(c.opaque_in(36, 18, 14, 16) >= 20, "a tall bow in his front hand: {}", c.opaque_in(36, 18, 14, 16));
+        while w.bow_t > LOOSE_AT {
+            w.step(1.0 / 30.0, 0.0, false, 0.0, 200.0, 0.5);
+        }
+        assert_eq!(in_front(&draw(&w), FIRE[0], true), 0, "the arrow has left the bow");
+        while w.aiming() {
+            w.step(1.0 / 30.0, 0.0, false, 0.0, 200.0, 0.5);
+        }
+        assert!(
+            in_front(&draw(&w), blade, true) + in_front(&draw(&w), blade, false) > 0,
+            "the sword is back once the bow goes"
+        );
     }
 }
