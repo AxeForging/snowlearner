@@ -15,6 +15,7 @@ pub mod hand;
 pub mod hud;
 pub mod ice;
 pub mod mage;
+pub mod meteor;
 pub mod mobs;
 pub mod owl;
 pub mod phoenix;
@@ -805,6 +806,12 @@ impl Scene {
                 let (vx, vy) = (self.rng.range(-8.0, 8.0), self.rng.range(-6.0, 8.0));
                 self.particles.push(Particle::new(Kind::Ember, x, y, vx, vy, 0.35, col));
             }
+            Form::MeteorRain if k < 0.45 && self.rng.chance(0.5) => {
+                // A puff at the staff as each rock leaves.
+                let at = meteor::start(from, self.feet_y(to.0) - mage::HEIGHT as f32);
+                let (vx, vy) = (self.rng.range(-4.0, 4.0), self.rng.range(-10.0, -4.0));
+                self.particles.push(Particle::new(Kind::Ember, at.0, at.1, vx, vy, 0.2, col));
+            }
             Form::FirePillar if k < pillar::CRACK && self.rng.chance(0.3) => {
                 let gx = to.0 + self.rng.range(-6.0, 6.0) * k;
                 let gy = self.feet_y(gx);
@@ -820,7 +827,7 @@ impl Scene {
         let (n, column) = match fb.form {
             Form::FirePillar => (6 * fb.spell.radius() as usize, true),
             Form::Phoenix => (8, false),
-            Form::Fireball | Form::FlameWave => return,
+            Form::Fireball | Form::FlameWave | Form::MeteorRain => return,
         };
         let ground = self.feet_y(fb.to.0);
         for i in 0..n {
@@ -856,6 +863,10 @@ impl Scene {
                 phoenix::draw(c, fb.spell, (fb.x, fb.y), dir, (bx / len, by / len), self.time);
             }
             Form::FlameWave => wave::draw(c, fb.spell, (fb.x, fb.y), dir, self.time),
+            Form::MeteorRain => {
+                let head = self.feet_y(fb.to.0) - mage::HEIGHT as f32;
+                meteor::draw(c, fb.spell, (fb.from, fb.to), head, k, |x| self.feet_y(x));
+            }
         }
     }
 
@@ -4210,7 +4221,7 @@ mod tests {
         let forms: Vec<Form> = (0..2000).map(|_| s.form_due().0).collect();
         let share = |f: Form| forms.iter().filter(|&&x| x == f).count() as f32 / forms.len() as f32;
         for f in Form::NEW {
-            assert!((0.15..0.25).contains(&share(f)), "{f:?}: {}", share(f));
+            assert!((0.11..0.19).contains(&share(f)), "{f:?}: {}", share(f));
             assert!(share(Form::Fireball) > share(f), "the fireball stays the most common");
         }
         let mut again = snowy(5);
@@ -4264,6 +4275,28 @@ mod tests {
                 let left = s.particles.iter().filter(|p| p.kind == Kind::Ember).count();
                 assert_eq!(left, 0, "{form:?} {spell:?}: embers a second after the hit");
             }
+        }
+    }
+
+    #[test]
+    fn meteor_rain_never_flies_over_the_frost_mage_s_head_like_the_comet() {
+        for spell in [Spell::Spark, Spell::Fireball, Spell::Blaze] {
+            let mut s = snowy(6);
+            s.summon_odds = 0.0;
+            s.form_next(Form::MeteorRain);
+            s.celebrate(1.0, spell, 0.0);
+            let mut seen = 0;
+            for _ in 0..(3.0 * 60.0) as i32 {
+                s.step(1.0 / 60.0);
+                let Some(fb) = s.fireballs.first() else { continue };
+                assert_eq!(fb.form, Form::MeteorRain);
+                let head = (s.feet_y(fb.to.0) - mage::HEIGHT as f32).floor() as i32;
+                let mut c = Canvas::new(s.w, s.h);
+                s.draw_spell(&mut c, fb);
+                assert_eq!(c.opaque_in(0, 0, s.w, head + 1), 0, "{spell:?}: over his head line");
+                seen += 1;
+            }
+            assert!(seen > 20, "{spell:?}: it flew ({seen} frames)");
         }
     }
 

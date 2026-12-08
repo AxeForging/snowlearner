@@ -19,11 +19,14 @@ pub enum Form {
     Phoenix,
     /// A flame runs along the snow to him and rears up to hit (`wave`).
     FlameWave,
+    /// A volley of small meteors from his staff, fanning out and closing on
+    /// him, all landing together (`meteor`, #397).
+    MeteorRain,
 }
 
 impl Form {
     /// The forms besides the fireball, each as likely as the others.
-    pub const NEW: [Form; 3] = [Form::FirePillar, Form::Phoenix, Form::FlameWave];
+    pub const NEW: [Form; 4] = [Form::FirePillar, Form::Phoenix, Form::FlameWave, Form::MeteorRain];
 
     /// One draw: a new form with probability `odds` (shared equally among
     /// them), else the fireball. Draws twice from `rng` whatever comes out,
@@ -44,7 +47,7 @@ impl Form {
         let k = k.clamp(0.0, 1.0);
         let x = from.0 + (to.0 - from.0) * k;
         match self {
-            Form::Fireball | Form::FirePillar => (x, from.1 + (to.1 - from.1) * k),
+            Form::Fireball | Form::FirePillar | Form::MeteorRain => (x, from.1 + (to.1 - from.1) * k),
             Form::Phoenix => {
                 let rise = PHOENIX_RISE + 4.0 * spell.radius() as f32;
                 (x, from.1 + (to.1 - from.1) * k * k - rise * 4.0 * k * (1.0 - k))
@@ -81,7 +84,7 @@ mod tests {
         let share = |f: Form| forms.iter().filter(|&&x| x == f).count() as f32 / forms.len() as f32;
         assert!((share(Form::Fireball) - 0.4).abs() < 0.03, "fireball {}", share(Form::Fireball));
         for f in Form::NEW {
-            assert!((share(f) - 0.2).abs() < 0.03, "{f:?} {}", share(f));
+            assert!((share(f) - 0.15).abs() < 0.03, "{f:?} {}", share(f));
             assert!(share(Form::Fireball) > share(f), "the fireball stays the most common");
         }
         let mut rng = Rng::new(4);
