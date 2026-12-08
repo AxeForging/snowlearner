@@ -1094,5 +1094,11 @@ mod tests {
             in_front(&draw(&w), blade, true) + in_front(&draw(&w), blade, false) > 0,
             "the sword is back once the bow goes"
         );
+        // Out of a fight, too: shooting at the owl while wandering shows no sword.
+        let mut w = Warrior::new(50.0);
+        w.act = Act::Wander;
+        w.shoot_up(120.0);
+        let c = draw(&w);
+        assert_eq!(in_front(&c, blade, true) + in_front(&c, blade, false), 0, "no sword while wandering with the bow");
     }
 }
