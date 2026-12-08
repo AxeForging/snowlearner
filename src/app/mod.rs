@@ -589,11 +589,12 @@ impl App {
     }
 
     fn draw_orb(&mut self) {
-        let (time, paused) = self.scene.as_ref().map(|s| (s.time, s.paused())).unwrap_or((0.0, false));
+        let (time, paused, look) =
+            self.scene.as_ref().map(|s| (s.time, s.paused(), s.orb_look())).unwrap_or((0.0, false, Default::default()));
         if let Some(o) = &mut self.orb {
             o.canvas.clear(crate::render::canvas::CLEAR);
             let c = ORB_ART as f32 / 2.0;
-            crate::scene::vortex::draw_orb(&mut o.canvas, (c, c), 6.0, time, paused);
+            crate::scene::vortex::draw_orb(&mut o.canvas, (c, c), 6.0, time, paused, look);
             o.screen.present(&o.canvas, o.scale);
         }
     }
@@ -604,6 +605,9 @@ impl App {
         if self.ctrl() {
             self.want_menu = true;
         } else {
+            if let Some(scene) = &mut self.scene {
+                scene.press_orb(); // only a show on the orb (#410)
+            }
             self.input(Input::Primary);
         }
     }
