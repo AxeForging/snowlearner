@@ -304,6 +304,12 @@ pub struct Scene {
     /// The orb's radius in scene pixels (the overlay's orb window may be drawn
     /// at a bigger scale than the scene).
     pub orb_r: f32,
+    /// The orb's ice shell (0 none, 1 full), growing back while the glass is
+    /// frosted, and the press playing on it (#410).
+    orb_shell: f32,
+    orb_press: Option<(vortex::OrbPress, f32)>,
+    /// Draws for the orb's own sparks and shards, apart from the scene's.
+    orb_rng: Rng,
     /// Over the desktop: a rect (x, y, w, h, scene pixels) left clear, where the
     /// panel window sits. The overlay stacks above every managed window on X11,
     /// so drawing there would cover the panel.
@@ -399,6 +405,9 @@ impl Scene {
             hole: (w as f32 - 14.0, 14.0),
             show_orb: false,
             orb_r: ORB_R,
+            orb_shell: 0.0,
+            orb_press: None,
+            orb_rng: Rng::new(seed ^ 0x7u64.rotate_left(56)),
             keep_clear: None,
             practicing: false,
             throws: 0,
@@ -661,6 +670,56 @@ impl Scene {
     /// overlay. The snow never takes this spot (`draw`), so it stays clickable.
     pub fn orb_at(&self, x: f32, y: f32) -> bool {
         ((x - self.hole.0).powi(2) + (y - self.hole.1).powi(2)).sqrt() <= self.orb_r + 2.0
+    }
+
+    /// The orb was pressed (#410): a burst of fire, or, when its ice shell
+    /// has grown, the shell cracks and flies off. Only a show: nothing melts.
+    pub fn press_orb(&mut self) {
+        if self.vortex != vortex::Phase::Open {
+            return;
+        }
+        let shatter = self.orb_shell >= SHELL_BREAKS_AT;
+        let press = if shatter { vortex::OrbPress::Shatter(self.orb_shell) } else { vortex::OrbPress::Flare };
+        if shatter {
+            self.orb_shell = 0.0;
+        }
+        self.orb_press = Some((press, 0.0));
+        // What leaves the orb also falls into the scene below it: over the
+        // desktop that is the only part of it outside the orb's window.
+        let (hx, hy) = self.hole;
+        let n = if shatter { 8 } else { 6 };
+        for i in 0..n {
+            let a = i as f32 / n as f32 * std::f32::consts::TAU + self.orb_rng.range(-0.3, 0.3);
+            let sp = self.orb_rng.range(25.0, 45.0);
+            let (x, y) = (hx + a.cos() * (self.orb_r + 2.0), hy + a.sin() * (self.orb_r + 2.0));
+            let (vx, vy) = (a.cos() * sp, a.sin() * sp);
+            let p = if shatter {
+                Particle::new(Kind::Shard, x, y, vx, vy, self.orb_rng.range(0.6, 0.9), hex(ICE_COLORS[i % 3]))
+            } else {
+                let col = hex([0xfff4b0, 0xffc13d, 0xff7a2a][i % 3]);
+                Particle::new(Kind::Ember, x, y, vx, vy, self.orb_rng.range(0.4, 0.6), col)
+            };
+            self.particles.push(p);
+        }
+    }
+
+    /// How the orb looks now: its shell and the press playing.
+    pub fn orb_look(&self) -> vortex::OrbLook {
+        vortex::OrbLook { shell: self.orb_shell, press: self.orb_press }
+    }
+
+    /// The press plays out; the shell follows the glass, growing back over
+    /// `SHELL_GROW_S` while it is frosted and thawing with it.
+    fn step_orb(&mut self, dt: f32) {
+        if let Some((p, age)) = &mut self.orb_press {
+            *age += dt;
+            if *age >= p.lasts() {
+                self.orb_press = None;
+            }
+        }
+        let glass = (self.frost.coverage() / GLASS_FULL_AT).min(1.0);
+        let want = ((glass - SHELL_FROM) / (1.0 - SHELL_FROM)).clamp(0.0, 1.0);
+        self.orb_shell = if want > self.orb_shell { (self.orb_shell + dt / SHELL_GROW_S).min(want) } else { want };
     }
 
     pub fn paused(&self) -> bool {
@@ -1227,6 +1286,7 @@ impl Scene {
         if self.vortex != vortex::Phase::Open {
             return; // the world is frozen inside the black hole
         }
+        self.step_orb(dt);
         let (w, h) = (self.w as f32, self.h as f32);
 
         self.sun_t = (self.sun_t - dt).max(0.0);
@@ -2244,9 +2304,9 @@ impl Scene {
         self.hud.draw(c, gy as i32, self.time);
         // The orb is on top of everything: snow, characters, bubbles, HUD.
         if self.show_orb && self.vortex == vortex::Phase::Open {
-            vortex::draw_orb(c, self.hole, ORB_R, self.time, false);
+            vortex::draw_orb(c, self.hole, ORB_R, self.time, false, self.orb_look());
         } else if self.show_orb && self.vortex == vortex::Phase::Closed {
-            vortex::draw_orb(c, self.hole, ORB_R, self.time, true);
+            vortex::draw_orb(c, self.hole, ORB_R, self.time, true, self.orb_look());
         } else if self.transparent && !self.show_orb {
             // Over the desktop the orb is its own window; leave its spot (glow
             // included) clear, so nothing here paints over it however deep the snow.
@@ -2475,6 +2535,12 @@ enum Ride {
 
 /// Edge-snow coverage at which the glass is fully frosted over.
 const GLASS_FULL_AT: f32 = 0.6;
+/// The orb's ice shell (#410): it starts once the glass is this far frosted
+/// (share of `GLASS_FULL_AT`), takes `SHELL_GROW_S` to grow back in full,
+/// and a press breaks it once it is at least `SHELL_BREAKS_AT` thick.
+const SHELL_FROM: f32 = 0.5;
+const SHELL_GROW_S: f32 = 4.0;
+const SHELL_BREAKS_AT: f32 = 0.25;
 
 fn clear_disc(c: &mut Canvas, (cx, cy): (f32, f32), r: f32) {
     for y in (cy - r).floor() as i32..=(cy + r).ceil() as i32 {
@@ -3567,7 +3633,7 @@ mod tests {
         let mut c = Canvas::new(120, 90);
         s.draw(&mut c);
         let mut orb = Canvas::new(120, 90);
-        vortex::draw_orb(&mut orb, s.hole, ORB_R, s.time, false);
+        vortex::draw_orb(&mut orb, s.hole, ORB_R, s.time, false, s.orb_look());
         let (mut drawn, mut covered) = (0, 0);
         for y in 0..20 {
             for x in 0..20 {
@@ -4298,6 +4364,64 @@ mod tests {
             }
             assert!(seen > 20, "{spell:?}: it flew ({seen} frames)");
         }
+    }
+
+    /// Frosts every edge of the glass over.
+    fn frosted(s: &mut Scene) {
+        for edge in [Edge::Top, Edge::Left, Edge::Right] {
+            for pos in (0..s.w.max(s.h)).step_by(4) {
+                s.frost.burst(edge, pos as f32, 100.0, 40.0);
+            }
+        }
+        assert!(s.frost.coverage() >= GLASS_FULL_AT, "frosted: {}", s.frost.coverage());
+    }
+
+    #[test]
+    fn a_press_on_a_warm_orb_is_fire_and_changes_nothing_else() {
+        let (mut s, mut twin) = (snowy(3), snowy(3));
+        s.press_orb();
+        assert_eq!(s.orb_look().press, Some((vortex::OrbPress::Flare, 0.0)));
+        assert!(s.particles.iter().filter(|p| p.kind == Kind::Ember).count() >= 6, "embers leave the orb");
+        run(&mut s, vortex::FLARE_S + 0.05);
+        run(&mut twin, vortex::FLARE_S + 0.05);
+        assert_eq!(s.orb_look().press, None, "over in {} s", vortex::FLARE_S);
+        assert_eq!(s.snow.total(), twin.snow.total(), "nothing melts");
+        assert_eq!(s.frost.coverage(), twin.frost.coverage(), "no frost removed");
+        assert_eq!((s.mage.x, s.warrior.x), (twin.mage.x, twin.warrior.x), "the world goes on as without it");
+    }
+
+    #[test]
+    fn while_the_glass_is_frosted_the_orb_freezes_and_a_press_shatters_it() {
+        let mut s = snowy(3);
+        run(&mut s, 1.0);
+        assert_eq!(s.orb_look().shell, 0.0, "clear glass, no shell");
+        frosted(&mut s);
+        run(&mut s, SHELL_GROW_S + 0.5);
+        assert!((s.orb_look().shell - 1.0).abs() < 1e-3, "frosted glass, full shell: {}", s.orb_look().shell);
+        let frost = s.frost.coverage();
+        s.press_orb();
+        assert!(matches!(s.orb_look().press, Some((vortex::OrbPress::Shatter(_), _))));
+        assert_eq!(s.orb_look().shell, 0.0, "the shell is broken");
+        assert!(s.particles.iter().filter(|p| p.kind == Kind::Shard).count() >= 8, "shards fall into the scene");
+        assert!(s.frost.coverage() >= frost - 1e-6, "the glass stays frosted: only the orb's shell broke");
+        run(&mut s, 1.0);
+        let regrowing = s.orb_look().shell;
+        assert!(regrowing > 0.0 && regrowing < 1.0, "it grows back slowly: {regrowing}");
+        run(&mut s, SHELL_GROW_S);
+        assert!((s.orb_look().shell - 1.0).abs() < 1e-3, "and is whole again");
+        // A thin shell does not break yet: the press is fire.
+        s.orb_shell = SHELL_BREAKS_AT * 0.5;
+        s.press_orb();
+        assert_eq!(s.orb_look().press, Some((vortex::OrbPress::Flare, 0.0)));
+    }
+
+    #[test]
+    fn a_paused_orb_plays_no_press() {
+        let mut s = snowy(3);
+        s.set_paused(true);
+        run(&mut s, 0.5);
+        s.press_orb();
+        assert_eq!(s.orb_look().press, None);
     }
 
     #[test]
