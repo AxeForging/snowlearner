@@ -1013,6 +1013,7 @@ accept = ["Here", "Yes, I'm here."]
 [[phrase]]
 topic = "trabalho"
 level = "PRE-A1"
+family = "work-deadline"
 situation = "Perguntam se você consegue terminar a tarefa hoje."
 ask = "Can you finish it today?"
 say = "Yes, I can."
@@ -1035,6 +1036,7 @@ accept = ["Just call me"]
 [[phrase]]
 topic = "tecnologia"
 level = "PRE-A1"
+family = "tech-rollback"
 situation = "Seu deploy de agora quebrou o login. Um colega pergunta o que fazer, e você quer voltar pra versão anterior."
 ask = "Login is broken. What now?"
 say = "Roll back!"
@@ -1067,6 +1069,7 @@ tip = "'Blocked' tem uma sílaba só: 'blókt'. O '-ed' não vira 'éd'."
 [[phrase]]
 topic = "tecnologia"
 level = "PRE-A1"
+family = "tech-review"
 situation = "Um colega pergunta se você já revisou o pull request dele. Você revisou e aprovou."
 ask = "Did you review my PR?"
 say = "Approved."
@@ -1089,6 +1092,7 @@ tip = "'Fixed' soa como 'fíkst', uma sílaba só."
 [[phrase]]
 topic = "tecnologia"
 level = "PRE-A1"
+family = "tech-deploy"
 situation = "O gerente de produto pergunta no chat se a versão nova já está no ar. Você acabou de fazer o deploy."
 ask = "Is it live yet?"
 say = "Deployed."

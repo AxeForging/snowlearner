@@ -425,3 +425,39 @@ short = "Why not start smaller?"
 polished = "I wonder if it would make more sense to start with something smaller."
 meaning = "Não faria mais sentido começar com algo menor?"
 accept = ["Wouldn't it be better to start smaller?"]
+
+[[phrase]]
+topic = "trabalho"
+level = "A1"
+situation = "O gerente pergunta se você pode entrar na reunião das dez. Você pode."
+ask = "Can you join the meeting?"
+say = "Yes, I'll be there."
+polished = "Yes, I'll be there at ten."
+meaning = "Sim, vou estar lá."
+accept = ["I'll be there", "Sure, I'll be there", "Yes, I can join"]
+tip = "'I'll' é uma sílaba só, 'áil'; não diga 'ai uíl'."
+
+[[phrase]]
+topic = "trabalho"
+level = "A1"
+family = "work-deadline"
+situation = "O gerente pergunta quando a sua tarefa fica pronta. Fica pronta amanhã."
+ask = "When will it be ready?"
+say = "It'll be ready tomorrow."
+short = "Tomorrow."
+polished = "It should be ready by tomorrow."
+meaning = "Fica pronto amanhã."
+accept = ["It will be ready tomorrow", "It'll be done tomorrow"]
+tip = "Para prometer prazo, use 'it'll be': 'It's ready tomorrow' soa estranho. 'It'll' soa 'ítl'."
+
+[[phrase]]
+topic = "trabalho"
+level = "A1"
+situation = "Um colega chama você no chat para uma conversa rápida, mas você está no meio de uma tarefa."
+ask = "Do you have a minute?"
+say = "Yes, give me five minutes."
+short = "Five minutes."
+polished = "Sure, can I call you in five minutes?"
+meaning = "Claro, me dá cinco minutos."
+accept = ["Sure, give me five minutes", "Yeah, give me five minutes", "Give me five minutes"]
+tip = "'Minutes' soa 'mínits', com força no começo: não 'minútes'."

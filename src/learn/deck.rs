@@ -1055,6 +1055,32 @@ mod tests {
         }
     }
 
+    /// #408: daily work and tech keep asking past pre-A1. At A1 each topic
+    /// has its own questions, and a fragment answer stays a short answer: it is
+    /// never also accepted as the complete one.
+    #[test]
+    fn work_and_tech_questions_go_on_at_a1_in_english() {
+        let deck = Deck::builtin("en").unwrap();
+        let plain = |s: &str| s.trim_end_matches(['.', '!', '?']).to_lowercase();
+        for topic in ["trabalho", "tecnologia"] {
+            let asked: Vec<&Phrase> = deck
+                .phrases
+                .iter()
+                .filter(|p| p.topic == topic && p.level.as_deref() == Some("A1") && p.ask.is_some())
+                .collect();
+            assert!(asked.len() >= 3, "en: {topic} has {} A1 questions", asked.len());
+            for p in asked {
+                if let Some(short) = &p.short {
+                    assert!(
+                        !p.accept.iter().any(|a| plain(a) == plain(short)),
+                        "{:?}: {short:?} is short, not complete",
+                        p.say
+                    );
+                }
+            }
+        }
+    }
+
     /// #304: a beginner who picks security or the phone starts with words
     /// and set expressions, as the path does everywhere else. Learners with
     /// no name saved still get a rung (one phone item greets by name).

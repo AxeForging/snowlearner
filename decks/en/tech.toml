@@ -304,3 +304,90 @@ short = "It's fixed for now."
 polished = "The fix is in place, but we're still monitoring it closely."
 meaning = "A correção já está aplicada, mas ainda estamos monitorando."
 accept = ["The fix is live, but we're still monitoring"]
+
+[[phrase]]
+topic = "tecnologia"
+level = "A1"
+situation = "Uma colega de outro time te manda uma mensagem no chat e pergunta no que você está trabalhando hoje."
+ask = "What are you working on today?"
+say = "I'm fixing a bug."
+short = "Fixing a bug."
+polished = "I'm fixing a login bug today."
+meaning = "Estou corrigindo um bug."
+accept = ["I'm fixing a bug today", "I'm working on a bug"]
+tip = "'Bug' soa 'bâg', curto, sem o 'i' final: não diga 'bugue'."
+
+[[phrase]]
+topic = "tecnologia"
+level = "A1"
+family = "tech-deploy"
+situation = "O gerente de produto pergunta se a versão nova já subiu. Ainda não: o deploy termina em uns dez minutos."
+ask = "Is it deployed yet?"
+say = "Not yet, in ten minutes."
+short = "Not yet."
+polished = "Not yet, it'll be live in ten minutes."
+meaning = "Ainda não, em dez minutos."
+accept = ["Not yet, about ten minutes", "Not yet, maybe ten minutes"]
+tip = "'Yet' na pergunta é 'já'; em 'not yet' é 'ainda não'."
+
+[[phrase]]
+topic = "tecnologia"
+level = "A1"
+family = "tech-review"
+situation = "Um colega pede que você revise o pull request dele. Você revisa depois do almoço."
+ask = "Can you review my pull request?"
+say = "Sure, after lunch."
+short = "After lunch."
+polished = "Sure, I'll take a look after lunch."
+meaning = "Claro, depois do almoço."
+accept = ["Yes, after lunch", "Sure, I can do it after lunch"]
+tip = "'Sure' soa 'shur', com som de 'ch' de 'chá', não 's'."
+
+[[phrase]]
+topic = "tecnologia"
+level = "A1"
+family = "tech-rollback"
+situation = "Incidente: o site caiu logo depois do deploy e o líder pergunta o que fazer. Você sugere voltar para a versão anterior."
+ask = "Site's down. What should we do?"
+say = "Let's roll back."
+short = "Roll back."
+polished = "I think we should roll back now."
+meaning = "Vamos reverter."
+accept = ["We should roll back", "Let's roll it back"]
+tip = "'Let's' termina com 's' audível: 'léts rôul bék'."
+
+[[phrase]]
+topic = "tecnologia"
+level = "A1"
+situation = "Você está travado numa tarefa e não sabe como seguir. Um colega percebe e oferece ajuda."
+ask = "Do you need help?"
+say = "Yes, please. I'm stuck."
+short = "Yes, please."
+polished = "Yes, please, I'm stuck on this error."
+meaning = "Sim, por favor. Estou travado."
+accept = ["Yes, I'm stuck", "Yes, I need help"]
+tip = "'Stuck' é quando você não sabe como seguir; 'blocked' é quando depende de outra pessoa. Em português os dois viram 'travado'."
+
+[[phrase]]
+topic = "tecnologia"
+level = "A1"
+situation = "O pipeline do time ficou vermelho e um colega pergunta por que o build falhou. Você já olhou: um teste está falhando."
+ask = "Why did the build fail?"
+say = "A test is failing."
+short = "A failing test."
+polished = "One test is failing. I'm fixing it."
+meaning = "Um teste está falhando."
+accept = ["One test is failing", "A test failed", "One of the tests is failing", "One of the tests failed"]
+tip = "A pergunta está no passado, mas o teste continua quebrado agora: por isso 'is failing'. 'Fail' termina com 'l' de verdade: 'fêil', não 'fêiu'."
+
+[[phrase]]
+topic = "tecnologia"
+level = "A1"
+situation = "Você terminou uma correção e o colega quer revisar. Ele pergunta se você já enviou o código. Você acabou de enviar."
+ask = "Did you push your changes?"
+say = "Yes, I just pushed."
+short = "Yes, just now."
+polished = "Yes, I pushed them a minute ago."
+meaning = "Sim, acabei de enviar."
+accept = ["Yes, I pushed them", "Yes, I just pushed them", "Yes, just pushed"]
+tip = "'Push' parece 'puxar', mas é o contrário: push envia, pull puxa. 'Pushed' é uma sílaba só: 'púsht'."
