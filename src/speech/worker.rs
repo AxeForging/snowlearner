@@ -204,6 +204,8 @@ impl Speech {
                 // The last answer's spoken part, in memory only, for `replay_voice`.
                 #[cfg(feature = "stt")]
                 let mut last_answer: Option<(u64, Vec<f32>)> = None;
+                // When the last line spoken fell silent, for the next listen's gap (#418).
+                let mut voice_end: Option<Instant> = None;
                 loop {
                     // Sleep until the next job, waking only to free an idle speech model.
                     #[cfg(feature = "stt")]
@@ -244,10 +246,20 @@ impl Speech {
                                 notify(SpeechEvent::Part { id, index });
                                 trace::line(format_args!("speak [{}] {:?}", p.lang, p.text));
                                 let v = if p.lang == cfg.native_lang { &cfg.native_voice } else { &cfg.learning_voice };
-                                if let Err(e) = voice.speak(&p.text, &p.lang, v, p.speed) {
-                                    trace::line(format_args!("speak failed: {e:#}"));
-                                    notify(SpeechEvent::Failed { id, error: format!("{e:#}") });
-                                    break;
+                                // The last line hands the speaker's drain to its own thread,
+                                // so a listen that follows opens the mic as the voice stops (#418).
+                                let said = if index + 1 == parts.len() {
+                                    voice.speak_before_listening(&p.text, &p.lang, v, p.speed)
+                                } else {
+                                    voice.speak(&p.text, &p.lang, v, p.speed).map(|()| None)
+                                };
+                                match said {
+                                    Ok(end) => voice_end = end,
+                                    Err(e) => {
+                                        trace::line(format_args!("speak failed: {e:#}"));
+                                        notify(SpeechEvent::Failed { id, error: format!("{e:#}") });
+                                        break;
+                                    }
                                 }
                             }
                             trace::line(format_args!("spoken in {:.1} s", started.elapsed().as_secs_f32()));
@@ -255,7 +267,11 @@ impl Speech {
                         }
                         #[cfg(feature = "stt")]
                         Job::Listen { id, lang, plan, expect } => {
-                            let mut kit = Kit { recognizer: &mut recognizer, kept: &mut last_answer };
+                            let mut kit = Kit {
+                                recognizer: &mut recognizer,
+                                kept: &mut last_answer,
+                                voice_end: voice_end.take(),
+                            };
                             let ev = listen(id, &lang, expect.as_ref(), plan, &cfg, &mut kit, &stop_worker, &notify);
                             recognizer.touch(Instant::now());
                             notify(ev);
@@ -263,7 +279,7 @@ impl Speech {
                         #[cfg(feature = "stt")]
                         Job::MicTest { id, lang } => {
                             let plan = ListenPlan { think: 6.0, expected: 3.0 };
-                            let mut kit = Kit { recognizer: &mut recognizer, kept: &mut last_answer };
+                            let mut kit = Kit { recognizer: &mut recognizer, kept: &mut last_answer, voice_end: None };
                             let ev = listen(id, &lang, None, plan, &cfg, &mut kit, &stop_worker, &notify);
                             recognizer.touch(Instant::now());
                             notify(ev);
@@ -275,7 +291,7 @@ impl Speech {
                         Job::ReplayAnswer { .. } => {}
                         #[cfg(not(feature = "stt"))]
                         Job::Listen { id, .. } | Job::MicTest { id, .. } => {
-                            let _ = &stop_worker;
+                            let _ = (&stop_worker, voice_end.take());
                             notify(SpeechEvent::Failed { id, error: "built without speech recognition".into() });
                         }
                     }
@@ -303,6 +319,8 @@ impl Speech {
 struct Kit<'a> {
     recognizer: &'a mut Resident<super::stt::Recognizer>,
     kept: &'a mut Option<(u64, Vec<f32>)>,
+    /// When the line before this listen fell silent (#418).
+    voice_end: Option<Instant>,
 }
 
 /// Plays back the answer heard by listen `id`, when it is the one kept, at the
@@ -318,7 +336,7 @@ fn replay(id: u64, kept: Option<&(u64, Vec<f32>)>, cfg: &VoiceSettings, referenc
     let played = super::loudness::match_level(samples, rate, target);
     let secs = samples.len() as f32 / rate as f32;
     trace::line(format_args!("replaying the answer ({secs:.1} s, {gain:+.1} dB to {target:.1} LUFS)"));
-    if let Err(e) = super::audio::play_samples(&played, rate, &cfg.speaker) {
+    if let Err(e) = super::audio::play_samples(&played, rate, &cfg.speaker).map(drop) {
         trace::line(format_args!("replaying the answer failed: {e:#}"));
     }
 }
@@ -355,7 +373,7 @@ fn listen(
                     loaded
                 })
             });
-            let rec = super::mic::record(plan, &cfg.mic, stop, |level, speaking| {
+            let rec = super::mic::record(plan, &cfg.mic, kit.voice_end, stop, |level, speaking| {
                 notify(SpeechEvent::Level { id, level, speaking })
             });
             (rec, loading.map(|l| l.join()))

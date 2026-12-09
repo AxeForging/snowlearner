@@ -47,13 +47,17 @@ where
 }
 
 /// Records from `device` ("" = default). `on_level(rms, speaking)` is called
-/// ~15×/s; setting `stop` ends the turn early.
+/// ~15×/s; setting `stop` ends the turn early. `voice_end`, when the line
+/// before this listen fell silent, puts the gap to the mic's first sound in
+/// the trace (#418).
 pub fn record(
     plan: ListenPlan,
     device: &str,
+    voice_end: Option<Instant>,
     stop: &AtomicBool,
     mut on_level: impl FnMut(f32, bool),
 ) -> Result<Recording> {
+    let asked = Instant::now();
     let device = audio::input(device)?;
     let supported = device.default_input_config().context("microphone has no usable input config")?;
     let rate = supported.sample_rate();
@@ -93,6 +97,15 @@ pub fn record(
             Err(_) => break endpoint.started(),
         };
         chunks += 1;
+        if chunks == 1 {
+            // The block's first sample was captured one block before it arrived.
+            let block = Duration::from_secs_f32(chunk.len() as f32 / (rate as f32 * channels.max(1) as f32));
+            let first = Instant::now().checked_sub(block).unwrap_or(asked);
+            trace::line(format_args!(
+                "{}",
+                trace::mic_first_sound(first.saturating_duration_since(asked), voice_end, first)
+            ));
+        }
         if chunks > 1 {
             widest = widest.max(last_chunk.elapsed());
         }

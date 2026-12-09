@@ -8,6 +8,7 @@ pub mod remote;
 pub mod replay;
 pub mod resample;
 pub mod resident;
+pub mod tail;
 pub mod trace;
 pub mod transcriber;
 pub mod tts;

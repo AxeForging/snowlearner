@@ -23,6 +23,7 @@ src/
   speech/            voices.rs (SpeechEngine trait + system/http/command engines), tts.rs (OS
                      voices), worker.rs (thread), matcher.rs, endpoint.rs (listening), resample.rs,
                      highpass.rs (DC/rumble removal before measuring),
+                     tail.rs (trims the silence a voice engine leaves after a line),
                      resident.rs (loads the whisper model on demand, frees it when idle),
                      trace.rs (timestamped speech steps in the log),
                      bench.rs (what `model bench` times: its clip and its passes),

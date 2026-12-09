@@ -297,9 +297,14 @@ is said in your language and the lesson goes on by self-confirmation. Groq's mod
 (10 s when recalling from memory — `listen_seconds` tunes it), calibrates on the quietest moments,
 lets you pause ~1.8 s mid-phrase until you've said roughly what's expected, and caps the turn
 relative to when you started. Stock whisper hallucinations ("Thank you for watching", a bare "Thank you") count as silence, never as an answer.
-An answer you began over the end of the question loses its start (the mic opens when the voice
-stops): if it then misses, it is not counted, a note asks you to let the question finish, and the
-mic opens again, once per question. The log's `mic closed` line marks such an answer.
+The mic opens as the question's voice falls silent, so you can answer at once, as in a conversation
+(people typically reply about 200 ms after a question ends): the silence voice servers such as Kokoro
+leave after each line is not played, and the speaker finishes its last few milliseconds while the
+mic is already listening. The log's `mic capturing` line says how far the mic's first sound was
+from the voice falling silent, and each `voice:` line where a spoken line spent its time.
+An answer you began over the end of the question loses its start: if it then misses, it is not
+counted, a note asks you to let the question finish, and the mic opens again, once per question.
+The log's `mic closed` line marks such an answer.
 A choice question ("AWS, Azure or Google Cloud?") wants one option: naming two or more of them
 is a missed try, and the screen says to pick one. So is reading the question back, even when the
 recognizer garbles one of the options: an "or" in the answer gives it away. Extra words around one option ("I use AWS.") still count.

@@ -388,12 +388,40 @@ impl Voice {
 
     /// Speaks and blocks until done.
     pub fn speak(&self, text: &str, lang: &str, voice: &str, speed: Speed) -> Result<()> {
+        self.say(text, lang, voice, speed, false).map(drop)
+    }
+
+    /// Speaks the line a listen follows (#418): returns once its last sound is
+    /// out, with the moment the voice falls silent when the app played it
+    /// (an engine that plays on its own reports nothing).
+    pub fn speak_before_listening(
+        &self,
+        text: &str,
+        lang: &str,
+        voice: &str,
+        speed: Speed,
+    ) -> Result<Option<std::time::Instant>> {
+        self.say(text, lang, voice, speed, true)
+    }
+
+    fn say(
+        &self,
+        text: &str,
+        lang: &str,
+        voice: &str,
+        speed: Speed,
+        release: bool,
+    ) -> Result<Option<std::time::Instant>> {
+        let asked = std::time::Instant::now();
         match self.engine.speak(text, lang, voice, speed)? {
             Audio::Played => {
                 self.level.heard(None);
-                Ok(())
+                Ok(None)
             }
-            Audio::Wav(wav) => self.play(&wav),
+            Audio::Wav(wav) => {
+                let synthesized = asked.elapsed();
+                self.play(&wav, synthesized, release).map(Some)
+            }
         }
     }
 
@@ -409,13 +437,20 @@ impl Voice {
     }
 
     #[cfg(feature = "audio")]
-    fn play(&self, wav: &[u8]) -> Result<()> {
+    fn play(&self, wav: &[u8], synthesized: std::time::Duration, release: bool) -> Result<std::time::Instant> {
         let (mono, rate) = self.hear(wav)?;
-        super::audio::play_samples(&mono, rate, &self.speaker)
+        let voice = super::tail::without_tail(&mono, rate);
+        let played = if release {
+            super::audio::play_releasing(voice, rate, &self.speaker)?
+        } else {
+            super::audio::play_samples(voice, rate, &self.speaker)?
+        };
+        super::trace::line(format_args!("{}", super::trace::voice_played(synthesized, &played)));
+        Ok(played.written + played.latency)
     }
 
     #[cfg(not(feature = "audio"))]
-    fn play(&self, _wav: &[u8]) -> Result<()> {
+    fn play(&self, _wav: &[u8], _synthesized: std::time::Duration, _release: bool) -> Result<std::time::Instant> {
         bail!("this build has no audio playback (enable the `audio` feature)")
     }
 }
