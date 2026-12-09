@@ -59,6 +59,22 @@ pub fn mic_first_sound(
     }
 }
 
+/// The line an orb click leaves (#419): what the press played, or why it
+/// played nothing; `None` is a Ctrl+click, which opens the panel.
+pub fn orb_pressed(played: Option<Result<crate::scene::vortex::OrbPress, crate::scene::vortex::Phase>>) -> String {
+    use crate::scene::vortex::{OrbPress, Phase};
+    let what = match played {
+        None => "panel".to_string(),
+        Some(Ok(OrbPress::Flare)) => "flare".to_string(),
+        Some(Ok(OrbPress::Shatter(shell))) => format!("shatter (shell {shell:.2})"),
+        Some(Err(Phase::Closing(_))) => "nothing (vortex closing)".to_string(),
+        Some(Err(Phase::Closed)) => "nothing (paused)".to_string(),
+        Some(Err(Phase::Opening(_))) => "nothing (vortex opening)".to_string(),
+        Some(Err(Phase::Open)) => "nothing".to_string(),
+    };
+    format!("orb pressed: {what}")
+}
+
 /// The first line of a run: which version wrote the trace below it (#333).
 pub fn started(version: &str) -> String {
     format!("snowlearner {version} started")
@@ -84,6 +100,16 @@ mod tests {
             "mic closed after 2.2 s: began at 0.3 s (already under way when the mic opened), \
              peak level 0.1274, speech gate 0.0696, speech yes"
         );
+    }
+
+    #[test]
+    fn the_orb_line_says_what_a_click_played() {
+        use crate::scene::vortex::{OrbPress, Phase};
+        assert_eq!(orb_pressed(Some(Ok(OrbPress::Flare))), "orb pressed: flare");
+        assert_eq!(orb_pressed(Some(Ok(OrbPress::Shatter(0.624)))), "orb pressed: shatter (shell 0.62)");
+        assert_eq!(orb_pressed(Some(Err(Phase::Closing(0.3)))), "orb pressed: nothing (vortex closing)");
+        assert_eq!(orb_pressed(Some(Err(Phase::Closed))), "orb pressed: nothing (paused)");
+        assert_eq!(orb_pressed(None), "orb pressed: panel");
     }
 
     #[cfg(feature = "audio")]

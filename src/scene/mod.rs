@@ -701,9 +701,11 @@ impl Scene {
 
     /// The orb was pressed (#410): a burst of fire, or, when its ice shell
     /// has grown, the shell cracks and flies off. Only a show: nothing melts.
-    pub fn press_orb(&mut self) {
+    /// Says what it played, or the vortex phase that kept it from playing,
+    /// for the trace (#419).
+    pub fn press_orb(&mut self) -> Result<vortex::OrbPress, vortex::Phase> {
         if self.vortex != vortex::Phase::Open {
-            return;
+            return Err(self.vortex);
         }
         let shatter = self.orb_shell >= SHELL_BREAKS_AT;
         let press = if shatter { vortex::OrbPress::Shatter(self.orb_shell) } else { vortex::OrbPress::Flare };
@@ -728,6 +730,7 @@ impl Scene {
             };
             self.particles.push(p);
         }
+        Ok(press)
     }
 
     /// How the orb looks now: its shell and the press playing.
@@ -4534,7 +4537,7 @@ mod tests {
     #[test]
     fn a_press_on_a_warm_orb_is_fire_and_changes_nothing_else() {
         let (mut s, mut twin) = (snowy(3), snowy(3));
-        s.press_orb();
+        assert_eq!(s.press_orb(), Ok(vortex::OrbPress::Flare), "it says it played fire");
         assert_eq!(s.orb_look().press, Some((vortex::OrbPress::Flare, 0.0)));
         assert!(s.particles.iter().filter(|p| p.kind == Kind::Ember).count() >= 6, "embers leave the orb");
         run(&mut s, vortex::FLARE_S + 0.05);
@@ -4554,7 +4557,11 @@ mod tests {
         run(&mut s, SHELL_GROW_S + 0.5);
         assert!((s.orb_look().shell - 1.0).abs() < 1e-3, "frosted glass, full shell: {}", s.orb_look().shell);
         let frost = s.frost.coverage();
-        s.press_orb();
+        let played = s.press_orb();
+        assert!(
+            matches!(played, Ok(vortex::OrbPress::Shatter(shell)) if shell > 0.99),
+            "it says it shattered: {played:?}"
+        );
         assert!(matches!(s.orb_look().press, Some((vortex::OrbPress::Shatter(_), _))));
         assert_eq!(s.orb_look().shell, 0.0, "the shell is broken");
         assert!(s.particles.iter().filter(|p| p.kind == Kind::Shard).count() >= 8, "shards fall into the scene");
@@ -4566,7 +4573,7 @@ mod tests {
         assert!((s.orb_look().shell - 1.0).abs() < 1e-3, "and is whole again");
         // A thin shell does not break yet: the press is fire.
         s.orb_shell = SHELL_BREAKS_AT * 0.5;
-        s.press_orb();
+        assert_eq!(s.press_orb(), Ok(vortex::OrbPress::Flare), "a thin shell: fire");
         assert_eq!(s.orb_look().press, Some((vortex::OrbPress::Flare, 0.0)));
     }
 
@@ -4575,8 +4582,10 @@ mod tests {
         let mut s = snowy(3);
         s.set_paused(true);
         run(&mut s, 0.5);
-        s.press_orb();
+        assert!(matches!(s.press_orb(), Err(vortex::Phase::Closing(_))), "it says the vortex was closing");
         assert_eq!(s.orb_look().press, None);
+        run(&mut s, 3.0);
+        assert_eq!(s.press_orb(), Err(vortex::Phase::Closed), "and once paused, that it was closed");
     }
 
     #[test]

@@ -602,11 +602,14 @@ impl App {
     /// Orb clicks (overlay orb window or the in-scene orb): click = practice,
     /// Ctrl+click = panel.
     fn orb_click(&mut self) {
+        use crate::speech::trace;
         if self.ctrl() {
+            trace::line(format_args!("{}", trace::orb_pressed(None)));
             self.want_menu = true;
         } else {
             if let Some(scene) = &mut self.scene {
-                scene.press_orb(); // only a show on the orb (#410)
+                let played = scene.press_orb(); // only a show on the orb (#410)
+                trace::line(format_args!("{}", trace::orb_pressed(Some(played))));
             }
             self.input(Input::Primary);
         }
