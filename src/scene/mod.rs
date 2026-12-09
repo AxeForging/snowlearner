@@ -875,10 +875,11 @@ impl Scene {
 
     /// One frame of a spell flying in one of the new forms (#388): where it
     /// is, and the little fire it leaves on the way (drawn only).
-    fn fly_form(&mut self, i: usize) {
+    fn fly_form(&mut self, i: usize, dt: f32) {
         let fb = &self.fireballs[i];
         let (form, spell, from, to) = (fb.form, fb.spell, fb.from, fb.to);
         let k = (fb.age / fb.flight).min(1.0);
+        let k0 = ((fb.age - dt) / fb.flight).min(1.0);
         let (x, y) = form.at(spell, from, to, k, |x| self.feet_y(x));
         self.fireballs[i].x = x;
         self.fireballs[i].y = y;
@@ -892,11 +893,16 @@ impl Scene {
                 let (vx, vy) = (self.rng.range(-8.0, 8.0), self.rng.range(-6.0, 8.0));
                 self.particles.push(Particle::new(Kind::Ember, x, y, vx, vy, 0.35, col));
             }
-            Form::MeteorRain if k < 0.45 && self.rng.chance(0.5) => {
-                // A puff at the staff as each rock leaves.
-                let at = meteor::start(from, self.feet_y(to.0) - mage::HEIGHT as f32);
-                let (vx, vy) = (self.rng.range(-4.0, 4.0), self.rng.range(-10.0, -4.0));
-                self.particles.push(Particle::new(Kind::Ember, at.0, at.1, vx, vy, 0.2, col));
+            Form::MeteorRain => {
+                // A small burst on the snow where each rock strikes, before the
+                // last one strikes him (#431).
+                for (x, y) in meteor::struck(spell, (from, to), k0, k, |x| self.feet_y(x)) {
+                    for j in 0..5 + 2 * spell.radius() as usize {
+                        let col = hex([0xfff4b0, 0xffc13d, 0xff7a2a][j % 3]);
+                        let (vx, vy) = (self.rng.range(-22.0, 22.0), self.rng.range(-30.0, -8.0));
+                        self.particles.push(Particle::new(Kind::Ember, x, y, vx, vy, self.rng.range(0.2, 0.4), col));
+                    }
+                }
             }
             Form::FirePillar if k < pillar::CRACK && self.rng.chance(0.3) => {
                 let gx = to.0 + self.rng.range(-6.0, 6.0) * k;
@@ -949,10 +955,7 @@ impl Scene {
                 phoenix::draw(c, fb.spell, (fb.x, fb.y), dir, (bx / len, by / len), self.time);
             }
             Form::FlameWave => wave::draw(c, fb.spell, (fb.x, fb.y), dir, self.time),
-            Form::MeteorRain => {
-                let head = self.feet_y(fb.to.0) - mage::HEIGHT as f32;
-                meteor::draw(c, fb.spell, (fb.from, fb.to), head, k, |x| self.feet_y(x));
-            }
+            Form::MeteorRain => meteor::draw(c, fb.spell, (fb.from, fb.to), k, |x| self.feet_y(x)),
         }
     }
 
@@ -1502,7 +1505,7 @@ impl Scene {
                     self.particles.push(Particle::new(Kind::Ember, fb.x, fb.y, vx, vy, 0.4, col));
                 }
             } else {
-                self.fly_form(i);
+                self.fly_form(i, dt);
             }
             if self.fireballs[i].age >= self.fireballs[i].flight {
                 hits.push(i);
@@ -4488,24 +4491,28 @@ mod tests {
     }
 
     #[test]
-    fn meteor_rain_never_flies_over_the_frost_mage_s_head_like_the_comet() {
+    fn meteor_rain_falls_from_the_top_of_the_scene_and_bursts_on_the_snow() {
         for spell in [Spell::Spark, Spell::Fireball, Spell::Blaze] {
             let mut s = snowy(6);
             s.summon_odds = 0.0;
             s.form_next(Form::MeteorRain);
             s.celebrate(1.0, spell, 0.0);
-            let mut seen = 0;
+            let (mut high, mut bursts, mut flying) = (0, 0, 0);
             for _ in 0..(3.0 * 60.0) as i32 {
+                let embers = s.particles.iter().filter(|p| p.kind == Kind::Ember).count();
                 s.step(1.0 / 60.0);
                 let Some(fb) = s.fireballs.first() else { continue };
                 assert_eq!(fb.form, Form::MeteorRain);
-                let head = (s.feet_y(fb.to.0) - mage::HEIGHT as f32).floor() as i32;
+                flying += 1;
                 let mut c = Canvas::new(s.w, s.h);
                 s.draw_spell(&mut c, fb);
-                assert_eq!(c.opaque_in(0, 0, s.w, head + 1), 0, "{spell:?}: over his head line");
-                seen += 1;
+                high += (c.opaque_in(0, 0, s.w, s.h / 3) > 0) as i32;
+                let now = s.particles.iter().filter(|p| p.kind == Kind::Ember).count();
+                bursts += (now >= embers + 5) as i32;
             }
-            assert!(seen > 20, "{spell:?}: it flew ({seen} frames)");
+            assert!(flying > 20, "{spell:?}: it flew ({flying} frames)");
+            assert!(high > 5, "{spell:?}: rocks in the top third of the scene ({high} frames)");
+            assert_eq!(bursts, spell.embers() as i32 - 1, "{spell:?}: a burst where each rock but the last strikes");
         }
     }
 

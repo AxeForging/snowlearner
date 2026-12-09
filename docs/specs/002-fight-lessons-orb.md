@@ -73,9 +73,11 @@ screen, and there was no way to tweak it while running (hotkeys didn't work on W
    seeded stream at release, every cast on its own: the fireball 40%, a **fire pillar**
    (a crack glows under the frost mage, then a column rises from it), a **phoenix** (a fire
    bird on a high arc, diving on him), a **flame wave** (a flame skimming the snow, rearing
-   up at the end) or a **meteor rain** (#397: a rapid volley of small burning rocks from his
-   staff, 3/4/6 by tier, fanning out and closing on the frost mage, never above his head
-   line, so it does not read as the comet) 15% each; overall the fireball 30%, fire people
+   up at the end) or a **meteor rain** (#397, #431: small burning rocks, 3/4/6 by tier and
+   3/5/7 px across, falling one after another from above the scene, slanting in from the fire
+   mage's side; each strikes the snow around him with a small burst, closer each time, and the
+   last one strikes him at the hit; many small rocks in turn, so it does not read as the
+   comet's one great body) 15% each; overall the fireball 30%, fire people
    25%, each form 11.25%. Every
    form flies the fireball's flight to the same point and lands the same hit (melt, flash,
    `Sound::Impact`) at the same instant; what it leaves behind is gone within a second.
