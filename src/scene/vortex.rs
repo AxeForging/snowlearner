@@ -3,7 +3,7 @@
 //! spat back out on resume — without any of them knowing about it.
 //! Also draws the magic orb that lives in a screen corner.
 
-use crate::render::canvas::{CLEAR, Canvas, bayer, hex};
+use crate::render::canvas::{CLEAR, Canvas, Rgba, bayer, hex};
 
 /// Warps `src` into `dst`. `k` = 1 is the untouched frame, `k` → 0 pulls
 /// everything into `hole`; `swirl` rotates it (radians, stronger near the hole).
@@ -73,13 +73,19 @@ impl OrbPress {
     }
 }
 
-pub const FLARE_S: f32 = 0.4;
-pub const SHATTER_S: f32 = 0.5;
+/// Long enough to be seen past the hand that clicked (#432).
+pub const FLARE_S: f32 = 0.8;
+pub const SHATTER_S: f32 = 0.8;
 /// Share of the shatter spent cracking before the shell flies off.
 const CRACK: f32 = 0.35;
 /// How far past the rim an effect may reach (px): the orb window is 22 px
 /// across and the orb 6 px in radius.
 pub const REACH: f32 = 4.0;
+/// Where a press's outer burst starts and how far it reaches, in orb radii
+/// (#432): past the cursor that clicked, and outside the orb's own window, so
+/// over the desktop the overlay below draws it.
+pub const BURST_FROM: f32 = 2.0;
+pub const BURST_REACH: f32 = 3.4;
 
 /// How the orb looks besides the time: its ice shell (0 none, 1 full) and
 /// the press playing, if any, with its age (s).
@@ -204,6 +210,70 @@ fn draw_flare(c: &mut Canvas, (cx, cy): (f32, f32), r: f32, k: f32) {
         let a = i as f32 / 6.0 * std::f32::consts::TAU + 0.3;
         let d = r + 1.0 + k * REACH;
         c.dot(cx + a.cos() * d, cy + a.sin() * d - k * 2.0, hex(FIRE[i % 3]));
+    }
+}
+
+/// The outer burst of a press (#432), drawn by the scene around the orb: a
+/// ring of fire (or of ice shards, when the shell broke) that opens from
+/// `BURST_FROM` to `BURST_REACH` orb radii and fades over the whole press.
+/// Nothing is drawn inside `BURST_FROM`, where the orb's window sits.
+pub fn draw_burst(c: &mut Canvas, (cx, cy): (f32, f32), r: f32, look: OrbLook) {
+    let Some((press, age)) = look.press else { return };
+    let k = (age / press.lasts()).clamp(0.0, 1.0);
+    let open = 1.0 - (1.0 - k) * (1.0 - k);
+    let ring = r * (BURST_FROM + (BURST_REACH - BURST_FROM) * open);
+    let fade = 1.0 - k * 0.75;
+    let inner = r * BURST_FROM;
+    let mut put = |x: f32, y: f32, color: Rgba| {
+        if (x - cx).hypot(y - cy) >= inner {
+            c.dot(x, y, color);
+        }
+    };
+    let steps = (ring * 8.0) as usize;
+    match press {
+        OrbPress::Flare => {
+            let color = hex(FIRE[((k * 3.0) as usize).min(3)]);
+            for i in 0..steps {
+                let a = i as f32 / steps as f32 * std::f32::consts::TAU;
+                let (x, y) = (cx + a.cos() * ring, cy + a.sin() * ring);
+                if bayer(x as i32, y as i32) < fade {
+                    put(x, y, color);
+                }
+            }
+            // Rays of fire out of the ring, and embers drifting up past them.
+            for i in 0..10 {
+                let a = i as f32 / 10.0 * std::f32::consts::TAU + 0.15;
+                for t in 0..3 {
+                    let d = ring - 1.0 - t as f32 * (1.0 - k);
+                    put(cx + a.cos() * (d + 2.0 * t as f32), cy + a.sin() * (d + 2.0 * t as f32), hex(FIRE[t]));
+                }
+                if i % 2 == 0 && k < 0.9 {
+                    let d = ring + 2.0 + r * 0.4 * k;
+                    put(cx + a.cos() * d, cy + a.sin() * d - r * 0.5 * k, hex(FIRE[(i / 2) % 3]));
+                }
+            }
+        }
+        OrbPress::Shatter(_) => {
+            for i in 0..12 {
+                let a = i as f32 / 12.0 * std::f32::consts::TAU + 0.2;
+                let (x, y) = (cx + a.cos() * ring, cy + a.sin() * ring + r * 0.6 * k * k);
+                let col = hex(ICE[i % 3]);
+                put(x, y, col);
+                put(x + 1.0, y, col);
+                if i % 2 == 0 {
+                    put(x, y + 1.0, col);
+                }
+            }
+            if k < 0.5 {
+                for i in 0..steps {
+                    let a = i as f32 / steps as f32 * std::f32::consts::TAU;
+                    let (x, y) = (cx + a.cos() * (ring - 1.0), cy + a.sin() * (ring - 1.0));
+                    if bayer(x as i32, y as i32) < 0.5 - k {
+                        put(x, y, hex(ICE[0]));
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -421,9 +491,54 @@ mod tests {
         assert!(white(&orb(cracking)) > white(&orb(frozen)), "white cracks run across it");
         let flying = pressed(OrbPress::Shatter(1.0), SHATTER_S * 0.7);
         assert!(shell(flying) < shell(frozen) / 4, "the shell is gone: {} vs {}", shell(flying), shell(frozen));
-        for age in [0.2, 0.3, 0.4, 0.49] {
+        for k in [0.4, 0.6, 0.8, 0.98] {
+            let age = SHATTER_S * k;
             let (n, far) = changed(&orb(pressed(OrbPress::Shatter(1.0), age)));
             assert!(n >= 8 && far <= 11.0, "shards at {age}: {n} px, {far} out");
+        }
+    }
+
+    /// The burst alone on a 60x60 canvas around (30, 30), orb radius 6:
+    /// how many pixels, and how near and how far from the center.
+    fn burst(look: OrbLook) -> (usize, f32, f32) {
+        let mut c = Canvas::new(60, 60);
+        draw_burst(&mut c, (30.0, 30.0), 6.0, look);
+        let blank = Canvas::new(60, 60);
+        let (mut n, mut near, mut far) = (0, f32::MAX, 0.0f32);
+        for y in 0..60 {
+            for x in 0..60 {
+                if c.get(x, y) != blank.get(x, y) {
+                    let d = ((x as f32 + 0.5 - 30.0).powi(2) + (y as f32 + 0.5 - 30.0).powi(2)).sqrt();
+                    n += 1;
+                    near = near.min(d);
+                    far = far.max(d);
+                }
+            }
+        }
+        (n, near, far)
+    }
+
+    #[test]
+    fn a_press_bursts_out_past_the_cursor_and_the_orb_window() {
+        for press in [OrbPress::Flare, OrbPress::Shatter(1.0)] {
+            let mut farthest = 0.0f32;
+            for k in [0.05, 0.25, 0.5, 0.75] {
+                let (n, near, far) = burst(pressed(press, press.lasts() * k));
+                assert!(n >= 8, "{press:?} at {k}: seen ({n} px)");
+                assert!(near >= 2.0 * 6.0 - 1.0, "{press:?} at {k}: nothing over the orb's window ({near} px)");
+                farthest = farthest.max(far);
+            }
+            assert!(farthest >= 2.0 * 6.0 * 1.5, "{press:?}: reaches well past two orb radii ({farthest} px)");
+        }
+    }
+
+    #[test]
+    fn a_press_is_still_seen_after_six_tenths_of_a_second() {
+        for press in [OrbPress::Flare, OrbPress::Shatter(1.0)] {
+            assert!(press.lasts() >= 0.75, "{press:?} lasts {} s", press.lasts());
+            let (n, _, far) = burst(pressed(press, 0.6));
+            assert!(n >= 8 && far >= 12.0, "{press:?} at 0.6 s: {n} px out to {far}");
+            assert_eq!(burst(OrbLook::default()).0, 0, "no press, no burst");
         }
     }
 }

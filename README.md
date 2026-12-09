@@ -96,8 +96,8 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
   (Piper…). Pick mics, speakers and voices — and test them — in the panel.
 - 🌀 A **magic orb** sits in a corner: click to practice, Ctrl+click for the panel, right-click to
   **pause** — everything gets sucked into a black hole until you're back. A click bursts into
-  fire around it; once the glass frosts over, the orb grows a shell of ice that cracks and
-  flies off in shards when you click it, and grows back while the cold lasts (only a show:
+  a ring of fire that opens well past it, so you see it beside the cursor; once the glass frosts over, the orb grows a shell of ice that cracks and
+  flies off in a ring of shards when you click it, and grows back while the cold lasts (only a show:
   nothing melts).
 - ✋ Hold **Ctrl+Alt** (or `snowlearner grab`) and a magic hand lets you pick the mage (grumpy)
   or the warrior (shy) up and drop them in the snow.

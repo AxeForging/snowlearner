@@ -2367,6 +2367,11 @@ impl Scene {
             // included) clear, so nothing here paints over it however deep the snow.
             clear_disc(c, self.hole, self.orb_r * 2.0);
         }
+        if self.vortex == vortex::Phase::Open && (self.show_orb || self.transparent) {
+            // A press reaches past the orb (#432): over the desktop outside its window.
+            let r = if self.show_orb { ORB_R } else { self.orb_r };
+            vortex::draw_burst(c, self.hole, r, self.orb_look());
+        }
         self.clear_kept(c);
         if let Some((hx, hy)) = self.hand {
             hand::draw_hand(c, hx, hy, self.grabbed.is_some(), self.time);

@@ -167,6 +167,8 @@ pub enum Scenario {
     Forms,
     /// Meteor rain alone, a blaze then a fireball: rocks falling from the sky onto the frost mage (#431).
     MeteorRain,
+    /// Two clicks on the orb, moved off the corner so its whole burst shows (#432).
+    OrbPress,
     /// The control panel on its PROGRESSO tab, at the panel's own size (one frame).
     Progress,
 }
