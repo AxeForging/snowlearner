@@ -19,8 +19,8 @@ pub enum Form {
     Phoenix,
     /// A flame runs along the snow to him and rears up to hit (`wave`).
     FlameWave,
-    /// A volley of small meteors from his staff, fanning out and closing on
-    /// him, all landing together (`meteor`, #397).
+    /// Small meteors falling from the sky one after another, around him and
+    /// the last one on him (`meteor`, #397, #431).
     MeteorRain,
 }
 

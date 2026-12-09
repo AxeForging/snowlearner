@@ -975,6 +975,20 @@ fn snapshot(
                 ));
             }
         }
+        Scenario::MeteorRain => {
+            use crate::scene::{form::Form, pyro::Spell};
+            scene.snow.dust(height as f32 * crate::scene::ICE_LINE * 0.6);
+            scene.set_practicing(true);
+            for (at, spell) in [(0.3, Spell::Blaze), (2.6, Spell::Fireball)] {
+                script.push((
+                    at,
+                    Box::new(move |s: &mut Scene| {
+                        s.form_next(Form::MeteorRain);
+                        s.celebrate(1.0, spell, 0.0);
+                    }),
+                ));
+            }
+        }
         Scenario::Progress => unreachable!("drawn by snapshot_progress"),
     }
     // The tally says what the clip shows, not the warm-up before it (#429).

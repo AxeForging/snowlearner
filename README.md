@@ -20,7 +20,7 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
 - 🔥 Start a lesson and your **fire mage** teleports in. Answer out loud; get it right and a
   fireball melts part of the ice — or, now and then, the same spell comes as a **fire pillar**
   rising under the frost mage, a **phoenix** diving on him, a **flame wave** running along
-  the snow or a **meteor rain** fired from his staff, drawn at random, each melting exactly what the fireball would. Every phrase comes **short, complete and polished**: the fuller
+  the snow or a **meteor rain** falling from the sky around him, drawn at random, each melting exactly what the fireball would. Every phrase comes **short, complete and polished**: the fuller
   your answer, the bigger the spell and the more it melts. About one right answer in four the
   fireball **bursts into fire people** where it lands instead (3, 4 or 6, by how full your
   answer was), flung all over the screen: each thaws its own patch, melting together the same
