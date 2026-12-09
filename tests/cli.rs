@@ -293,6 +293,33 @@ fn snapshot_stages_the_snowstorm_as_an_animation() {
     }
 }
 
+/// Evidence without a practice session (#429): a lesson with the ice owl
+/// overhead, staged through the real binary, and the tally says he shot it (#424).
+#[test]
+fn snapshot_stages_the_owl_in_a_lesson_and_the_tally_shows_the_arrow() {
+    let home = Home::new();
+    let out = home.dir.path().join("owl.png");
+    let o = home.run(&[
+        "snapshot",
+        out.to_str().unwrap(),
+        "--scenario",
+        "owl-lesson",
+        "--frames",
+        "60",
+        "--fps",
+        "10",
+        "--width",
+        "240",
+        "--height",
+        "135",
+    ]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let stdout = String::from_utf8_lossy(&o.stdout);
+    let tally = stdout.lines().find(|l| l.starts_with("tally: ")).expect("a tally line");
+    assert!(!tally.contains("owl arrows 0 "), "he shot the owl: {tally}");
+    assert!(tally.contains("opening arrows 0"), "no arrow of his own at a monster in a lesson: {tally}");
+}
+
 /// The README shows the question exercise and the PROGRESSO tab (#271):
 /// both are staged through the real binary. The panel keeps its own size.
 #[test]

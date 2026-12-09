@@ -940,6 +940,11 @@ fn snapshot(
             scene.snow.dust(height as f32 * crate::scene::ICE_LINE * 0.8);
             script.push((0.2, Box::new(|s: &mut Scene| s.cast_skill(crate::scene::Skill::Owl))));
         }
+        Scenario::OwlLesson => {
+            scene.snow.dust(height as f32 * crate::scene::ICE_LINE * 0.8);
+            scene.set_practicing(true);
+            script.push((0.2, Box::new(|s: &mut Scene| s.cast_skill(crate::scene::Skill::Owl))));
+        }
         Scenario::Comet => {
             scene.snow.dust(height as f32 * crate::scene::ICE_LINE * 0.6);
             scene.set_practicing(true);
@@ -972,6 +977,8 @@ fn snapshot(
         }
         Scenario::Progress => unreachable!("drawn by snapshot_progress"),
     }
+    // The tally says what the clip shows, not the warm-up before it (#429).
+    scene.tally = crate::scene::Tally::default();
     let mut canvas = Canvas::new(width, height);
     let frame_dt = 1.0 / fps as f32;
     let mut t = 0.0f32;
@@ -1005,5 +1012,6 @@ fn snapshot(
             height as u32 * scale
         );
     }
+    println!("tally: {}", scene.tally);
     Ok(())
 }

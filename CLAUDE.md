@@ -120,6 +120,7 @@ investigation (`src/speech/matcher.rs`, `src/speech/endpoint.rs`).
 
 ```sh
 make test / make lint / make test-speech / scripts/render-docs.sh
+scripts/evidence.sh <scenario> <out.gif>   # staged scene as a GIF + tally: evidence for a scene PR
 cargo run -- --mode window        # run from source
 cargo run -- doctor
 ```
