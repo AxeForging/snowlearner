@@ -1015,6 +1015,11 @@ impl Scene {
             && (0.0..=self.w as f32).contains(&m.center())
         {
             let at = m.center();
+            if self.shot.is_some_and(|(_, a)| a == Aim::Owl)
+                && let Some(o) = &mut self.owl
+            {
+                o.shot_at = false; // the lesson's arrow took the bow: the owl can be shot again (#424)
+            }
             self.warrior.shoot(at);
             self.shot = Some((at, Aim::Mob { lethal: true }));
             return true;
@@ -1988,14 +1993,22 @@ impl Scene {
 
     /// He shoots on his own (#385): one opening arrow at each mob still
     /// coming, `BOW_RANGE` away, and with no mob to fight one arrow per pass
-    /// at the ice owl. Never during a lesson (the right answer's arrow is the
-    /// lesson's), nor frozen, held, tumbling, sliding or with the bow out.
+    /// at the ice owl. In a lesson only the owl (#424): an arrow at a mob is
+    /// the right answer's, and while that one flies the bow waits. Never
+    /// frozen, held, tumbling, sliding or with the bow out.
     fn open_fire(&mut self) {
         let free = matches!(self.warrior.act, warrior::Act::Wander | warrior::Act::Fight)
             && self.lift_warrior.is_none()
             && self.warrior_run.is_none()
             && !self.warrior.aiming();
-        if self.practicing || !free {
+        if !free {
+            return;
+        }
+        if self.practicing {
+            let lessons_arrow = self.arrows.iter().any(|a| a.aim_at == Aim::Mob { lethal: true });
+            if !lessons_arrow {
+                self.shoot_owl();
+            }
             return;
         }
         let wc = self.warrior.x + warrior::WIDTH as f32 / 2.0;
@@ -2013,9 +2026,15 @@ impl Scene {
             self.shot = Some((at, Aim::Mob { lethal: false }));
             return;
         }
+        self.shoot_owl();
+    }
+
+    /// One arrow per pass at the ice owl on screen, when no mob is his to fight.
+    fn shoot_owl(&mut self) {
         if self.warrior.foe.is_some() {
             return;
         }
+        let w = self.w as f32;
         if let Some(o) = &mut self.owl
             && !o.shot_at
             && (0.0..=w).contains(&o.center().0)
@@ -2047,7 +2066,7 @@ impl Scene {
     }
 
     /// A right answer's arrow is heard like its spell; his own shots only
-    /// in a lesson (#387), which today means never: he takes them outside one.
+    /// in a lesson (#387): today that is the owl shot (#424).
     fn arrow_sound(&mut self, aim: Aim, s: Sound) {
         if aim == (Aim::Mob { lethal: true }) {
             self.sound(s);
@@ -2989,7 +3008,7 @@ mod tests {
     }
 
     #[test]
-    fn no_shot_of_his_own_during_a_lesson_or_frozen_held_tumbling_or_sliding() {
+    fn no_shot_of_his_own_frozen_held_tumbling_or_sliding_nor_at_a_mob_in_a_lesson() {
         let still = |what: &str, set: &dyn Fn(&mut Scene)| {
             let mut s = with_a_mob(5, -80.0);
             s.owl = Some(owl::Owl::new(true, 240.0, 20.0));
@@ -2999,7 +3018,6 @@ mod tests {
             assert!(s.shot.is_none() && !s.mobs[0].shot_at, "{what}");
             assert!(!s.owl.as_ref().unwrap().shot_at, "{what}");
         };
-        still("practicing", &|s| s.practicing = true);
         still("frozen", &|s| s.warrior.act = warrior::Act::Frozen);
         still("held by the magic hand", &|s| s.lift_warrior = Some(hand::Lift::new(60.0)));
         still("tumbling", &|s| s.warrior.tumble());
@@ -3012,6 +3030,85 @@ mod tests {
         let mut s = with_a_mob(5, -80.0);
         s.open_fire();
         assert!(s.warrior.aiming() && s.mobs[0].shot_at, "free, he shoots");
+
+        // In a lesson the arrow at a mob is the right answer's alone (#385).
+        let mut s = with_a_mob(5, -80.0);
+        s.practicing = true;
+        s.open_fire();
+        assert!(s.shot.is_none() && !s.mobs[0].shot_at, "no opening arrow in a lesson");
+    }
+
+    /// An owl flying over the middle of a 240 px scene.
+    fn owl_overhead(s: &mut Scene) {
+        let mut o = owl::Owl::new(true, 240.0, 20.0);
+        o.x = 60.0;
+        s.owl = Some(o);
+    }
+
+    #[test]
+    fn in_a_lesson_he_shoots_the_owl_once_a_pass() {
+        // #424: the owl comes with deep snow, mostly while the learner practises.
+        let mut s = Scene::new(240, 135, 5, Commitment::Steady.pace(), true);
+        s.practicing = true;
+        owl_overhead(&mut s);
+        let mut shot = 0;
+        let mut startled = false;
+        while s.owl.is_some() {
+            let flying = s.arrows.len();
+            s.step(1.0 / 30.0);
+            shot += s.arrows.len().saturating_sub(flying);
+            startled |= s.owl.as_ref().is_some_and(owl::Owl::startled);
+        }
+        assert_eq!(shot, 1, "one arrow a pass, in a lesson too");
+        assert!(startled, "the arrow startles it");
+    }
+
+    #[test]
+    fn a_right_answer_while_he_aims_at_the_owl_gets_its_arrow_at_once() {
+        let kill_time = |owl_first: bool| {
+            let mut s = with_a_mob(5, 60.0);
+            s.practicing = true;
+            owl_overhead(&mut s);
+            if owl_first {
+                s.open_fire();
+                assert!(s.warrior.aiming(), "the bow is out for the owl");
+                assert_eq!(s.shot.map(|(_, a)| a), Some(Aim::Owl));
+            } else {
+                s.owl.as_mut().unwrap().shot_at = true;
+            }
+            right_answer(&mut s);
+            assert_eq!(s.shot.map(|(_, a)| a), Some(Aim::Mob { lethal: true }), "the lesson's arrow takes the bow");
+            let mut frames = 0;
+            let mut owl_free = false;
+            while s.mobs_out() > 0 {
+                s.step(1.0 / 30.0);
+                frames += 1;
+                assert!(frames < 90, "the mob falls");
+                let lethal_flying = s.arrows.iter().any(|a| a.aim_at == Aim::Mob { lethal: true });
+                if lethal_flying {
+                    assert_ne!(s.shot.map(|(_, a)| a), Some(Aim::Owl), "no owl shot while the lesson's arrow flies");
+                }
+                owl_free |= s.owl.as_ref().is_some_and(|o| !o.shot_at);
+            }
+            (frames, owl_free)
+        };
+        let (with_owl, owl_free) = kill_time(true);
+        let (without, _) = kill_time(false);
+        assert_eq!(with_owl, without, "the owl shot never delays the right answer's arrow");
+        assert!(owl_free, "the owl it gave up on can be shot again this pass");
+    }
+
+    #[test]
+    fn a_fight_that_ends_with_the_owl_overhead_gets_the_owl_shot() {
+        let mut s = with_a_mob(5, 20.0);
+        owl_overhead(&mut s);
+        s.warrior.foe = Some(s.mobs[0].center());
+        s.open_fire();
+        assert!(!s.warrior.aiming(), "a mob to fight comes first");
+        s.mobs.clear();
+        s.warrior.foe = None;
+        s.open_fire();
+        assert_eq!(s.shot.map(|(_, a)| a), Some(Aim::Owl), "then the owl, the same pass");
     }
 
     #[test]
