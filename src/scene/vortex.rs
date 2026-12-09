@@ -243,9 +243,9 @@ pub fn draw_burst(c: &mut Canvas, (cx, cy): (f32, f32), r: f32, look: OrbLook) {
             // Rays of fire out of the ring, and embers drifting up past them.
             for i in 0..10 {
                 let a = i as f32 / 10.0 * std::f32::consts::TAU + 0.15;
-                for t in 0..3 {
+                for (t, &fire) in FIRE.iter().take(3).enumerate() {
                     let d = ring - 1.0 - t as f32 * (1.0 - k);
-                    put(cx + a.cos() * (d + 2.0 * t as f32), cy + a.sin() * (d + 2.0 * t as f32), hex(FIRE[t]));
+                    put(cx + a.cos() * (d + 2.0 * t as f32), cy + a.sin() * (d + 2.0 * t as f32), hex(fire));
                 }
                 if i % 2 == 0 && k < 0.9 {
                     let d = ring + 2.0 + r * 0.4 * k;
