@@ -195,7 +195,9 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Resul
         scene: None,
         screen: platform::FALLBACK_SCREEN,
         weather: Vec::new(),
-        layout: platform::Overlay { primary: platform::FALLBACK_SCREEN, weather: Vec::new() },
+        layout: platform::Overlay::single(platform::FALLBACK_SCREEN),
+        beside: Vec::new(),
+        strip: None,
         next_monitor_check: Instant::now(),
         away: crate::control::away::Away::start(),
         seed: 1,
@@ -290,6 +292,13 @@ struct Surface {
     scale: u32,
 }
 
+/// An overlay window on a monitor beside the primary: its slice of the
+/// scene (#423), copied from the strip every frame.
+struct Beside {
+    surface: Surface,
+    slice: platform::Slice,
+}
+
 /// An overlay window on one of the other monitors: weather only, following
 /// the primary scene's freeze level.
 struct Weather {
@@ -333,8 +342,14 @@ struct App {
     scene: Option<Scene>,
     /// The monitor the main window (overlay) and the orb sit on.
     screen: Rect,
-    /// Overlay mode: weather-only windows on the other monitors.
+    /// Overlay mode: weather-only windows on the monitors above or below.
     weather: Vec<Weather>,
+    /// Overlay mode: the windows on the monitors beside the primary, each
+    /// showing its slice of the one scene (#423).
+    beside: Vec<Beside>,
+    /// The whole scene when it spans several monitors (#423), and the
+    /// primary's slice of it; None on one monitor (drawn straight to `main`).
+    strip: Option<(Canvas, platform::Slice)>,
     /// The monitors the overlay was laid out for; re-checked every few
     /// seconds so a monitor plugged in, unplugged or resized is followed.
     layout: platform::Overlay,
@@ -418,8 +433,80 @@ impl App {
         };
         let (vw, vh) = (width.div_ceil(main.scale) as i32, height.div_ceil(main.scale) as i32);
         main.canvas = Canvas::new(vw, vh);
+        // Over several monitors side by side, one scene across them all (#423).
+        let scale = main.scale;
+        self.strip = None;
+        if self.resolved.overlay && !self.beside.is_empty() {
+            let mut cut = platform::slices(&self.layout.strip, scale);
+            if let Some(p) = cut.iter_mut().find(|c| c.rect == self.layout.primary) {
+                // The main window's real size, whatever the layout said.
+                p.w = vw;
+                p.h = vh;
+            }
+            let mut x0 = 0;
+            for c in &mut cut {
+                c.x0 = x0;
+                x0 += c.w;
+            }
+            for b in &mut self.beside {
+                if let Some(c) = cut.iter().find(|c| c.rect == b.slice.rect) {
+                    b.slice = *c;
+                    b.surface.scale = scale;
+                    if (b.surface.canvas.w, b.surface.canvas.h) != (c.w, c.h) {
+                        b.surface.canvas = Canvas::new(c.w, c.h);
+                    }
+                }
+            }
+            if let Some(&p) = cut.iter().find(|c| c.rect == self.layout.primary) {
+                self.strip = Some((Canvas::new(x0, vh), p));
+                self.overlay_origin = platform::scene_origin(&p, scale);
+            }
+        }
+        let (stage, w) = match &self.strip {
+            Some((c, p)) => (Some((p.x0, p.w)), c.w),
+            None => (None, vw),
+        };
         if let Some(scene) = &mut self.scene {
-            scene.resize(vw, vh);
+            scene.resize(w, vh);
+            scene.set_stage(stage);
+        }
+    }
+
+    /// Screen pixels inside the main window to scene pixels: past the slices
+    /// left of the primary when the scene spans several monitors (#423).
+    fn to_scene_xy(&self, (x, y): (f64, f64)) -> (f32, f32) {
+        let scale = self.main.as_ref().map(|m| m.scale).unwrap_or(1) as f64;
+        let left = self.strip.as_ref().map_or(0, |(_, p)| p.x0) as f32;
+        ((x / scale) as f32 + left, (y / scale) as f32)
+    }
+
+    /// One click-through window per monitor beside the primary (#423),
+    /// showing its slice of the scene. Skipped where the desktop can't show
+    /// through: an opaque window would black out a screen.
+    fn open_beside(&mut self, el: &ActiveEventLoop) {
+        self.beside.clear();
+        let rects: Vec<Rect> = self.layout.beside().collect();
+        for rect in rects {
+            let Ok(window) = el.create_window(Self::overlay_attributes(rect)).map(Arc::new) else {
+                eprintln!("could not open the scene on the monitor at {},{}", rect.x, rect.y);
+                continue;
+            };
+            let _ = window.set_cursor_hittest(false);
+            let screen = match Screen::new(window.clone(), true) {
+                Ok(s) if s.transparent() => s,
+                Ok(_) => {
+                    eprintln!("No transparent windows: the scene stays on the primary monitor.");
+                    self.beside.clear();
+                    return;
+                }
+                Err(e) => {
+                    eprintln!("could not draw the scene on another monitor: {e:#}");
+                    continue;
+                }
+            };
+            let slice = platform::Slice { rect, x0: 0, w: 1, h: 1 };
+            self.beside
+                .push(Beside { surface: Surface { window, screen, canvas: Canvas::new(1, 1), scale: 1 }, slice });
         }
     }
 
@@ -547,10 +634,13 @@ impl App {
         self.overlay_origin = (p.x, p.y);
         self.weather.clear();
         self.open_weather(el, &new.weather, self.seed);
+        self.layout = new;
+        self.open_beside(el);
+        // Refit now; a `Resized` event refits again once the window has moved.
+        self.fit(p.w, p.h);
         if let Some(pos) = self.orb.as_ref().and_then(|o| o.window.outer_position().ok()) {
             self.sync_hole(pos.x, pos.y);
         }
-        self.layout = new;
     }
 
     /// Steps and draws the weather window `i` at the primary's freeze level.
@@ -925,11 +1015,11 @@ impl App {
             }
             main.window.set_cursor_visible(!want);
         }
+        let (x, y) = self.to_scene_xy(self.cursor);
         if let Some(scene) = &mut self.scene {
             scene.set_hand(want);
             if want {
-                let scale = self.main.as_ref().map(|m| m.scale).unwrap_or(1) as f64;
-                scene.hand_move((self.cursor.0 / scale) as f32, (self.cursor.1 / scale) as f32);
+                scene.hand_move(x, y);
             }
         }
     }
@@ -953,7 +1043,9 @@ impl App {
             (self.settings.hotkey_grab.as_str(), T::CheatHand.get(n)),
             (self.settings.hotkey_progress.as_str(), T::CheatProgress.get(n)),
         ];
-        scene.hud.cheats = Some(Cheats::from_hotkeys(scene.hole, &keys, T::CheatFooter.get(n)));
+        // The HUD is drawn over the stage only (#423): the orb from its left.
+        let anchor = (scene.hole.0 - scene.stage_span().0, scene.hole.1);
+        scene.hud.cheats = Some(Cheats::from_hotkeys(anchor, &keys, T::CheatFooter.get(n)));
     }
 
     /// Whether the panel offers moving up a level (#224), as the lesson says.
@@ -1032,10 +1124,23 @@ impl App {
         if let (Some(scene), Some(main)) = (&mut self.scene, &self.main) {
             scene.keep_clear = panel.map(|win| platform::to_scene(win, self.overlay_origin, main.scale));
         }
-        if let (Some(scene), Some(main)) = (&self.scene, &mut self.main) {
-            scene.draw(&mut main.canvas);
-            main.screen.present(&main.canvas, main.scale);
+        let (Some(scene), Some(main)) = (&self.scene, &mut self.main) else { return };
+        match &mut self.strip {
+            None => scene.draw(&mut main.canvas),
+            Some((strip, p)) => {
+                // One scene, each monitor its slice, its floor at its bottom (#423).
+                scene.draw(strip);
+                let (sy, dy, rows) = p.rows(strip.h);
+                main.canvas.copy_from(strip, p.x0, sy, dy, rows);
+                for b in &mut self.beside {
+                    let (sy, dy, rows) = b.slice.rows(strip.h);
+                    b.surface.canvas.clear(crate::render::canvas::CLEAR);
+                    b.surface.canvas.copy_from(strip, b.slice.x0, sy, dy, rows);
+                    b.surface.screen.present(&b.surface.canvas, b.surface.scale);
+                }
+            }
         }
+        main.screen.present(&main.canvas, main.scale);
     }
 
     fn draw_menu(&mut self) {
@@ -1182,6 +1287,11 @@ impl ApplicationHandler<UserEvent> for App {
         self.scene = Some(scene);
         self.fit_topic();
         if self.resolved.overlay {
+            self.open_beside(el);
+            let size = self.main.as_ref().map(|m| m.window.inner_size());
+            if let Some(size) = size {
+                self.fit(size.width, size.height);
+            }
             self.open_orb(el);
             self.open_weather(el, &layout.weather, seed);
         }
@@ -1207,6 +1317,17 @@ impl ApplicationHandler<UserEvent> for App {
                     wx.surface.screen.invalidate();
                 }
             }
+        }
+        if let Some(b) = self.beside.iter_mut().find(|b| b.surface.window.id() == id) {
+            match event {
+                WindowEvent::RedrawRequested => b.surface.screen.present(&b.surface.canvas, b.surface.scale),
+                WindowEvent::Resized(size) => b.surface.screen.resize(size.width, size.height),
+                WindowEvent::Focused(_) | WindowEvent::Occluded(false) | WindowEvent::ScaleFactorChanged { .. } => {
+                    b.surface.screen.invalidate()
+                }
+                _ => {}
+            }
+            return;
         }
         if let Some(i) = self.weather.iter().position(|wx| wx.surface.window.id() == id) {
             match event {
@@ -1302,8 +1423,7 @@ impl ApplicationHandler<UserEvent> for App {
             WindowEvent::RedrawRequested => self.frame(),
             WindowEvent::CursorMoved { position, .. } => {
                 self.cursor = (position.x, position.y);
-                let scale = self.main.as_ref().map(|m| m.scale).unwrap_or(1) as f64;
-                let (x, y) = ((position.x / scale) as f32, (position.y / scale) as f32);
+                let (x, y) = self.to_scene_xy(self.cursor);
                 self.orb_hover = self.scene.as_ref().is_some_and(|sc| sc.orb_at(x, y));
                 if self.hand_on
                     && let Some(scene) = &mut self.scene
@@ -1321,8 +1441,7 @@ impl ApplicationHandler<UserEvent> for App {
                 }
             }
             WindowEvent::MouseInput { state: ElementState::Pressed, button, .. } => {
-                let scale = self.main.as_ref().map(|m| m.scale).unwrap_or(1) as f64;
-                let (x, y) = ((self.cursor.0 / scale) as f32, (self.cursor.1 / scale) as f32);
+                let (x, y) = self.to_scene_xy(self.cursor);
                 // The orb wins over the hand and the snow: always reachable.
                 let on_orb = self.scene.as_ref().is_some_and(|s| s.orb_at(x, y));
                 match (button, on_orb) {

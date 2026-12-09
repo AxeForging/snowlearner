@@ -102,7 +102,9 @@ Then open **Snowlearner** from your app menu (or run `snowlearner`). More in [In
   nothing melts).
 - ✋ Hold **Ctrl+Alt** (or `snowlearner grab`) and a magic hand lets you pick the mage (grumpy)
   or the warrior (shy) up and drop them in the snow.
-- 🖥️ Every monitor gets its own snow; the mage and the lesson stay on the main one.
+- 🖥️ Monitors side by side share **one scene**: the warrior walks from one screen to the next and
+  the monsters come over all of them; the mage and the lesson stay on the main one, and a monitor
+  above or below gets its own snow.
 - 🌙 At the end of the day it shows and **reads back** everything you practiced.
 
 | A lesson (window mode) | Icicle rain, summons, mobs | Deep snow: ice owl, sliding |

@@ -90,12 +90,27 @@ pub struct Monitor {
     pub primary: bool,
 }
 
-/// Where the overlay windows go: the full scene on one monitor, the weather
-/// on every other one.
+/// Where the overlay windows go (#423): one scene across the `strip`, the
+/// primary monitor and the ones beside it, left to right, each drawing its
+/// own slice; weather only on the monitors above or below.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Overlay {
     pub primary: Rect,
+    /// Every monitor the scene spans, left to right; the primary is one of them.
+    pub strip: Vec<Rect>,
     pub weather: Vec<Rect>,
+}
+
+impl Overlay {
+    /// Just one monitor: the scene on it, nothing else.
+    pub fn single(primary: Rect) -> Overlay {
+        Overlay { primary, strip: vec![primary], weather: Vec::new() }
+    }
+
+    /// The monitors of the strip other than the primary.
+    pub fn beside(&self) -> impl Iterator<Item = Rect> + '_ {
+        self.strip.iter().copied().filter(move |r| *r != self.primary)
+    }
 }
 
 /// The layout for `monitors` when it differs from `current`: a monitor was
@@ -107,22 +122,75 @@ pub fn replan(current: &Overlay, monitors: &[Monitor]) -> Option<Overlay> {
 /// Used when the OS reports no monitor at all.
 pub const FALLBACK_SCREEN: Rect = Rect { x: 0, y: 0, w: 1280, h: 720 };
 
-/// One overlay window per monitor. The full scene goes on the monitor the OS
-/// calls primary (the first one if none is), the weather on the others.
-/// Zero-sized monitors and mirrors (same area as one already taken) get no
-/// window of their own.
+/// One overlay window per monitor. The scene's stage (mage, orb, HUD) goes on
+/// the monitor the OS calls primary (the first one if none is); the monitors
+/// beside it, sharing some of its rows, join it in the strip, ordered left to
+/// right; the ones above or below get weather. Zero-sized monitors and mirrors
+/// (same area as one already taken) get no window of their own.
 pub fn overlay_layout(monitors: &[Monitor]) -> Overlay {
     let usable: Vec<&Monitor> = monitors.iter().filter(|m| m.rect.w > 0 && m.rect.h > 0).collect();
     let Some(main) = usable.iter().find(|m| m.primary).or(usable.first()) else {
-        return Overlay { primary: FALLBACK_SCREEN, weather: Vec::new() };
+        return Overlay::single(FALLBACK_SCREEN);
     };
-    let mut taken = vec![main.rect];
+    let p = main.rect;
+    let rows = |r: Rect| r.y < p.y + p.h as i32 && p.y < r.y + r.h as i32;
+    let cols = |a: Rect, b: Rect| a.x < b.x + b.w as i32 && b.x < a.x + a.w as i32;
+    let (mut strip, mut weather) = (vec![p], Vec::new());
     for m in &usable {
-        if !taken.contains(&m.rect) {
-            taken.push(m.rect);
+        let r = m.rect;
+        if strip.contains(&r) || weather.contains(&r) {
+            continue;
+        }
+        if rows(r) && !strip.iter().any(|&s| cols(s, r)) {
+            strip.push(r);
+        } else {
+            weather.push(r);
         }
     }
-    Overlay { primary: taken[0], weather: taken.split_off(1) }
+    strip.sort_by_key(|r| r.x);
+    Overlay { primary: p, strip, weather }
+}
+
+/// One monitor's part of the scene (#423), in art pixels at the strip's one
+/// scale: it shows the scene's columns `x0..x0 + w`, `h` rows tall.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Slice {
+    pub rect: Rect,
+    pub x0: i32,
+    pub w: i32,
+    pub h: i32,
+}
+
+impl Slice {
+    /// How the scene (`scene_h` rows tall) sits on this monitor: its floor on
+    /// the monitor's bottom. The scene's rows from `src_y`, at the slice's
+    /// row `dst_y`, `rows` of them: a shorter monitor loses the top of the
+    /// sky, a taller one has clear rows above it.
+    pub fn rows(&self, scene_h: i32) -> (i32, i32, i32) {
+        ((scene_h - self.h).max(0), (self.h - scene_h).max(0), self.h.min(scene_h))
+    }
+}
+
+/// The strip cut into slices side by side, in order, with no gap between
+/// monitors (a gap is walked across, not drawn).
+pub fn slices(strip: &[Rect], scale: u32) -> Vec<Slice> {
+    let s = scale.max(1);
+    let mut x0 = 0;
+    strip
+        .iter()
+        .map(|&rect| {
+            let (w, h) = (rect.w.div_ceil(s) as i32, rect.h.div_ceil(s) as i32);
+            let slice = Slice { rect, x0, w, h };
+            x0 += w;
+            slice
+        })
+        .collect()
+}
+
+/// Where the scene's (0, 0) falls on the screen (physical pixels): the
+/// primary's top-left, moved left by the slices before it.
+pub fn scene_origin(primary: &Slice, scale: u32) -> (i32, i32) {
+    (primary.rect.x - primary.x0 * scale.max(1) as i32, primary.rect.y)
 }
 
 /// How to get hotkeys on desktops where the app cannot grab them itself.
@@ -205,26 +273,34 @@ mod tests {
     #[test]
     fn no_monitor_reported_still_opens_one_full_scene_window() {
         let o = overlay_layout(&[]);
-        assert_eq!(o.primary, FALLBACK_SCREEN);
-        assert!(o.weather.is_empty());
+        assert_eq!(o, Overlay::single(FALLBACK_SCREEN));
     }
 
     #[test]
     fn one_monitor_gets_the_full_scene_and_no_weather_windows() {
         let o = overlay_layout(&[mon(0, 0, 1920, 1080, true)]);
+        assert_eq!(o, Overlay::single(Rect { x: 0, y: 0, w: 1920, h: 1080 }));
+    }
+
+    #[test]
+    fn two_monitors_side_by_side_share_one_strip_left_to_right() {
+        let o = overlay_layout(&[mon(1920, 0, 2560, 1440, false), mon(0, 0, 1920, 1080, true)]);
         assert_eq!(o.primary, Rect { x: 0, y: 0, w: 1920, h: 1080 });
+        assert_eq!(o.strip, vec![o.primary, Rect { x: 1920, y: 0, w: 2560, h: 1440 }]);
+        assert!(o.weather.is_empty());
+        assert_eq!(o.beside().collect::<Vec<_>>(), vec![Rect { x: 1920, y: 0, w: 2560, h: 1440 }]);
+    }
+
+    #[test]
+    fn three_monitors_side_by_side_make_one_strip_with_the_primary_in_the_middle() {
+        let ms = [mon(1920, 0, 1920, 1080, true), mon(3840, 0, 1920, 1080, false), mon(0, 120, 1920, 1080, false)];
+        let o = overlay_layout(&ms);
+        assert_eq!(o.strip, vec![ms[2].rect, ms[0].rect, ms[1].rect], "left to right");
         assert!(o.weather.is_empty());
     }
 
     #[test]
-    fn two_monitors_the_primary_runs_the_scene_the_other_gets_weather() {
-        let o = overlay_layout(&[mon(0, 0, 1920, 1080, true), mon(1920, 0, 2560, 1440, false)]);
-        assert_eq!(o.primary, Rect { x: 0, y: 0, w: 1920, h: 1080 });
-        assert_eq!(o.weather, vec![Rect { x: 1920, y: 0, w: 2560, h: 1440 }]);
-    }
-
-    #[test]
-    fn five_monitors_open_five_windows_one_scene_four_weather_in_os_order() {
+    fn five_monitors_the_row_of_the_primary_is_the_strip_the_row_below_gets_weather() {
         let ms = [
             mon(0, 0, 1920, 1080, false),
             mon(1920, 0, 1920, 1080, false),
@@ -234,15 +310,15 @@ mod tests {
         ];
         let o = overlay_layout(&ms);
         assert_eq!(o.primary, ms[2].rect);
-        let expected: Vec<Rect> = [0, 1, 3, 4].iter().map(|&i| ms[i].rect).collect();
-        assert_eq!(o.weather, expected);
+        assert_eq!(o.strip, vec![ms[0].rect, ms[1].rect, ms[2].rect]);
+        assert_eq!(o.weather, vec![ms[3].rect, ms[4].rect], "stacked below: weather, in OS order");
     }
 
     #[test]
     fn the_primary_is_found_even_when_it_is_not_first_in_the_list() {
         let o = overlay_layout(&[mon(1920, 0, 1920, 1080, false), mon(0, 0, 1920, 1080, true)]);
         assert_eq!(o.primary.x, 0);
-        assert_eq!(o.weather[0].x, 1920);
+        assert_eq!(o.strip[1].x, 1920);
     }
 
     #[test]
@@ -252,10 +328,8 @@ mod tests {
             mon(-2560, -360, 2560, 1440, false),
             mon(0, -1080, 1920, 1080, false),
         ]);
-        assert_eq!(
-            o.weather,
-            vec![Rect { x: -2560, y: -360, w: 2560, h: 1440 }, Rect { x: 0, y: -1080, w: 1920, h: 1080 }]
-        );
+        assert_eq!(o.strip, vec![Rect { x: -2560, y: -360, w: 2560, h: 1440 }, o.primary], "beside it, on its left");
+        assert_eq!(o.weather, vec![Rect { x: 0, y: -1080, w: 1920, h: 1080 }], "above it");
     }
 
     #[test]
@@ -264,14 +338,14 @@ mod tests {
         // through as the OS reports them, no rescaling.
         let o = overlay_layout(&[mon(0, 0, 3840, 2160, true), mon(3840, 540, 1920, 1080, false)]);
         assert_eq!(o.primary, Rect { x: 0, y: 0, w: 3840, h: 2160 });
-        assert_eq!(o.weather, vec![Rect { x: 3840, y: 540, w: 1920, h: 1080 }]);
+        assert_eq!(o.strip[1], Rect { x: 3840, y: 540, w: 1920, h: 1080 });
     }
 
     #[test]
     fn with_no_primary_reported_the_first_monitor_runs_the_scene() {
         let o = overlay_layout(&[mon(1920, 0, 1920, 1080, false), mon(0, 0, 1920, 1080, false)]);
         assert_eq!(o.primary.x, 1920);
-        assert_eq!(o.weather.len(), 1);
+        assert_eq!(o.strip.len(), 2);
     }
 
     #[test]
@@ -284,7 +358,8 @@ mod tests {
             mon(1920, 0, 1920, 1080, false),
         ]);
         assert_eq!(o.primary, Rect { x: 0, y: 0, w: 1920, h: 1080 }, "a zero-sized primary is skipped");
-        assert_eq!(o.weather, vec![Rect { x: 1920, y: 0, w: 1920, h: 1080 }]);
+        assert_eq!(o.strip, vec![o.primary, Rect { x: 1920, y: 0, w: 1920, h: 1080 }], "each mirror once");
+        assert!(o.weather.is_empty());
     }
 
     #[test]
@@ -310,7 +385,7 @@ mod tests {
         assert_eq!(replan(&now, &[laptop]), None, "nothing changed, nothing to redo");
         let new = replan(&now, &[laptop, mon(1920, 0, 2560, 1440, false)]).expect("a new monitor");
         assert_eq!(new.primary, now.primary);
-        assert_eq!(new.weather, vec![Rect { x: 1920, y: 0, w: 2560, h: 1440 }]);
+        assert_eq!(new.strip, vec![now.primary, Rect { x: 1920, y: 0, w: 2560, h: 1440 }]);
     }
 
     #[test]
@@ -319,6 +394,23 @@ mod tests {
         let docked = replan(&now, &[mon(2560, 0, 2000, 1250, true), mon(0, 0, 2560, 1440, false)]).unwrap();
         assert_eq!(docked.primary, Rect { x: 2560, y: 0, w: 2000, h: 1250 }, "the scene follows its monitor");
         let unplugged = replan(&docked, &[mon(0, 0, 2000, 1250, true)]).unwrap();
-        assert!(unplugged.weather.is_empty(), "the unplugged monitor's snow window goes away");
+        assert_eq!(unplugged.strip, vec![unplugged.primary], "the unplugged monitor leaves the strip");
+    }
+
+    #[test]
+    fn the_strip_is_cut_into_slices_side_by_side_at_one_scale() {
+        let strip = [Rect { x: -2560, y: -360, w: 2560, h: 1440 }, Rect { x: 0, y: 0, w: 1920, h: 1080 }];
+        let s = slices(&strip, 4);
+        assert_eq!((s[0].x0, s[0].w, s[0].h), (0, 640, 360));
+        assert_eq!((s[1].x0, s[1].w, s[1].h), (640, 480, 270), "right after the first, no gap");
+        assert_eq!(scene_origin(&s[1], 4), (-2560, 0), "the scene starts where the left monitor's slice is drawn from");
+    }
+
+    #[test]
+    fn every_slice_keeps_the_scene_s_floor_on_its_own_bottom() {
+        let slice = |h: i32| Slice { rect: FALLBACK_SCREEN, x0: 0, w: 100, h };
+        assert_eq!(slice(270).rows(270), (0, 0, 270), "as tall: as is");
+        assert_eq!(slice(360).rows(270), (0, 90, 270), "taller: clear rows above, floor at its bottom");
+        assert_eq!(slice(200).rows(270), (70, 0, 200), "shorter: the top of the sky is cut, not the floor");
     }
 }

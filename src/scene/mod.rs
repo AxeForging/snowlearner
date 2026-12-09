@@ -340,6 +340,13 @@ pub struct Scene {
     /// panel window sits. The overlay stacks above every managed window on X11,
     /// so drawing there would cover the panel.
     pub keep_clear: Option<(i32, i32, i32, i32)>,
+    /// Where the primary monitor's slice is when the scene spans several
+    /// monitors (#423): its left column and width. The mage, the fire mage
+    /// and the HUD stay there; the warrior, the mobs and the snow use it all.
+    /// None: the scene is one monitor, all of it the stage.
+    stage: Option<(i32, i32)>,
+    /// The HUD drawn on its own, then placed over the stage.
+    hud_frame: RefCell<Canvas>,
     practicing: bool,
     throws: u32,
     next_throw: f32,
@@ -436,6 +443,8 @@ impl Scene {
             orb_press: None,
             orb_rng: Rng::new(seed ^ 0x7u64.rotate_left(56)),
             keep_clear: None,
+            stage: None,
+            hud_frame: RefCell::new(Canvas::new(1, 1)),
             practicing: false,
             throws: 0,
             next_throw: 1.5,
@@ -486,6 +495,24 @@ impl Scene {
         self.mage.x = self.mage.x.min(w as f32 - mage::WIDTH as f32);
         self.warrior.x = self.warrior.x.min(w as f32 - warrior::WIDTH as f32);
         self.fit_pool();
+    }
+
+    /// The primary monitor's slice of a scene that spans several (#423), or
+    /// None for one monitor. The mage and the fire mage are brought onto it.
+    pub fn set_stage(&mut self, stage: Option<(i32, i32)>) {
+        self.stage = stage.filter(|&(x0, w)| x0 > 0 || w < self.w);
+        let (lo, hi) = self.stage_span();
+        let room = (hi - mage::WIDTH as f32).max(lo);
+        self.mage.x = self.mage.x.clamp(lo, room);
+        self.pyro.x = self.pyro.x.clamp(lo, room);
+    }
+
+    /// The stage's columns, `lo..hi`: the whole scene on one monitor.
+    pub fn stage_span(&self) -> (f32, f32) {
+        match self.stage {
+            Some((x0, w)) => (x0 as f32, (x0 + w).min(self.w) as f32),
+            None => (0.0, self.w as f32),
+        }
     }
 
     pub fn set_pace(&mut self, pace: Pace) {
@@ -548,9 +575,11 @@ impl Scene {
         if on && !self.practicing {
             self.warrior.say(T::WarriorCheer.get(self.native), 3.0);
             let mx = self.mage.x + mage::WIDTH as f32 / 2.0;
-            let w = self.w as f32;
-            let x = if mx < w / 2.0 { w * 0.72 } else { w * 0.18 };
-            self.pyro.arrive(x.min(w - mage::WIDTH as f32 - 2.0), mx);
+            // On the stage, across from the frost mage (#423).
+            let (lo, hi) = self.stage_span();
+            let w = hi - lo;
+            let x = lo + if mx - lo < w / 2.0 { w * 0.72 } else { w * 0.18 };
+            self.pyro.arrive(x.min(hi - mage::WIDTH as f32 - 2.0), mx);
         }
         if !on {
             // A held spell goes now, so its melt lands with this lesson (#252).
@@ -1379,7 +1408,8 @@ impl Scene {
             self.mage.tick_bubble(dt);
             None
         } else {
-            self.mage.step(dt, self.pace.walk_speed, 2.0, w - mage::WIDTH as f32 - 2.0, roll)
+            let (lo, hi) = self.stage_span();
+            self.mage.step(dt, self.pace.walk_speed, lo + 2.0, hi - mage::WIDTH as f32 - 2.0, roll)
         };
         match mage_event {
             Some(mage::Event::Release { x, y }) => {
@@ -2359,7 +2389,19 @@ impl Scene {
                 vortex::draw_hole(c, self.hole, size, self.time);
             }
         }
-        self.hud.draw(c, gy as i32, self.time);
+        match self.stage {
+            // Over the primary monitor's slice only (#423).
+            Some((x0, w)) => {
+                let mut hud = self.hud_frame.borrow_mut();
+                if (hud.w, hud.h) != (w, c.h) {
+                    *hud = Canvas::new(w, c.h);
+                }
+                hud.clear(CLEAR);
+                self.hud.draw(&mut hud, gy as i32, self.time);
+                c.blit(&hud, x0, 0);
+            }
+            None => self.hud.draw(c, gy as i32, self.time),
+        }
         // The orb is on top of everything: snow, characters, bubbles, HUD.
         if self.show_orb && self.vortex == vortex::Phase::Open {
             vortex::draw_orb(c, self.hole, ORB_R, self.time, false, self.orb_look());
@@ -5234,5 +5276,123 @@ mod tests {
         s.set_freeze_target(-3.0);
         run(&mut s, 30.0);
         assert!(s.freeze_level() < 0.05, "a negative level means clear: {}", s.freeze_level());
+    }
+
+    /// A scene over two monitors side by side, `W` columns each (#423).
+    const W: i32 = 240;
+
+    fn two_monitors(seed: u64, stage_x0: i32) -> Scene {
+        let mut s = Scene::new(2 * W, 135, seed, Commitment::Steady.pace(), true);
+        s.set_stage(Some((stage_x0, W)));
+        s
+    }
+
+    #[test]
+    fn a_warrior_walking_past_the_first_monitor_is_drawn_on_the_second_at_its_floor() {
+        use crate::app::platform::{Rect, slices};
+        let mut s = two_monitors(4, 0);
+        s.warrior.act = warrior::Act::Wander;
+        s.warrior.x = W as f32 + 20.0;
+        let mut strip = Canvas::new(2 * W, 135);
+        s.draw(&mut strip);
+        // The second monitor is taller: 160 rows at this scale.
+        let monitors = [Rect { x: 0, y: 0, w: W as u32, h: 135 }, Rect { x: W, y: 0, w: W as u32, h: 160 }];
+        let second = slices(&monitors, 1)[1];
+        let (sy, dy, rows) = second.rows(135);
+        let mut c = Canvas::new(second.w, second.h);
+        c.copy_from(&strip, second.x0, sy, dy, rows);
+        let feet = second.h - s.snow.height_at(s.warrior.x + 6.0).round() as i32;
+        let body = c.opaque_in(18, feet - warrior::HEIGHT, warrior::WIDTH + 4, warrior::HEIGHT);
+        assert!(body >= 40, "drawn on the second monitor, standing on its floor: {body} px");
+        assert_eq!(c.opaque_in(18, 0, warrior::WIDTH + 4, dy), 0, "nothing above the scene on the taller monitor");
+    }
+
+    #[test]
+    fn the_warrior_wanders_over_every_monitor_of_the_strip() {
+        let mut s = two_monitors(9, 0);
+        let mut seen = [false; 2];
+        for _ in 0..(600.0 * 10.0) as i32 {
+            s.step(0.1);
+            let x = s.warrior.x + warrior::WIDTH as f32 / 2.0;
+            seen[((x / W as f32) as usize).min(1)] = true;
+        }
+        assert_eq!(seen, [true, true], "he goes from one screen to the other");
+    }
+
+    #[test]
+    fn over_a_long_run_mobs_reach_every_monitor_of_the_strip() {
+        let mut s = two_monitors(5, 0);
+        let mut seen = [false; 2];
+        for i in 0..(900.0 * 10.0) as i32 {
+            if i % 300 == 0 {
+                s.spawn_mobs();
+            }
+            s.step(0.1);
+            for m in &s.mobs {
+                let x = m.center();
+                if (0.0..(2 * W) as f32).contains(&x) {
+                    seen[(x / W as f32) as usize] = true;
+                }
+            }
+        }
+        assert_eq!(seen, [true, true], "mobs on both monitors");
+    }
+
+    #[test]
+    fn the_mage_the_fire_mage_and_the_hud_stay_on_the_primary_monitor() {
+        // The primary is the right monitor.
+        let mut s = two_monitors(3, W);
+        assert!(s.mage.x >= W as f32, "brought onto the stage: {}", s.mage.x);
+        s.set_practicing(true);
+        for _ in 0..(300.0 * 10.0) as i32 {
+            s.step(0.1);
+            assert!(s.mage.x >= W as f32 && s.mage.x + mage::WIDTH as f32 <= (2 * W) as f32, "mage at {}", s.mage.x);
+        }
+        assert!(s.pyro.x >= W as f32, "the fire mage arrives on the stage: {}", s.pyro.x);
+        s.hud.toast("hello there", 5.0);
+        let mut c = Canvas::new(2 * W, 135);
+        s.draw(&mut c);
+        let mut bare = Canvas::new(2 * W, 135);
+        s.hud.toast = None;
+        s.draw(&mut bare);
+        let diff = |x0: i32| {
+            (0..20)
+                .flat_map(|y| (x0..x0 + W).map(move |x| (x, y)))
+                .filter(|&(x, y)| c.get(x, y) != bare.get(x, y))
+                .count()
+        };
+        assert_eq!(diff(0), 0, "no toast on the other monitor");
+        assert!(diff(W) > 20, "the toast centered on the primary");
+    }
+
+    #[test]
+    fn with_one_monitor_the_scene_is_what_it_always_was() {
+        let (mut a, mut b) = (
+            Scene::new(W, 135, 8, Commitment::Steady.pace(), true),
+            Scene::new(W, 135, 8, Commitment::Steady.pace(), true),
+        );
+        b.set_stage(Some((0, W)));
+        assert_eq!(b.stage, None, "the whole scene is the stage");
+        let (mut ca, mut cb) = (Canvas::new(W, 135), Canvas::new(W, 135));
+        for _ in 0..300 {
+            a.step(1.0 / 30.0);
+            b.step(1.0 / 30.0);
+        }
+        a.draw(&mut ca);
+        b.draw(&mut cb);
+        assert_eq!(ca.bytes(), cb.bytes(), "same seed, same frames");
+    }
+
+    #[test]
+    fn unplugging_the_second_monitor_brings_everyone_back_onto_the_first() {
+        let mut s = two_monitors(6, 0);
+        s.warrior.x = W as f32 + 100.0;
+        s.resize(W, 135);
+        s.set_stage(None);
+        assert!(s.warrior.x + warrior::WIDTH as f32 <= W as f32, "the warrior is back: {}", s.warrior.x);
+        assert!(s.mage.x + mage::WIDTH as f32 <= W as f32);
+        run(&mut s, 2.0);
+        let mut c = Canvas::new(W, 135);
+        s.draw(&mut c);
     }
 }

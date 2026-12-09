@@ -118,6 +118,26 @@ impl Canvas {
         }
     }
 
+    /// Copies `src`'s rows `sy..sy + rows`, columns `sx..sx + self.w`, to
+    /// this canvas from row `dy`: every pixel, clear ones too (one monitor's
+    /// slice of a scene that spans several, #423). What falls outside either
+    /// canvas is skipped.
+    pub fn copy_from(&mut self, src: &Canvas, sx: i32, sy: i32, dy: i32, rows: i32) {
+        let w = self.w.min(src.w - sx);
+        if w <= 0 || sx < 0 {
+            return;
+        }
+        for r in 0..rows {
+            let (from, to) = (sy + r, dy + r);
+            if from < 0 || from >= src.h || to < 0 || to >= self.h {
+                continue;
+            }
+            let a = ((from * src.w + sx) * 4) as usize;
+            let b = (to * self.w * 4) as usize;
+            self.px[b..b + w as usize * 4].copy_from_slice(&src.px[a..a + w as usize * 4]);
+        }
+    }
+
     /// Number of non-transparent pixels in a region (used by tests and the
     /// scene to reason about what is on screen).
     pub fn opaque_in(&self, x: i32, y: i32, w: i32, h: i32) -> usize {
