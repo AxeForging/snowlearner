@@ -292,7 +292,7 @@ fn test_mic(settings: &Settings, paths: &Paths) -> Result<()> {
     println!("Mic: {mic}. Say something in {} (you have ~6 s to start)...", settings.learning);
     let stop = AtomicBool::new(false);
     let plan = ListenPlan { think: 6.0, expected: 3.0 };
-    let rec = crate::speech::mic::record(plan, &settings.mic, &stop, |level, speaking| {
+    let rec = crate::speech::mic::record(plan, &settings.mic, None, &stop, |level, speaking| {
         let bars = ((level.sqrt() * 2.2).clamp(0.0, 1.0) * 30.0) as usize;
         print!("\r  [{:<30}] {}", "#".repeat(bars), if speaking { "speaking " } else { "listening" });
         std::io::stdout().flush().ok();

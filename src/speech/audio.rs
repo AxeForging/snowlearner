@@ -5,8 +5,8 @@ use super::resample::{resample, to_mono};
 use anyhow::{Context, Result, anyhow, bail};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, mpsc};
-use std::time::Duration;
+use std::sync::{Arc, OnceLock, mpsc};
+use std::time::{Duration, Instant};
 
 fn name_of(d: &cpal::Device) -> String {
     d.description().map(|x| x.name().to_string()).unwrap_or_else(|_| "unknown device".into())
@@ -144,7 +144,7 @@ pub fn spread(mono: &[f32], channels: u16) -> Vec<f32> {
 pub fn play_detached(mono: Vec<f32>, rate: u32, speaker: String, what: &'static str) {
     let spawned = std::thread::Builder::new().name("effect".into()).spawn(move || {
         super::trace::line(format_args!("playing the {what} ({:.1} s)", mono.len() as f32 / rate as f32));
-        if let Err(e) = play_samples(&mono, rate, &speaker) {
+        if let Err(e) = play_samples(&mono, rate, &speaker).map(drop) {
             super::trace::line(format_args!("the {what} did not play: {e:#}"));
         }
     });
@@ -267,11 +267,21 @@ fn from_f32<T: cpal::FromSample<f32>>(s: f32) -> T {
 }
 
 /// The speaker's stream in sample type `T`, playing `data` from `pos`.
+/// What a speaker callback shares with `play`: the samples, how far it got,
+/// the latency the device reports and when it first asked for samples.
+#[derive(Clone)]
+struct Playing {
+    data: Arc<Vec<f32>>,
+    pos: Arc<AtomicUsize>,
+    latency: Arc<AtomicU64>,
+    first: Arc<OnceLock<Instant>>,
+}
+
 fn output_stream<T>(
     device: &cpal::Device,
     config: cpal::StreamConfig,
-    (data, pos, latency): (Arc<Vec<f32>>, Arc<AtomicUsize>, Arc<AtomicU64>),
-    done: mpsc::Sender<()>,
+    Playing { data, pos, latency, first }: Playing,
+    done: mpsc::Sender<Instant>,
 ) -> Result<cpal::Stream, cpal::Error>
 where
     T: cpal::SizedSample + cpal::FromSample<f32> + Send + 'static,
@@ -279,8 +289,9 @@ where
     device.build_output_stream(
         config,
         move |out: &mut [T], info: &_| {
+            let _ = first.set(Instant::now());
             if fill(out, &data, &pos, &latency, info) {
-                let _ = done.send(());
+                let _ = done.send(Instant::now());
             }
         },
         |e| eprintln!("speaker stream error: {e}"),
@@ -288,30 +299,78 @@ where
     )
 }
 
+/// How a sound went out (#418): the steps between handing it to the speaker
+/// and the speaker falling silent, for the trace.
+#[derive(Debug, Clone, Copy)]
+pub struct Played {
+    /// Length of the sound itself.
+    pub sound: Duration,
+    /// From asking for the speaker to its first callback.
+    pub start: Duration,
+    /// What the device still held after the last sample was written, as the
+    /// stream reported it.
+    pub latency: Duration,
+    /// How long it was kept open after the last sample was written.
+    pub held: Duration,
+    /// When the last sample was handed to the device.
+    pub written: Instant,
+}
+
 /// Plays mono samples at `rate` Hz on `speaker` and blocks until they finish.
-pub fn play_samples(mono: &[f32], rate: u32, speaker: &str) -> Result<()> {
+pub fn play_samples(mono: &[f32], rate: u32, speaker: &str) -> Result<Played> {
+    play(mono, rate, speaker, false)
+}
+
+/// Like `play_samples`, but returns once the last sample is written (#418):
+/// the speaker is held for what the device still plays on its own thread, so
+/// the mic can open while the voice's last few milliseconds come out.
+pub fn play_releasing(mono: &[f32], rate: u32, speaker: &str) -> Result<Played> {
+    play(mono, rate, speaker, true)
+}
+
+fn play(mono: &[f32], rate: u32, speaker: &str, release: bool) -> Result<Played> {
+    let asked = Instant::now();
     let device = output(speaker)?;
     let supported = device.default_output_config().context("speaker has no usable output config")?;
     let (out_rate, channels) = (supported.sample_rate(), supported.channels());
     let data = Arc::new(spread(&resample(mono, rate, out_rate), channels));
     let total = data.len();
-    let (done_tx, done_rx) = mpsc::channel::<()>();
+    let (done_tx, done_rx) = mpsc::channel::<Instant>();
     let (pos, latency) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicU64::new(0)));
+    let first = Arc::new(OnceLock::new());
     let format = supported.sample_format();
     if !opens(format) {
         bail!("unsupported speaker sample format {format:?}");
     }
     let open = |config: cpal::StreamConfig| {
-        let playing = (data.clone(), pos.clone(), latency.clone());
+        let playing = Playing { data: data.clone(), pos: pos.clone(), latency: latency.clone(), first: first.clone() };
         by_sample_type!(format, T => output_stream::<T>(&device, config, playing, done_tx.clone()),
             _ => Err(cpal::Error::new(cpal::ErrorKind::UnsupportedConfig)))
     };
     let stream = open_stream(supported.config(), false, open).map_err(|e| anyhow!("opening speaker: {e}"))?;
     stream.play().map_err(|e| anyhow!("starting speaker: {e}"))?;
     let secs = total as f32 / (out_rate as f32 * channels.max(1) as f32);
-    let _ = done_rx.recv_timeout(Duration::from_secs_f32(secs + 2.0));
-    std::thread::sleep(drain_wait(Duration::from_micros(latency.load(Ordering::Relaxed))));
-    Ok(())
+    let written = done_rx.recv_timeout(Duration::from_secs_f32(secs + 2.0)).unwrap_or_else(|_| Instant::now());
+    let latency = Duration::from_micros(latency.load(Ordering::Relaxed));
+    let drain = drain_wait(latency).saturating_sub(written.elapsed());
+    if release {
+        let held = std::thread::Builder::new().name("speaker-drain".into()).spawn(move || {
+            std::thread::sleep(drain);
+            drop(stream);
+        });
+        if let Err(e) = held {
+            super::trace::line(format_args!("could not hold the speaker while it drains: {e}"));
+        }
+    } else {
+        std::thread::sleep(drain);
+    }
+    Ok(Played {
+        sound: Duration::from_secs_f32(mono.len() as f32 / rate.max(1) as f32),
+        start: first.get().map_or(Duration::ZERO, |f| f.saturating_duration_since(asked)),
+        latency,
+        held: written.elapsed(),
+        written,
+    })
 }
 
 #[cfg(test)]

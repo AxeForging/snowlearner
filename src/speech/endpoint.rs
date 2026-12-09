@@ -382,6 +382,19 @@ mod tests {
     }
 
     #[test]
+    fn an_answer_right_after_the_voices_last_echo_is_heard_from_its_start() {
+        // The mic now opens as the voice's last sound leaves the speaker (#418):
+        // the first 40 ms are that echo, the learner answers 150 ms later.
+        let mut e = Endpointer::new(RATE, ListenPlan::for_phrase(1, false));
+        e.feed(&tone(0.04, 0.4));
+        play(&mut e, &cat(&[room(0.15, NOISE), word(0.5, 0.05)]));
+        let onset = e.onset_seconds().expect("the answer is heard");
+        assert!((0.15..=0.3).contains(&onset), "began at the answer, not at the echo: {onset} s");
+        assert!(!e.cut_in(), "the whole answer was captured");
+        assert_eq!(play(&mut e, &room(4.0, NOISE)), Status::Done { speech: true });
+    }
+
+    #[test]
     fn silence_is_not_a_cut_in() {
         let mut e = Endpointer::new(RATE, short());
         play(&mut e, &room(7.0, NOISE));

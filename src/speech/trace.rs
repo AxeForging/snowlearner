@@ -22,6 +22,43 @@ pub fn mic_closed(open_s: f32, onset: Option<f32>, cut_in: bool, peak: f32, gate
     format!("mic closed after {open_s:.1} s: began at {began}, {level}")
 }
 
+/// Where a spoken line's time went (#418): synthesis, the speaker starting,
+/// the sound itself, and how long the speaker was held after the last sample.
+#[cfg(feature = "audio")]
+pub fn voice_played(synthesized: std::time::Duration, p: &super::audio::Played) -> String {
+    let ms = |d: std::time::Duration| d.as_millis();
+    format!(
+        "voice: synthesized in {} ms, speaker started in {} ms, sound {:.1} s, held {} ms after it (device latency {} ms)",
+        ms(synthesized),
+        ms(p.start),
+        p.sound.as_secs_f32(),
+        ms(p.held),
+        ms(p.latency)
+    )
+}
+
+/// When the mic's first sound was captured (#418): how long the mic took to
+/// start and, after a spoken line, how far that was from the voice falling
+/// silent. Negative: the mic was already capturing the voice's last sound.
+pub fn mic_first_sound(
+    opening: std::time::Duration,
+    voice_end: Option<std::time::Instant>,
+    first: std::time::Instant,
+) -> String {
+    let opened = format!("mic capturing {} ms after it was asked for", opening.as_millis());
+    match voice_end {
+        Some(end) => {
+            let gap = if first >= end {
+                first.duration_since(end).as_millis() as i64
+            } else {
+                -(end.duration_since(first).as_millis() as i64)
+            };
+            format!("{opened}, {gap} ms after the voice fell silent")
+        }
+        None => opened,
+    }
+}
+
 /// The first line of a run: which version wrote the trace below it (#333).
 pub fn started(version: &str) -> String {
     format!("snowlearner {version} started")
@@ -47,6 +84,35 @@ mod tests {
             "mic closed after 2.2 s: began at 0.3 s (already under way when the mic opened), \
              peak level 0.1274, speech gate 0.0696, speech yes"
         );
+    }
+
+    #[cfg(feature = "audio")]
+    #[test]
+    fn the_voice_line_splits_where_a_spoken_line_spent_its_time() {
+        use std::time::{Duration, Instant};
+        let played = crate::speech::audio::Played {
+            sound: Duration::from_millis(540),
+            start: Duration::from_millis(85),
+            latency: Duration::from_millis(30),
+            held: Duration::from_millis(152),
+            written: Instant::now(),
+        };
+        assert_eq!(
+            voice_played(Duration::from_millis(412), &played),
+            "voice: synthesized in 412 ms, speaker started in 85 ms, sound 0.5 s, held 152 ms after it \
+             (device latency 30 ms)"
+        );
+    }
+
+    #[test]
+    fn the_first_sound_line_gives_the_gap_after_the_voice() {
+        use std::time::{Duration, Instant};
+        let end = Instant::now();
+        let late = mic_first_sound(Duration::from_millis(48), Some(end), end + Duration::from_millis(73));
+        assert_eq!(late, "mic capturing 48 ms after it was asked for, 73 ms after the voice fell silent");
+        let early = mic_first_sound(Duration::from_millis(40), Some(end + Duration::from_millis(20)), end);
+        assert_eq!(early, "mic capturing 40 ms after it was asked for, -20 ms after the voice fell silent");
+        assert_eq!(mic_first_sound(Duration::from_millis(52), None, end), "mic capturing 52 ms after it was asked for");
     }
 
     #[test]
