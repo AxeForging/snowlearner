@@ -155,6 +155,8 @@ pub enum Scenario {
     Blackhole,
     /// Deep snow: the frost mage summons the ice owl and it drops snowballs.
     Snowstorm,
+    /// Deep snow during a lesson: the ice owl flies over and the warrior shoots it (#424, #429).
+    OwlLesson,
     /// Deep snow and a streak of 6: the comet falls and leaves burning rocks.
     Comet,
     /// A right answer the fire mage turns into a summon: fire people run out and melt the snow.

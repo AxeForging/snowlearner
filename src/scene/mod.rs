@@ -198,6 +198,30 @@ pub const SHORT_BUBBLE_AWAY: f32 = 30.0;
 /// The same for a bubble of two lines or more (#260).
 pub const LONG_BUBBLE_AWAY: f32 = 300.0;
 
+/// What the warrior's arrows did (#429): counted as they leave and land, so a
+/// staged clip can say what it shows.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Tally {
+    /// Arrows loosed at the ice owl.
+    pub owl_arrows: u32,
+    /// Owl arrows that reached it and startled it.
+    pub owl_startled: u32,
+    /// Arrows a right answer shot at a monster.
+    pub answer_arrows: u32,
+    /// Opening arrows of his own at a monster still coming.
+    pub opening_arrows: u32,
+}
+
+impl std::fmt::Display for Tally {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(
+            f,
+            "owl arrows {} (startled {}), right-answer arrows {}, opening arrows {}",
+            self.owl_arrows, self.owl_startled, self.answer_arrows, self.opening_arrows
+        )
+    }
+}
+
 pub struct Scene {
     pub w: i32,
     pub h: i32,
@@ -252,6 +276,8 @@ pub struct Scene {
     arrows: Vec<Arrow>,
     /// The shot his bow is drawn for: around which x, and at what (#385).
     shot: Option<(f32, Aim)>,
+    /// What his arrows did so far: `snapshot` prints it as evidence (#429).
+    pub tally: Tally,
     next_mobs: f32,
     /// The frost mage's ice owl, one at most, and its snowballs (capped).
     owl: Option<owl::Owl>,
@@ -372,6 +398,7 @@ impl Scene {
             icicles: Vec::new(),
             mobs: Vec::new(),
             arrows: Vec::new(),
+            tally: Tally::default(),
             shot: None,
             next_mobs: 40.0_f32.min(pace.mobs_every),
             owl: None,
@@ -2062,6 +2089,11 @@ impl Scene {
             },
         };
         self.arrows.push(Arrow::new((x, self.feet_y(x) - up), to).shot_at(aim));
+        match aim {
+            Aim::Owl => self.tally.owl_arrows += 1,
+            Aim::Mob { lethal: true } => self.tally.answer_arrows += 1,
+            Aim::Mob { lethal: false } => self.tally.opening_arrows += 1,
+        }
         self.arrow_sound(aim, Sound::ArrowLoose);
     }
 
@@ -2096,6 +2128,7 @@ impl Scene {
             if aim == Aim::Owl {
                 if let Some(o) = self.owl.as_mut().filter(|o| (o.center().0 - x).abs() <= ARROW_HIT) {
                     o.startle();
+                    self.tally.owl_startled += 1;
                     self.arrow_sound(aim, Sound::ArrowHit);
                 }
                 continue;
@@ -3061,6 +3094,19 @@ mod tests {
         }
         assert_eq!(shot, 1, "one arrow a pass, in a lesson too");
         assert!(startled, "the arrow startles it");
+        assert_eq!(s.tally, Tally { owl_arrows: 1, owl_startled: 1, ..Tally::default() }, "the tally says so");
+    }
+
+    #[test]
+    fn the_tally_tells_a_right_answers_arrow_from_an_opening_one() {
+        let mut s = with_a_mob(5, -80.0);
+        assert_eq!(arrows_shot(&mut s, 1.0), 1);
+        assert_eq!(s.tally.opening_arrows, 1, "his own opening arrow");
+        let mut far = with_a_mob(5, 60.0);
+        far.practicing = true;
+        right_answer(&mut far);
+        arrows_shot(&mut far, 1.0);
+        assert_eq!((far.tally.answer_arrows, far.tally.opening_arrows), (1, 0), "the lesson's arrow");
     }
 
     #[test]
