@@ -19,6 +19,7 @@ const PAL: &[(char, Rgba)] = &[
     ('K', hex(0x3a2718)),
     ('S', hex(0x8b5a2b)),
     ('Y', hex(0xc9a24a)),
+    ('W', hex(0xe0a050)),
 ];
 
 /// Same sprite, re-colored as an ice statue.
@@ -37,6 +38,7 @@ const ICE: &[(char, Rgba)] = &[
     ('K', hex(0x2a5a9a)),
     ('S', hex(0x8ad8f5)),
     ('Y', hex(0xc8f4ff)),
+    ('W', hex(0x8ad8f5)),
 ];
 
 const UPPER: &[&str] = &[
@@ -54,6 +56,38 @@ const UPPER: &[&str] = &[
     "SSBBBbBBBB..",
     "YSTTTTTTTt..",
 ];
+/// What he carries on his back (#425), drawn behind him from 2 px past his
+/// back (facing right): the bow's stave curving down his back (`W`), the
+/// quiver's fletching over it (`R`), and the sword's pommel, grip, guard and
+/// blade up over his shoulder (`Y`, `B`, `b`, `M`); the rest of each hides
+/// behind his body.
+const BACK: &[&str] = &[
+    "................",
+    ".RR.............",
+    "..WY............",
+    ".W.B............",
+    ".Wbbb...........",
+    "W..M............",
+    "W..M............",
+    "W..M............",
+    "W...............",
+    "W...............",
+    ".W..............",
+    ".W..............",
+    ".W..............",
+    "..W.............",
+];
+/// The back layer starts this far behind his sprite's left edge (px).
+const BACK_LEFT: i32 = 2;
+const BOW_ON_BACK: &str = "W";
+const SWORD_ON_BACK: &str = "YBbM";
+/// Taking the sword off his back, and putting it back (s).
+pub const DRAW_S: f32 = 0.2;
+/// After the bow comes off his back, how long he takes an arrow from the
+/// quiver before nocking it (s): within the time the bow is already out, so
+/// the arrow leaves when it always did.
+const ARROW_TAKE_S: f32 = 0.08;
+
 const LEGS_STAND: &[&str] = &["..PPP..PPP..", "..PPP..PPP..", "..KKK..KKK.."];
 const LEGS_STEP: &[&str] = &["..PPP.PPP...", "...PP..PP...", "...KKK.KKK.."];
 const LEGS_SIT: &[&str] = &["..PPPPPPPK.."];
@@ -128,6 +162,10 @@ pub struct Warrior {
     aim_up: bool,
     /// Sliding down a steep pile (set by the scene): crouched, no steps.
     pub sliding: bool,
+    /// Time left taking the sword off his back as a fight starts, and putting
+    /// it back once it is over (#425).
+    draw_t: f32,
+    sheathe_t: f32,
 }
 
 const BUILD_TIME: f32 = 2.5;
@@ -236,10 +274,21 @@ impl Warrior {
             bow_t: 0.0,
             aim_up: false,
             sliding: false,
+            draw_t: 0.0,
+            sheathe_t: 0.0,
         }
     }
 
     fn set(&mut self, act: Act) {
+        if act == Act::Fight && self.act != Act::Fight {
+            // The sword comes off his back before the first swing.
+            self.draw_t = DRAW_S;
+            self.sheathe_t = 0.0;
+            self.swing_cd = self.swing_cd.max(DRAW_S);
+        } else if self.act == Act::Fight && act != Act::Fight {
+            self.draw_t = 0.0;
+            self.sheathe_t = DRAW_S;
+        }
         self.act = act;
         self.t = 0.0;
     }
@@ -336,6 +385,8 @@ impl Warrior {
     pub fn step(&mut self, dt: f32, freeze: f32, near_fire: bool, min_x: f32, max_x: f32, roll: f32) -> Option<Event> {
         self.t += dt;
         self.finish_t = (self.finish_t - dt).max(0.0);
+        self.draw_t = (self.draw_t - dt).max(0.0);
+        self.sheathe_t = (self.sheathe_t - dt).max(0.0);
         let drawn = self.bow_t;
         self.bow_t = (self.bow_t - dt).max(0.0);
         if drawn > LOOSE_AT && self.bow_t <= LOOSE_AT {
@@ -446,6 +497,7 @@ impl Warrior {
         if let Some(turns) = self.tumble_turns() {
             draw_turned(c, pal, x, feet_y.round() as i32, turns, flip);
         } else {
+            self.draw_back(c, pal, x, body_top, flip);
             c.sprite(UPPER, pal, x, body_top, flip);
             c.sprite(legs, pal, x, body_top + UPPER.len() as i32, flip);
         }
@@ -458,9 +510,15 @@ impl Warrior {
             c.set(if flip { front - 1 } else { front + SKI_TIP }, y - 1, ski);
         }
 
-        // The sword is put away while the bow is out (#401).
-        if self.act == Act::Fight && self.bow_t <= 0.0 {
-            self.draw_sword(c, if flip { x + 1 } else { x + WIDTH - 2 }, body_top + 9, flip);
+        // The sword is put away while the bow is out (#401); it comes off his
+        // back over his shoulder and goes back the same way (#425).
+        if self.sword_in_hand() {
+            if self.draw_t > 0.0 || self.sheathe_t > 0.0 {
+                let shoulder = if flip { x + WIDTH - 1 - BACK_LEFT } else { x + BACK_LEFT };
+                c.sprite(SWORD_UP.rows, SWORD_PAL, shoulder - 1, body_top - 6, flip);
+            } else {
+                self.draw_sword(c, if flip { x + 1 } else { x + WIDTH - 2 }, body_top + 9, flip);
+            }
         }
         if self.finish_t > 0.0 {
             // Finishing strike (#113): a wide arc from overhead down to the
@@ -518,6 +576,28 @@ impl Warrior {
             c.rect(x - 1, body_top - 5, w + 2, 3, hex(0x1b1942));
             c.rect(x, body_top - 4, fill, 1, col);
         }
+    }
+
+    /// The sword is out of its place on his back: in his hand, or on its way
+    /// there or back.
+    fn sword_in_hand(&self) -> bool {
+        (self.act == Act::Fight && self.bow_t <= 0.0) || self.sheathe_t > 0.0
+    }
+
+    /// What he carries on his back, behind him: whatever is in his hand is
+    /// not there (#425).
+    fn draw_back(&self, c: &mut Canvas, pal: &[(char, Rgba)], x: i32, body_top: i32, flip: bool) {
+        let mut gone = String::new();
+        if self.bow_t > 0.0 {
+            gone.push_str(BOW_ON_BACK);
+        }
+        if self.sword_in_hand() {
+            gone.push_str(SWORD_ON_BACK);
+        }
+        let rows: Vec<String> =
+            BACK.iter().map(|r| r.chars().map(|ch| if gone.contains(ch) { '.' } else { ch }).collect()).collect();
+        let rows: Vec<&str> = rows.iter().map(String::as_str).collect();
+        c.sprite(&rows, pal, x - BACK_LEFT, body_top, flip);
     }
 
     /// His speech bubble, over his head when he stands at `x` with his feet
@@ -610,7 +690,10 @@ impl Warrior {
             c.set((hand + ax * u + px * v).round() as i32, (y + ay * u + py * v).round() as i32, color);
         };
         let (wood, grip, string) = (hex(0xe0a050), hex(0x6b3f1d), hex(0xdfe6f0));
-        let drawn = self.bow_t > LOOSE_AT;
+        // Just off his back: the arrow is still on its way from the quiver,
+        // held up behind the bow (#425).
+        let taking = self.bow_t > BOW_SHOW - ARROW_TAKE_S;
+        let drawn = self.bow_t > LOOSE_AT && !taking;
         let pull = if drawn { BOW_PULL } else { 0.0 };
         let mut v = -BOW_HALF;
         while v <= BOW_HALF {
@@ -623,6 +706,13 @@ impl Warrior {
             let bend = 3.0 * (1.0 - (v / BOW_HALF).powi(2)) - 0.5;
             put(bend, v, if v.abs() <= 1.0 { grip } else { wood });
             v += 0.5;
+        }
+        if taking {
+            let mut v = -1.0;
+            while v >= -ARROW_LEN + 3.0 {
+                put(-2.5, v, if v <= -ARROW_LEN + 4.0 { FIRE[0] } else { string });
+                v -= 0.5;
+            }
         }
         if drawn {
             let (tail, len) = (-0.5 - pull, ARROW_LEN);
@@ -844,8 +934,10 @@ mod tests {
             assert!(c.bytes().chunks(4).all(|p| p[3] == 0 || p[3] == 255), "1-bit alpha");
             c
         };
+        // What the sword in hand adds; its place on his back emptying is not it.
         let (armed, bare) = (draw(Act::Fight), draw(Act::Wander));
-        cells().filter(|&(x, y)| armed.get(x, y) != bare.get(x, y)).collect()
+        let lit = |x: i32, y: i32| armed.opaque_in(x, y, 1, 1) == 1;
+        cells().filter(|&(x, y)| lit(x, y) && armed.get(x, y) != bare.get(x, y)).collect()
     }
 
     /// Every (x, y) of the 60 x 50 canvas the sword tests draw on.
@@ -1076,6 +1168,8 @@ mod tests {
         assert!(in_front(&draw(&w), blade, true) + in_front(&draw(&w), blade, false) > 0, "the sword, while fighting");
         w.shoot(10.0);
         assert!(w.aiming() && w.act == Act::Fight);
+        // The bow off his back and an arrow from the quiver, then nocked (#425).
+        w.step(ARROW_TAKE_S + 0.01, 0.0, false, 0.0, 200.0, 0.5);
         let c = draw(&w);
         assert_eq!(in_front(&c, blade, true) + in_front(&c, blade, false), 0, "no sword while the bow is out");
         assert!(
@@ -1100,5 +1194,118 @@ mod tests {
         w.shoot_up(120.0);
         let c = draw(&w);
         assert_eq!(in_front(&c, blade, true) + in_front(&c, blade, false), 0, "no sword while wandering with the bow");
+    }
+
+    /// The weapons' own colours: the bow's wood, the sword's guard and blade
+    /// on his back, and the sword's blade in hand.
+    const WOOD: Rgba = hex(0xe0a050);
+    const GUARD: Rgba = hex(0xffd64a);
+    const STEEL: Rgba = hex(0x9aa4b8);
+
+    /// Pixels of `color` behind the warrior (his back), and in front of him.
+    fn sides(w: &Warrior, color: Rgba) -> (usize, usize) {
+        let mut c = Canvas::new(60, 50);
+        w.draw(&mut c, 40.0, 0.0);
+        assert!(c.bytes().chunks(4).all(|p| p[3] == 0 || p[3] == 255), "1-bit alpha");
+        let center = w.x.round() as i32 + WIDTH / 2;
+        let behind = |x: i32| if w.dir > 0.0 { x < center } else { x >= center };
+        let (mut back, mut front) = (0, 0);
+        for (x, y) in cells() {
+            if c.get(x, y) == Some(color) {
+                if behind(x) {
+                    back += 1;
+                } else {
+                    front += 1;
+                }
+            }
+        }
+        (back, front)
+    }
+
+    #[test]
+    fn wandering_he_carries_bow_quiver_and_sword_on_his_back() {
+        for dir in [1.0, -1.0] {
+            let mut w = Warrior::new(20.0);
+            w.dir = dir;
+            let (bow, _) = sides(&w, WOOD);
+            assert!(bow >= 6, "the bow's stave down his back ({dir}): {bow} px");
+            let (guard, guard_front) = sides(&w, GUARD);
+            assert!(guard >= 2 && guard_front <= 1, "the sword's guard over his back shoulder ({dir})");
+            assert!(sides(&w, STEEL).0 >= 3, "and its blade ({dir})");
+            // Out past his back, where his body does not cover them.
+            let mut c = Canvas::new(60, 50);
+            w.draw(&mut c, 40.0, 0.0);
+            let past = if dir > 0.0 { c.opaque_in(18, 24, 2, 14) } else { c.opaque_in(20 + WIDTH, 24, 2, 14) };
+            assert!(past >= 5, "seen past his back ({dir}): {past} px");
+        }
+    }
+
+    #[test]
+    fn shooting_the_bow_leaves_his_back_and_the_sword_stays_on_it() {
+        let mut w = Warrior::new(20.0);
+        w.dir = 1.0;
+        let on_back = sides(&w, WOOD).0;
+        w.shoot(50.0);
+        let mut c = Canvas::new(60, 50);
+        w.draw(&mut c, 40.0, 0.0);
+        assert!(sides(&w, WOOD).0 < on_back / 2, "the bow is off his back");
+        assert!(sides(&w, WOOD).1 >= 6, "and in his hand, in front");
+        assert!(sides(&w, GUARD).0 >= 2, "the sword stays on his back");
+        w.step(ARROW_TAKE_S + 0.01, 0.0, false, 0.0, 200.0, 0.5);
+        assert!(sides(&w, FIRE[0]).1 >= 1, "an arrow nocked, its tip toward the target");
+        while w.aiming() {
+            w.step(1.0 / 30.0, 0.0, false, 0.0, 200.0, 0.5);
+        }
+        assert_eq!(sides(&w, WOOD), (on_back, 0), "the bow back on his back after the shot");
+    }
+
+    #[test]
+    fn fighting_the_sword_comes_off_his_back_and_goes_back_after() {
+        let mut w = Warrior::new(20.0);
+        w.dir = 1.0;
+        let guard_on_back = sides(&w, GUARD).0;
+        let bow_on_back = sides(&w, WOOD).0;
+        w.foe = Some(60.0);
+        for _ in 0..60 {
+            w.step(1.0 / 60.0, 0.0, false, 0.0, 200.0, 0.5);
+        }
+        assert_eq!(w.act, Act::Fight);
+        // His belt buckle shares the guard's gold: one pixel stays.
+        assert!(sides(&w, GUARD).0 <= 1, "the sword is off his back");
+        assert!(sides(&w, SWORD_PAL[0].1).1 >= 6, "its blade in his hand, in front");
+        assert!(guard_on_back >= 3, "on his back before: {guard_on_back}");
+        assert_eq!(sides(&w, WOOD).0, bow_on_back, "the bow stays on his back");
+        // Drawn before he can swing: a foe right there waits for it.
+        let mut w = Warrior::new(20.0);
+        w.foe = Some(31.0);
+        let mut strikes_at = None;
+        for i in 1..=30 {
+            if matches!(w.step(1.0 / 60.0, 0.0, false, 0.0, 200.0, 0.5), Some(Event::Strike { .. })) {
+                strikes_at.get_or_insert(i as f32 / 60.0);
+            }
+        }
+        assert!(strikes_at.is_some_and(|t| t >= DRAW_S - 0.02), "the first swing after the draw: {strikes_at:?}");
+        w.foe = None;
+        w.step(1.0 / 60.0, 0.0, false, 0.0, 200.0, 0.5);
+        assert_eq!(w.act, Act::Wander);
+        assert!(sides(&w, SWORD_PAL[0].1).0 >= 4, "being put back over his shoulder");
+        w.step(DRAW_S, 0.0, false, 0.0, 200.0, 0.5);
+        assert_eq!(sides(&w, GUARD).0, guard_on_back, "back on his back once the fight is over");
+    }
+
+    #[test]
+    fn a_right_answers_arrow_leaves_when_it_always_did() {
+        // Before #425 the arrow left BOW_SHOW - LOOSE_AT after the shot was asked.
+        let mut w = Warrior::new(20.0);
+        w.shoot(80.0);
+        let mut left_at = None;
+        for i in 1..=60 {
+            if matches!(w.step(1.0 / 60.0, 0.0, false, 0.0, 200.0, 0.5), Some(Event::Shoot { .. })) {
+                left_at = Some(i as f32 / 60.0);
+            }
+        }
+        let left_at = left_at.expect("the arrow leaves");
+        assert!(left_at <= BOW_SHOW - LOOSE_AT + 0.2, "at most 0.2 s later: {left_at} s");
+        assert!((left_at - (BOW_SHOW - LOOSE_AT)).abs() <= 1.0 / 60.0 + 1e-4, "in fact, no later: {left_at} s");
     }
 }
