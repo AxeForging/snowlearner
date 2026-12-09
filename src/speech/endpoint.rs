@@ -57,6 +57,12 @@ const MAX_FLOOR: f32 = 0.03;
 /// (60 ms of voice within 100 ms), so a word that dips on a consonant counts.
 const SPEECH_FRAMES_TO_START: usize = 3;
 const ONSET_WINDOW: usize = 5;
+/// The voice's own echo when the mic opens (#418 opens it as the voice ends).
+const ECHO_FRAMES: usize = 2;
+/// Frames after the echo that tell an answer already under way (#433): most of
+/// them loud, so a gap between syllables ("Full-… time") does not hide it.
+const CUT_IN_RUN: usize = 7;
+const CUT_IN_LOUD: usize = 4;
 /// A burst already under way when listening starts (the learner answered the
 /// instant the voice stopped) is judged once the quiet after it shows the real
 /// floor — if it is word-sized. Longer leading noise is the room, not an answer.
@@ -128,15 +134,23 @@ impl Endpointer {
         self.started_at.map(|frame| frame as f32 / FRAMES_PER_S as f32)
     }
 
-    /// The answer was already under way when the mic opened (#380): speech
-    /// from the very first frames, so its start was said before capture began
-    /// and whisper only gets the tail ("Time." for "Full-time.").
+    /// The answer was already under way when the mic opened (#380, #433): its
+    /// start was said before capture began and whisper only gets the tail
+    /// ("Time." for "Full-time."). Such speech is loud right after the voice's
+    /// own echo and mostly stays loud, while an answer captured whole starts
+    /// from the room's quiet. An answer begun inside the echo (the first
+    /// ~50 ms) looks the same and counts as begun over the question.
     pub fn cut_in(&self) -> bool {
-        // Speech that began at the end of the guard, loud from the first frames.
-        // Echo of the voice followed by a later answer starts too late to count.
-        let gate = self.threshold();
-        let from_the_start = self.history.iter().take(ONSET_WINDOW).filter(|&&r| r > gate).count();
-        self.started_at.is_some_and(|s| s < self.guard + ONSET_WINDOW) && from_the_start >= SPEECH_FRAMES_TO_START
+        // Against the room, not the gate frozen at onset: a cut answer can
+        // freeze the gate on its own loudness and hide its quieter syllables.
+        let quiet = (self.noise_floor().min(MAX_FLOOR) * SPEECH_OVER_FLOOR).max(MIN_THRESHOLD);
+        let run = self.history.iter().skip(ECHO_FRAMES).take(CUT_IN_RUN);
+        let loud = run.clone().filter(|&&r| r > quiet).count();
+        let loud_after_echo = run.clone().next().is_some_and(|&r| r > quiet);
+        // The answer goes on into the guard's end: an echo followed by a later
+        // answer starts too late to count.
+        let goes_on = self.started_at.is_some_and(|s| s < self.guard + ONSET_WINDOW);
+        goes_on && loud_after_echo && loud >= CUT_IN_LOUD
     }
 
     /// Ends the turn now (learner pressed "done").
@@ -556,5 +570,70 @@ mod tests {
         assert!(ListenPlan::for_phrase(10, false).cap() > ListenPlan::for_phrase(2, false).cap());
         assert_eq!(ListenPlan { think: 6.0, expected: 0.5 }.cap(), 4.0, "never shorter than 4 s");
         assert_eq!(ListenPlan::for_phrase(60, false).cap(), 20.0);
+    }
+
+    /// Real voices (Kokoro `am_michael`, 16 kHz, 16-bit) saying short answers
+    /// from the decks; generated once for #433, see `fixtures/README.md`.
+    const VOICES: [(&str, &[u8]); 4] = [
+        ("Full-time.", include_bytes!("fixtures/fulltime.pcm")),
+        ("I'm blocked.", include_bytes!("fixtures/blocked.pcm")),
+        ("I'm Alex.", include_bytes!("fixtures/im_alex.pcm")),
+        ("Terraform.", include_bytes!("fixtures/terraform.pcm")),
+    ];
+
+    /// The clip from its first sound on.
+    fn voice(pcm: &[u8]) -> Vec<f32> {
+        let samples: Vec<f32> =
+            pcm.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0).collect();
+        let on = samples.iter().position(|s| s.abs() > 0.002).expect("the clip has a voice");
+        samples[on..].to_vec()
+    }
+
+    /// What the mic hears when it opens `lead_ms` before the answer (negative:
+    /// that many ms after it began), then the room until the turn ends.
+    fn heard(speech: &[f32], lead_ms: i32) -> Endpointer {
+        let mut samples = Vec::new();
+        if lead_ms >= 0 {
+            samples.extend(room(lead_ms as f32 / 1000.0, NOISE));
+            samples.extend_from_slice(speech);
+        } else {
+            samples.extend_from_slice(&speech[(-lead_ms) as usize * RATE as usize / 1000..]);
+        }
+        samples.extend(room(3.0, NOISE));
+        let mut e = Endpointer::new(RATE, ListenPlan::for_phrase(2, true));
+        play(&mut e, &samples);
+        e.finish();
+        e
+    }
+
+    #[test]
+    fn a_real_voice_cut_off_at_its_start_is_a_cut_in() {
+        let mut missed = Vec::new();
+        for (text, pcm) in VOICES {
+            let speech = voice(pcm);
+            for late_ms in [60, 120, 200] {
+                let e = heard(&speech, -late_ms);
+                if !(e.started() && e.cut_in()) {
+                    missed.push(format!("{text} {late_ms} ms"));
+                }
+            }
+        }
+        assert!(missed.len() <= 1, "{} of 12 caught, missed: {missed:?}", 12 - missed.len());
+    }
+
+    #[test]
+    fn a_real_voice_heard_whole_is_not_a_cut_in() {
+        let mut flagged = Vec::new();
+        for (text, pcm) in VOICES {
+            let speech = voice(pcm);
+            for lead_ms in [60, 100, 200, 400] {
+                let e = heard(&speech, lead_ms);
+                assert!(e.started(), "{text} after {lead_ms} ms is heard");
+                if e.cut_in() {
+                    flagged.push(format!("{text} {lead_ms} ms"));
+                }
+            }
+        }
+        assert!(flagged.is_empty(), "captured whole but flagged: {flagged:?}");
     }
 }
