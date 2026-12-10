@@ -1,0 +1,67 @@
+# Development
+
+Building from source, platform support and the tools for working on snowlearner. Back to the [README](../README.md).
+
+## What the installer does
+
+The installer downloads the latest [release](https://github.com/AxeForging/snowlearner/releases),
+checks its SHA-256, puts `snowlearner` in `~/.local/bin` (Windows: your user programs + PATH +
+Start menu) and runs `snowlearner setup`, which is safe to run again any time:
+
+- writes the config (`--lang en|es|pt-BR`, `--native pt-BR|en`), downloads the ~142 MB offline speech model (`--no-model` skips it),
+- registers the shortcuts on GNOME, adds Snowlearner to the app menu (Linux).
+
+Then start it from the app menu or with `snowlearner`. `snowlearner doctor` tells you what works
+on your machine and how to fix the rest; started from the menu, the app logs to `snowlearner.log`
+(`snowlearner config path`). Linux needs a voice installed for the app to talk
+(`speech-dispatcher` or `espeak-ng`, present on most desktops). No GPU required.
+
+## Build from source
+
+**From source:** `cargo install --git https://github.com/AxeForging/snowlearner`, then `snowlearner setup`.
+Build dependencies: Rust ≥ 1.85, CMake and a C/C++ compiler (for whisper.cpp).
+Linux also needs ALSA and libclang headers (`dnf install alsa-lib-devel clang-devel` /
+`apt install libasound2-dev libclang-dev`) and, at runtime, `speech-dispatcher` or `espeak-ng`.
+On Windows set the two variables below before building, or whisper.cpp is compiled without
+optimization and recognition takes about five times longer (the released binaries are built with them):
+
+```powershell
+$env:CMAKE_C_FLAGS_RELEASE = "-MD -O2 -Ob2 -DNDEBUG"
+$env:CMAKE_CXX_FLAGS_RELEASE = "-MD -O2 -Ob2 -DNDEBUG"
+```
+
+A build inside the repository also turns on whisper.cpp's faster matrix code (`GGML_LLAMAFILE`,
+`.cargo/config.toml`); `cargo install --git` does not read that file, so set `GGML_LLAMAFILE=ON`
+yourself before it (`$env:GGML_LLAMAFILE = "ON"` on Windows).
+
+Feature flags: `stt` (default: mic + recognition), `audio` (devices + playback only),
+`gpu` (default: only used for see-through windows on native Wayland/macOS),
+none (hotkey confirms your answer, CPU-only drawing). `SNOWLEARNER_RENDERER=cpu|gpu` forces one.
+
+## Platforms
+
+| | Windows | macOS | Linux X11 | Linux Wayland |
+|---|---|---|---|---|
+| Default display | transparent overlay | transparent overlay | transparent overlay | window (`--mode overlay` runs through XWayland) |
+| Global hotkeys | ✓ | ✓ | ✓ | `snowlearner setup` registers them (GNOME), or bind `snowlearner say/menu/summary/grab/progress` |
+| Hold Ctrl+Alt (cheat sheet, hand) | ✓ | ✓ | ✓ | hover the orb / `Ctrl+Alt+G` |
+| Voice (system) | SAPI via PowerShell | `say` | `spd-say` / `espeak-ng` | same |
+| Recognition | whisper.cpp | whisper.cpp | whisper.cpp | whisper.cpp |
+
+Tested hands-on on Fedora 42 and a second GNOME Wayland machine, and on Windows 11; macOS binaries are built by the
+release workflow on every `v*` tag (CI itself runs on Linux: `gh workflow run ci`). A release goes out as soon as
+Linux and Windows are built; the macOS archive joins it when its runner frees up, and until then the
+installer on a Mac says to try again in a few minutes.
+
+## Commands
+
+```sh
+make test               # unit + binary tests
+make test-speech        # real speech recognition end-to-end (needs model + espeak-ng)
+make lint               # rustfmt --check + clippy -D warnings (all feature sets)
+gh workflow run release --ref <branch>  # build the three OS archives as artifacts, without publishing
+scripts/render-docs.sh  # re-render the README clips (animated WebP) from the real scene
+scripts/evidence.sh owl-lesson /tmp/owl.gif  # a staged scenario as a GIF + what the arrows did (PR evidence)
+```
+
+See [`CLAUDE.md`](../CLAUDE.md) for layout and conventions and [`docs/specs`](specs) for specs.

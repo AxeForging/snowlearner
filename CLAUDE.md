@@ -56,6 +56,7 @@ decks/pt.basics.toml first Brazilian Portuguese words + chunks, written for Engl
 decks/i18n/<deck>.<native>  translation overlay keyed by `say` (meaning, situation, tip, cue)
                      bringing a deck to another native: es.en/ mirrors decks/es/ theme by theme,
                      es.basics.en.toml is one file
+tests/docs.rs        README size, first screen, links and clips (#442)
 tests/cli.rs         drives the built binary (CARGO_BIN_EXE_snowlearner) with SNOWLEARNER_HOME
 tests/install.rs     install.sh end to end against a local fake release (real script, real binary)
 tests/speech_e2e.rs  real whisper run on synthesized speech (#[ignore], needs a model)
@@ -93,9 +94,12 @@ New actors go in `scene/<actor>.rs`; new platform integrations in the matching d
 - Core topics climb every level, pre-A1 to B1 (≥ 3 items each); open rungs are listed in
   `LADDER_GAPS` (deck tests) and only ever shrink.
 - New TTS engines implement `speech::voices::SpeechEngine` and register in `Voice::new` — nothing else.
-- Every user-visible delivery updates the README in the same PR: the text, the Configure block
-  for a new key (a test fails without it), and the clips (`scripts/render-docs.sh`) when what the
-  learner sees changed. A spec alone is not enough (#271).
+- Every user-visible delivery updates the docs in the same PR (#271): the detail goes to
+  `docs/features.md` (mechanics), `docs/configuration.md` (a new key: a test fails without it) or
+  `docs/development.md`; the clips (`scripts/render-docs.sh`) when what the learner sees changed.
+  A spec alone is not enough. The README is the short front door (#442): touch it only when the
+  first screen, the feature bullets or a clip changes; `tests/docs.rs` caps it at 150 lines and
+  1,200 words, checks every link and that every image in `docs/img` is shown.
 - README clips are generated (`scripts/render-docs.sh`); don't hand-edit images. The overlay clip
   uses `scripts/docs-backdrop.html` (fictional editor) — never a real screen capture.
 

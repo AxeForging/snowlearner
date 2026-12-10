@@ -730,10 +730,11 @@ mod tests {
     }
 
     #[test]
-    fn every_setting_a_learner_sets_is_in_the_readme() {
+    fn every_setting_a_learner_sets_is_in_the_configuration_doc() {
         const EXEMPT: &[&str] =
             &["config_version", "orb_x", "orb_y", "ipc_port", "match_threshold", "learner_name_asked"];
-        let readme = include_str!("../../README.md");
+        // The settings live in docs/configuration.md since the README was cut short (#442).
+        let readme = include_str!("../../docs/configuration.md");
         let value = toml::Value::try_from(Settings::default()).unwrap();
         let missing: Vec<&String> = value
             .as_table()
@@ -742,6 +743,6 @@ mod tests {
             .filter(|k| !EXEMPT.contains(&k.as_str()) && !k.starts_with("hotkey_"))
             .filter(|k| !readme.contains(&format!("\n{k} =")) && !readme.contains(&format!("`{k} =")))
             .collect();
-        assert!(missing.is_empty(), "README.md does not document {missing:?}");
+        assert!(missing.is_empty(), "docs/configuration.md does not document {missing:?}");
     }
 }

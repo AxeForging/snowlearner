@@ -1,0 +1,213 @@
+# Features
+
+Everything snowlearner does, in detail. The [README](../README.md) has the short version and the clips.
+
+A pixel-art frost mage lives on your desktop and slowly freezes your screen — right over
+whatever you're working on. Snow piles up, then frost creeps in from the edges. The only way to
+win your screen back: **speak the language you're learning.** Every answer you get right
+melts some of it; ignore him and it only gets worse.
+
+## The frost mage
+
+The **frost mage** patrols the bottom of the screen throwing ice, calls **icicle rain**,
+and summons **snowmen** and **penguins** that burst frost onto the screen edges; once the snow
+is deep, an **ice owl** flies over dropping snowballs. He asks the questions — and taunts you.
+
+## Lessons and the fire mage's spells
+
+Start a lesson and your **fire mage** teleports in. Answer out loud; get it right and a
+fireball melts part of the ice — or, now and then, the same spell comes as a **fire pillar**
+rising under the frost mage, a **phoenix** diving on him, a **flame wave** running along
+the snow or a **meteor rain** falling from the sky around him, drawn at random, each melting exactly what the fireball would. Every phrase comes **short, complete and polished**: the fuller
+your answer, the bigger the spell and the more it melts. About one right answer in four the
+fireball **bursts into fire people** where it lands instead (3, 4 or 6, by how full your
+answer was), flung all over the screen: each thaws its own patch, melting together the same
+snow the fireball would have, a little at a time — you
+only find out when it lands. Three in a row call the **sun**,
+six a **comet** that lands on the frost mage and leaves little **fire people** dashing to
+the snow, arms flailing, melting it as they run. Turn on *Ouvir minha resposta* (Hear my
+answer) in the panel's **ÁUDIO** tab and you first hear your own answer played back; the
+spell lands right after it, with an impact sound you can turn off there too (*Efeitos
+sonoros*, Sound effects). The warrior's finishing strike or arrow is heard with it; in a
+lesson the slides and his falls are heard too, quieter, and while you work the scene
+stays silent.
+
+## The warrior
+
+A **warrior** tries to survive, his **bow, quiver and sword on his back**: builds *fogueiras*,
+draws his sword over his shoulder to fight frost slimes and bats (every swing sweeps down from
+overhead behind a burning trail of the cut) and puts it back after, meets each monster still
+coming with one arrow from his **bow** (off his back, an arrow from the quiver, aimed at it), takes a shot at the ice owl as it flies over, in a
+lesson too, when no monster is his to fight (it only startles it: the snowballs keep coming); a right answer lets him finish the
+monster he is fighting or shoot down one out of reach. He gives you tips (false friends,
+pronunciation traps), skis down steep snow piles and coasts up the next one as far as his speed carries him — and freezes
+solid if you ignore him. What the characters say on their own (tips, taunts, friends' shouts)
+waits until you leave mouse and keyboard alone: half a minute for a one-line bubble, five
+minutes for a longer one, and it goes as soon as you're back. Replies to you always show
+(Windows, GNOME, X11 and macOS; `snowlearner doctor` shows which one as `away`).
+
+## Your language and the one you learn
+
+Speak **Portuguese or English**: pick *My language* in the panel and everything — texts,
+meanings, situations, the voice reading them — follows. Portuguese speakers learn English or
+Spanish; English speakers learn Spanish or Brazilian Portuguese.
+
+## The path: from single words to phrases
+
+You start from **zero**: first single words (*hello, water, thanks*), then short
+expressions (*good morning, the check please*), and only then full phrases — pre-A1 (no
+English at all) to B2. A few new items at a time; learning one opens the next, and it tells you so.
+The panel's level list says how much each level holds for the topics you ticked: pre-A1 its own
+phrases and questions, every level above what it adds (*up to A1 +54 +25*).
+
+## Real situations, and how answers are checked
+
+Everything is a **real situation** (meetings, travel, restaurant, doctor, phone, security
+at work, small talk…; in English, phone calls and security at work start at pre-A1 too, with
+*Say that again?* and *Password reset.*), and you tick the topics you want in the panel (Enter on any option lists them all,
+with how many phrases and how many questions each topic has at your level; the count of the exercise you practice is lit,
+and a topic with none for it is dimmed): new items you hear and repeat, known ones you say **from memory**. Missed ones come
+back until you get them. Answers are checked by **how they sound** (Spanish *poyo* is *pollo*,
+accents never matter), and a slip of a letter or two doesn't count against you; a longer
+answer counts only when the word the lesson teaches is in it.
+
+## Questions (`exercise = "questions"`)
+
+**Questions** (`exercise = "questions"`): someone asks you in the language ("Anything to
+drink?") and you answer aloud. Each question sits in a box: a clean answer moves it up and it
+comes back days later, a miss moves it down and it comes back first, like flashcards. With
+nothing due, extra practice goes round every question you have met, the oldest first. Up to 5
+new questions a day, and only while fewer than 4 are still being learned: a question met today
+stays in learning until tomorrow, so on a busy day the rest is review. The first question of a
+session says how many are due and how many new ones can still come today. The
+question and the answer to say each start their own line. At pre-A1 every question screen
+also shows its situation in Portuguese, labels the two lines "Pergunta:" and "Diga:", and
+shows a single answer (the shorter and politer forms still count when you say them). Questions
+and answers grow with the level: at pre-A1 a question has at most 5 words and its answer
+at most 3; by B1, 10 and 12. Once
+your level's questions are reinforced, the game offers the next level; you decide in the panel.
+English has questions for the restaurant, shopping, travel, first contact and **job
+interviews** (26 at pre-A1, 28 with your name, 25 at A1, 24 at A2, 11 at B1, from "Remote
+or in the office?" to "How do you deploy to production?"), and for **work** (8 at pre-A1,
+"Is the report done?"; 3 at A1, "When will it be ready?") and **tech** (9 at pre-A1, "Is the
+bug fixed?"; 7 at A1, "Is it deployed yet?" → "Not yet, in ten minutes."), plus one for security and one
+for the phone; Spanish and Portuguese, for the restaurant. Work items where you speak
+first ("Wi-Fi password?", "Phishing.") stay phrases. Each
+situation climbs a family of rungs, one per level, and once a rung is reinforced its next one
+opens first. When a question is reworded, what you already answered keeps counting.
+
+## Your name
+
+**Your name**: on the first start the panel asks your first name (Esc skips it; the
+*Nome* row changes or clears it later). The interviewer then calls you by it and asks you to
+say it ("I'm Alex."). The name itself is never graded, so a misheard name never fails an
+answer. Without a name, the questions that need one are left out; changing it later starts
+those questions over.
+
+## Progress and streak
+
+**Progress** (`Ctrl+Alt+P`): what you already know, what you're learning now and what
+comes next, per stage and per topic; in the question exercise, each topic's conquered and
+in-review questions. Your **streak** (days in a row with a right answer) shows there and in
+the corner of the screen.
+
+## Listening
+
+It listens like a patient teacher: thinking time before you start, room to hesitate
+mid-sentence, a live mic meter, and your hotkey to say "done".
+
+## Voices
+
+Voices: your OS's own, or **Kokoro** / any OpenAI-compatible TTS server, or any command
+(Piper…). Pick mics, speakers and voices — and test them — in the panel.
+
+## The magic orb
+
+A **magic orb** sits in a corner: click to practice, Ctrl+click for the panel, right-click to
+**pause** — everything gets sucked into a black hole until you're back. A click bursts into
+a ring of fire that opens well past it, so you see it beside the cursor; once the glass frosts over, the orb grows a shell of ice that cracks and
+flies off in a ring of shards when you click it, and grows back while the cold lasts (only a show:
+nothing melts).
+
+## The magic hand
+
+Hold **Ctrl+Alt** (or `snowlearner grab`) and a magic hand lets you pick the mage (grumpy)
+or the warrior (shy) up and drop them in the snow.
+
+## Several monitors
+
+Monitors side by side share **one scene**: the warrior walks from one screen to the next and
+the monsters come over all of them; the mage and the lesson stay on the main one, and a monitor
+above or below gets its own snow.
+
+## End of the day
+
+At the end of the day it shows and **reads back** everything you practiced.
+
+## Hotkeys in detail
+
+The hotkey table is in the [README](../README.md#use).
+
+A hotkey another program already uses (NVIDIA's overlay takes `Ctrl+Alt+M`, for one) does nothing:
+the app says so at startup and marks it `(in use)` in the panel's **keys** tab, where each hotkey
+can be moved to a free key. The change applies at once, and every on-screen hint follows it.
+
+Window mode extras: `H` help, `1`–`4` commitment, `L` switch language, click characters to poke them.
+
+**Commitment level (*compromisso*)**: `chill | steady | committed | relentless` — how often the
+mage attacks, summons and nudges you, and how much each answer melts (12–25%).
+
+## Check your practice
+
+`snowlearner report` lists the phrases of a day with how many you got right. `snowlearner report
+--answers` goes answer by answer, in your own language:
+
+```
+  04:47:41  Linux or Windows?  · repita · tentativa 1 · ✗ · caixa 1 · revisão · +11 s
+  04:47:49  Linux or Windows?  · repita · tentativa 2 · ✓ completa · caixa 1 → 1 · fala em 1.2 s · +8 s
+  Extras: 56% das perguntas (14 de 25)
+  Certas de primeira: 88% (22 de 25)
+  De memória: 62% das respostas (18 de 29)
+  Novas hoje: 3 de 5 · em aprendizado: 4 de 4
+```
+
+Each line shows:
+- the time and the question;
+- the mode: heard first, or from memory;
+- the try and the result, with the answer tier you said;
+- the box before → after, shown on the answer that ends the question;
+- why the question came: missed before, due, new, or extra (asked before it was due);
+- when you began to speak after the mic opened;
+- the time since the previous answer.
+
+The last lines say how the day went:
+- the share of extra questions;
+- how many you got right on the first try;
+- how many answers you gave from memory;
+- the new questions met against the 5 a day;
+- the questions still being learned against the 4 open at once.
+
+The boxes and the reasons are rebuilt from your history with the app's own rules. Nothing leaves
+your machine.
+
+**The trace** goes to `snowlearner.log` on Windows (`snowlearner config path`). On Linux, started
+from the app menu, it goes to your user journal (`journalctl --user | grep snowlearner`). Run
+from a terminal, it goes nowhere unless you redirect it (`snowlearner run 2> trace.log`).
+
+It records, one timestamped line per step:
+- the version, once per run;
+- one `challenge:` line per question: why it came (`why=missed|due|new|extra`, or `phrase`),
+  its box, the mode, your level, the item's level, the topic, and the lines and labels on screen
+  (labels in brackets, the language you learn in quotes);
+- what was spoken, when the mic opened, and `mic closed after N s: began at X s` (X is when your
+  voice started);
+- both recognition passes and what was heard.
+
+## Privacy and performance
+
+No cloud, no LLM required: recognition is whisper.cpp running offline. A Whisper server you run,
+or Groq's cloud with your own key, can do it instead (`stt_engine`, see [configuration](configuration.md#audio--voices)); only then does your
+answers' audio leave the machine.
+**No GPU needed**: everything is drawn on the CPU and blitted to the window, redrawing only
+what changed. About 2–3% of one CPU core and ~30 MB RAM while running (release build; the
+speech model adds ~150 MB during a lesson and is freed 2 minutes after).
