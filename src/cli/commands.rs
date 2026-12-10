@@ -989,6 +989,12 @@ fn snapshot(
                 ));
             }
         }
+        Scenario::OrbPress => {
+            scene.hole = (width as f32 * 0.5, height as f32 * 0.3);
+            for at in [0.3, 1.6] {
+                script.push((at, Box::new(|s: &mut Scene| s.press_orb())));
+            }
+        }
         Scenario::Progress => unreachable!("drawn by snapshot_progress"),
     }
     // The tally says what the clip shows, not the warm-up before it (#429).
