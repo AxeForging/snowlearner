@@ -1000,6 +1000,14 @@ fn snapshot(
                 ));
             }
         }
+        Scenario::TwoMonitors => {
+            // The left half is the primary (the stage); the warrior heads right.
+            scene.set_stage(Some((0, width / 2)));
+            scene.warrior.x = width as f32 / 2.0 - 30.0;
+            scene.warrior.dir = 1.0;
+            scene.walk_warrior_to(width as f32 * 0.8);
+            script.push((0.5, Box::new(|s: &mut Scene| s.spawn_mobs())));
+        }
         Scenario::Progress => unreachable!("drawn by snapshot_progress"),
     }
     // The tally says what the clip shows, not the warm-up before it (#429).

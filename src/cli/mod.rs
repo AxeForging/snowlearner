@@ -169,6 +169,9 @@ pub enum Scenario {
     MeteorRain,
     /// Two clicks on the orb, moved off the corner so its whole burst shows (#432).
     OrbPress,
+    /// Two monitors side by side as one scene, the left one the primary: the
+    /// warrior walks over to the right one and monsters come over both (#423).
+    TwoMonitors,
     /// The control panel on its PROGRESSO tab, at the panel's own size (one frame).
     Progress,
 }

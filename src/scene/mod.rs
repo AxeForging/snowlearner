@@ -507,6 +507,11 @@ impl Scene {
         self.pyro.x = self.pyro.x.clamp(lo, room);
     }
 
+    /// Sends the wandering warrior toward `x` (a staged scene, #423).
+    pub fn walk_warrior_to(&mut self, x: f32) {
+        self.warrior.walk_to(x);
+    }
+
     /// The stage's columns, `lo..hi`: the whole scene on one monitor.
     pub fn stage_span(&self) -> (f32, f32) {
         match self.stage {
