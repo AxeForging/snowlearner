@@ -293,6 +293,11 @@ impl Warrior {
         self.t = 0.0;
     }
 
+    /// Where his wandering heads next (a staged scene).
+    pub fn walk_to(&mut self, x: f32) {
+        self.target = x;
+    }
+
     pub fn say(&mut self, text: impl Into<String>, seconds: f32) {
         if self.act != Act::Frozen {
             self.bubble = Some(Bubble { text: text.into(), left: seconds, ambient: false });
