@@ -353,6 +353,17 @@ mod tests {
     }
 
     #[test]
+    fn the_standup_asks_task_blockers_and_deploy_at_both_levels() {
+        let deck = Deck::builtin("en").unwrap();
+        let standup = deck.dialogues.iter().find(|d| d.id == "standup").expect("the stand-up dialogue");
+        let asks = |level| -> Vec<String> {
+            standup.at(&deck.phrases, level).unwrap().iter().map(|p| p.ask.clone().unwrap()).collect()
+        };
+        assert_eq!(asks(PRE_A1), ["What are you doing today?", "Any blockers?", "Is it live yet?"]);
+        assert_eq!(asks("A1"), ["What are you working on today?", "Do you have any blockers?", "Is it deployed yet?"]);
+    }
+
+    #[test]
     fn the_builtin_english_dialogues_ask_what_the_decks_teach() {
         let en = Deck::builtin("en").unwrap();
         let asks = |id: &str, level| -> Vec<String> {
