@@ -604,13 +604,14 @@ tip = "'Thanks' começa com 'th', a ponta da língua entre os dentes: não 'tenk
 [[phrase]]
 topic = "entrevista"
 level = "PRE-A1"
-ask = "Hi, is this Alex?"
-situation = "Triagem por telefone. A recrutadora liga e confirma o seu nome antes de começar. Neste exercício, você é o Alex."
+ask = "Hi, is this {name}?"
+former_asks = ["Hi, is this Alex?"]
+situation = "Triagem por telefone. A recrutadora liga e pergunta se é você antes de começar."
 say = "Yes, that's me."
 short = "That's me."
-polished = "Yes, this is Alex."
+polished = "Yes, this is {name}."
 meaning = "Sim, sou eu."
-accept = ["Yes, speaking.", "Speaking.", "Yes, it's me.", "That's right.", "Yes, this is Alex.", "Yes, that's me. Thanks for calling."]
+accept = ["Yes, speaking.", "Speaking.", "Yes, it's me.", "That's right.", "This is {name}.", "Yes, that's me. Thanks for calling."]
 tip = "'Sou eu' é 'That's me' ou 'It's me', nunca só 'Is me': em inglês a frase precisa do 'that' ou do 'it'. O 'th' de 'that's' é com a língua entre os dentes e vibra: não 'déts'."
 
 [[phrase]]

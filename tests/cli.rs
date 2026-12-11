@@ -670,7 +670,7 @@ fn progress_counts_the_questions_that_need_a_name_only_once_the_learner_gives_on
     };
     let without = total("");
     let with = total("learner_name = \"Diego\"\nlearner_name_asked = true\n");
-    assert_eq!(with, without + 2, "the greeting by name and the self-introduction");
+    assert_eq!(with, without + 3, "the greeting by name, the self-introduction and the phone screening (#455)");
 }
 
 /// #229: the practice streak shows in `progress --print`, counted from a
