@@ -97,7 +97,7 @@ const STAGGER: f32 = 1.0;
 /// itself runs on momentum and ends when it runs out (`slide::Run`, #384).
 pub const BOARD_S: f32 = 3.5;
 /// The board is this much longer than his boots on each side (px).
-const BOARD_OVERHANG: i32 = 2;
+const BOARD_OVERHANG: i32 = 3;
 
 fn lerp2(a: (f32, f32), b: (f32, f32), t: f32) -> (f32, f32) {
     let t = t.clamp(0.0, 1.0);
@@ -406,18 +406,20 @@ impl Mage {
     }
 }
 
-/// The snowboard under his boots: a red deck with a white stripe, both tips
-/// turned up, two rows tall from `top`.
+/// The snowboard under his boots (#454), facing right: a light ice top
+/// (it reads on the night sky) over a blue body with navy ends (it reads on
+/// the snow), its nose curling up two rows and its tail one, a binding under
+/// each boot and a gold mark between them. As long as he is tall
+/// (`HEIGHT`): an older rider takes a board his own height, a learner one
+/// up to the chin, and shorter ones are for young riders doing tricks. It is
+/// centered on him; its two rows sit under the boots at `top`.
+const BOARD: &[&str] =
+    &[".....................L", "L...................LL", "DLLLLLBBLLAALLBBLLLLD.", ".EDDDDDDDDDDDDDDDDDDE."];
+const BOARD_PAL: &[(char, Rgba)] =
+    &[('E', hex(0x1c2a5c)), ('D', hex(0x4ea2d8)), ('L', hex(0x8ad8f5)), ('B', hex(0x2a2a3a)), ('A', hex(0xffd64a))];
+
 fn draw_board(c: &mut Canvas, x: i32, top: i32, flip: bool) {
-    let (from, to) = (x + 2 - BOARD_OVERHANG, x + WIDTH - 1 + BOARD_OVERHANG);
-    let tip = if flip { from } else { to };
-    let tail = if flip { to } else { from };
-    c.rect(from, top, to - from + 1, 1, hex(0xd8403a));
-    c.rect(from + 1, top + 1, to - from - 1, 1, hex(0x8a2420));
-    c.rect(from + 3, top, to - from - 5, 1, hex(0xffffff));
-    c.set(tip, top - 1, hex(0xd8403a));
-    c.set(tip, top - 2, hex(0xd8403a));
-    c.set(tail, top - 1, hex(0xd8403a));
+    c.sprite(BOARD, BOARD_PAL, x - BOARD_OVERHANG, top - 2, flip);
 }
 
 const PORTRAIT: i32 = 32;
@@ -596,5 +598,26 @@ mod tests {
             dir = m.dir;
         }
         assert!(flips <= 1, "{flips} turns in two seconds on a stage he cannot walk");
+    }
+
+    /// #454: the board is a sprite as wide as `BOARD`, centered under him,
+    /// its nose up on the side he faces.
+    #[test]
+    fn the_snowboard_noses_up_toward_where_he_rides() {
+        let nose_side = |dir: f32| {
+            let mut m = Mage::new(10.0);
+            m.board(dir);
+            let mut c = Canvas::new(40, 40);
+            m.draw(&mut c, 32.0, 0.0);
+            // The row two above the deck: only the nose's tip is there.
+            let row = 30 - 2;
+            (0..40).find(|&x| c.opaque_in(x, row, 1, 1) > 0 && (x <= 9 || x >= 26))
+        };
+        let (right, left) =
+            (nose_side(1.0).expect("a nose facing right"), nose_side(-1.0).expect("a nose facing left"));
+        assert!(right >= 26 && left <= 9, "nose at {right} facing right, {left} facing left");
+        assert!(BOARD.iter().all(|r| r.len() == BOARD[0].len()));
+        assert_eq!(BOARD[0].len() as i32, WIDTH + 2 * BOARD_OVERHANG, "centered on him");
+        assert_eq!(BOARD[0].len() as i32, HEIGHT, "an older rider's board: as long as he is tall");
     }
 }
