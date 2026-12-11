@@ -12,6 +12,7 @@
 //! `say` (the complete one) and `polished` (the most courteous one).
 
 use super::cue::{self, Segment};
+use super::dialogue::{self, Dialogue, MIN_TURNS};
 use crate::lang::{Native, T};
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
@@ -92,6 +93,18 @@ struct DeckFile {
     /// General tips (false friends, pronunciation, culture) for the warrior.
     #[serde(rename = "tip", default)]
     tips: Vec<TipFile>,
+    /// Scripted exchanges built from question families (#445).
+    #[serde(rename = "dialogue", default)]
+    dialogues: Vec<DialogueFile>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DialogueFile {
+    id: String,
+    topic: String,
+    situation: String,
+    turns: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -460,6 +473,34 @@ pub struct Deck {
     pub language_name: String,
     pub phrases: Vec<Phrase>,
     pub tips: Vec<String>,
+    /// Checked against the phrases once the deck's sources are merged.
+    pub dialogues: Vec<Dialogue>,
+}
+
+/// `[[dialogue]]` entries as written: an id, a topic, a situation and at
+/// least [`MIN_TURNS`] families. Whether the families exist is checked on the
+/// whole deck ([`dialogue::check`]), since they may live in another source.
+fn parse_dialogues(raw: Vec<DialogueFile>) -> Result<Vec<Dialogue>> {
+    let mut ids = std::collections::HashSet::new();
+    let mut out = Vec::with_capacity(raw.len());
+    for d in raw {
+        let id = d.id.trim().to_string();
+        if id.is_empty() || !id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-') {
+            bail!("dialogue {id:?}: use lowercase ASCII and '-' for its id");
+        }
+        if !ids.insert(id.clone()) {
+            bail!("dialogue {id:?} is declared twice");
+        }
+        let turns: Vec<String> = d.turns.iter().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect();
+        if turns.len() < MIN_TURNS {
+            bail!("dialogue {id:?} has {} turn(s); a dialogue needs at least {MIN_TURNS}", turns.len());
+        }
+        if d.situation.trim().is_empty() {
+            bail!("dialogue {id:?} has an empty `situation`");
+        }
+        out.push(Dialogue { id, topic: d.topic.trim().to_lowercase(), situation: d.situation, turns });
+    }
+    Ok(out)
 }
 
 impl Deck {
@@ -544,7 +585,16 @@ impl Deck {
         }
         let language_name = file.language_name.unwrap_or_else(|| file.language.clone());
         let tips = file.tips.into_iter().map(|t| t.text).collect();
-        Ok(Deck { language: file.language, native: file.native, title: file.title, language_name, phrases, tips })
+        let dialogues = parse_dialogues(file.dialogues)?;
+        Ok(Deck {
+            language: file.language,
+            native: file.native,
+            title: file.title,
+            language_name,
+            phrases,
+            tips,
+            dialogues,
+        })
     }
 
     /// This deck for a learner called `name` (#340): [`NAME_SLOT`] becomes
@@ -576,6 +626,7 @@ impl Deck {
         if let Some((_, overlay)) = TIERS.iter().find(|(l, _)| *l == language) {
             deck.apply_tiers(overlay).expect("built-in tier overlay must match its deck");
         }
+        dialogue::check(&deck.dialogues, &deck.phrases).expect("built-in dialogues must match their deck");
         Some(deck)
     }
 
@@ -666,6 +717,9 @@ impl Deck {
         }
         self.phrases = phrases;
         self.tips = tips;
+        // A dialogue's situation is written for the deck's native and overlays
+        // don't translate it yet: never shown half translated.
+        self.dialogues.clear();
         self.native = native.code().to_string();
         self.title = title.unwrap_or(self.title);
         self.language_name = language_name.unwrap_or_else(|| crate::lang::text::language_name(native, &self.language));
@@ -705,6 +759,8 @@ impl Deck {
             }
         }
         self.tips.extend(other.tips);
+        let ids: std::collections::HashSet<String> = self.dialogues.iter().map(|d| d.id.clone()).collect();
+        self.dialogues.extend(other.dialogues.into_iter().filter(|d| !ids.contains(&d.id)));
     }
 
     /// Phrases at or below `max_level` (unleveled phrases always count) and in
@@ -736,6 +792,7 @@ impl Deck {
         let read = |p: &Path| std::fs::read_to_string(p).with_context(|| format!("reading {}", p.display()));
         if custom.exists() {
             let deck = Deck::parse(&read(&custom)?).with_context(|| format!("in {}", custom.display()))?;
+            dialogue::check(&deck.dialogues, &deck.phrases).with_context(|| format!("in {}", custom.display()))?;
             let overlay = decks_dir.join("i18n").join(format!("{language}.{}.toml", native.code()));
             let overlays = if overlay.exists() { vec![read(&overlay)?] } else { Vec::new() };
             let refs: Vec<&str> = overlays.iter().map(String::as_str).collect();
