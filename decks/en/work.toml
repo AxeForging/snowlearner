@@ -461,3 +461,77 @@ polished = "Sure, can I call you in five minutes?"
 meaning = "Claro, me dá cinco minutos."
 accept = ["Sure, give me five minutes", "Yeah, give me five minutes", "Give me five minutes"]
 tip = "'Minutes' soa 'mínits', com força no começo: não 'minútes'."
+
+[[phrase]]
+topic = "trabalho"
+level = "A2"
+situation = "No stand-up diário, o gerente pergunta o que você fez ontem. Ontem você terminou o painel de monitoramento."
+ask = "What did you do yesterday?"
+say = "I finished the monitoring dashboard."
+short = "Finished the dashboard."
+polished = "I finished the monitoring dashboard and started working on the alerts."
+meaning = "Terminei o painel de monitoramento."
+accept = ["I finished the dashboard", "Yesterday I finished the monitoring dashboard", "I finished the monitoring dashboard yesterday"]
+tip = "'Finished' tem duas sílabas, 'fínisht': o '-ed' depois de 'sh' vira só um 't', não 'fíni-shed'."
+
+[[phrase]]
+topic = "trabalho"
+level = "A2"
+family = "work-deadline"
+situation = "O gerente pergunta se a tarefa fica pronta até sexta. Você acha que sim, desde que nada quebre."
+ask = "Can you finish it by Friday?"
+say = "I think so, if nothing breaks."
+short = "I think so."
+polished = "I think so, but I'll let you know if anything changes."
+meaning = "Acho que sim, se nada quebrar."
+accept = ["I think so, if nothing goes wrong", "Yes, if nothing breaks", "I think so, as long as nothing breaks", "I think I can"]
+tip = "'By Friday' é 'até sexta' como prazo; 'until Friday' é 'até sexta' como duração. 'Think' leva a língua entre os dentes: não 'tink' nem 'fink'."
+
+[[phrase]]
+topic = "trabalho"
+level = "A2"
+situation = "Uma colega dos EUA convida você para uma call às quatro. Nesse horário você já tem outro compromisso, mas às cinco está livre."
+ask = "Can you join a call at four?"
+say = "Sorry, I'm busy. Can we do five?"
+short = "Can we do five?"
+polished = "Sorry, I'm busy then. Could we do five instead?"
+meaning = "Desculpe, estou ocupado. Pode ser às cinco?"
+accept = ["Sorry, I'm busy. How about five?", "I'm busy at four, can we do five", "Sorry, I can't. Can we do five?"]
+tip = "'Pode ser às cinco?' não vira 'Can be at five?': falta quem faz. Diga 'Can we do five?'. 'Busy' soa 'bízi', não 'búsi'."
+
+[[phrase]]
+topic = "trabalho"
+level = "B1"
+family = "work-deadline"
+situation = "A sprint termina na sexta, mas os testes de integração atrasaram: você vai precisar de um dia a mais além do prazo. O gerente pergunta se ainda dá para cumprir o prazo."
+ask = "Will we still make the deadline?"
+say = "Probably not. We'll need one more day for testing."
+short = "We need one more day."
+polished = "Probably not, I'm afraid. We'll need one more day for testing."
+meaning = "Provavelmente não. Vamos precisar de mais um dia para os testes."
+accept = ["Probably not, we need one more day for testing", "I don't think so, we'll need one more day for testing", "Probably not, we'll need another day for testing", "No, we'll need one more day for testing"]
+tip = "'Cumprir o prazo' é 'make the deadline' ou 'meet the deadline', não 'fulfill'. 'I'm afraid' aqui não é medo: suaviza a má notícia, como 'infelizmente'."
+
+[[phrase]]
+topic = "trabalho"
+level = "B1"
+situation = "No stand-up, o gerente pergunta se algo está impedindo você de avançar. Você não consegue testar enquanto não receber acesso ao staging, e já pediu."
+ask = "Is anything blocking you right now?"
+say = "I can't test until I get access to staging."
+short = "Waiting for staging access."
+polished = "Yes, I can't test until I get access to staging. I've already asked."
+meaning = "Não consigo testar até ter acesso ao staging."
+accept = ["I'm waiting for access to the staging cluster", "I'm waiting for access to staging", "Yes, I'm waiting for staging access", "I can't test until I have access to staging", "Yes, I can't test until I get access to staging"]
+tip = "Depois de 'until', o verbo fica no presente: 'until I get', não 'until I will get' (o português usa 'até eu receber'). E 'esperar' pede 'for': 'waiting for access'."
+
+[[phrase]]
+topic = "trabalho"
+level = "B1"
+situation = "A gerente propõe adiar a reunião do time para amanhã de manhã. Você topa, desde que seja depois das dez, no seu horário."
+ask = "Could we move the meeting to tomorrow morning?"
+say = "Sure, as long as it's after ten, my time."
+short = "Yes, after ten my time."
+polished = "Sure, that works for me, as long as it's after ten, my time."
+meaning = "Claro, desde que seja depois das dez, no meu horário."
+accept = ["Yes, but I'm only free after ten, my time", "Yes, but only after ten my time", "Sure, but not before ten, my time", "Sure, as long as it's after ten"]
+tip = "'Desde que' (condição) é 'as long as', não 'since': 'since' é 'desde' de tempo. 'My time' marca o seu fuso."

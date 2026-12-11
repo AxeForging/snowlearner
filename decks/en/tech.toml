@@ -391,3 +391,107 @@ polished = "Yes, I pushed them a minute ago."
 meaning = "Sim, acabei de enviar."
 accept = ["Yes, I pushed them", "Yes, I just pushed them", "Yes, just pushed"]
 tip = "'Push' parece 'puxar', mas é o contrário: push envia, pull puxa. 'Pushed' é uma sílaba só: 'púsht'."
+
+[[phrase]]
+topic = "tecnologia"
+level = "A2"
+family = "tech-deploy"
+situation = "Você acabou de subir uma versão. A gerente de produto pergunta se o deploy deu certo. Deu, mas você ainda vigia os logs."
+ask = "Did the deploy go well?"
+say = "Yes, but I'm still watching the logs."
+short = "Yes, so far."
+polished = "Yes, it went well, but I'm still watching the logs."
+meaning = "Sim, mas ainda estou vigiando os logs."
+accept = ["Yes, I'm still watching the logs", "Yes, but I'm still checking the logs", "Yes, but I'm watching the logs", "Yes, so far so good"]
+tip = "'Dar certo' é 'go well', não 'give right'. 'Logs' termina seco, 'lógz': sem 'i' no fim, não 'lóguis'."
+
+[[phrase]]
+topic = "tecnologia"
+level = "A2"
+family = "tech-review"
+situation = "Você já revisou o pull request do colega uma vez. Ele corrigiu e pergunta se você pode olhar de novo. Você olha à tarde."
+ask = "Can you look at my pull request again?"
+say = "Sure, I'll check it this afternoon."
+short = "This afternoon."
+polished = "Sure, I'll take another look this afternoon."
+meaning = "Claro, vejo isso à tarde."
+accept = ["Sure, I'll look at it this afternoon", "Yes, I'll check it this afternoon", "Sure, this afternoon"]
+tip = "Para prometer, use 'I'll': 'I'll check it', não 'I check it' (o 'vejo à tarde' do português não vira presente em inglês). 'Afternoon' tem força no fim: 'afternún'."
+
+[[phrase]]
+topic = "tecnologia"
+level = "A2"
+family = "tech-rollback"
+situation = "Depois do incidente, o líder pergunta se a reversão funcionou. O site já voltou ao ar."
+ask = "Did the rollback work?"
+say = "Yes, the site is back up."
+short = "Yes, it's back up."
+polished = "Yes, the rollback worked and the site is back up."
+meaning = "Sim, o site voltou ao ar."
+accept = ["Yes, the site is up again", "Yes, it worked", "Yes, the site is back online"]
+tip = "'Back up', duas palavras, é 'de volta no ar'; 'backup', uma palavra, é cópia de segurança: o som é parecido, o sentido não."
+
+[[phrase]]
+topic = "tecnologia"
+level = "A2"
+family = "tech-incident"
+situation = "Numa call de incidente, o coordenador pergunta como está a situação. O site ainda está fora e o time procura a causa."
+ask = "What's the status of the incident?"
+say = "We're still looking for the cause."
+short = "Still investigating."
+polished = "We're still looking for the cause. I'll update you soon."
+meaning = "Ainda estamos procurando a causa."
+accept = ["We're still investigating", "We're still looking for the root cause", "We don't know the cause yet"]
+tip = "'Still' começa direto no 's', sem 'i' antes: não 'istíu'. 'Cause' soa 'cóz', sem o 'e' do fim."
+
+[[phrase]]
+topic = "tecnologia"
+level = "B1"
+family = "tech-deploy"
+situation = "A gerente de produto quer saber o que mudou na versão que sobe hoje. A versão traz um novo endpoint de pagamento e uma correção para os timeouts que os usuários relataram."
+ask = "What's included in today's release?"
+say = "A new payment endpoint and a fix for the timeouts users reported."
+short = "A payment endpoint and a timeout fix."
+polished = "It includes a new payment endpoint and a fix for the timeouts users reported."
+meaning = "Um novo endpoint de pagamento e uma correção para os timeouts que os usuários relataram."
+accept = ["A new payment endpoint and a timeout fix", "It includes a new payment endpoint and a timeout fix", "A new payment endpoint and a fix for the timeouts that users reported"]
+tip = "'Relatar' é 'report'; 'relate' é 'relacionar'. Em inglês o 'that' pode sumir: 'the timeouts users reported' é 'os timeouts que os usuários relataram'."
+
+[[phrase]]
+topic = "tecnologia"
+level = "B1"
+family = "tech-review"
+situation = "Numa call de revisão do seu pull request, o revisor aponta uma função e pergunta por que você a mudou. Ela fazia coisas demais, então você a dividiu."
+ask = "Could you explain why you changed this function?"
+say = "I split it up because it was doing too much."
+short = "It was doing too much."
+polished = "Good question. I split it up because it was doing too much at once."
+meaning = "Eu a dividi porque ela fazia coisas demais."
+accept = ["I split it because it was doing too many things", "I split it because it did too many things", "I split it up because it was doing too many things", "I changed it because it was doing too much"]
+tip = "'Coisas demais' é 'too much' ou 'too many things', nunca 'too much things': 'things' se conta e pede 'many'. 'Split' não muda no passado: 'I split it up'."
+
+[[phrase]]
+topic = "tecnologia"
+level = "B1"
+family = "tech-rollback"
+situation = "Numa call, o líder pergunta o que causou a queda depois do deploy. Foi uma mudança de configuração errada, e vocês reverteram na hora."
+ask = "What caused the outage after the deploy?"
+say = "A bad config change. We rolled it back right away."
+short = "A bad config, so we rolled back."
+polished = "It was a bad config change, so we rolled it back right away."
+meaning = "Uma mudança de configuração errada. Revertemos na hora."
+accept = ["A bad config, so we rolled back", "It was a bad config change, so we rolled back", "A bad configuration change, we rolled it back right away", "A bad config change. We rolled it back immediately"]
+tip = "'Roll back' é o verbo e se separa: 'we rolled it back'; 'rollback', junto, é o substantivo. 'Config' tem força no começo, 'cónfig', sem 'i' no fim."
+
+[[phrase]]
+topic = "tecnologia"
+level = "B1"
+family = "tech-incident"
+situation = "Depois do incidente, o gerente pede que você conte o que aconteceu. O disco do banco encheu e as requisições passaram a falhar."
+ask = "Can you walk us through what happened?"
+say = "The disk filled up, so requests started failing."
+short = "The disk filled up."
+polished = "The database disk filled up, so requests started failing."
+meaning = "O disco encheu, então as requisições começaram a falhar."
+accept = ["The disk got full, so requests started failing", "The database disk filled up and requests failed", "The disk was full, so requests failed"]
+tip = "'Walk us through' é 'nos explicar passo a passo'. 'Filled' é uma sílaba só, 'fild', com 'l' de verdade: não 'fíu-di'."

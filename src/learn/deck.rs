@@ -1026,6 +1026,23 @@ mod tests {
         }
     }
 
+    /// #448: work and tech questions keep climbing past A1, so the stand-up
+    /// and the work dialogues have rungs to grow into.
+    #[test]
+    fn work_and_tech_have_questions_at_a2_and_b1() {
+        let deck = Deck::builtin("en").unwrap();
+        for topic in ["trabalho", "tecnologia"] {
+            for level in ["A2", "B1"] {
+                let n = deck
+                    .phrases
+                    .iter()
+                    .filter(|p| p.ask.is_some() && p.topic == topic && p.level.as_deref() == Some(level))
+                    .count();
+                assert!(n >= RUNG_MIN, "{topic} {level} has {n} questions, a rung needs {RUNG_MIN}");
+            }
+        }
+    }
+
     /// Fewest items a rung of the tech topic holds.
     const TECH_RUNG_MIN: usize = 8;
 
