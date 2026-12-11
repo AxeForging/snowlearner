@@ -1153,3 +1153,18 @@ polished = "Yes, I use Grafana and Prometheus to monitor our servers."
 meaning = "Sim, uso o Grafana para monitorar nossos servidores."
 accept = ["Yes, I use Prometheus to monitor our servers.", "Yes, I use Datadog to monitor our servers.", "Yes, I use Grafana to watch our servers."]
 tip = "'Monitor' tem a força no começo: 'MÁ-ni-ter', e 'monitoring' soa 'MÁ-ni-te-rin'. Troque 'Grafana' pela sua ferramenta."
+
+# Dialogues (#445): scripted exchanges made of the question families above,
+# played turn after turn at pre-A1 (answer shown) and A1 (from memory).
+
+[[dialogue]]
+id = "interview-opening"
+topic = "entrevista"
+situation = "Começo de uma entrevista por vídeo com uma empresa de fora: cumprimento, de onde você é, o que você faz, seu inglês e o fechamento."
+turns = ["interview-greeting", "interview-location", "interview-role", "interview-english", "interview-closing"]
+
+[[dialogue]]
+id = "tech-check"
+topic = "entrevista"
+situation = "Antes da entrevista técnica começar: o áudio, a tela compartilhada e a nuvem que você usa."
+turns = ["interview-intro", "interview-screen", "interview-cloud"]
