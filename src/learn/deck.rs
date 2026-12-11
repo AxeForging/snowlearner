@@ -1313,7 +1313,8 @@ mod tests {
     #[test]
     fn interview_call_opening_and_goodbye_load_at_pre_a1_with_their_question() {
         let deck = Deck::builtin_for("en", Native::PtBr).unwrap();
-        for (say, ask) in [("Yes, that's me.", "Hi, is this Alex?"), ("Thanks, you too!", "Thanks, have a good day!")] {
+        for (say, ask) in [("Yes, that's me.", "Hi, is this {name}?"), ("Thanks, you too!", "Thanks, have a good day!")]
+        {
             let p = deck.phrases.iter().find(|p| p.say == say).unwrap_or_else(|| panic!("{say} is missing"));
             assert_eq!((p.topic.as_str(), p.level.as_deref()), ("entrevista", Some(PRE_A1)), "{say}");
             assert_eq!(p.ask.as_deref(), Some(ask), "{say}");
@@ -1527,6 +1528,37 @@ mod tests {
 
     /// #331: the asks shortened by #312 and by the level caps (#322) keep
     /// the progress made under their old wording.
+    /// #455: the learner is never cast as somebody else. Where the learner
+    /// is named, the deck says `{name}`; a situation or tip never makes them
+    /// "o Alex" or "a Maria" for the exercise.
+    #[test]
+    fn the_learner_is_never_given_a_made_up_name() {
+        for lang in PT_BR_DECKS {
+            let deck = Deck::builtin(lang).unwrap();
+            for p in &deck.phrases {
+                for text in p.situation.iter().chain(p.tip.iter()) {
+                    let lower = text.to_lowercase();
+                    let cast = ["você é o ", "você é a "].iter().any(|k| {
+                        lower
+                            .match_indices(k)
+                            .any(|(i, _)| text[i + k.len()..].chars().next().is_some_and(char::is_uppercase))
+                    });
+                    assert!(!cast, "{lang}: {:?} casts the learner as someone else: {text:?}", p.say);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_learner_name_reaches_the_phone_screening() {
+        let deck = Deck::builtin("en").unwrap().with_learner_name("Dana");
+        let p = deck.phrases.iter().find(|p| p.say == "Yes, that's me.").expect("the phone screening");
+        assert_eq!(p.ask.as_deref(), Some("Hi, is this Dana?"));
+        assert_eq!(p.polished.as_deref(), Some("Yes, this is Dana."));
+        let nameless = Deck::builtin("en").unwrap().with_learner_name("");
+        assert!(nameless.phrases.iter().all(|p| p.say != "Yes, that's me."), "without a name it is left out");
+    }
+
     #[test]
     fn the_shortened_asks_keep_their_old_wording() {
         let deck = Deck::builtin("en").unwrap();
@@ -1535,6 +1567,7 @@ mod tests {
             ("Can you walk me through your last deployment?", "So, tell me about your..."),
             ("Are you working now, or between jobs?", "Are you working now?"),
             ("Would you like juice, soda, or wine?", "Would you like juice or soda?"),
+            ("Hi, is this Alex?", "Hi, is this {name}?"),
         ];
         for (old, new) in pinned {
             let p = deck.phrases.iter().find(|p| p.former_asks.iter().any(|f| f == old));
