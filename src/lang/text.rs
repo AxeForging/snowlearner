@@ -223,6 +223,14 @@ texts! {
     ReturnsTomorrow => "volta amanhã", "back tomorrow";
     ReturnsInDays => "volta em {0} dias", "back in {0} days";
     Conquered => "Conquistada! {0}", "Conquered! {0}";
+    DialogueStart => "Diálogo: {0}", "Dialogue: {0}";
+    DialogueTag => "diálogo {0}/{1}", "dialogue {0}/{1}";
+    DialoguesRow => "Diálogos: {0} trancados · {1} guiados · {2} de memória · {3} conquistados",
+        "Dialogues: {0} locked · {1} guided · {2} from memory · {3} conquered";
+    ReportDialogue => "diálogo {0}", "dialogue {0}";
+    DialogueDone => "Diálogo concluído!", "Dialogue complete!";
+    DialogueAgain => "Diálogo concluído. Ele volta para você treinar de novo.",
+        "Dialogue done. It comes back for another go.";
     QuestionsToday => "Hoje: {0} para revisar, {1} novas", "Today: {0} to review, {1} new";
     LevelPreA1 => "pré-A1", "pre-A1";
     ItemLevelUp => "Subir de nível?", "Move up a level?";

@@ -96,6 +96,28 @@ first ("Wi-Fi password?", "Phishing.") stay phrases. Each
 situation climbs a family of rungs, one per level, and once a rung is reinforced its next one
 opens first. When a question is reworded, what you already answered keeps counting.
 
+### Dialogues
+
+A **dialogue** is a short scripted exchange in one situation: the opening of a job interview
+(how are you, where are you from, what do you do, your English, is everything clear) or the tech
+check before it (can you hear me, can you see my screen, which cloud). The app asks turn after
+turn, you answer each one aloud, and it ends with "Diálogo concluído!". Every turn is a
+question you already practise, at the dialogue's level (pre-A1, or A1 from A1 up), so a
+dialogue only asks what the path has taught.
+
+- It opens **guided** once every turn's question was answered right at least once: each turn
+  shows the answer, and no question's box moves.
+- It opens **from memory** once every turn's question is reinforced (box 3): a turn you miss
+  counts as a miss for its question; a clean one moves no box.
+- A turn missed three times shows its answer and the next turn comes; nothing restarts.
+- The dialogue has its own box: clean when every turn was right first time, a pass when a
+  turn needed a retry, a miss when a turn's answer had to be shown. At most one dialogue a
+  session, as the first challenge, when one is due; a dialogue melts only what its answers melt.
+- Leaving midway (Esc, or silence) ends it unrecorded; it comes back another session.
+
+Dialogues are written in the decks as `[[dialogue]]` entries naming question families in
+order; for now English has the interview ones.
+
 ## Your name
 
 **Your name**: on the first start the panel asks your first name (Esc skips it; the
@@ -108,7 +130,7 @@ those questions over.
 
 **Progress** (`Ctrl+Alt+P`): what you already know, what you're learning now and what
 comes next, per stage and per topic; in the question exercise, each topic's conquered and
-in-review questions. Your **streak** (days in a row with a right answer) shows there and in
+in-review questions, and the dialogues: locked, guided, from memory, conquered. Your **streak** (days in a row with a right answer) shows there and in
 the corner of the screen.
 
 ## Listening
@@ -177,6 +199,7 @@ Each line shows:
 - the try and the result, with the answer tier you said;
 - the box before → after, shown on the answer that ends the question;
 - why the question came: missed before, due, new, or extra (asked before it was due);
+- the dialogue and its turn, when the answer was one (`diálogo interview-opening 2/5`);
 - when you began to speak after the mic opened;
 - the time since the previous answer.
 

@@ -356,6 +356,10 @@ fn draw_questions(c: &mut Canvas, p: &Progress, mut y: i32, n: Native, [ink, dim
     let all = p.questions_total();
     let head = T::QuestionsPanelHead.fill(n, &[&all.conquered, &all.review]);
     font::draw(c, 6, y - 2, &fit(&head, WIDTH - 12), hex(0xffd64a));
+    if let Some(line) = p.dialogues_line(n) {
+        y += ROW_H - 1;
+        font::draw(c, 6, y - 2, &fit(&line, WIDTH - 12), accent);
+    }
     let room = ((HEIGHT - 13 - font::LINE_H + 2 - y) / (ROW_H - 1)).max(0) as usize;
     let shown = if p.questions.len() > room { room.saturating_sub(1) } else { p.questions.len() };
     for (key, t) in p.questions.iter().take(shown) {
