@@ -87,10 +87,10 @@ and answers grow with the level: at pre-A1 a question has at most 5 words and it
 at most 3; by B1, 10 and 12. Once
 your level's questions are reinforced, the game offers the next level; you decide in the panel.
 English has questions for the restaurant, shopping, travel, first contact and **job
-interviews** (26 at pre-A1, 28 with your name, 25 at A1, 24 at A2, 11 at B1, from "Remote
+interviews** (28 at pre-A1, 30 with your name, 25 at A1, 24 at A2, 11 at B1, from "Remote
 or in the office?" to "How do you deploy to production?"), and for **work** (8 at pre-A1,
 "Is the report done?"; 3 at A1, "When will it be ready?"; 3 at A2 and 3 at B1, up to "Will we
-still make the deadline?") and **tech** (9 at pre-A1, "Is the bug fixed?"; 7 at A1, "Is it
+still make the deadline?") and **tech** (11 at pre-A1, "Is the bug fixed?"; 8 at A1, "Is it
 deployed yet?" → "Not yet, in ten minutes."; 4 at A2 and 4 at B1, up to "Can you walk us
 through what happened?"), plus one for security and one
 for the phone; Spanish and Portuguese, for the restaurant. Work items where you speak
@@ -118,7 +118,8 @@ dialogue only asks what the path has taught.
 - Leaving midway (Esc, or silence) ends it unrecorded; it comes back another session.
 
 Dialogues are written in the decks as `[[dialogue]]` entries naming question families in
-order; for now English has the interview ones.
+order; English has the two interview ones and the daily stand-up (what you do today, any
+blockers, is it live yet).
 
 ## Your name
 

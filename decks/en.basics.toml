@@ -1069,6 +1069,30 @@ tip = "'Blocked' tem uma sílaba só: 'blókt'. O '-ed' não vira 'éd'."
 [[phrase]]
 topic = "tecnologia"
 level = "PRE-A1"
+family = "tech-task"
+situation = "Na daily, chega a sua vez e o líder pergunta o que você vai fazer hoje. Você vai corrigir um bug."
+ask = "What are you doing today?"
+say = "Fixing a bug."
+polished = "I'm fixing a bug today."
+meaning = "Corrigindo um bug."
+accept = ["I'm fixing a bug", "Fixing bugs", "A bug fix"]
+tip = "'Fixing' soa 'FÍK-sin': o 'x' é 'ks', como em 'táxi', e o '-ing' termina no nariz, sem 'gui' no fim."
+
+[[phrase]]
+topic = "tecnologia"
+level = "PRE-A1"
+family = "tech-blockers"
+situation = "Na daily, depois de você contar sua tarefa, o líder pergunta se tem alguma coisa te travando. Não tem nada."
+ask = "Any blockers?"
+say = "No blockers."
+polished = "No blockers, all good."
+meaning = "Nenhum impedimento."
+accept = ["None", "Nope, no blockers", "No blockers for me"]
+tip = "Na daily, 'blocker' é o que o Scrum em português chama de 'impedimento'. 'Blockers' soa 'BLÓ-kerz', com 'ó' aberto."
+
+[[phrase]]
+topic = "tecnologia"
+level = "PRE-A1"
 family = "tech-review"
 situation = "Um colega pergunta se você já revisou o pull request dele. Você revisou e aprovou."
 ask = "Did you review my PR?"

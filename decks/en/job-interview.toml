@@ -1157,6 +1157,29 @@ tip = "'Monitor' tem a força no começo: 'MÁ-ni-ter', e 'monitoring' soa 'MÁ-
 # Dialogues (#445): scripted exchanges made of the question families above,
 # played turn after turn at pre-A1 (answer shown) and A1 (from memory).
 
+[[phrase]]
+topic = "entrevista"
+level = "PRE-A1"
+ask = "How's your English?"
+situation = "No começo da entrevista, num papo leve, o entrevistador pergunta como está o seu inglês. Você ainda está aprendendo."
+say = "Still learning."
+polished = "Good, but still learning."
+meaning = "Ainda estou aprendendo."
+accept = ["I'm still learning", "Still learning English", "I'm still learning English"]
+tip = "'Still' começa direto no 's': 'stil', não 'istil'. Brasileiro tende a pôr um 'i' antes de 's' + consoante."
+
+[[phrase]]
+topic = "entrevista"
+level = "PRE-A1"
+ask = "Can you zoom in?"
+situation = "Entrevista técnica. Você está compartilhando a tela e o entrevistador diz que o texto está pequeno e pede para você aumentar o zoom."
+say = "Sure. Better?"
+short = "Better?"
+polished = "Sure, one second. Better?"
+meaning = "Claro. Melhorou?"
+accept = ["Sure, is that better?", "Sure, how's this?", "Okay, better?", "Sure, better now?"]
+tip = "'Zoom in' é aumentar e 'zoom out' é diminuir; em português dizemos só 'dar zoom'. 'Better' soa 'BÉ-der', com o 't' mole."
+
 [[dialogue]]
 id = "interview-opening"
 topic = "entrevista"

@@ -3,7 +3,9 @@
 [[phrase]]
 topic = "tecnologia"
 level = "A1"
+family = "tech-blockers"
 situation = "Na daily, o líder pergunta se tem alguma coisa te impedindo de avançar. Não tem nada."
+ask = "Do you have any blockers?"
 say = "I have no blockers."
 short = "No blockers."
 polished = "I don't have any blockers today."
@@ -308,6 +310,7 @@ accept = ["The fix is live, but we're still monitoring"]
 [[phrase]]
 topic = "tecnologia"
 level = "A1"
+family = "tech-task"
 situation = "Uma colega de outro time te manda uma mensagem no chat e pergunta no que você está trabalhando hoje."
 ask = "What are you working on today?"
 say = "I'm fixing a bug."
@@ -495,3 +498,9 @@ polished = "The database disk filled up, so requests started failing."
 meaning = "O disco encheu, então as requisições começaram a falhar."
 accept = ["The disk got full, so requests started failing", "The database disk filled up and requests failed", "The disk was full, so requests failed"]
 tip = "'Walk us through' é 'nos explicar passo a passo'. 'Filled' é uma sílaba só, 'fild', com 'l' de verdade: não 'fíu-di'."
+
+[[dialogue]]
+id = "standup"
+topic = "tecnologia"
+situation = "Daily do time, de manhã: o que você vai fazer hoje, se algo te trava e se a versão nova já está no ar."
+turns = ["tech-task", "tech-blockers", "tech-deploy"]

@@ -2080,7 +2080,7 @@ mod tests {
         let of = |key: &str| counts.iter().find(|t| t.key == key).map(|t| (t.phrases, t.questions)).unwrap();
         assert_eq!(of("rotina e transporte"), (11, 0));
         assert_eq!(of("trabalho"), (10, 8));
-        assert_eq!(of("entrevista"), (28, 28));
+        assert_eq!(of("entrevista"), (30, 30));
     }
 
     #[test]
