@@ -139,6 +139,9 @@ pub struct Bubble {
     pub ambient: bool,
 }
 
+/// How far behind him (px) a foe must be before he turns to it (#453).
+const TURN_SLACK: f32 = 2.0;
+
 #[derive(Clone)]
 pub struct Warrior {
     pub x: f32,
@@ -431,7 +434,11 @@ impl Warrior {
                 };
                 let center = self.x + WIDTH as f32 / 2.0;
                 let dx = foe - center;
-                self.dir = if dx >= 0.0 { 1.0 } else { -1.0 };
+                // He turns only for a foe clearly behind him: one on his
+                // center never spins him (#453).
+                if dx * self.dir < 0.0 && dx.abs() > TURN_SLACK {
+                    self.dir = -self.dir;
+                }
                 if dx.abs() > 9.0 {
                     self.x = (self.x + self.dir * 12.0 * dt).clamp(min_x, max_x);
                     self.walk_t += dt;
@@ -450,6 +457,8 @@ impl Warrior {
                     self.set(Act::Warm);
                     return None;
                 }
+                // A target past the edge (the window shrank) is reached at the edge (#453).
+                self.target = self.target.clamp(min_x, max_x);
                 if (self.target - self.x).abs() < 1.0 {
                     self.target = min_x + roll * (max_x - min_x);
                 }
@@ -1312,5 +1321,59 @@ mod tests {
         let left_at = left_at.expect("the arrow leaves");
         assert!(left_at <= BOW_SHOW - LOOSE_AT + 0.2, "at most 0.2 s later: {left_at} s");
         assert!((left_at - (BOW_SHOW - LOOSE_AT)).abs() <= 1.0 / 60.0 + 1e-4, "in fact, no later: {left_at} s");
+    }
+
+    /// Turns of `w` over `frames` steps of `dt` that came without a pixel walked.
+    fn turns_in_place(w: &mut Warrior, frames: usize, dt: f32, lo: f32, hi: f32) -> usize {
+        let (mut turns, mut dir, mut x) = (0, w.dir, w.x);
+        for _ in 0..frames {
+            w.step(dt, 0.0, false, lo, hi, 0.5);
+            if w.dir != dir && (w.x - x).abs() < 1.0 {
+                turns += 1;
+            }
+            if w.dir != dir {
+                x = w.x;
+            }
+            dir = w.dir;
+        }
+        turns
+    }
+
+    /// #453: a long frame (a lag spike, waking from pause) used to carry him
+    /// past his target, then back past it, turning every frame in place.
+    #[test]
+    fn a_long_frame_never_sets_the_wander_turning_in_place() {
+        let mut w = Warrior::new(100.0);
+        w.walk_to(103.0);
+        assert!(turns_in_place(&mut w, 20, 1.0, 0.0, 300.0) <= 1);
+    }
+
+    /// #453: a target outside the walkable range (the window shrank) was
+    /// never reached, so he walked in place against the edge forever.
+    #[test]
+    fn a_target_past_the_edge_is_reached_at_the_edge() {
+        let mut w = Warrior::new(100.0);
+        w.walk_to(500.0);
+        for _ in 0..(60 * 30) {
+            w.step(1.0 / 30.0, 0.0, false, 0.0, 120.0, 0.25);
+        }
+        assert!(w.x < 120.0, "he picked a new place to walk to instead of pressing on the edge");
+    }
+
+    /// #453: a foe right on his center (a bat over him, two mobs taking turns
+    /// as the nearest) used to turn him every frame.
+    #[test]
+    fn a_foe_on_his_center_does_not_spin_him() {
+        let mut w = Warrior::new(100.0);
+        let center = 100.0 + WIDTH as f32 / 2.0;
+        let mut turns = 0;
+        let mut dir = w.dir;
+        for i in 0..60 {
+            w.foe = Some(center + if i % 2 == 0 { 0.4 } else { -0.4 });
+            w.step(1.0 / 30.0, 0.0, false, 0.0, 300.0, 0.5);
+            turns += usize::from(w.dir != dir);
+            dir = w.dir;
+        }
+        assert!(turns <= 1, "{turns} turns with the foe on his center");
     }
 }

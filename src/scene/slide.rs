@@ -40,6 +40,9 @@ pub struct Run {
     momentum: f32,
     start: f32,
     t: f32,
+    /// The last frame turned back without moving: a second turn in a row
+    /// means both ways climb above the start, and the run is over (#453).
+    turned: bool,
 }
 
 /// How a run ended: `fast` when still quick, or stopped by the screen's edge.
@@ -51,7 +54,13 @@ pub struct End {
 impl Run {
     /// A run toward `dir` (±1) at `speed` px/s, from snow `start` px deep.
     pub fn new(dir: f32, speed: f32, start: f32) -> Self {
-        Run { dir: dir.signum(), momentum: (speed * speed / 2.0).min(V_MAX * V_MAX / 2.0), start, t: 0.0 }
+        Run {
+            dir: dir.signum(),
+            momentum: (speed * speed / 2.0).min(V_MAX * V_MAX / 2.0),
+            start,
+            t: 0.0,
+            turned: false,
+        }
     }
 
     pub fn speed(&self) -> f32 {
@@ -77,9 +86,15 @@ impl Run {
         }
         let (here, there) = (snow.height_at(x), snow.height_at(to));
         if there > self.start {
+            if self.turned {
+                // Caught in a dip: never turn in place, frame after frame (#453).
+                return Err(End { fast: false });
+            }
+            self.turned = true;
             self.dir = -self.dir;
             return Ok(x);
         }
+        self.turned = false;
         let (drop, went) = ((here - there) / view, (to - x).abs() / view);
         self.momentum = (self.momentum + GRAVITY * drop - FRICTION * went).min(V_MAX * V_MAX / 2.0);
         Ok(to)
@@ -224,5 +239,17 @@ mod tests {
                 assert!(line.len() <= 24, "{line}");
             }
         }
+    }
+
+    /// #453: in a dip, the next column is higher than the start whichever
+    /// way the rider faces; the run used to turn back every frame in place
+    /// for up to `MAX_RUN_S`. Turned back with nowhere to go, it ends.
+    #[test]
+    fn a_run_caught_in_a_dip_ends_instead_of_turning_in_place() {
+        let s = pile(100, 40.0, |i| if (i - 50.0).abs() < 0.5 { 10.0 } else { 12.0 });
+        let x = 50.0;
+        let (path, _) = ride_out(&s, Run::new(1.0, V_START, s.height_at(x)), x, 100.0);
+        let stuck = path.iter().filter(|(px, _, _)| *px == x).count();
+        assert!(stuck <= 1, "{stuck} frames turning in place: {path:?}");
     }
 }

@@ -235,6 +235,11 @@ impl Mage {
             self.next_blink = 1.5 + blink_roll * 3.0;
         }
         match self.act {
+            // A stage too narrow to patrol: he stands, facing one way (#453).
+            Act::Walk if max_x - min_x < 1.0 => {
+                self.x = (min_x + max_x) / 2.0;
+                None
+            }
             Act::Walk => {
                 self.walk_t += dt;
                 self.x += self.dir * speed * dt;
@@ -576,5 +581,20 @@ mod tests {
         assert!(c.bytes().chunks(4).all(|p| p[3] == 0 || p[3] == 255), "1-bit alpha");
         assert!(c.opaque_in(8, 30, 24, 2) >= 16, "a deck under the boots, wider than him");
         assert_eq!(c.opaque_in(0, 32, 40, 8), 0, "on the snow, not in it");
+    }
+
+    /// #453: a stage narrower than the patrol (min_x > max_x) used to bounce
+    /// him between the two edges, facing left and right every frame.
+    #[test]
+    fn a_stage_too_narrow_to_patrol_keeps_him_facing_one_way() {
+        let mut m = Mage::new(100.0);
+        let mut flips = 0;
+        let mut dir = m.dir;
+        for _ in 0..60 {
+            m.step(1.0 / 30.0, 12.0, 104.0, 96.0, 0.5);
+            flips += usize::from(m.dir != dir);
+            dir = m.dir;
+        }
+        assert!(flips <= 1, "{flips} turns in two seconds on a stage he cannot walk");
     }
 }
