@@ -3,8 +3,11 @@
 //! question family (#220) played at the dialogue's level, so a dialogue only
 //! ever asks phrases the path already teaches. Pure: decks in, phrases out.
 
-use super::deck::{PRE_A1, Phrase};
+use super::deck::{LEVELS, PRE_A1, Phrase};
+use super::schedule::{CONQUERED, Card, REINFORCED_BOX};
 use anyhow::{Result, bail};
+use chrono::NaiveDate;
+use std::collections::HashMap;
 
 /// The levels every dialogue plays at: guided at pre-A1, then from memory
 /// at A1. Each turn needs a rung at both.
@@ -30,13 +33,140 @@ impl Dialogue {
     /// there. None when a turn has no question at that level (a deck without
     /// the rung, or one left out because it needs the learner's name).
     pub fn at<'a>(&self, phrases: &'a [Phrase], level: &str) -> Option<Vec<&'a Phrase>> {
+        self.indices(phrases, level).map(|ix| ix.into_iter().map(|i| &phrases[i]).collect())
+    }
+
+    /// [`Dialogue::at`] as positions in `phrases`.
+    pub fn indices(&self, phrases: &[Phrase], level: &str) -> Option<Vec<usize>> {
         self.turns.iter().map(|f| rung(phrases, f, level)).collect()
     }
 }
 
-/// The question of `family` at `level`.
-fn rung<'a>(phrases: &'a [Phrase], family: &str, level: &str) -> Option<&'a Phrase> {
-    phrases.iter().find(|p| p.ask.is_some() && p.family.as_deref() == Some(family) && p.level.as_deref() == Some(level))
+/// Where the question of `family` at `level` sits in `phrases`.
+fn rung(phrases: &[Phrase], family: &str, level: &str) -> Option<usize> {
+    phrases
+        .iter()
+        .position(|p| p.ask.is_some() && p.family.as_deref() == Some(family) && p.level.as_deref() == Some(level))
+}
+
+/// The history key a dialogue's own card is kept under, one per level (#446).
+pub fn key(id: &str, level: &str) -> String {
+    format!("dialogue:{id}:{level}")
+}
+
+/// The level a learner who practises up to `max_level` plays dialogues at:
+/// the highest of [`DIALOGUE_LEVELS`] not above it.
+pub fn level_for(max_level: &str) -> Option<&'static str> {
+    let rank = |l: &str| LEVELS.iter().position(|x| *x == l);
+    let top = rank(max_level)?;
+    DIALOGUE_LEVELS.iter().rev().copied().find(|l| rank(l).is_some_and(|r| r <= top))
+}
+
+/// Where a dialogue stands for the learner (#446), for PROGRESSO.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Standing {
+    /// Some turn's question was never answered right (or is outside the topics).
+    Locked,
+    /// Open with the answers shown.
+    Guided,
+    /// Open from memory.
+    Memory,
+    /// Its own card reached `CONQUERED`.
+    Conquered,
+}
+
+/// Each dialogue at the learner's level with where it stands and the offer
+/// it makes when open. Dialogues without every turn at that level are left out.
+fn assess(
+    dialogues: &[Dialogue],
+    phrases: &[Phrase],
+    allowed: &[usize],
+    cards: &HashMap<String, Card>,
+    dialogue_cards: &HashMap<String, Card>,
+    max_level: &str,
+) -> Vec<(Standing, Offer, Card)> {
+    let Some(level) = level_for(max_level) else { return Vec::new() };
+    dialogues
+        .iter()
+        .enumerate()
+        .filter_map(|(i, d)| {
+            let turns = d.indices(phrases, level)?;
+            let boxes: Vec<u8> = turns
+                .iter()
+                .map(|&t| phrases[t].ask.as_ref().and_then(|a| cards.get(a)).map_or(0, |c| c.box_index))
+                .collect();
+            let ready = turns.iter().all(|t| allowed.contains(t)) && boxes.iter().all(|&b| b >= 1);
+            let guided = boxes.iter().any(|&b| b < REINFORCED_BOX);
+            let card = dialogue_cards.get(&key(&d.id, level)).copied().unwrap_or_default();
+            let standing = match () {
+                _ if !ready => Standing::Locked,
+                _ if card.box_index >= CONQUERED => Standing::Conquered,
+                _ if guided => Standing::Guided,
+                _ => Standing::Memory,
+            };
+            Some((standing, Offer { dialogue: i, level, turns, guided }, card))
+        })
+        .collect()
+}
+
+/// Every dialogue at the learner's level and where it stands, in deck order.
+pub fn standings(
+    dialogues: &[Dialogue],
+    phrases: &[Phrase],
+    allowed: &[usize],
+    cards: &HashMap<String, Card>,
+    dialogue_cards: &HashMap<String, Card>,
+    max_level: &str,
+) -> Vec<Standing> {
+    assess(dialogues, phrases, allowed, cards, dialogue_cards, max_level).into_iter().map(|(s, _, _)| s).collect()
+}
+
+/// A dialogue ready to play.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Offer {
+    /// Position in the deck's dialogues.
+    pub dialogue: usize,
+    pub level: &'static str,
+    /// The phrase each turn asks, in order.
+    pub turns: Vec<usize>,
+    /// The answer is shown on every turn (some turn is not reinforced yet):
+    /// a run that never grades its questions and keeps its own card low.
+    pub guided: bool,
+}
+
+/// The dialogue to play now, if any (#446). One opens once every turn's
+/// question was answered right at least once (box 1); it is played guided
+/// until every turn is reinforced (`REINFORCED_BOX`), then from memory. Of
+/// the open ones, a due one comes first, then one never played, in deck
+/// order. `allowed` are the questions the learner's topics and level let in.
+pub fn offer(
+    dialogues: &[Dialogue],
+    phrases: &[Phrase],
+    allowed: &[usize],
+    cards: &HashMap<String, Card>,
+    dialogue_cards: &HashMap<String, Card>,
+    max_level: &str,
+    today: NaiveDate,
+) -> Option<Offer> {
+    let open: Vec<(Offer, Card)> = assess(dialogues, phrases, allowed, cards, dialogue_cards, max_level)
+        .into_iter()
+        .filter(|(s, _, _)| *s != Standing::Locked)
+        .map(|(_, o, c)| (o, c))
+        .collect();
+    let due = open.iter().find(|(_, c)| c.is_due(today));
+    let new = open.iter().find(|(_, c)| c.is_new());
+    due.or(new).map(|(o, _)| o.clone())
+}
+
+/// How a played dialogue is written down for its card: (passed, try number).
+/// Every turn clean is a clean answer; a turn that needed a retry makes it a
+/// pass on a later try; a turn whose answer had to be revealed is a miss.
+pub fn outcome(retried: bool, missed: bool) -> (bool, u32) {
+    match (missed, retried) {
+        (true, _) => (false, 1),
+        (false, true) => (true, 2),
+        (false, false) => (true, 1),
+    }
 }
 
 /// Every dialogue against the deck it ships in, once its sources are merged:
@@ -50,7 +180,7 @@ pub fn check(dialogues: &[Dialogue], phrases: &[Phrase]) -> Result<()> {
                 bail!("dialogue {:?}: turn {family:?} names no family in the deck", d.id);
             }
             for level in DIALOGUE_LEVELS {
-                let Some(p) = rung(phrases, family, level) else {
+                let Some(p) = rung(phrases, family, level).map(|i| &phrases[i]) else {
                     bail!("dialogue {:?}: family {family:?} has no question at {level}", d.id);
                 };
                 if p.topic != d.topic {
@@ -141,6 +271,85 @@ mod tests {
         assert!(err(deck(&format!("{two}{two}"), "")).contains("opening"));
         assert!(err(deck(&dialogue("Opening!", "entrevista", r#"["greet", "from"]"#), "")).contains("Opening!"));
         assert!(err(deck(&dialogue("solo", "entrevista", r#"["greet"]"#), "")).contains("solo"));
+    }
+
+    fn cards_at(d: &Deck, level: &str, boxes: &[u8]) -> HashMap<String, Card> {
+        let turns = d.dialogues[0].at(&d.phrases, level).unwrap();
+        turns
+            .iter()
+            .zip(boxes)
+            .map(|(p, &b)| (p.ask.clone().unwrap(), Card { box_index: b, ..Card::default() }))
+            .collect()
+    }
+
+    fn today() -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, 12, 11).unwrap()
+    }
+
+    fn offered(d: &Deck, cards: &HashMap<String, Card>, played: &HashMap<String, Card>, max: &str) -> Option<Offer> {
+        let all: Vec<usize> = (0..d.phrases.len()).collect();
+        offer(&d.dialogues, &d.phrases, &all, cards, played, max, today())
+    }
+
+    #[test]
+    fn a_dialogue_plays_at_the_highest_dialogue_level_the_learner_reaches() {
+        assert_eq!(level_for("PRE-A1"), Some("PRE-A1"));
+        assert_eq!(level_for("A1"), Some("A1"));
+        assert_eq!(level_for("B2"), Some("A1"));
+        assert_eq!(level_for("Z9"), None);
+    }
+
+    #[test]
+    fn a_guided_dialogue_opens_when_every_turn_was_answered_once() {
+        let d = deck(&dialogue("opening", "entrevista", r#"["greet", "from"]"#), "").unwrap();
+        let none = HashMap::new();
+        assert_eq!(offered(&d, &cards_at(&d, "PRE-A1", &[1, 0]), &none, "PRE-A1"), None, "one turn never answered");
+        let o = offered(&d, &cards_at(&d, "PRE-A1", &[1, 2]), &none, "PRE-A1").expect("open");
+        assert!(o.guided, "a turn not reinforced yet: the answers are shown");
+        assert_eq!(o.turns.len(), 2);
+    }
+
+    #[test]
+    fn a_memory_dialogue_opens_when_every_turn_is_reinforced() {
+        let d = deck(&dialogue("opening", "entrevista", r#"["greet", "from"]"#), "").unwrap();
+        let o = offered(&d, &cards_at(&d, "PRE-A1", &[3, 4]), &HashMap::new(), "PRE-A1").expect("open");
+        assert!(!o.guided, "every turn reinforced: from memory");
+    }
+
+    #[test]
+    fn a_dialogue_waits_until_its_card_is_due_and_skips_turns_outside_the_topics() {
+        let d = deck(&dialogue("opening", "entrevista", r#"["greet", "from"]"#), "").unwrap();
+        let cards = cards_at(&d, "PRE-A1", &[3, 3]);
+        let played = HashMap::from([(
+            key("opening", "PRE-A1"),
+            Card { box_index: 2, last_day: Some(today()), ..Card::default() },
+        )]);
+        assert_eq!(offered(&d, &cards, &played, "PRE-A1"), None, "box 2 comes back tomorrow");
+        let only_first: Vec<usize> = d.dialogues[0].indices(&d.phrases, "PRE-A1").unwrap()[..1].to_vec();
+        let o = offer(&d.dialogues, &d.phrases, &only_first, &cards, &HashMap::new(), "PRE-A1", today());
+        assert_eq!(o, None, "a turn the learner's topics leave out");
+    }
+
+    #[test]
+    fn progress_tells_locked_guided_memory_and_conquered_dialogues_apart() {
+        let d = deck(&dialogue("opening", "entrevista", r#"["greet", "from"]"#), "").unwrap();
+        let all: Vec<usize> = (0..d.phrases.len()).collect();
+        let at = |boxes: &[u8], played: u8| {
+            let played = HashMap::from([(key("opening", "PRE-A1"), Card { box_index: played, ..Card::default() })]);
+            standings(&d.dialogues, &d.phrases, &all, &cards_at(&d, "PRE-A1", boxes), &played, "PRE-A1")
+        };
+        assert_eq!(at(&[0, 1], 0), vec![Standing::Locked]);
+        assert_eq!(at(&[1, 4], 0), vec![Standing::Guided]);
+        assert_eq!(at(&[3, 4], 2), vec![Standing::Memory]);
+        assert_eq!(at(&[3, 4], CONQUERED), vec![Standing::Conquered]);
+    }
+
+    #[test]
+    fn a_played_dialogue_is_written_as_clean_pass_or_miss() {
+        assert_eq!(outcome(false, false), (true, 1));
+        assert_eq!(outcome(true, false), (true, 2));
+        assert_eq!(outcome(true, true), (false, 1));
+        assert_eq!(outcome(false, true), (false, 1));
     }
 
     #[test]

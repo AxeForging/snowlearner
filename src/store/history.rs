@@ -40,6 +40,8 @@ pub struct Answered {
     pub level: Option<String>,
     /// Milliseconds from the mic opening to the start of speech (#333).
     pub onset_ms: Option<u32>,
+    /// The dialogue this answer was a turn of, as "<id> <turn>/<turns>" (#446).
+    pub dialogue: Option<String>,
 }
 
 impl Default for Answered {
@@ -52,6 +54,7 @@ impl Default for Answered {
             mode: None,
             level: None,
             onset_ms: None,
+            dialogue: None,
         }
     }
 }
@@ -84,7 +87,7 @@ impl AnswerRecord {
 
 /// Columns added since the first history (#220, #333), with the type and
 /// default an old history gets.
-const ANSWERED_COLUMNS: [(&str, &str); 7] = [
+const ANSWERED_COLUMNS: [(&str, &str); 8] = [
     ("exercise", "TEXT NOT NULL DEFAULT 'phrases'"),
     ("ask", "TEXT"),
     ("tier", "TEXT"),
@@ -92,6 +95,7 @@ const ANSWERED_COLUMNS: [(&str, &str); 7] = [
     ("mode", "TEXT"),
     ("level", "TEXT"),
     ("onset_ms", "INTEGER"),
+    ("dialogue", "TEXT"),
 ];
 
 fn tier_key(t: Answer) -> &'static str {
@@ -189,7 +193,17 @@ impl History {
                  success INTEGER NOT NULL
              );
              CREATE INDEX IF NOT EXISTS attempts_day ON attempts(language, day);
-             CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
+             CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS dialogues (
+                 id INTEGER PRIMARY KEY,
+                 at TEXT NOT NULL,
+                 day TEXT NOT NULL,
+                 language TEXT NOT NULL,
+                 key TEXT NOT NULL,
+                 success INTEGER NOT NULL,
+                 try_number INTEGER NOT NULL,
+                 mode TEXT NOT NULL
+             );",
         )?;
         let have: Vec<String> = conn
             .prepare("SELECT name FROM pragma_table_info('attempts')")?
@@ -212,8 +226,8 @@ impl History {
     pub fn record_answer(&self, a: &Attempt, how: &Answered) -> Result<()> {
         self.conn.execute(
             "INSERT INTO attempts (at, day, language, say, meaning, heard, score, success,
-                                   exercise, ask, tier, try_number, mode, level, onset_ms)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+                                   exercise, ask, tier, try_number, mode, level, onset_ms, dialogue)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
             params![
                 a.at.to_rfc3339(),
                 a.at.date_naive().to_string(),
@@ -230,9 +244,50 @@ impl History {
                 how.mode.map(mode_key),
                 how.level,
                 how.onset_ms,
+                how.dialogue,
             ],
         )?;
         Ok(())
+    }
+
+    /// One played dialogue (#446), kept apart from the answers so it never
+    /// shows up as a phrase in the recap, the stats or the streak.
+    pub fn record_dialogue(
+        &self,
+        language: &str,
+        key: &str,
+        at: DateTime<Local>,
+        success: bool,
+        try_number: u32,
+        mode: Mode,
+    ) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO dialogues (at, day, language, key, success, try_number, mode)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![at.to_rfc3339(), at.date_naive().to_string(), language, key, success, try_number, mode_key(mode)],
+        )?;
+        Ok(())
+    }
+
+    /// Every played dialogue in `language`, oldest first, shaped like the
+    /// question log so `learn::schedule::cards` rebuilds their cards.
+    pub fn dialogue_log(&self, language: &str) -> Result<Vec<QuestionAttempt>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT key, day, success, try_number, mode FROM dialogues WHERE language = ?1 ORDER BY id")?;
+        let rows = stmt.query_map(params![language], |r| {
+            let day: String = r.get(1)?;
+            let mode: String = r.get(4)?;
+            Ok((r.get::<_, String>(0)?, day, r.get::<_, bool>(2)?, r.get::<_, u32>(3)?, mode))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (ask, day, success, try_number, mode) = row?;
+            let Ok(day) = day.parse::<NaiveDate>() else { continue };
+            let mode = if mode == "recall" { Mode::Recall } else { Mode::Repeat };
+            out.push(QuestionAttempt { ask, day, success, tier: None, try_number, mode });
+        }
+        Ok(out)
     }
 
     /// Every answer to a question in `language`, oldest first, for the
@@ -261,7 +316,7 @@ impl History {
     /// Every answer in `language`, oldest first, with how it was asked (#333).
     pub fn answers(&self, language: &str) -> Result<Vec<AnswerRecord>> {
         let mut stmt = self.conn.prepare(
-            "SELECT at, day, say, heard, success, exercise, ask, tier, try_number, mode, level, onset_ms
+            "SELECT at, day, say, heard, success, exercise, ask, tier, try_number, mode, level, onset_ms, dialogue
              FROM attempts WHERE language = ?1 ORDER BY id",
         )?;
         let rows = stmt.query_map(params![language], |r| {
@@ -273,6 +328,7 @@ impl History {
                 mode: r.get::<_, Option<String>>(9)?.as_deref().and_then(mode_of),
                 level: r.get(10)?,
                 onset_ms: r.get(11)?,
+                dialogue: r.get(12)?,
             };
             Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get(2)?, r.get(3)?, r.get(4)?, how))
         })?;
@@ -627,5 +683,22 @@ mod tests {
         let h = History::open(&path).unwrap();
         assert_eq!(h.day_summary("en", at(27, 0).date_naive()).unwrap().len(), 1);
         assert!(!dir.path().join("history.sqlite3.corrupt").exists());
+    }
+
+    #[test]
+    fn a_played_dialogue_is_kept_apart_from_the_answers() {
+        let dir = tempfile::tempdir().unwrap();
+        let h = History::open(&dir.path().join("h.sqlite3")).unwrap();
+        h.record_dialogue("en", "dialogue:opening:PRE-A1", at(3, 9), true, 2, Mode::Repeat).unwrap();
+        h.record_dialogue("es", "dialogue:opening:PRE-A1", at(3, 10), true, 1, Mode::Recall).unwrap();
+        let log = h.dialogue_log("en").unwrap();
+        assert_eq!(log.len(), 1);
+        assert_eq!((log[0].ask.as_str(), log[0].success, log[0].try_number), ("dialogue:opening:PRE-A1", true, 2));
+        assert_eq!(log[0].mode, Mode::Repeat);
+        let day = at(3, 9).date_naive();
+        assert!(h.day_summary("en", day).unwrap().is_empty(), "never in the recap");
+        assert!(h.stats("en", day).unwrap().is_empty(), "never in the phrase stats");
+        assert!(h.success_days("en").unwrap().is_empty(), "never in the streak");
+        assert!(h.question_log("en").unwrap().is_empty(), "never a question");
     }
 }

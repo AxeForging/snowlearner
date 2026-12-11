@@ -494,6 +494,9 @@ fn report_answers(settings: &Settings, paths: &Paths, history: &History, day: Na
                 parts.push(why.get(n).to_string());
             }
         }
+        if let Some(turn) = &a.how.dialogue {
+            parts.push(T::ReportDialogue.fill(n, &[turn]));
+        }
         if let Some(ms) = a.how.onset_ms {
             parts.push(T::ReportOnset.fill(n, &[&format!("{:.1}", ms as f32 / 1000.0)]));
         }
@@ -549,7 +552,21 @@ fn progress(settings: &Settings, paths: &Paths) -> Result<()> {
     if settings.exercise == Exercise::Questions {
         let log = crate::learn::schedule::current_asks(history.question_log(&deck.language)?, &deck.phrases);
         let cards = crate::learn::schedule::cards(&log, settings.answer, crate::app::lesson::MAX_TRIES);
-        report = report.with_questions(&deck.phrases, &selection, &cards);
+        let dialogue_cards = crate::learn::schedule::cards(
+            &history.dialogue_log(&deck.language)?,
+            crate::learn::deck::Answer::All,
+            crate::app::lesson::MAX_TRIES,
+        );
+        let questions: Vec<usize> = selection.iter().copied().filter(|&i| deck.phrases[i].ask.is_some()).collect();
+        let dialogues = crate::learn::dialogue::standings(
+            &deck.dialogues,
+            &deck.phrases,
+            &questions,
+            &cards,
+            &dialogue_cards,
+            &settings.max_level,
+        );
+        report = report.with_questions(&deck.phrases, &selection, &cards).with_dialogues(dialogues);
     }
     print!("{}", report.render_text(&deck.language_name, settings.native));
     Ok(())

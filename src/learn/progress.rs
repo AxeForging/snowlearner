@@ -2,6 +2,7 @@
 //! PROGRESSO tab and `snowlearner progress`. Pure.
 
 use super::deck::Phrase;
+use super::dialogue::Standing;
 use super::path::{self, Stage};
 use super::picker::PhraseStats;
 use super::schedule::{self, CONQUERED, Card, REINFORCED_BOX};
@@ -79,6 +80,9 @@ pub struct Progress {
     pub questions: Vec<(String, QuestionTally)>,
     /// Days in a row with a right answer (spec 006 R13).
     pub streak: Streak,
+    /// Dialogues at the learner's level by standing (#446); empty outside
+    /// the question exercise or when the deck has none.
+    pub dialogues: Vec<Standing>,
 }
 
 const NEXT_UP: usize = 3;
@@ -115,7 +119,17 @@ pub fn progress(phrases: &[Phrase], selection: &[usize], stats: &HashMap<String,
         }
     }
     topics.sort_by_key(|(t, _)| selection.iter().position(|&i| phrases[i].topic == *t));
-    Progress { overall, stages, topics, current, learning, next_up, questions: Vec::new(), streak: Streak::default() }
+    Progress {
+        overall,
+        stages,
+        topics,
+        current,
+        learning,
+        next_up,
+        questions: Vec::new(),
+        streak: Streak::default(),
+        dialogues: Vec::new(),
+    }
 }
 
 impl Progress {
@@ -146,6 +160,21 @@ impl Progress {
             }
         }
         self
+    }
+
+    pub fn with_dialogues(self, dialogues: Vec<Standing>) -> Progress {
+        Progress { dialogues, ..self }
+    }
+
+    /// "Diálogos: 1 trancado · 1 guiado · 0 de memória · 0 conquistados",
+    /// or None without dialogues.
+    pub fn dialogues_line(&self, native: Native) -> Option<String> {
+        if self.dialogues.is_empty() {
+            return None;
+        }
+        let count = |s: Standing| self.dialogues.iter().filter(|d| **d == s).count();
+        let counts = [Standing::Locked, Standing::Guided, Standing::Memory, Standing::Conquered].map(count);
+        Some(T::DialoguesRow.fill(native, &[&counts[0], &counts[1], &counts[2], &counts[3]]))
     }
 
     /// Every topic's questions together.
@@ -197,6 +226,9 @@ impl Progress {
                 let row = T::QuestionsRow.fill(native, &[&t.conquered, &t.review, &t.total]);
                 out += &format!("  {:<22} {} {row}\n", topic, bar(t.as_tally(), 12));
             }
+        }
+        if let Some(line) = self.dialogues_line(native) {
+            out += &format!("\n{line}\n");
         }
         out
     }

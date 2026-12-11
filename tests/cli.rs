@@ -168,9 +168,11 @@ fn answered_day(home: &Home, language: &str) -> String {
         mode: Some(Mode::Repeat),
         level: Some("PRE-A1".into()),
         onset_ms,
+        dialogue: None,
     };
     h.record_answer(&attempt(at(9, 0, 0), "Water.", false), &asked(1, None, None)).unwrap();
-    h.record_answer(&attempt(at(9, 0, 40), "Water.", true), &asked(2, Some(Answer::Short), Some(1320))).unwrap();
+    let turn = &Answered { dialogue: Some("tech-check 2/3".into()), ..asked(2, Some(Answer::Short), Some(1320)) };
+    h.record_answer(&attempt(at(9, 0, 40), "Water.", true), turn).unwrap();
     h.record_answer(&attempt(at(9, 5, 0), "Hello.", true), &Answered::default()).unwrap();
     day.to_string()
 }
@@ -189,7 +191,7 @@ fn report_answers_lists_each_answer_with_its_box_move_and_summary() {
         assert!(first.contains(part), "{part:?} in {first:?}");
     }
     let second = lines.iter().find(|l| l.contains("09:00:40")).expect("the second try");
-    for part in ["tentativa 2", "✓ curta", "caixa 0 → 1", "fala em 1.3 s", "+40 s"] {
+    for part in ["tentativa 2", "✓ curta", "caixa 0 → 1", "diálogo tech-check 2/3", "fala em 1.3 s", "+40 s"] {
         assert!(second.contains(part), "{part:?} in {second:?}");
     }
     let phrase = lines.iter().find(|l| l.contains("09:05:00")).expect("the phrase");
