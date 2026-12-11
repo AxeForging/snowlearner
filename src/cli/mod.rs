@@ -172,6 +172,8 @@ pub enum Scenario {
     /// Two monitors side by side as one scene, the left one the primary: the
     /// warrior walks over to the right one and monsters come over both (#423).
     TwoMonitors,
+    /// Deep snow and the frost mage's snowboard ride (#454).
+    Board,
     /// The control panel on its PROGRESSO tab, at the panel's own size (one frame).
     Progress,
 }

@@ -1006,6 +1006,11 @@ fn snapshot(
                 ));
             }
         }
+        Scenario::Board => {
+            scene.snow.dust(height as f32 * crate::scene::ICE_LINE * 0.8);
+            let study = crate::lang::text::language_name(settings.native, &deck.language);
+            script.push((0.2, Box::new(move |s: &mut Scene| s.idle_nudge(&study))));
+        }
         Scenario::OrbPress => {
             scene.hole = (width as f32 * 0.5, height as f32 * 0.3);
             for at in [0.3, 1.6] {
