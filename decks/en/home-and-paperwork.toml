@@ -40,7 +40,7 @@ short = "An ATM?"
 polished = "Excuse me, is there an ATM nearby?"
 meaning = "Tem um caixa eletrônico por aqui?"
 accept = ["Is there an ATM near here?", "Is there a cash machine nearby?"]
-tip = "ATM se fala letra por letra: 'ei-ti-ém'."
+tip = "ATM se fala letra por letra: 'ei-ti-ém', com o 't' de 'tatu', não 'tchi'."
 
 [[phrase]]
 topic = "casa e burocracia"

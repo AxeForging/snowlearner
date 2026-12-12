@@ -13,7 +13,7 @@ say = "Hi."
 polished = "Hi, nice to meet you."
 meaning = "Oi."
 accept = ["Hello.", "Hi, how are you?", "Hello, nice to meet you.", "Hi, thanks for having me."]
-tip = "Responda o cumprimento sem repetir o seu nome. O H de 'Hi' é só um sopro leve, como o 'r' de 'rato': 'rái'."
+tip = "Responda o cumprimento sem repetir o seu nome. O H de 'Hi' é só um sopro leve, como o 'r' de 'rato': 'hái'."
 
 [[phrase]]
 topic = "entrevista"
@@ -47,7 +47,7 @@ say = "GMT minus three."
 polished = "I'm on GMT minus three."
 meaning = "GMT menos três."
 accept = ["UTC minus three.", "I'm in GMT minus three."]
-tip = "Diga as letras em inglês: 'dji-em-TI', não 'gê-eme-tê'. 'Minus' soa 'MÁI-nus', não 'mínus'. Quem é de fora não conhece 'horário de Brasília': diga o número."
+tip = "Diga as letras em inglês: 'dji-em-TI' (o 't' é o de 'tatu'), não 'gê-eme-tê'. 'Minus' soa 'MÁI-nus', não 'mínus'. Quem é de fora não conhece 'horário de Brasília': diga o número."
 
 [[phrase]]
 topic = "entrevista"
@@ -110,7 +110,7 @@ short = "Not sure."
 polished = "I'm not sure, but I'd like to learn."
 meaning = "Não tenho certeza."
 accept = ["Sorry, I'm not sure.", "I'm not really sure.", "Not sure, sorry.", "I don't know.", "I'm not sure, but I'd be happy to learn about it."]
-tip = "'Ter certeza' em inglês é 'be sure', sem 'have': 'não tenho certeza' é 'I'm not sure'. 'Sure' começa com o som de 'ch' de 'chuva': 'chúr', nunca 'súr'."
+tip = "'Ter certeza' em inglês é 'be sure', sem 'have': 'não tenho certeza' é 'I'm not sure'. 'Sure' começa com o som de 'ch' de 'chuva': 'shúr', nunca 'súr'."
 
 [[phrase]]
 topic = "entrevista"
@@ -275,7 +275,7 @@ short = "Sorry?"
 polished = "Sorry, could you repeat the question, please?"
 meaning = "Pode repetir, por favor?"
 accept = ["Could you repeat the question?", "Can you say that again, please?", "Sorry, can you repeat that?", "Can you repeat the question, please?", "Can you repeat that?", "Sorry, you cut out."]
-tip = "'Repeat' tem a força no fim: 'ri-PÍT', com 'i' longo. 'Question' (na versão educada) soa 'kués-tchan'."
+tip = "'Repeat' tem a força no fim: 'ri-PÍT', com 'i' longo e o 'r' do interior, não o de 'rato'. 'Question' (na versão educada) soa 'kués-tchan'."
 
 [[phrase]]
 topic = "entrevista"
@@ -395,7 +395,7 @@ short = "Dev and ops working together."
 polished = "DevOps means developers and operations teams work together to ship faster."
 meaning = "DevOps é quando desenvolvimento e operações trabalham juntos."
 accept = ["It's when developers and operations work together.", "DevOps is developers and operations working together."]
-tip = "'Developers' tem a força no 'vel': 'di-VÉ-lo-pers', não 'de-ve-lo-PÉRS'."
+tip = "'Developers' tem a força no 'vel': 'de-VÉ-lo-pers', não 'de-ve-lo-PÉRS'."
 
 [[phrase]]
 topic = "entrevista"
@@ -876,7 +876,7 @@ short = "Thirty days."
 polished = "My notice period is thirty days."
 meaning = "São trinta dias."
 accept = ["It's one month.", "One month.", "It's a month.", "I don't have one."]
-tip = "'Aviso prévio' é 'notice period'. 'Thirty' soa 'THÂR-ti', com o 'th' de língua entre os dentes; não confunda com 'thirteen' (treze), 'thâr-TÍIN'."
+tip = "'Aviso prévio' é 'notice period'. 'Thirty' soa 'THÂR-ti', com o 'th' de língua entre os dentes e o 't' de 'tatu'; não confunda com 'thirteen' (treze), 'thâr-TÍIN'."
 
 [[phrase]]
 topic = "entrevista"
@@ -1009,7 +1009,7 @@ short = "Let me try again."
 polished = "Sorry about that, let me share it again."
 meaning = "Desculpe, deixe-me compartilhar de novo."
 accept = ["Sorry, let me share my screen again.", "Sure, I'll share it again."]
-tip = "'Let me' soa 'lé-mi', ligado. 'Share' rima com 'care': 'xér', não 'xéri'."
+tip = "'Let me' soa 'lé-mi', ligado. 'Share' rima com 'care': 'shér', não 'shéri'."
 
 [[phrase]]
 topic = "entrevista"
@@ -1102,7 +1102,7 @@ short = "With a pipeline."
 polished = "Our pipeline tests the code, then deploys it to production."
 meaning = "Nosso pipeline testa o código e faz o deploy."
 accept = ["Our pipeline tests and deploys the code.", "We use a pipeline to deploy."]
-tip = "'Deploys' soa 'di-PLÓIZ'. Aqui 'deploys' é verbo com 's': 'it deploys'. Não esqueça o 's' de 'tests' também."
+tip = "'Deploys' soa 'de-PLÓIZ'. Aqui 'deploys' é verbo com 's': 'it deploys'. Não esqueça o 's' de 'tests' também."
 
 [[phrase]]
 topic = "entrevista"
