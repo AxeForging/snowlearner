@@ -176,6 +176,8 @@ pub enum Scenario {
     TwoMonitors,
     /// Deep snow and the frost mage's snowboard ride (#454).
     Board,
+    /// Deep jagged snow: the warrior climbs to a sharp crest and skis down the other side (#476).
+    Crest,
     /// Asking for help from memory: "Help" opens the help card, the phrase is said, the answer passes (#461).
     Assist,
     /// The control panel on its PROGRESSO tab, at the panel's own size (one frame).

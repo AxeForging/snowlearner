@@ -40,7 +40,7 @@ overhead behind a burning trail of the cut) and puts it back after, meets each m
 coming with one arrow from his **bow** (off his back, an arrow from the quiver, aimed at it), takes a shot at the ice owl as it flies over, in a
 lesson too, when no monster is his to fight (it only startles it: the snowballs keep coming); a right answer lets him finish the
 monster he is fighting or shoot down one out of reach. He gives you tips (false friends,
-pronunciation traps), skis down steep snow piles and coasts up the next one as far as his speed carries him — and freezes
+pronunciation traps), climbs a steep snow pile to its crest, skis down the other side and coasts up the next one as far as his speed carries him — and freezes
 solid if you ignore him. What the characters say on their own (tips, taunts, friends' shouts)
 waits until you leave mouse and keyboard alone: half a minute for a one-line bubble, five
 minutes for a longer one, and it goes as soon as you're back. Replies to you always show
