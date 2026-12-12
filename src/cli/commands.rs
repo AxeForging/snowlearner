@@ -1120,6 +1120,18 @@ fn snapshot(
             script.push((0.3, Box::new(|s: &mut Scene| s.mage.start_throw(false))));
             script.push((0.3, Box::new(|s: &mut Scene| s.warrior.warmth = 0.4)));
         }
+        Scenario::Buried => {
+            use crate::scene::{SNOW_TOP, frost::Edge};
+            scene.snow.dust(height as f32 * (SNOW_TOP - 0.1));
+            for y in 0..height {
+                for edge in [Edge::Left, Edge::Right] {
+                    while scene.frost.add_grain(edge, y as f32) {}
+                }
+            }
+            scene.warrior.x = 8.0; // where a wall is: it moves him out
+            script.push((2.0, Box::new(|s: &mut Scene| s.set_practicing(true))));
+            script.push((3.0, Box::new(|s: &mut Scene| s.celebrate(1.0, crate::scene::pyro::Spell::Fireball, 0.0))));
+        }
         Scenario::OrbPress => {
             scene.hole = (width as f32 * 0.5, height as f32 * 0.3);
             for at in [0.3, 1.6] {

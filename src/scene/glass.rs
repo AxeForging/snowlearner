@@ -1,5 +1,5 @@
 //! Frost on the glass: fern-like ice crystals that grow in
-//! from the top and side edges as the screen freezes, like a window icing
+//! from the side walls, never from the top (#488), as the screen freezes, like a window icing
 //! over. Laid out once per screen size; every crystal pixel knows when it
 //! grows, so a frame only draws the ones the freeze has reached so far.
 
@@ -7,9 +7,8 @@ use super::rng::Rng;
 use crate::render::canvas::{Canvas, Rgba, hex};
 
 /// How far crystals reach in from an edge, as a share of the screen's
-/// shorter side; the top corners grow the big ones.
+/// shorter side.
 const REACH: f32 = 0.14;
-const CORNER_REACH: f32 = 0.26;
 /// Side crystals grow down to here (share of the height): below lies the pile.
 const SIDE_DOWN_TO: f32 = 0.75;
 
@@ -34,14 +33,8 @@ impl Glass {
         let mut rng = Rng::new(0x6c61_7373 ^ (w as u64) << 20 ^ h as u64);
         let short = w.min(h) as f32;
         let mut grains = Vec::new();
-        let (reach, corner) = (short * REACH, short * CORNER_REACH);
-        let down = std::f32::consts::FRAC_PI_2;
-        // The top corners first, pointing into the screen.
-        for (x, angle) in [(0.0, down * 0.5), (w as f32 - 1.0, down * 1.5)] {
-            let delay = rng.range(0.0, 0.1);
-            crystal(&mut grains, &mut rng, (x, 0.0), angle, corner, delay);
-        }
-        // Then crystals all along the top and down the sides.
+        let reach = short * REACH;
+        // Crystals all down both sides.
         let mut seed_along = |len: f32, at: &dyn Fn(f32) -> ((f32, f32), f32), rng: &mut Rng| {
             let mut p = rng.range(10.0, 30.0);
             while p < len {
@@ -53,9 +46,8 @@ impl Glass {
                 p += rng.range(18.0, 34.0);
             }
         };
-        seed_along(w as f32, &|x| ((x, 0.0), down), &mut rng);
         seed_along(h as f32 * SIDE_DOWN_TO, &|y| ((0.0, y), 0.0), &mut rng);
-        seed_along(h as f32 * SIDE_DOWN_TO, &|y| ((w as f32 - 1.0, y), down * 2.0), &mut rng);
+        seed_along(h as f32 * SIDE_DOWN_TO, &|y| ((w as f32 - 1.0, y), std::f32::consts::PI), &mut rng);
         grains.sort_by(|a, b| a.when.total_cmp(&b.when));
         Glass { grains }
     }
@@ -133,18 +125,17 @@ mod tests {
     #[test]
     fn frost_grows_in_from_the_edges_and_never_reaches_the_middle() {
         let (some, all) = (drawn(0.3), drawn(1.0));
-        let near_edges =
-            |c: &Canvas| c.opaque_in(0, 0, 480, 20) + c.opaque_in(0, 0, 20, 200) + c.opaque_in(460, 0, 20, 200);
-        assert!(near_edges(&some) > 0, "it starts at the edges");
+        let near_edges = |c: &Canvas| c.opaque_in(0, 0, 20, 200) + c.opaque_in(460, 0, 20, 200);
+        assert!(near_edges(&some) > 0, "it starts at the walls");
         assert!(all.opaque_in(0, 0, 480, 270) > some.opaque_in(0, 0, 480, 270) * 2, "and keeps growing");
-        assert_eq!(all.opaque_in(140, 90, 200, 100), 0, "the middle of the screen stays clear");
+        assert_eq!(all.opaque_in(80, 0, 320, 270), 0, "nothing between the walls, the top included (#488)");
     }
 
     #[test]
     fn the_frost_is_thin_crystals_the_desktop_shows_between() {
         let c = drawn(1.0);
-        let band = c.opaque_in(0, 0, 480, 20);
-        assert!(band > 480, "frosty along the top: {band}");
-        assert!(band < 480 * 20 / 2, "but the desktop still shows through: {band} of {}", 480 * 20);
+        let band = c.opaque_in(0, 0, 20, 200);
+        assert!(band > 200, "frosty down the wall: {band}");
+        assert!(band < 200 * 20 / 2, "but the desktop still shows through: {band} of {}", 200 * 20);
     }
 }

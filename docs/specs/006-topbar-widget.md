@@ -190,8 +190,8 @@ same directory, then `rename`. Schema 1:
 **R6. Frost across a minimized span.**
 - **Why analytic is not possible.** Freeze growth is not a function of time. It emerges
   from the seeded simulation: cubes thrown on rng timers, mobs, icicles, friends' frost
-  bursts, the warrior's campfires hollowing the pile, then edge creep past the ice line
-  (`Scene::step`, `freeze_level = 0.6·pile + 0.8·edges`). Simulating it undrawn would cost
+  bursts, the warrior's campfires hollowing the pile, then the pile rising past the ice line
+  (`Scene::step`, `freeze_level` = 0.6 at the line, 1 with the screen full, #488). Simulating it undrawn would cost
   CPU for the whole span, and replaying it in a burst on restore would cost tens of
   seconds of CPU for an hour minimized.
 - **Cheapest correct alternative.** A calibrated curve plus a one-shot catch-up.

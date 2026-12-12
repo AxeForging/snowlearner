@@ -110,6 +110,27 @@ screen, and there was no way to tweak it while running (hotkeys didn't work on W
    screen: a flake blown off one side comes back in on the other at the same height,
    unless that wall has snow to slide down or hold it, so the flakes stay spread over
    the whole width and the fill times above hold.
+   Past the ice line (a mean of 30% of the height, `ICE_LINE`) the pile goes on rising,
+   keeping the line's 35% of what lands, until every column is at 85% of the screen's
+   height (`SNOW_TOP`, #488; it used to stop at the line and ice over the top instead).
+   What lands on a full column goes to the nearest one with room. The side walls freeze
+   from the line on, up from the pile, as before, and take 7 to 9 min; nothing sticks to
+   the top, and the glass grows its crystals from the sides only. The freeze level is the
+   pile alone: 0.6 at the line, 1 with the screen full (`Scene::freeze_level`), and the
+   other monitors fill to the same height. Measured at 480x270, one seed, from a clear
+   screen (`fill_times`):
+
+   | Commitment | Ice line | Full screen |
+   |---|---|---|
+   | Chill | 232 min | 699 min |
+   | Steady | 126 min | 358 min |
+   | Committed | 37 min | 99 min |
+   | Relentless | 27 min | 81 min |
+
+   Below the line nothing changed: a peak still stops at 60% of the height and loses what
+   lands on it (`PEAK_TOP`). The owl comes past the line too, until a peak reaches the
+   height it flies at. The mages and the warrior stop at the surface of a wall's snow, on
+   the rows their body takes, and move along when it grows (`Scene::room_for`).
    The characters' size is `pixel_scale` (#181): 0, the default for new installs, picks
    it from the monitor's height (2 on 1080p, 3 on 1440p, 4 on 4K), so the characters fit
    inside the taskbar, as the learner chose; a set value wins. A config from before

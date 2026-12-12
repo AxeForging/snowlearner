@@ -1,16 +1,15 @@
-//! Snow stuck to the top, left and right edges of the screen: flakes the wind
-//! blows into a side wall, the corners icing over on their own, and summoned
-//! friends bursting snow onto the nearest edge. Snow only stays where
-//! something holds it — the ground pile, the wall snow under it, a wall that
-//! reached the top corner — and slides toward that support otherwise, so the
-//! walls fill up from the pile and the top ices over from the corners.
+//! Snow stuck to the left and right edges of the screen: flakes the wind
+//! blows into a side wall, the walls icing over on their own, and summoned
+//! friends bursting snow onto them. Snow only stays where something holds it —
+//! the ground pile, the wall snow under it — and slides down toward that
+//! support otherwise, so the walls fill up from the pile. Nothing sticks to
+//! the top, where the snow falls from (#488).
 //! Speaking melts it. Drawn with the ground pile as one blanket (`blanket.rs`).
 
 use super::rng::hash01;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Edge {
-    Top,
     Left,
     Right,
 }
@@ -26,7 +25,6 @@ const TUNED_FOR_CAP: f32 = 0.22;
 pub struct Frost {
     w: i32,
     h: i32,
-    top: Vec<f32>,
     left: Vec<f32>,
     right: Vec<f32>,
     max_depth: f32,
@@ -40,7 +38,6 @@ impl Frost {
         Frost {
             w,
             h,
-            top: vec![0.0; w.max(1) as usize],
             left: vec![0.0; h.max(1) as usize],
             right: vec![0.0; h.max(1) as usize],
             max_depth,
@@ -53,7 +50,6 @@ impl Frost {
             let n = n.max(1) as usize;
             (0..n).map(|i| if v.is_empty() { 0.0 } else { v[i * v.len() / n] }).collect()
         };
-        self.top = stretch(&self.top, w);
         self.left = stretch(&self.left, h);
         self.right = stretch(&self.right, h);
         self.w = w;
@@ -68,26 +64,18 @@ impl Frost {
         self.pile = (left, right);
     }
 
-    pub fn nearest_edge(&self, x: f32, y: f32) -> Edge {
-        let (dl, dr, dt) = (x, self.w as f32 - x, y);
-        if dt <= dl && dt <= dr {
-            Edge::Top
-        } else if dl <= dr {
-            Edge::Left
-        } else {
-            Edge::Right
-        }
+    pub fn nearest_edge(&self, x: f32) -> Edge {
+        if x <= self.w as f32 - x { Edge::Left } else { Edge::Right }
     }
 
     fn edge_mut(&mut self, e: Edge) -> &mut Vec<f32> {
         match e {
-            Edge::Top => &mut self.top,
             Edge::Left => &mut self.left,
             Edge::Right => &mut self.right,
         }
     }
 
-    /// How deep row/column `i` of `edge` may get: the cap rises and falls a
+    /// How deep row `i` of `edge` may get: the cap rises and falls a
     /// little along the edge, so a full wall reads as drifts, not a ruler.
     fn cap_at(&self, edge: Edge, i: usize) -> f32 {
         let salt = edge as i32 * 17 + 5;
@@ -96,89 +84,68 @@ impl Frost {
         self.max_depth * (0.8 + 0.2 * (hash01(cell, salt) * (1.0 - s) + hash01(cell + 1, salt) * s))
     }
 
-    /// Adds a patch of snow on `edge`, centered at `pos` (x for the top edge, y
-    /// for the sides); `strength` is in the 22%-cap units it was tuned in.
+    /// Adds a patch of snow on `edge`, centered at row `pos`; `strength` is in
+    /// the 22%-cap units it was tuned in. What a row cannot hold slides down
+    /// the wall until one does, and what reaches the bottom heaps back up from
+    /// there, never past where it fell: one pass each way, so a full wall
+    /// costs two looks at each row (#488). What finds no room is lost.
     pub fn burst(&mut self, edge: Edge, pos: f32, strength: f32, radius: f32) {
         let strength = strength * EDGE_CAP / TUNED_FOR_CAP;
-        let len = self.edge_mut(edge).len() as i64;
-        let (lo, hi) = ((pos - radius * 2.0).floor() as i64, (pos + radius * 2.0).ceil() as i64);
-        for i in lo.max(0)..=hi.min(len - 1) {
-            let d = (i as f32 - pos) / radius;
-            self.deposit(edge, i as usize, strength * (-d * d).exp());
-        }
-    }
-
-    /// Lays `amount` px of snow at `i` of `edge`; what that spot cannot hold
-    /// slides toward what holds it — down a wall, or along the top to the
-    /// nearer corner and down that wall — until something does. Snow with
-    /// nowhere left to go (a wall full down to the pile) is lost.
-    fn deposit(&mut self, mut edge: Edge, mut i: usize, mut amount: f32) {
-        loop {
-            let room = self.holds_up_to(edge, i) - self.edge_mut(edge)[i];
-            if room > 0.0 {
-                let put = room.min(amount);
-                self.edge_mut(edge)[i] += put;
-                amount -= put;
+        let (lo, hi) = ((pos - radius * 2.0).floor(), (pos + radius * 2.0).ceil());
+        let top = lo.max(0.0) as usize;
+        let mut sliding = 0.0;
+        for i in top..self.rows() {
+            if i as f32 <= hi {
+                let d = (i as f32 - pos) / radius;
+                sliding += strength * (-d * d).exp();
             }
-            if amount <= 1e-6 {
+            sliding -= self.put(edge, i, sliding);
+        }
+        for i in (top..self.rows()).rev() {
+            if sliding <= 1e-6 {
                 return;
             }
-            (edge, i) = match edge {
-                Edge::Top => self.toward_wall(i),
-                _ if i + 1 < self.h.max(1) as usize => (edge, i + 1),
-                _ => return,
-            };
+            sliding -= self.put(edge, i, sliding);
         }
     }
 
-    /// How deep row/column `i` of `edge` may get, given what holds it: a wall
-    /// row resting on the pile, up to its cap; any other spot up to its cap
-    /// once what holds it is full — the wall row under it; for the top, the
-    /// column toward the nearer wall, or that wall's top row — and otherwise
-    /// one pixel less than that, so the snow climbs a wall leaning like a
-    /// drift and the top ices over only from a corner the wall snow reached.
+    /// Lays what row `i` can hold of `amount`, and says how much that was.
+    fn put(&mut self, edge: Edge, i: usize, amount: f32) -> f32 {
+        let room = self.holds_up_to(edge, i) - self.edge_mut(edge)[i];
+        let put = amount.min(room.max(0.0));
+        self.edge_mut(edge)[i] += put;
+        put
+    }
+
+    fn rows(&self) -> usize {
+        self.h.max(1) as usize
+    }
+
+    /// How deep row `i` of `edge` may get, given what holds it: a row resting
+    /// on the pile, up to its cap; any other up to its cap once the row under
+    /// it is full, and otherwise one pixel less than that row, so the snow
+    /// climbs a wall leaning like a drift.
     fn holds_up_to(&self, edge: Edge, i: usize) -> f32 {
         let cap = self.cap_at(edge, i);
-        let under = match edge {
-            Edge::Top => self.toward_wall(i),
-            _ => {
-                let pile = if edge == Edge::Left { self.pile.0 } else { self.pile.1 };
-                if i as f32 + 1.0 >= pile || i + 1 >= self.h.max(1) as usize {
-                    return cap;
-                }
-                (edge, i + 1)
-            }
-        };
-        let depth = self.depth_at(under.0, under.1 as f32);
-        if depth >= self.cap_at(under.0, under.1) - 0.01 { cap } else { (depth - 1.0).clamp(0.0, cap) }
-    }
-
-    /// What holds top column `x`: its neighbor toward the nearer wall, or
-    /// that wall's top row for a corner column.
-    fn toward_wall(&self, x: usize) -> (Edge, usize) {
-        let n = self.top.len();
-        match x {
-            0 => (Edge::Left, 0),
-            _ if x + 1 == n => (Edge::Right, 0),
-            _ if x < n / 2 => (Edge::Top, x - 1),
-            _ => (Edge::Top, x + 1),
+        let pile = if edge == Edge::Left { self.pile.0 } else { self.pile.1 };
+        if i as f32 + 1.0 >= pile || i + 1 >= self.rows() {
+            return cap;
         }
+        let under = self.depth_at(edge, i as f32 + 1.0);
+        if under >= self.cap_at(edge, i + 1) - 0.01 { cap } else { (under - 1.0).clamp(0.0, cap) }
     }
 
-    /// Whether a flake on `edge` at `pos` would stay there: that row holds
+    /// Whether a flake on `edge` at row `pos` would stay there: that row holds
     /// one more pixel. Otherwise it slides on.
     pub fn holds(&self, edge: Edge, pos: f32) -> bool {
-        let n = match edge {
-            Edge::Top => self.top.len(),
-            _ => self.left.len(),
-        };
-        pos >= 0.0 && (pos as usize) < n && self.holds_up_to(edge, pos as usize) - self.depth_at(edge, pos) >= 1.0
+        pos >= 0.0
+            && (pos as usize) < self.rows()
+            && self.holds_up_to(edge, pos as usize) - self.depth_at(edge, pos) >= 1.0
     }
 
-    /// How deep the snow on `edge` is at `pos` (x for the top, y for the sides).
+    /// How deep the snow on `edge` is at row `pos`.
     pub fn depth_at(&self, edge: Edge, pos: f32) -> f32 {
         let v = match edge {
-            Edge::Top => &self.top,
             Edge::Left => &self.left,
             Edge::Right => &self.right,
         };
@@ -202,22 +169,19 @@ impl Frost {
         }
     }
 
-    /// Corners slowly ice over on their own, faster the more frozen the screen.
+    /// The walls slowly ice over on their own, faster the more frozen the
+    /// screen: it forms at their top and slides down to what holds it.
     pub fn creep(&mut self, dt: f32, rate: f32) {
         let r = (self.w.min(self.h) as f32 * 0.25).max(4.0);
-        let (w, h) = (self.w as f32, self.h as f32);
-        let amt = rate * dt;
-        self.burst(Edge::Top, 0.0, amt, r);
-        self.burst(Edge::Top, w, amt, r);
-        self.burst(Edge::Left, 0.0, amt, r);
-        self.burst(Edge::Right, 0.0, amt, r);
-        let _ = h;
+        // Twice: the corners' share of the top edge went down the walls too.
+        self.burst(Edge::Left, 0.0, 2.0 * rate * dt, r);
+        self.burst(Edge::Right, 0.0, 2.0 * rate * dt, r);
     }
 
     /// Lets a row stuck out from its neighbors slide into them, as the ground
     /// pile does, so the walls show drifts instead of one-row whiskers.
     pub fn settle(&mut self) {
-        for v in [&mut self.top, &mut self.left, &mut self.right] {
+        for v in [&mut self.left, &mut self.right] {
             for i in 1..v.len() {
                 let diff = v[i - 1] - v[i];
                 if diff.abs() > 1.0 {
@@ -231,15 +195,15 @@ impl Frost {
 
     pub fn melt(&mut self, fraction: f32) {
         let k = 1.0 - fraction.clamp(0.0, 1.0);
-        for v in [&mut self.top, &mut self.left, &mut self.right] {
+        for v in [&mut self.left, &mut self.right] {
             v.iter_mut().for_each(|d| *d *= k);
         }
     }
 
-    /// 0 = clear glass, 1 = every edge at max depth.
+    /// 0 = bare walls, 1 = both at max depth (`cap_at` keeps full ones near 0.9).
     pub fn coverage(&self) -> f32 {
-        let total: f32 = self.top.iter().chain(&self.left).chain(&self.right).sum();
-        let n = (self.top.len() + self.left.len() + self.right.len()) as f32;
+        let total: f32 = self.left.iter().chain(&self.right).sum();
+        let n = (self.left.len() + self.right.len()) as f32;
         total / (n * self.max_depth)
     }
 }
@@ -258,9 +222,9 @@ mod tests {
     #[test]
     fn nearest_edge_picks_the_closest_side() {
         let f = Frost::new(200, 100);
-        assert_eq!(f.nearest_edge(100.0, 5.0), Edge::Top);
-        assert_eq!(f.nearest_edge(3.0, 60.0), Edge::Left);
-        assert_eq!(f.nearest_edge(197.0, 60.0), Edge::Right);
+        assert_eq!(f.nearest_edge(3.0), Edge::Left);
+        assert_eq!(f.nearest_edge(99.0), Edge::Left);
+        assert_eq!(f.nearest_edge(197.0), Edge::Right);
     }
 
     #[test]
@@ -279,7 +243,7 @@ mod tests {
     #[test]
     fn melt_reduces_coverage_proportionally() {
         let mut f = Frost::new(200, 100);
-        f.burst(Edge::Top, 100.0, 12.0, 20.0);
+        f.burst(Edge::Left, 50.0, 12.0, 20.0);
         let before = f.coverage();
         f.melt(0.5);
         assert!((f.coverage() - before * 0.5).abs() < 1e-5);
@@ -327,7 +291,6 @@ mod tests {
     fn wall_snow_is_solid_from_the_glass_to_its_surface_with_no_specks() {
         let mut f = Frost::new(120, 80);
         f.burst(Edge::Left, 40.0, 20.0, 8.0);
-        f.burst(Edge::Top, 30.0, 12.0, 10.0);
         let mut c = Canvas::new(120, 80);
         draw(&mut c, &f, false);
         for y in 0..80 {
@@ -336,7 +299,7 @@ mod tests {
                 assert!(c.opaque_in(x, y, 1, 1) == 1, "hole at ({x},{y}) inside a {d}px pile");
             }
         }
-        // Nothing past the surface but the outline (the top's snow slid down the left wall).
+        // Nothing past the surface but the outline.
         let speck = (30..80)
             .flat_map(|y| (25..120).map(move |x| (x, y)))
             .filter(|&(x, y)| c.opaque_in(x, y, 1, 1) == 1)
@@ -397,20 +360,13 @@ mod tests {
     }
 
     #[test]
-    fn the_top_only_ices_over_from_a_corner_the_wall_reached() {
+    fn one_burst_of_enough_snow_fills_a_wall_to_its_cap_and_no_further() {
+        // #488: what a wall cannot hold used to be walked down row by row, for every row.
         let mut f = Frost::new(120, 80);
         f.set_pile(70.0, 70.0);
-        f.burst(Edge::Top, 60.0, 30.0, 10.0);
-        assert_eq!(total(&f, Edge::Top, 120), 0.0, "with bare walls nothing holds on the top");
-        assert!(total(&f, Edge::Left, 80) > 1.0 && total(&f, Edge::Right, 80) > 1.0, "it slid down both walls");
-
-        let mut f = Frost::new(120, 80);
-        f.set_pile(70.0, 70.0);
-        for y in 0..80 {
-            while f.add_grain(Edge::Left, y as f32) {}
-        }
-        f.burst(Edge::Top, 10.0, 30.0, 10.0);
-        assert!(f.depth_at(Edge::Top, 2.0) >= 1.0, "the top holds where the left wall reached it");
-        assert_eq!(f.depth_at(Edge::Top, 110.0), 0.0, "but not over the bare right wall");
+        f.burst(Edge::Left, 0.0, 1e6, 10.0);
+        let full: f32 = (0..80).map(|i| f.cap_at(Edge::Left, i)).sum();
+        assert!((total(&f, Edge::Left, 80) - full).abs() < 0.1, "every row at its cap");
+        assert_eq!(total(&f, Edge::Right, 80), 0.0, "and the other wall untouched");
     }
 }
