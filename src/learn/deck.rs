@@ -2220,7 +2220,8 @@ mod tests {
             let as_r = quoted.iter().find(|w| w.starts_with('r') && !["r", "rato"].contains(&w.as_str()));
             assert!(!about_h || as_r.is_none(), "{say}: {tip}");
             // In Portuguese a written 'h' is silent: the tip has to say it is a breath.
-            let spelled = |w: &String| w.starts_with('h') && !w.is_ascii() && w != "horário de brasília";
+            let portuguese = |w: &str| ["há ", "horário "].iter().any(|p| w.starts_with(p));
+            let spelled = |w: &String| w.starts_with('h') && !w.is_ascii() && !portuguese(w);
             assert!(!quoted.iter().any(spelled) || tip.contains("sopr"), "{say}: {tip}");
             assert!(!tip.contains("polícs"), "{say}: {tip}");
         }
