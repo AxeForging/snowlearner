@@ -207,9 +207,11 @@ impl Expect {
 
     /// The first transcript, unless it misses and the hinted one (`hinted`,
     /// only run then) is accepted. A hinted miss never replaces the first:
-    /// the learner sees what was really heard.
+    /// the learner sees what was really heard. No hinted pass when the first
+    /// heard no words at all: the hint would only put the answer there (#465,
+    /// a burst of noise came back "" and then, hinted, "No." for "No.").
     pub fn pick(&self, first: String, hinted: impl FnOnce(&str) -> Option<String>) -> String {
-        if self.accepts(&first) {
+        if self.accepts(&first) || normalize(&first).is_empty() {
             return first;
         }
         match hinted(&self.hint) {
@@ -619,6 +621,44 @@ mod tests {
     fn a_hinted_pass_that_still_misses_keeps_what_was_really_heard() {
         assert_eq!(expect_pare().pick("¿Vale?".into(), |_| Some("Vale.".into())), "¿Vale?");
         assert_eq!(expect_pare().pick("¿Vale?".into(), |_| None), "¿Vale?", "recognizer error on the second pass");
+    }
+
+    fn expect_en(say: &str) -> Expect {
+        Expect {
+            answers: vec![say.into()],
+            say: say.into(),
+            lang: "en".into(),
+            slack: 0,
+            threshold: PASS,
+            hint: format!("Hello. Thanks. {say}"),
+            unscored: String::new(),
+            choices: Vec::new(),
+        }
+    }
+
+    /// #465: a burst of noise reached the recognizer, the first pass heard no
+    /// words, and the hinted pass made it the expected answer ("" → "No.").
+    /// With nothing heard, the hint no longer runs.
+    #[test]
+    fn a_first_pass_that_heard_no_words_gets_no_hinted_pass() {
+        for first in ["", " ", "...", " [ ] "] {
+            let mut ran = false;
+            let heard = expect_en("No.").pick(first.into(), |_| {
+                ran = true;
+                Some("No.".into())
+            });
+            assert_eq!(heard, first, "{first:?} stays what was heard");
+            assert!(!ran, "no hinted pass after {first:?}");
+        }
+    }
+
+    /// The rescues #465 measured as right keep working: accented answers the
+    /// first pass spelled wrong ("Diploid", "No Bloqueiras.", "Whatir.").
+    #[test]
+    fn an_accented_answer_is_still_rescued_by_the_hint() {
+        for (first, say) in [("Diploid", "Deployed."), ("No Bloqueiras.", "No blockers."), ("Whatir.", "Water.")] {
+            assert_eq!(expect_en(say).pick(first.into(), |_| Some(say.into())), say);
+        }
     }
 
     #[test]
