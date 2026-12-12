@@ -4029,6 +4029,17 @@ mod tests {
     }
 
     #[test]
+    fn a_call_for_help_heard_with_a_small_slip_is_no_try_either() {
+        for heard in ["I need the help.", "Needy help."] {
+            let mut f = assist_fixture(ASSIST_DECK, Practice::Recall, Exercise::Questions);
+            let id = ask(&mut f);
+            hear(&mut f, id, heard);
+            assert!(cap(&f).respelling.is_some(), "{heard}: the card is open");
+            assert!(records(&f).is_empty(), "{heard}: nothing is recorded");
+        }
+    }
+
+    #[test]
     fn the_help_key_works_with_the_microphone_off() {
         let mut f = fixture(false);
         f.lesson.set_deck(Deck::parse(ASSIST_DECK).unwrap(), &mut f.scene);

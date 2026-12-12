@@ -311,13 +311,27 @@ pub fn assist_phrases(lang: &str) -> &'static [&'static str] {
     ASSIST_PHRASES.iter().find(|(l, _)| *l == base).map_or(&[], |(_, phrases)| phrases)
 }
 
-/// True when the whole transcript is a call for help in `lang`, word for word.
-/// Never when one of `answers` holds those words ("Can you help me?"): there
-/// they are the answer, or a piece of it (#461).
+/// What the recognizer wrote when a learner said an English help phrase, next
+/// to that phrase (#472). Only forms really seen: the first two from a person
+/// at the mic, the others from synthetic Brazilian voices (#469).
+const ASSIST_MISHEARD: &[(&str, &str)] = &[
+    ("I need the help", "I need help"),
+    ("Needy help", "I need help"),
+    ("I needed help", "I need help"),
+    ("I needs help", "I need help"),
+    ("I need to help", "I need help"),
+];
+
+/// True when the whole transcript is a call for help in `lang`, as written or
+/// as it is known to be misheard. Never when one of `answers` holds those
+/// words, heard or meant ("Can you help me?"): there they are the answer, or a
+/// piece of it (#461).
 pub fn asks_for_assist<A: AsRef<str>>(heard: &str, lang: &str, answers: &[A]) -> bool {
     let said = normalize(heard);
-    assist_phrases(lang).iter().any(|p| normalize(p) == said)
-        && !answers.iter().any(|a| normalize(a.as_ref()).windows(said.len()).any(|w| w == said.as_slice()))
+    let meant = ASSIST_MISHEARD.iter().find(|(h, _)| normalize(h) == said).map_or(said.clone(), |(_, p)| normalize(p));
+    let in_an_answer =
+        |words: &[String]| answers.iter().any(|a| normalize(a.as_ref()).windows(words.len()).any(|w| w == words));
+    assist_phrases(lang).iter().any(|p| normalize(p) == meant) && !in_an_answer(&said) && !in_an_answer(&meant)
 }
 
 /// The word that joins the options of a choice question in `lang`.
@@ -1107,6 +1121,21 @@ mod tests {
     }
 
     #[test]
+    fn a_call_for_help_heard_with_a_small_slip_still_counts() {
+        // What the base model wrote for a learner saying "I need help" (#472).
+        for said in ["I need the help.", "Needy help."] {
+            assert!(asks_for_assist(said, "en", &NONE), "{said}");
+            assert!(asks_for_assist(said, "en", &["Full-time."]), "{said}");
+            assert!(!asks_for_assist(said, "en", &["I need help with this bug."]), "{said}: a try at the answer");
+            assert!(!asks_for_assist(said, "es", &NONE), "{said}");
+        }
+        assert!(!asks_for_assist("I need the help.", "en", &["I need the help of a doctor."]));
+        for said in ["I need the help of a doctor.", "I need to help him.", "I don't need help.", "I need the menu."] {
+            assert!(!asks_for_assist(said, "en", &NONE), "{said}");
+        }
+    }
+
+    #[test]
     fn an_answer_that_holds_the_help_phrase_is_never_a_call_for_help() {
         assert!(!asks_for_assist("Help!", "en", &["Help!"]));
         assert!(!asks_for_assist("Help me.", "en", &["Can you help me?"]), "a piece of the answer");
@@ -1125,8 +1154,10 @@ mod tests {
             unscored: String::new(),
             choices: Vec::new(),
         };
-        let heard = e.pick("Help.".into(), |_| panic!("the hint would put the answer there"));
-        assert_eq!(heard, "Help.");
+        for said in ["Help.", "I need the help.", "Needy help."] {
+            let heard = e.pick(said.into(), |_| panic!("the hint would put the answer there"));
+            assert_eq!(heard, said);
+        }
         assert_eq!(e.pick("Yellow.".into(), |_| Some("Hello.".into())), "Hello.", "any other miss still gets it");
     }
 }
