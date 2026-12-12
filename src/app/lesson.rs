@@ -2433,6 +2433,8 @@ mod tests {
             f.scene.step(1.0 / 30.0);
             heard.extend(f.scene.take_sounds());
         }
+        // A slide may start meanwhile, heard in a lesson too: only the spell matters here.
+        heard.retain(|s| matches!(s, Sound::Impact(_)));
         assert_eq!(heard, vec![Sound::Impact(Spell::Fireball)], "the held spell landed at once, not after 3 s");
     }
 
