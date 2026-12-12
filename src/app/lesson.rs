@@ -4034,7 +4034,7 @@ mod tests {
 
     #[test]
     fn a_call_for_help_heard_with_a_small_slip_is_no_try_either() {
-        for heard in ["I need the help.", "Needy help."] {
+        for heard in ["I need the help.", "I need your help.", "Needy help."] {
             let mut f = assist_fixture(ASSIST_DECK, Practice::Recall, Exercise::Questions);
             let id = ask(&mut f);
             hear(&mut f, id, heard);
