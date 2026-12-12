@@ -79,6 +79,7 @@ texts! {
     Yes => "Sim", "Yes";
     No => "Não", "No";
     ItemKeyPractice => "Praticar", "Practice";
+    ItemKeyAssist => "Ajuda na frase", "Help with a phrase";
     ItemKeyRecap => "Resumo do dia", "Today's recap";
     ItemKeyPanel => "Painel", "Panel";
     ItemKeyGrab => "Mão mágica", "Magic hand";
@@ -211,6 +212,7 @@ texts! {
     TipFreeze => "Se a neve subir demais eu congelo! {0} e fale!", "If the snow gets too deep I freeze! {0} and speak!";
     TipRecap => "No fim do dia eu leio tudo o que você praticou ({0}).", "At the end of the day I read back all you practiced ({0}).";
     TipSun => "Acerte {0} seguidas e o sol aparece!", "Get {0} in a row and the sun comes out!";
+    TipAssist => "Travou? Diga \"{0}\" que eu mostro como se fala!", "Stuck? Say \"{0}\" and I'll show you how it goes!";
     TipPrefix => "Dica: {0}", "Tip: {0}";
     TagRepeat => "repita", "repeat";
     TagRecall => "de memória", "from memory";
@@ -250,6 +252,8 @@ texts! {
     NoPhrases => "Nenhuma frase com esse tema/nível. Mude no menu.", "No phrase with this topic/level. Change it in the panel.";
     FooterDone => "Terminou? {0} · Esc: cancelar", "Done? {0} · Esc: cancel";
     FooterConfirm => "Fale em voz alta e aperte {0} para confirmar", "Say it out loud and press {0} to confirm";
+    // The help key, after what the footer already says (#461).
+    FooterAssist => "{0}: ajuda", "{0}: help";
     VoiceUnavailable => "Voz indisponível: {0}", "Voice unavailable: {0}";
     MicUnavailable => "Microfone/reconhecimento indisponível: {0}", "Microphone/recognition unavailable: {0}";
     MageHeardNothing => "Hã? Não ouvi nada!", "Huh? I heard nothing!";
@@ -295,6 +299,8 @@ texts! {
     StatusConfirm => "FALE E CONFIRME", "SAY IT AND CONFIRM";
     Heard => "Ouvi: \"{0}\"", "I heard: \"{0}\"";
     HeardInstead => "Ouvi \"{0}\" no lugar de \"{1}\"", "I heard \"{0}\" instead of \"{1}\"";
+    // The help card: an approximate pronunciation, next to the audio (#461).
+    Respelling => "Soa mais ou menos: {0}", "Sounds roughly like: {0}";
     Speaking => "falando", "speaking";
     // ---------------------------------------------------------------- app
     PauseOn => "Mago pausado. Bom foco!", "Mage paused. Stay focused!";
@@ -306,6 +312,7 @@ texts! {
     NativeToast => "Minha língua: português · aprendendo {0}", "My language: English · learning {0}";
     Welcome => "Snowlearner · {0} · ajuda/painel: {1}", "Snowlearner · {0} · help/panel: {1}";
     CheatPractice => "praticar / terminei", "practice / done";
+    CheatAssist => "ajuda na frase", "help with the phrase";
     CheatPanel => "painel", "panel";
     CheatRecap => "resumo do dia", "today's recap";
     CheatHand => "mão mágica", "magic hand";
@@ -417,6 +424,7 @@ lines! {
         "M: painel           P: pausar o mago",
         "1-4: compromisso    L: trocar idioma",
         "H: esta ajuda       Esc: cancelar",
+        "A: ajuda na frase",
         "Orbe: clique = praticar · Ctrl+clique = painel",
         "      botão direito = pausar (buraco negro!)",
         "Clique no mago, no guerreiro, na fogueira...",
@@ -426,6 +434,7 @@ lines! {
         "M: panel            P: pause the mage",
         "1-4: commitment     L: switch language",
         "H: this help        Esc: cancel",
+        "A: help with the phrase",
         "Orb: click = practice · Ctrl+click = panel",
         "     right click = pause (black hole!)",
         "Click the mage, the warrior, the campfire...",

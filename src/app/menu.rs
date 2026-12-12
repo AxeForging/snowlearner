@@ -73,6 +73,7 @@ pub enum Item {
     SoundEffects,
     /// The global hotkeys, one row each.
     KeyPractice,
+    KeyAssist,
     KeyRecap,
     KeyPanel,
     KeyGrab,
@@ -145,12 +146,14 @@ pub const AUDIO: &[Item] = &[
     Item::SoundEffects,
 ];
 
-pub const KEYS: &[Item] = &[Item::KeyPractice, Item::KeyRecap, Item::KeyPanel, Item::KeyGrab, Item::KeyProgress];
+pub const KEYS: &[Item] =
+    &[Item::KeyPractice, Item::KeyAssist, Item::KeyRecap, Item::KeyPanel, Item::KeyGrab, Item::KeyProgress];
 
 /// The setting a hotkey row changes.
 fn hotkey(s: &mut Settings, item: Item) -> Option<&mut String> {
     Some(match item {
         Item::KeyPractice => &mut s.hotkey_challenge,
+        Item::KeyAssist => &mut s.hotkey_assist,
         Item::KeyRecap => &mut s.hotkey_summary,
         Item::KeyPanel => &mut s.hotkey_menu,
         Item::KeyGrab => &mut s.hotkey_grab,
@@ -997,6 +1000,7 @@ impl Menu {
             Item::ReplayVoice => T::ItemReplayVoice,
             Item::SoundEffects => T::ItemSoundEffects,
             Item::KeyPractice => T::ItemKeyPractice,
+            Item::KeyAssist => T::ItemKeyAssist,
             Item::KeyRecap => T::ItemKeyRecap,
             Item::KeyPanel => T::ItemKeyPanel,
             Item::KeyGrab => T::ItemKeyGrab,
@@ -1452,10 +1456,10 @@ mod tests {
         m.key(Key::Enter, &mut s);
         let offered = list_texts(&m, &s);
         assert!(offered.contains(&"Ctrl+Alt+M".to_string()) && offered.contains(&"Ctrl+Alt+Y".to_string()));
-        for held in ["Ctrl+Alt+J", "Ctrl+Alt+K", "Ctrl+Alt+G", "Ctrl+Alt+P"] {
+        for held in ["Ctrl+Alt+J", "Ctrl+Alt+K", "Ctrl+Alt+G", "Ctrl+Alt+P", "Ctrl+Alt+H"] {
             assert!(!offered.contains(&held.to_string()), "{held} belongs to another action");
         }
-        assert_eq!(offered.len(), 26 + 10 - 4, "every free letter and digit");
+        assert_eq!(offered.len(), 26 + 10 - 5, "every free letter and digit");
         // Stepping right from I skips J and K (recap, panel) and lands on L.
         s.hotkey_challenge = "Ctrl+Alt+I".into();
         m.close_list();
@@ -2125,6 +2129,7 @@ mod tests {
         Item::VoiceLearning,
         Item::Speaker,
         Item::KeyPractice,
+        Item::KeyAssist,
         Item::KeyRecap,
         Item::KeyPanel,
         Item::KeyGrab,

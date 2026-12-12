@@ -169,6 +169,7 @@ fn answered_day(home: &Home, language: &str) -> String {
         level: Some("PRE-A1".into()),
         onset_ms,
         dialogue: None,
+        assisted: false,
     };
     h.record_answer(&attempt(at(9, 0, 0), "Water.", false), &asked(1, None, None)).unwrap();
     let turn = &Answered { dialogue: Some("tech-check 2/3".into()), ..asked(2, Some(Answer::Short), Some(1320)) };
@@ -697,6 +698,16 @@ fn progress_prints_the_practice_streak_of_a_seeded_history() {
     h.record(&answer(0, true)).unwrap();
     let out = stdout(&home.run(&["progress", "--print"]));
     assert!(out.contains("Sequência: 2 dias\n"), "{out}");
+}
+
+#[test]
+fn assist_asks_the_running_instance_for_help() {
+    let home = Home::new();
+    let (tx, rx) = mpsc::channel();
+    let addr = ipc::serve(0, move |c| tx.send(c).unwrap()).unwrap();
+    home.config(&format!("ipc_port = {}\n", addr.port()));
+    assert!(home.run(&["assist"]).status.success());
+    assert_eq!(rx.recv_timeout(Duration::from_secs(3)).unwrap(), Command::Assist);
 }
 
 #[test]

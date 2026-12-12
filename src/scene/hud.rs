@@ -72,6 +72,10 @@ pub struct Caption {
     pub heard: Option<String>,
     /// The phrase's tip, shown after a miss until the phrase is passed (#102).
     pub tip: Option<String>,
+    /// The help card (#461): roughly how the phrase sounds, in the learner's
+    /// spelling, and when it is said.
+    pub respelling: Option<String>,
+    pub situation: Option<String>,
     pub footer: String,
     /// Small right-aligned header label: "trabalho · A2 · de memória".
     pub tag: String,
@@ -180,6 +184,8 @@ const HIT: Rgba = hex(0x7dff9b);
 const MISS: Rgba = hex(0xff6b6b);
 /// What to change after a miss: the word heard instead, the phrase's tip.
 const ADVICE: Rgba = hex(0xffd98a);
+/// How the phrase sounds, on the help card (#461).
+const RESPELLING: Rgba = hex(0xd9b3ff);
 const PANEL: Rgba = hex(0x0e0c2c);
 const BORDER: Rgba = hex(0x4ea2d8);
 
@@ -408,6 +414,12 @@ fn draw_caption(c: &mut Canvas, cap: &Caption, native: Native, ground_y: i32, ti
     rows += alt_lines.len() as i32;
     let meaning_lines = if cap.meaning.is_empty() { vec![] } else { font::wrap(&format!("= {}", cap.meaning), inner) };
     rows += meaning_lines.len() as i32;
+    // The help card (#461): how it sounds, then when it is said.
+    let wrapped = |text: String, color: Rgba| font::wrap(&text, inner).into_iter().map(move |l| (l, color));
+    let mut assist_lines: Vec<(String, Rgba)> =
+        cap.respelling.iter().flat_map(|r| wrapped(T::Respelling.fill(native, &[r]), RESPELLING)).collect();
+    let when_lines: Vec<(String, Rgba)> = cap.situation.iter().flat_map(|s| wrapped(s.clone(), INK)).collect();
+    rows += assist_lines.len() as i32;
     let heard_lines = cap.heard.as_ref().map(|h| font::wrap(&T::Heard.fill(native, &[h]), inner)).unwrap_or_default();
     rows += heard_lines.len() as i32;
     // The word heard in place of the lesson's (#102), then the phrase's tip.
@@ -421,6 +433,12 @@ fn draw_caption(c: &mut Canvas, cap: &Caption, native: Native, ground_y: i32, ti
     // A long footer wraps instead of running off the panel (#98).
     let footer_lines = font::wrap(&cap.footer, inner);
     rows += footer_lines.len() as i32;
+    // A card too tall for a small window gives up the situation, which the
+    // lesson already told, and never the tip or the footer.
+    if (rows + when_lines.len() as i32) * lh + 8 <= c.h {
+        rows += when_lines.len() as i32;
+        assist_lines.extend(when_lines);
+    }
     let ph = rows * lh + 8;
     let px = (c.w - pw) / 2;
     // Below the progress corner, above the characters and their bubbles. A
@@ -479,6 +497,10 @@ fn draw_caption(c: &mut Canvas, cap: &Caption, native: Native, ground_y: i32, ti
     }
     for l in &meaning_lines {
         font::draw(c, px + 6, y, l, DIM);
+        y += lh;
+    }
+    for (l, color) in &assist_lines {
+        font::draw(c, px + 6, y, l, *color);
         y += lh;
     }
     for l in &heard_lines {
@@ -594,6 +616,8 @@ mod tests {
             feedback,
             heard: None,
             tip: None,
+            respelling: None,
+            situation: None,
             footer: String::new(),
             tag: "social · A1 · repita".into(),
             listen: None,
@@ -841,5 +865,60 @@ mod tests {
         let mut c = Canvas::new(200, 120);
         hud.draw(&mut c, 120, 0.0);
         assert!(c.opaque_in(0, 0, 200, 120) > 500);
+    }
+
+    /// Height of the caption panel drawn on a 320-wide screen `screen` tall;
+    /// fails when the panel runs off it.
+    fn panel_height(cap: &Caption, screen: i32) -> i32 {
+        let mut c = Canvas::new(320, screen);
+        draw_caption(&mut c, cap, Native::PtBr, screen - 20, 0.0);
+        let rows: Vec<i32> = (0..c.h).filter(|&y| c.get(10, y) == Some(BORDER)).collect();
+        let (top, bottom) = (rows[0] - 1, rows[rows.len() - 1] + 1);
+        assert_eq!(c.get(20, bottom), Some(BORDER), "the panel runs off the screen: {:?}", cap.say);
+        bottom - top + 1
+    }
+
+    /// The help card of `p`, as tall as it gets: a question, the mic open.
+    fn help_card(p: &crate::learn::deck::Phrase) -> Caption {
+        let mut cap = caption(None);
+        cap.segments = p.ask.iter().chain([&p.say]).map(|t| Segment::Target(t.clone())).collect();
+        cap.breaks = vec![1];
+        cap.say = p.say.clone();
+        cap.meaning = p.meaning.clone();
+        cap.respelling = p.respelling.clone();
+        cap.situation = p.situation.clone();
+        cap.tip = p.tip.clone();
+        let assist = T::FooterAssist.fill(Native::PtBr, &[&"Ctrl+Alt+H"]);
+        cap.footer = format!("{} · {assist}", T::FooterDone.fill(Native::PtBr, &[&"Ctrl+Alt+M"]));
+        cap.listen = Some(Meter { level: 0.1, speaking: false, think_left: 6.0, think_total: 6.0 });
+        cap
+    }
+
+    #[test]
+    fn the_help_card_fits_the_smallest_window_and_shows_everything_on_a_screen() {
+        use crate::learn::deck::Deck;
+        let (mut entries, mut without_situation) = (0, 0);
+        for lang in ["en", "es"] {
+            for p in Deck::builtin(lang).unwrap().with_learner_name("Alexandre").phrases {
+                let cap = help_card(&p);
+                let (small, full) = (panel_height(&cap, 180), panel_height(&cap, 900));
+                assert!(full <= 270, "a 1080p overlay shows it all: {full} {:?}", p.say);
+                entries += 1;
+                without_situation += usize::from(small < full);
+            }
+        }
+        assert!(without_situation * 50 < entries, "{without_situation} of {entries} lose the situation at 320x180");
+        println!("{without_situation} of {entries} help cards leave the situation out at 320x180");
+    }
+
+    #[test]
+    fn a_caption_without_a_help_card_has_no_empty_line() {
+        let plain = panel_height(&caption(None), 900);
+        let mut cap = caption(None);
+        cap.respelling = Some("ai em hângri".into());
+        let line = font::LINE_H - 1;
+        assert_eq!(panel_height(&cap, 900), plain + line);
+        cap.situation = Some("Na hora do almoço.".into());
+        assert_eq!(panel_height(&cap, 900), plain + 2 * line);
     }
 }

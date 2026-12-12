@@ -75,6 +75,29 @@ rescues an accented answer the recognizer spelled wrong (*Diploid* is *Deployed*
 runs when the first heard no words at all: a cough or a breath on the mic would otherwise
 come back as the right answer.
 
+## Asking for help
+
+Stuck on a phrase? While the mic is open, say **I need help** (or *Help*, *Help me*, *Help,
+please*; *Necesito ayuda* in a Spanish lesson, *Preciso de ajuda* in a Portuguese one), or press
+`Ctrl+Alt+H` (`A` in window mode, `snowlearner assist` from a shortcut). The app says the phrase
+and shows a card: the phrase, what it means, roughly how it sounds written in your own spelling
+(for the first phrases that have it), when it is said and the tip. Then it listens again, with
+4 seconds more to start.
+
+![asking for help: the card shows the phrase, its meaning, how it sounds, the situation and the tip](img/assist.webp)
+
+- It is **not a try**: nothing is recorded, the streak of right answers stays, and you can ask as
+  often as you like.
+- The key also works with the microphone off, after a miss and when the app heard nothing. It
+  waits while the voice is reading and while an answer you already said is being checked.
+- When the answer was hidden (from memory), help shows it, so that pass counts like one after a
+  miss: a question keeps its box instead of climbing, and a dialogue comes back for another go.
+- Ask in the language you are learning. *Preciso de ajuda* in an English lesson is not
+  understood: the recognizer, listening in English, tends to translate it.
+- When the phrase itself holds those words (*Help!*, *Can you help me?*), saying them is
+  answering; use the key there.
+- In a very small window a long card leaves the situation out.
+
 ## Questions (`exercise = "questions"`)
 
 **Questions** (`exercise = "questions"`): someone asks you in the language ("Anything to
@@ -181,7 +204,7 @@ A hotkey another program already uses (NVIDIA's overlay takes `Ctrl+Alt+M`, for 
 the app says so at startup and marks it `(in use)` in the panel's **keys** tab, where each hotkey
 can be moved to a free key. The change applies at once, and every on-screen hint follows it.
 
-Window mode extras: `H` help, `1`–`4` commitment, `L` switch language, click characters to poke them.
+Window mode extras: `H` help with the keys, `A` help with the phrase, `1`–`4` commitment, `L` switch language, click characters to poke them.
 
 **Commitment level (*compromisso*)**: `chill | steady | committed | relentless` — how often the
 mage attacks, summons and nudges you, and how much each answer melts (12–25%).

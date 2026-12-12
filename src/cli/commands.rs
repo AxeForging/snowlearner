@@ -40,6 +40,7 @@ pub fn dispatch(cli: Cli) -> Result<()> {
         Cmd::Shortcuts { action } => shortcuts(&settings, action),
         Cmd::Pause => remote(&settings, Command::Pause),
         Cmd::Grab => remote(&settings, Command::Grab),
+        Cmd::Assist => remote(&settings, Command::Assist),
         Cmd::Progress { print: false } if remote(&settings, Command::Progress).is_ok() => Ok(()),
         Cmd::Progress { .. } => progress(&settings, &paths),
         Cmd::Report { date, speak, answers } => report(&settings, &paths, date.as_deref(), speak, answers),
@@ -143,6 +144,7 @@ pub(crate) fn shortcut_list(settings: &Settings) -> Vec<gnome::Shortcut> {
         gnome::Shortcut { id: "summary", name: "Snowlearner: resumo", keys: settings.hotkey_summary.clone() },
         gnome::Shortcut { id: "menu", name: "Snowlearner: painel", keys: settings.hotkey_menu.clone() },
         gnome::Shortcut { id: "grab", name: "Snowlearner: mão mágica", keys: settings.hotkey_grab.clone() },
+        gnome::Shortcut { id: "assist", name: "Snowlearner: ajuda", keys: settings.hotkey_assist.clone() },
         gnome::Shortcut { id: "progress", name: "Snowlearner: progresso", keys: settings.hotkey_progress.clone() },
     ]
 }
@@ -647,8 +649,12 @@ fn doctor(settings: &Settings, paths: &Paths) -> Result<()> {
         ok(hk),
         if hk {
             format!(
-                "{} practice · {} recap · {} panel · {} progress",
-                settings.hotkey_challenge, settings.hotkey_summary, settings.hotkey_menu, settings.hotkey_progress
+                "{} practice · {} help · {} recap · {} panel · {} progress",
+                settings.hotkey_challenge,
+                settings.hotkey_assist,
+                settings.hotkey_summary,
+                settings.hotkey_menu,
+                settings.hotkey_progress
             )
         } else {
             "not available here — see below".into()
@@ -742,6 +748,7 @@ fn doctor(settings: &Settings, paths: &Paths) -> Result<()> {
             (settings.hotkey_menu.as_str(), Command::Menu),
             (settings.hotkey_grab.as_str(), Command::Grab),
             (settings.hotkey_progress.as_str(), Command::Progress),
+            (settings.hotkey_assist.as_str(), Command::Assist),
             ("(any key)", Command::Pause),
         ];
         println!("\n{}", platform::shortcut_help(&exe, &bindings));
@@ -782,6 +789,8 @@ fn lesson_caption(p: &crate::learn::deck::Phrase, native: Native, status: Status
         feedback: None,
         heard: None,
         tip: None,
+        respelling: None,
+        situation: None,
         footer: String::new(),
         tag: match &p.level {
             Some(l) => format!("{topic} · {l} · {repeat}"),
@@ -789,6 +798,73 @@ fn lesson_caption(p: &crate::learn::deck::Phrase, native: Native, status: Status
         },
         listen: None,
     }
+}
+
+/// A help request as the real lesson answers it (#461): a phrase asked from
+/// memory, "Help" heard, the card, then the phrase said right. Its history
+/// lives in memory, never in the learner's.
+fn stage_assist(deck: &Deck, settings: &Settings, scene: &mut Scene, script: &mut Vec<Cue>) -> Result<()> {
+    use crate::app::lesson::{Input, Lesson, Options};
+    use crate::learn::picker::{Exercise, Practice};
+    use crate::speech::worker::{Job, SpeechEvent};
+    use std::{cell::RefCell, rc::Rc};
+    let mut deck = deck.clone();
+    let full = |p: &&crate::learn::deck::Phrase| p.respelling.is_some() && p.tip.is_some() && p.situation.is_some();
+    let phrase = deck.phrases.iter().find(full).unwrap_or(&deck.phrases[0]).clone();
+    let say = phrase.say.clone();
+    let help = crate::speech::matcher::assist_phrases(&deck.language).first().copied().unwrap_or_default();
+    deck.phrases = vec![phrase];
+    deck.dialogues.clear();
+    let opts = Options {
+        native: settings.native,
+        threshold: settings.match_threshold,
+        can_listen: true,
+        listen_seconds: settings.listen_seconds,
+        hotkey: settings.hotkey_challenge.clone(),
+        hotkey_works: true,
+        summary_hotkey: settings.hotkey_summary.clone(),
+        assist_hotkey: Some(settings.hotkey_assist.clone()),
+        summary_at: settings.summary_at()?,
+        ask_every: f32::MAX,
+        practice: Practice::Recall,
+        exercise: Exercise::Phrases,
+        answer: settings.answer,
+        topics: Vec::new(),
+        max_level: "A1".into(),
+        daily_goal: settings.daily_goal,
+        replay_voice: false,
+    };
+    let lesson = Lesson::new(deck, opts, History::open(std::path::Path::new(":memory:"))?);
+    lesson.attach(scene);
+    // The lesson and the speech job it waits for.
+    let stage = Rc::new(RefCell::new((lesson, 0u64)));
+    let mut at = |t: f32, event: Box<dyn Fn(u64) -> Input>| {
+        let stage = stage.clone();
+        script.push((
+            t,
+            Box::new(move |s: &mut Scene| {
+                let (lesson, job) = &mut *stage.borrow_mut();
+                for j in lesson.handle(event(*job), s) {
+                    if let Job::Speak { id, .. } = j {
+                        *job = id;
+                    }
+                }
+            }),
+        ));
+    };
+    let hear =
+        |text: String| move |id| Input::Speech(SpeechEvent::Heard { id, text: text.clone(), replay_seconds: 0.0 });
+    at(0.0, Box::new(|_| Input::Primary));
+    at(0.8, Box::new(|id| Input::Speech(SpeechEvent::Spoken { id })));
+    at(2.0, Box::new(hear(help.to_string())));
+    at(4.5, Box::new(|id| Input::Speech(SpeechEvent::Spoken { id })));
+    at(7.0, Box::new(hear(say)));
+    let tick = 1.0 / 15.0;
+    for i in 0..150 {
+        let now = chrono::Local::now();
+        at(i as f32 * tick, Box::new(move |_| Input::Tick { dt: tick, now }));
+    }
+    Ok(())
 }
 
 /// The control panel on its PROGRESSO tab (#271), drawn by the app's own
@@ -893,7 +969,8 @@ fn snapshot(
             scene.set_listening(true);
             let mut cap = lesson_caption(&phrase, n, Status::Listening);
             cap.active = None;
-            cap.footer = T::FooterDone.fill(n, &[&settings.hotkey_challenge]);
+            let assist = T::FooterAssist.fill(n, &[&settings.hotkey_assist]);
+            cap.footer = format!("{} · {assist}", T::FooterDone.fill(n, &[&settings.hotkey_challenge]));
             let mut next = T::FooterNext.fill(n, &[&settings.hotkey_challenge]);
             if question {
                 use crate::learn::cue::Segment;
@@ -1030,6 +1107,7 @@ fn snapshot(
             scene.walk_warrior_to(width as f32 * 0.8);
             script.push((0.5, Box::new(|s: &mut Scene| s.spawn_mobs())));
         }
+        Scenario::Assist => stage_assist(&deck, settings, &mut scene, &mut script)?,
         Scenario::Progress => unreachable!("drawn by snapshot_progress"),
     }
     // The tally says what the clip shows, not the warm-up before it (#429).

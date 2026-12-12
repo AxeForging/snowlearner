@@ -355,7 +355,15 @@ mod tests {
     fn clean(ask: &str, d: i64) -> schedule::QuestionAttempt {
         let day = chrono::NaiveDate::from_ymd_opt(2026, 11, 1).unwrap() + chrono::Duration::days(d);
         let mode = crate::learn::picker::Mode::Recall;
-        schedule::QuestionAttempt { ask: ask.into(), day, success: true, tier: None, try_number: 1, mode }
+        schedule::QuestionAttempt {
+            ask: ask.into(),
+            day,
+            success: true,
+            tier: None,
+            try_number: 1,
+            mode,
+            assisted: false,
+        }
     }
 
     #[test]

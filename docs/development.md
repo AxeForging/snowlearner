@@ -43,7 +43,7 @@ none (hotkey confirms your answer, CPU-only drawing). `SNOWLEARNER_RENDERER=cpu|
 | | Windows | macOS | Linux X11 | Linux Wayland |
 |---|---|---|---|---|
 | Default display | transparent overlay | transparent overlay | transparent overlay | window (`--mode overlay` runs through XWayland) |
-| Global hotkeys | ✓ | ✓ | ✓ | `snowlearner setup` registers them (GNOME), or bind `snowlearner say/menu/summary/grab/progress` |
+| Global hotkeys | ✓ | ✓ | ✓ | `snowlearner setup` registers them (GNOME), or bind `snowlearner say/menu/summary/grab/progress/assist` |
 | Hold Ctrl+Alt (cheat sheet, hand) | ✓ | ✓ | ✓ | hover the orb / `Ctrl+Alt+G` |
 | Voice (system) | SAPI via PowerShell | `say` | `spd-say` / `espeak-ng` | same |
 | Recognition | whisper.cpp | whisper.cpp | whisper.cpp | whisper.cpp |

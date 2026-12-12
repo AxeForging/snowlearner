@@ -12,6 +12,8 @@ pub enum Command {
     Challenge,
     Summary,
     Dismiss,
+    /// Help with the phrase being asked (#461).
+    Assist,
     /// Open the control panel window.
     Menu,
     /// Pause/resume the frost mage (meetings, focus time).
@@ -30,6 +32,7 @@ impl Command {
             "challenge" | "say" => Some(Command::Challenge),
             "summary" => Some(Command::Summary),
             "dismiss" => Some(Command::Dismiss),
+            "assist" => Some(Command::Assist),
             "menu" => Some(Command::Menu),
             "pause" => Some(Command::Pause),
             "grab" => Some(Command::Grab),
@@ -44,6 +47,7 @@ impl Command {
             Command::Challenge => "challenge",
             Command::Summary => "summary",
             Command::Dismiss => "dismiss",
+            Command::Assist => "assist",
             Command::Menu => "menu",
             Command::Pause => "pause",
             Command::Grab => "grab",
@@ -131,7 +135,8 @@ mod tests {
     fn commands_round_trip_to_the_running_instance() {
         let (tx, rx) = mpsc::channel();
         let addr = serve(0, move |c| tx.send(c).unwrap()).unwrap();
-        for cmd in [Command::Challenge, Command::Summary, Command::Menu, Command::Pause, Command::Quit] {
+        for cmd in [Command::Challenge, Command::Summary, Command::Assist, Command::Menu, Command::Pause, Command::Quit]
+        {
             send(addr.port(), cmd).unwrap();
             assert_eq!(rx.recv_timeout(Duration::from_secs(2)).unwrap(), cmd);
         }

@@ -15,7 +15,7 @@ exercise = "phrases"     # phrases | questions (asked in the language, spaced li
 topics = []              # [] = all, or e.g. ["trabalho", "viagem"] (old `topic = "x"` still works)
 max_level = "B2"         # PRE-A1 | A1..C2
 daily_goal = 10
-listen_seconds = 6.0     # time to start answering (recall gets +4)
+listen_seconds = 6.0     # time to start answering (recall and the help card get +4)
 mic = ""                 # "" = system default (see `snowlearner audio mics`)
 speaker = ""
 tts_engine = "system"    # system | http | command
@@ -133,6 +133,15 @@ accept = ["Let's set up a meeting"]
 meaning = "Vamos marcar uma reunião"
 tip = "Schedule: 'skédjul' no americano."
 ```
+
+A phrase may also carry a `respelling` (`"gud mórnin."` for `"Good morning."`): roughly how
+`say` sounds, written in the learner's own spelling. Only
+the [help card](features.md#asking-for-help) shows it, always with the audio. It belongs to one
+native language, so a translated deck (`decks/i18n/`) brings its own or shows none. The built-in
+ones for Portuguese speakers follow these rules: one respelled word per word, all lowercase; the
+accent mark is the stress, at most one a word; a final consonant stays bare (`gud`, never
+`gudi`); `th` stays `th`; `h` is the English *h* and `r` only the English *r*; `k`, `sh` and
+`tch` for those sounds. Leave it out when the tip already spells the sound, or for long phrases.
 
 The built-in decks combine hand-written phrases, the first words and expressions
 (`decks/<lang>.basics.toml`) and the Lexicaster curriculum

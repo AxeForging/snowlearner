@@ -201,6 +201,11 @@ impl Expect {
         score_any(&answers, &self.say, &without(heard, &self.unscored), self.slack, &self.lang).0
     }
 
+    /// True when `heard` asks for help instead of answering (#461).
+    pub fn asks_for_assist(&self, heard: &str) -> bool {
+        !self.accepts(heard) && asks_for_assist(heard, &self.lang, &self.answers)
+    }
+
     pub fn accepts(&self, heard: &str) -> bool {
         self.judge(heard).passed(self.threshold) && !lists_choices(heard, &self.choices, &self.lang)
     }
@@ -209,9 +214,11 @@ impl Expect {
     /// only run then) is accepted. A hinted miss never replaces the first:
     /// the learner sees what was really heard. No hinted pass when the first
     /// heard no words at all: the hint would only put the answer there (#465,
-    /// a burst of noise came back "" and then, hinted, "No." for "No.").
+    /// a burst of noise came back "" and then, hinted, "No." for "No."),
+    /// nor when it heard a call for help, which the hint would turn into the
+    /// answer (#461).
     pub fn pick(&self, first: String, hinted: impl FnOnce(&str) -> Option<String>) -> String {
-        if self.accepts(&first) || normalize(&first).is_empty() {
+        if self.accepts(&first) || normalize(&first).is_empty() || self.asks_for_assist(&first) {
             return first;
         }
         match hinted(&self.hint) {
@@ -287,6 +294,31 @@ const HALLUCINATIONS: &[&str] = &[
     "gracias por ver",
     "subtitulos realizados por la comunidad de amara org",
 ];
+
+/// What a learner says to ask for help mid-lesson, per language practiced
+/// (#461). The first one is the one the app teaches: the recognizer hears it
+/// best, while a lone "Help" in a Brazilian accent often comes back as noise.
+const ASSIST_PHRASES: &[(&str, &[&str])] = &[
+    ("en", &["I need help", "Help", "Help me", "Help, please"]),
+    ("es", &["Necesito ayuda", "Ayuda", "Ayúdame", "Ayuda, por favor"]),
+    ("pt", &["Preciso de ajuda", "Ajuda", "Me ajuda", "Ajuda, por favor"]),
+];
+
+/// The calls for help in `lang` ("pt-BR" reads as "pt"); none for a custom
+/// deck in another language, where the key still works.
+pub fn assist_phrases(lang: &str) -> &'static [&'static str] {
+    let base = lang.split('-').next().unwrap_or_default();
+    ASSIST_PHRASES.iter().find(|(l, _)| *l == base).map_or(&[], |(_, phrases)| phrases)
+}
+
+/// True when the whole transcript is a call for help in `lang`, word for word.
+/// Never when one of `answers` holds those words ("Can you help me?"): there
+/// they are the answer, or a piece of it (#461).
+pub fn asks_for_assist<A: AsRef<str>>(heard: &str, lang: &str, answers: &[A]) -> bool {
+    let said = normalize(heard);
+    assist_phrases(lang).iter().any(|p| normalize(p) == said)
+        && !answers.iter().any(|a| normalize(a.as_ref()).windows(said.len()).any(|w| w == said.as_slice()))
+}
 
 /// The word that joins the options of a choice question in `lang`.
 pub fn choice_word(lang: &str) -> &'static str {
@@ -1044,5 +1076,57 @@ mod tests {
         assert!(!score_lenient("very", "berry", 0, "en").passed(PASS));
         assert!(!score_lenient("Sí.", "C", 0, "en").passed(PASS));
         assert!(!score_lenient("Cerveza.", "Servisa.", 0, "en").passed(PASS));
+    }
+
+    const NONE: [&str; 0] = [];
+
+    #[test]
+    fn a_call_for_help_is_recognized_in_the_language_practiced() {
+        for (lang, said) in [
+            ("en", "Help."),
+            ("en", "help!"),
+            ("en", "I need help."),
+            ("en", "Help, please."),
+            ("es", "¡Ayuda!"),
+            ("es", "Ayudame"),
+            ("pt-BR", "Preciso de ajuda."),
+        ] {
+            assert!(asks_for_assist(said, lang, &NONE), "{lang}: {said}");
+        }
+        for (lang, phrases) in ASSIST_PHRASES {
+            assert!(phrases.iter().all(|p| asks_for_assist(p, lang, &NONE) && !is_hallucination(p)), "{lang}");
+        }
+    }
+
+    #[test]
+    fn only_the_exact_call_for_help_counts() {
+        for said in ["", "Held.", "Hello.", "Helpful.", "Help me with the door.", "I need health.", "Ayuda."] {
+            assert!(!asks_for_assist(said, "en", &NONE), "{said}");
+        }
+        assert!(!asks_for_assist("Help.", "fr", &NONE), "a custom deck's language has no phrase: the key is there");
+    }
+
+    #[test]
+    fn an_answer_that_holds_the_help_phrase_is_never_a_call_for_help() {
+        assert!(!asks_for_assist("Help!", "en", &["Help!"]));
+        assert!(!asks_for_assist("Help me.", "en", &["Can you help me?"]), "a piece of the answer");
+        assert!(asks_for_assist("I need help.", "en", &["Can you help me?"]), "not a piece of it");
+    }
+
+    #[test]
+    fn a_call_for_help_gets_no_hinted_pass() {
+        let e = Expect {
+            answers: vec!["Hello.".into()],
+            say: "Hello.".into(),
+            lang: "en".into(),
+            slack: BEGINNER_SLACK,
+            threshold: 0.72,
+            hint: "Hello.".into(),
+            unscored: String::new(),
+            choices: Vec::new(),
+        };
+        let heard = e.pick("Help.".into(), |_| panic!("the hint would put the answer there"));
+        assert_eq!(heard, "Help.");
+        assert_eq!(e.pick("Yellow.".into(), |_| Some("Hello.".into())), "Hello.", "any other miss still gets it");
     }
 }

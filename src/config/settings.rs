@@ -49,6 +49,8 @@ pub struct Settings {
     pub hotkey_grab: String,
     /// Opens the panel on PROGRESSO: what you know and what comes next.
     pub hotkey_progress: String,
+    /// Help mid-lesson: hear the phrase, see what it means and how it sounds (#461).
+    pub hotkey_assist: String,
     /// Where the magic orb sits on screen (overlay mode); negative = top-right corner.
     pub orb_x: i32,
     pub orb_y: i32,
@@ -130,6 +132,7 @@ impl Default for Settings {
             hotkey_menu: "Ctrl+Alt+K".into(),
             hotkey_grab: "Ctrl+Alt+G".into(),
             hotkey_progress: "Ctrl+Alt+P".into(),
+            hotkey_assist: "Ctrl+Alt+H".into(),
             orb_x: -1,
             orb_y: -1,
             summary_time: "21:00".into(),

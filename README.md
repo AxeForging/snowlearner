@@ -70,6 +70,7 @@ what works on your machine. Details and building from source: [docs/development.
 | Action | Hotkey / mouse | Command |
 |---|---|---|
 | Practice a phrase · "I'm done talking" · next | `Ctrl+Alt+M` · click the orb | `snowlearner say` |
+| Stuck? Hear the phrase, what it means and how it sounds | say *I need help* · `Ctrl+Alt+H` | `snowlearner assist` |
 | Control panel (game, audio, keys, progress tabs) | `Ctrl+Alt+K` · Ctrl+click the orb | `snowlearner menu` |
 | Your progress: known · learning · next | `Ctrl+Alt+P` | `snowlearner progress` (`--print` in the terminal) |
 | Magic hand (15 s) | hold `Ctrl+Alt` · `Ctrl+Alt+G` | `snowlearner grab` |
