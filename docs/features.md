@@ -70,6 +70,10 @@ and a topic with none for it is dimmed): new items you hear and repeat, known on
 back until you get them. Answers are checked by **how they sound** (Spanish *poyo* is *pollo*,
 accents never matter), and a slip of a letter or two doesn't count against you; a longer
 answer counts only when the word the lesson teaches is in it.
+When the first listen misses, a second one runs with the lesson's words as a hint, which
+rescues an accented answer the recognizer spelled wrong (*Diploid* is *Deployed*). It never
+runs when the first heard no words at all: a cough or a breath on the mic would otherwise
+come back as the right answer.
 
 ## Questions (`exercise = "questions"`)
 
