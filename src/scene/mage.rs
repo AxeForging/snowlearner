@@ -145,6 +145,16 @@ impl Mage {
         }
     }
 
+    /// May the snow carry him now? A cast goes on with a run already `riding`
+    /// (#477) but never starts one, and a lesson stops him even mid-cast.
+    pub fn may_ride(&self, riding: bool) -> bool {
+        match self.act {
+            Act::Walk | Act::Board => true,
+            Act::Charge | Act::Throw | Act::Recover | Act::Summon => riding && !self.watching,
+            Act::Watch | Act::Stagger => false,
+        }
+    }
+
     fn rest(&self) -> Act {
         if self.watching { Act::Watch } else { Act::Walk }
     }
@@ -266,7 +276,7 @@ impl Mage {
                 None
             }
             Act::Summon if self.t > SUMMON => {
-                self.set(Act::Walk);
+                self.set(self.rest());
                 Some(Event::Summoned)
             }
             Act::Stagger => {

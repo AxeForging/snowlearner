@@ -178,6 +178,9 @@ pub enum Scenario {
     Board,
     /// Deep jagged snow: the warrior climbs to a sharp crest and skis down the other side (#476).
     Crest,
+    /// Two snow peaks: the frost mage throws ice on his way down one, and the
+    /// warrior, cold, skis down the other before he lights his campfire (#477).
+    Ski,
     /// Asking for help from memory: "Help" opens the help card, the phrase is said, the answer passes (#461).
     Assist,
     /// The control panel on its PROGRESSO tab, at the panel's own size (one frame).

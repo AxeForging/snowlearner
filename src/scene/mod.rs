@@ -1454,7 +1454,7 @@ impl Scene {
             None => {}
         }
         let boarding = self.mage.act == mage::Act::Board;
-        let can = self.lift_mage.is_none() && (self.mage.act == mage::Act::Walk || boarding);
+        let can = self.lift_mage.is_none() && self.mage.may_ride(self.mage_run.is_some());
         // A run moves him on its own: his walk this frame does not count.
         let from = if self.mage_run.is_some() { mage_was_at } else { self.mage.x };
         let ride =
@@ -1654,7 +1654,12 @@ impl Scene {
         let freeze = self.freeze_level();
         let wx = self.warrior.x + warrior::WIDTH as f32 / 2.0;
         let near_fire = self.fires.iter().any(|f| (f.x - wx).abs() < fire::WARM_RADIUS);
-        if self.warrior.warmth < 0.45 && !near_fire && self.fires.len() < 2 && self.warrior.act == warrior::Act::Wander
+        // The run first, then the campfire (#477).
+        if self.warrior.warmth < 0.45
+            && !near_fire
+            && self.fires.len() < 2
+            && self.warrior.act == warrior::Act::Wander
+            && self.warrior_run.is_none()
         {
             self.warrior.start_building();
             self.ambient_say(hand::Who::Warrior, T::WarriorFire.get(self.native), 3.0);
@@ -1934,7 +1939,7 @@ impl Scene {
     /// One frame of `who`, standing at `x`: a run starts where the pile ahead
     /// is steep (`slide::steep`) and carries on with its momentum
     /// (`slide::Run`, #384), kicking up a little snow. `can` false (lifted,
-    /// busy) drops the run. Riding moves no snow.
+    /// busy with something he does not do on the move) drops the run. Riding moves no snow.
     fn ride(&mut self, who: hand::Who, can: bool, x: f32, dt: f32) -> Ride {
         let (width, dir, margin, mut run) = match who {
             hand::Who::Mage => (mage::WIDTH, self.mage.dir, 2.0, self.mage_run.take()),
@@ -3981,6 +3986,131 @@ mod tests {
         let (slid, lines, _) = ride(&mut on_a_peak(19, true, 0.25), true);
         assert!(!slid);
         assert_eq!(lines, 0);
+    }
+
+    /// #477: the frost mage, sliding down his peak, `frames` into the run.
+    fn mage_mid_slide(frames: usize) -> Scene {
+        let mut s = on_a_peak(19, true, 0.8);
+        (s.next_throw, s.next_summon, s.next_icicles, s.next_owl) = (1e6, 1e6, 1e6, 1e6);
+        for _ in 0..frames {
+            s.step(1.0 / 30.0);
+        }
+        assert!(s.mage_run.is_some() && s.mage.sliding, "on his way down");
+        s
+    }
+
+    #[test]
+    fn the_frost_mage_throws_his_ice_without_stopping_his_slide() {
+        let (mut s, mut plain) = (mage_mid_slide(5), mage_mid_slide(5));
+        let from = s.mage.x;
+        s.next_throw = 0.0; // falls due mid-run
+        while s.cubes.is_empty() {
+            s.step(1.0 / 30.0);
+            plain.step(1.0 / 30.0);
+            assert!(s.mage.busy(), "casting until the ice leaves");
+            assert!(s.mage.sliding, "still on his way down");
+            assert_eq!(s.mage.x, plain.mage.x, "as fast as a run without a throw");
+        }
+        assert!((s.mage.x - from).abs() > 10.0, "{from} to {}", s.mage.x);
+        let off = s.cubes[0].x - (s.mage.x + mage::WIDTH as f32 / 2.0);
+        assert!(off.abs() < mage::WIDTH as f32, "the ice leaves the hand where he is now: {off} px off");
+    }
+
+    #[test]
+    fn the_frost_mage_summons_without_stopping_his_slide() {
+        let (mut s, mut plain) = (mage_mid_slide(5), mage_mid_slide(5));
+        s.cast_skill(Skill::Friend);
+        while s.friends.is_empty() {
+            s.step(1.0 / 30.0);
+            plain.step(1.0 / 30.0);
+            assert_eq!(s.mage.x, plain.mage.x, "as fast as a run without a summon");
+        }
+        assert_eq!(s.mage.act, mage::Act::Walk);
+    }
+
+    #[test]
+    fn a_cast_outlives_the_slide_and_never_starts_one() {
+        // The run ends mid-cast: he finishes it standing.
+        let mut s = mage_mid_slide(5);
+        s.cast_skill(Skill::Friend);
+        s.mage_run = None;
+        let x = s.mage.x;
+        loop {
+            s.step(1.0 / 30.0);
+            if !s.friends.is_empty() {
+                break;
+            }
+            assert!(!s.mage.sliding && s.mage.x == x, "a steep pile, but he is busy");
+            assert!(s.mage_run.is_none());
+        }
+    }
+
+    /// A lesson stops him, whatever he is doing on the way down.
+    #[test]
+    fn a_lesson_starting_while_he_casts_on_the_slide_leaves_him_watching() {
+        for summon in [false, true] {
+            let mut s = mage_mid_slide(5);
+            if summon {
+                s.cast_skill(Skill::Friend)
+            } else {
+                s.mage.start_throw(false)
+            }
+            s.step(1.0 / 30.0);
+            s.set_practicing(true);
+            let x = s.mage.x;
+            run(&mut s, 2.0);
+            assert_eq!((s.mage.act, s.mage.x), (mage::Act::Watch, x), "summon: {summon}");
+            assert!(s.mage_run.is_none());
+        }
+    }
+
+    /// #477: the warrior, sliding down his peak, `frames` into the run.
+    fn warrior_mid_slide(frames: usize) -> Scene {
+        let mut s = on_a_peak(18, false, 0.8);
+        s.next_mobs = 1e6;
+        for _ in 0..frames {
+            s.step(1.0 / 30.0);
+        }
+        assert!(s.warrior_run.is_some() && s.warrior.sliding, "on his way down");
+        s
+    }
+
+    #[test]
+    fn a_cold_warrior_lights_his_campfire_only_once_his_run_is_over() {
+        let (mut s, mut warm) = (warrior_mid_slide(5), warrior_mid_slide(5));
+        s.warrior.warmth = 0.4;
+        loop {
+            s.step(1.0 / 30.0);
+            warm.step(1.0 / 30.0);
+            if warm.warrior_run.is_none() {
+                break;
+            }
+            assert!(s.warrior_run.is_some(), "cold or not, the run goes on");
+            assert_eq!((s.warrior.act, s.warrior.x), (warrior::Act::Wander, warm.warrior.x));
+        }
+        assert!(s.fires.is_empty());
+        // A fall at the end of the run comes first.
+        let lit = (0..(6 * 30)).any(|_| {
+            s.step(1.0 / 30.0);
+            !s.fires.is_empty()
+        });
+        assert!(lit, "still cold: he lights it then");
+    }
+
+    #[test]
+    fn the_warrior_skis_past_a_lit_campfire() {
+        let mut s = warrior_mid_slide(5);
+        s.warrior.warmth = 0.6;
+        let feet = s.warrior.x + warrior::WIDTH as f32 / 2.0;
+        let fire = feet + s.warrior.dir * 20.0;
+        s.fires.push(Fire::new(fire));
+        let dir = s.warrior.dir;
+        while s.warrior_run.is_some() {
+            assert_eq!(s.warrior.act, warrior::Act::Wander, "no stop on the way");
+            s.step(1.0 / 30.0);
+        }
+        let past = (s.warrior.x + warrior::WIDTH as f32 / 2.0 - fire) * dir;
+        assert!(past > 0.0, "{past} px past the fire");
     }
 
     #[test]
