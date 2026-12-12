@@ -453,7 +453,8 @@ impl Warrior {
             }
             Act::Wander if self.bow_t > 0.0 => None, // stands still to shoot
             Act::Wander => {
-                if near_fire && self.warmth < 0.95 {
+                // He skis past a campfire: only a run that is over stops at one (#477).
+                if near_fire && self.warmth < 0.95 && !self.sliding {
                     self.set(Act::Warm);
                     return None;
                 }

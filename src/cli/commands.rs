@@ -1102,6 +1102,24 @@ fn snapshot(
             scene.warrior.x = w / 2.0 - 30.0;
             scene.warrior.walk_to(w / 2.0 + 40.0);
         }
+        Scenario::Ski => {
+            // A peak under each of them, a little steeper than a slide needs.
+            let (w, peak) = (width as f32, height as f32 * crate::scene::ICE_LINE * 0.9);
+            let (mage_at, warrior_at) = (w * 0.2, w * 0.65);
+            scene.snow = crate::scene::snow::Snow::new(width, scene.snow.cap());
+            for x in 0..width {
+                let off = (x as f32 - mage_at).abs().min((x as f32 - warrior_at).abs());
+                for _ in 0..(peak - off * 0.8).max(6.0) as i32 {
+                    scene.snow.add_grain(x as f32);
+                }
+            }
+            scene.mage.x = mage_at - crate::scene::mage::WIDTH as f32 / 2.0;
+            scene.mage.dir = 1.0;
+            scene.warrior.x = warrior_at - crate::scene::warrior::WIDTH as f32 / 2.0;
+            scene.warrior.walk_to(w * 0.9);
+            script.push((0.3, Box::new(|s: &mut Scene| s.mage.start_throw(false))));
+            script.push((0.3, Box::new(|s: &mut Scene| s.warrior.warmth = 0.4)));
+        }
         Scenario::OrbPress => {
             scene.hole = (width as f32 * 0.5, height as f32 * 0.3);
             for at in [0.3, 1.6] {
