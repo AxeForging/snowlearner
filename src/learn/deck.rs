@@ -129,6 +129,9 @@ struct PhraseFile {
     polished: Option<String>,
     #[serde(default)]
     tip: Option<String>,
+    /// How `say` sounds, written in the spelling of the deck's native (#461).
+    #[serde(default)]
+    respelling: Option<String>,
     /// CEFR level (A1..C2).
     #[serde(default)]
     level: Option<String>,
@@ -213,6 +216,9 @@ struct OverlayPhrase {
     situation: Option<String>,
     #[serde(default)]
     tip: Option<String>,
+    /// For this native; the deck's own never crosses over (#461).
+    #[serde(default)]
+    respelling: Option<String>,
     #[serde(default)]
     cue: Option<String>,
 }
@@ -311,6 +317,9 @@ pub struct Phrase {
     pub cue: Vec<Segment>,
     /// Optional pronunciation / usage tip the warrior can give.
     pub tip: Option<String>,
+    /// Roughly how `say` sounds, in the learner's own spelling: shown on the
+    /// help card only, always with the audio (#461).
+    pub respelling: Option<String>,
     /// CEFR level, when the deck says (A1..C2).
     pub level: Option<String>,
     /// The question this phrase answers, in the target language (#220):
@@ -339,6 +348,7 @@ impl Phrase {
             topic: DEFAULT_TOPIC.to_string(),
             cue: vec![Segment::Target(say.to_string())],
             tip: None,
+            respelling: None,
             level: None,
             ask: None,
             family: None,
@@ -441,6 +451,7 @@ impl Phrase {
             .chain(std::iter::once(&mut self.meaning))
             .chain(&mut self.situation)
             .chain(&mut self.tip)
+            .chain(&mut self.respelling)
             .chain(&mut self.ask)
             .chain(&mut self.former_asks)
             .chain(self.cue.iter_mut().map(|s| match s {
@@ -546,7 +557,7 @@ impl Deck {
             let (short, polished) = clean_tiers(&say, p.short, p.polished);
             let texts = [Some(&say), short.as_ref(), polished.as_ref(), p.meaning.as_ref(), p.situation.as_ref()]
                 .into_iter()
-                .chain([p.tip.as_ref(), ask.as_ref()])
+                .chain([p.tip.as_ref(), p.respelling.as_ref(), ask.as_ref()])
                 .flatten()
                 .chain(&p.accept)
                 .chain(&former_asks);
@@ -576,6 +587,7 @@ impl Deck {
                 say,
                 cue,
                 tip: p.tip,
+                respelling: p.respelling.map(|r| r.trim().to_string()).filter(|r| !r.is_empty()),
                 level,
                 ask,
                 family,
@@ -713,6 +725,8 @@ impl Deck {
             p.meaning = t.meaning;
             p.situation = t.situation;
             p.tip = t.tip;
+            // Written for one native's spelling: never the deck's own (#461).
+            p.respelling = t.respelling.map(|r| r.trim().to_string()).filter(|r| !r.is_empty());
             phrases.push(p);
         }
         self.phrases = phrases;
@@ -2172,5 +2186,46 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let err = format!("{:#}", Deck::load("fr", Native::PtBr, dir.path()).unwrap_err());
         assert!(err.contains("fr.toml"), "{err}");
+    }
+
+    #[test]
+    fn a_respelling_is_optional_and_belongs_to_one_native() {
+        let deck = Deck::parse(&format!(
+            "{ES_HEAD}[[phrase]]\nsay='Hola.'\nmeaning='Olá.'\nrespelling=' óla. '\n\
+             [[phrase]]\nsay='Gracias.'\nmeaning='Obrigado.'\nrespelling='grácias.'\n\
+             [[phrase]]\nsay='Adiós.'\nmeaning='Tchau.'"
+        ))
+        .unwrap();
+        let got: Vec<_> = deck.phrases.iter().map(|p| p.respelling.as_deref()).collect();
+        assert_eq!(got, [Some("óla."), Some("grácias."), None]);
+        let overlay = format!(
+            "{ES_EN}[[phrase]]\nsay='Hola.'\nmeaning='Hello.'\nrespelling='OH-lah.'\n\
+             [[phrase]]\nsay='Gracias.'\nmeaning='Thank you.'"
+        );
+        let en = deck.clone().localize(Native::En, &[&overlay]).unwrap();
+        let got: Vec<_> = en.phrases.iter().map(|p| p.respelling.as_deref()).collect();
+        assert_eq!(got, [Some("OH-lah."), None], "one written in Portuguese spelling never reaches an English speaker");
+        let stale = format!("{ES_EN}[[phrase]]\nsay='Buenas.'\nmeaning='Hi.'\nrespelling='BWEH-nas.'");
+        assert!(deck.localize(Native::En, &[&stale]).is_err());
+    }
+
+    /// The convention `language-teacher` set for pt-BR learners (#461).
+    #[test]
+    fn every_portuguese_respelling_follows_the_convention() {
+        let accents = "áéíóúâêô";
+        let deck = Deck::builtin("en").unwrap();
+        let mut seen = 0;
+        for p in &deck.phrases {
+            let Some(r) = &p.respelling else { continue };
+            seen += 1;
+            assert!(crate::render::font::supports(r), "{r}");
+            let allowed = |c: char| c.is_ascii_lowercase() || accents.contains(c) || " -.,?!".contains(c);
+            assert!(r.chars().all(allowed), "{r}");
+            assert_eq!(r.split_whitespace().count(), p.say.split_whitespace().count(), "{:?}: {r}", p.say);
+            for word in r.split([' ', '-']) {
+                assert!(word.chars().filter(|c| accents.contains(*c)).count() <= 1, "one stress a word: {r}");
+            }
+        }
+        assert!(seen >= 25, "{seen}");
     }
 }

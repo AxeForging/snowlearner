@@ -42,6 +42,8 @@ pub struct Answered {
     pub onset_ms: Option<u32>,
     /// The dialogue this answer was a turn of, as "<id> <turn>/<turns>" (#446).
     pub dialogue: Option<String>,
+    /// Help showed the hidden answer before this try (#461).
+    pub assisted: bool,
 }
 
 impl Default for Answered {
@@ -55,6 +57,7 @@ impl Default for Answered {
             level: None,
             onset_ms: None,
             dialogue: None,
+            assisted: false,
         }
     }
 }
@@ -81,13 +84,14 @@ impl AnswerRecord {
             tier: self.how.tier,
             try_number: self.how.try_number,
             mode: self.how.mode.unwrap_or(Mode::Repeat),
+            assisted: self.how.assisted,
         })
     }
 }
 
-/// Columns added since the first history (#220, #333), with the type and
+/// Columns added since the first history (#220, #333, #461), with the type and
 /// default an old history gets.
-const ANSWERED_COLUMNS: [(&str, &str); 8] = [
+const ANSWERED_COLUMNS: [(&str, &str); 9] = [
     ("exercise", "TEXT NOT NULL DEFAULT 'phrases'"),
     ("ask", "TEXT"),
     ("tier", "TEXT"),
@@ -96,6 +100,7 @@ const ANSWERED_COLUMNS: [(&str, &str); 8] = [
     ("level", "TEXT"),
     ("onset_ms", "INTEGER"),
     ("dialogue", "TEXT"),
+    ("assisted", "INTEGER NOT NULL DEFAULT 0"),
 ];
 
 fn tier_key(t: Answer) -> &'static str {
@@ -226,8 +231,8 @@ impl History {
     pub fn record_answer(&self, a: &Attempt, how: &Answered) -> Result<()> {
         self.conn.execute(
             "INSERT INTO attempts (at, day, language, say, meaning, heard, score, success,
-                                   exercise, ask, tier, try_number, mode, level, onset_ms, dialogue)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+                                   exercise, ask, tier, try_number, mode, level, onset_ms, dialogue, assisted)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
             params![
                 a.at.to_rfc3339(),
                 a.at.date_naive().to_string(),
@@ -245,6 +250,7 @@ impl History {
                 how.level,
                 how.onset_ms,
                 how.dialogue,
+                how.assisted,
             ],
         )?;
         Ok(())
@@ -285,7 +291,7 @@ impl History {
             let (ask, day, success, try_number, mode) = row?;
             let Ok(day) = day.parse::<NaiveDate>() else { continue };
             let mode = if mode == "recall" { Mode::Recall } else { Mode::Repeat };
-            out.push(QuestionAttempt { ask, day, success, tier: None, try_number, mode });
+            out.push(QuestionAttempt { ask, day, success, tier: None, try_number, mode, assisted: false });
         }
         Ok(out)
     }
@@ -294,21 +300,23 @@ impl History {
     /// question schedule (`learn::schedule::cards`).
     pub fn question_log(&self, language: &str) -> Result<Vec<QuestionAttempt>> {
         let mut stmt = self.conn.prepare(
-            "SELECT ask, day, success, tier, try_number, mode FROM attempts
+            "SELECT ask, day, success, tier, try_number, mode, assisted FROM attempts
              WHERE language = ?1 AND exercise = 'questions' AND ask IS NOT NULL ORDER BY id",
         )?;
         let rows = stmt.query_map(params![language], |r| {
             let day: String = r.get(1)?;
             let tier: Option<String> = r.get(3)?;
             let mode: Option<String> = r.get(5)?;
-            Ok((r.get::<_, String>(0)?, day, r.get::<_, bool>(2)?, tier, r.get::<_, u32>(4)?, mode))
+            let assisted: bool = r.get(6)?;
+            Ok((r.get::<_, String>(0)?, day, r.get::<_, bool>(2)?, tier, r.get::<_, u32>(4)?, mode, assisted))
         })?;
         let mut out = Vec::new();
         for row in rows {
-            let (ask, day, success, tier, try_number, mode) = row?;
+            let (ask, day, success, tier, try_number, mode, assisted) = row?;
             let Ok(day) = day.parse::<NaiveDate>() else { continue };
             let mode = if mode.as_deref() == Some("recall") { Mode::Recall } else { Mode::Repeat };
-            out.push(QuestionAttempt { ask, day, success, tier: tier.as_deref().and_then(tier_of), try_number, mode });
+            let tier = tier.as_deref().and_then(tier_of);
+            out.push(QuestionAttempt { ask, day, success, tier, try_number, mode, assisted });
         }
         Ok(out)
     }
@@ -316,7 +324,8 @@ impl History {
     /// Every answer in `language`, oldest first, with how it was asked (#333).
     pub fn answers(&self, language: &str) -> Result<Vec<AnswerRecord>> {
         let mut stmt = self.conn.prepare(
-            "SELECT at, day, say, heard, success, exercise, ask, tier, try_number, mode, level, onset_ms, dialogue
+            "SELECT at, day, say, heard, success, exercise, ask, tier, try_number, mode, level, onset_ms, dialogue,
+                    assisted
              FROM attempts WHERE language = ?1 ORDER BY id",
         )?;
         let rows = stmt.query_map(params![language], |r| {
@@ -329,6 +338,7 @@ impl History {
                 level: r.get(10)?,
                 onset_ms: r.get(11)?,
                 dialogue: r.get(12)?,
+                assisted: r.get(13)?,
             };
             Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get(2)?, r.get(3)?, r.get(4)?, how))
         })?;
@@ -519,6 +529,7 @@ mod tests {
             tier: Some(Answer::Short),
             try_number: 2,
             mode: Some(Mode::Recall),
+            assisted: true,
             ..Answered::default()
         };
         h.record_answer(&attempt(27, 9, "en", "Yes, I'm ready.", 1.0, true), &how).unwrap();
@@ -533,6 +544,7 @@ mod tests {
                 tier: Some(Answer::Short),
                 try_number: 2,
                 mode: Mode::Recall,
+                assisted: true,
             }],
             "phrase attempts stay out of the question log"
         );

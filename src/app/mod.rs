@@ -145,7 +145,7 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Resul
     } else if crate::control::gnome::installed() {
         let keys: Vec<&str> = bindings.iter().map(|(k, _)| *k).collect();
         eprintln!("Hotkeys: GNOME shortcuts active ({}).", keys.join(", "));
-        let missing = crate::control::gnome::missing(&["say", "summary", "menu", "grab", "progress"]);
+        let missing = crate::control::gnome::missing(&["say", "summary", "menu", "grab", "progress", "assist"]);
         if !missing.is_empty() {
             eprintln!("  not registered yet: {} — run `snowlearner setup` to add them.", missing.join(", "));
         }
@@ -163,7 +163,8 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Resul
         can_listen: speech.can_listen,
         listen_seconds: settings.listen_seconds,
         hotkey: settings.hotkey_challenge.clone(),
-        hotkey_works: practice_key_works(hotkeys.as_ref(), &settings),
+        hotkey_works: key_works(hotkeys.as_ref(), &settings, &settings.hotkey_challenge, "say"),
+        assist_hotkey: assist_key(hotkeys.as_ref(), &settings, resolved.overlay),
         summary_hotkey: settings.hotkey_summary.clone(),
         summary_at: settings.summary_at()?,
         ask_every: commitment.pace().ask_every,
@@ -226,13 +227,14 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Resul
 }
 
 /// The hotkeys as the settings have them, each with what it does.
-fn bindings(s: &Settings) -> [(&str, Command); 5] {
+fn bindings(s: &Settings) -> [(&str, Command); 6] {
     [
         (s.hotkey_challenge.as_str(), Command::Challenge),
         (s.hotkey_summary.as_str(), Command::Summary),
         (s.hotkey_menu.as_str(), Command::Menu),
         (s.hotkey_grab.as_str(), Command::Grab),
         (s.hotkey_progress.as_str(), Command::Progress),
+        (s.hotkey_assist.as_str(), Command::Assist),
     ]
 }
 
@@ -243,13 +245,24 @@ fn taken_keys(hotkeys: &Hotkeys, s: &Settings) -> Vec<String> {
     hotkeys.taken.iter().filter_map(|(cmd, _)| lost(*cmd)).collect()
 }
 
-/// Whether the practice hotkey reaches the app here: a global hotkey that
-/// registered, or our GNOME shortcut. Neither (Wayland without `setup`, a
-/// combination another program holds) means hints name only the orb.
-fn practice_key_works(hotkeys: Option<&Hotkeys>, s: &Settings) -> bool {
+/// Whether the hotkey `combo` (GNOME shortcut `id`) reaches the app here: a
+/// global hotkey that registered, or our GNOME shortcut. Neither (Wayland
+/// without `setup`, a combination another program holds) means hints leave
+/// it out: the practice one names only the orb.
+fn key_works(hotkeys: Option<&Hotkeys>, s: &Settings, combo: &str, id: &str) -> bool {
     match hotkeys {
-        Some(h) => !taken_keys(h, s).contains(&s.hotkey_challenge),
-        None => crate::control::gnome::installed() && crate::control::gnome::missing(&["say"]).is_empty(),
+        Some(h) => !taken_keys(h, s).iter().any(|k| k == combo),
+        None => crate::control::gnome::installed() && crate::control::gnome::missing(&[id]).is_empty(),
+    }
+}
+
+/// The help key as the lesson footers name it (#461): the hotkey where it
+/// reaches the app, else the window's own `A`, else none.
+fn assist_key(hotkeys: Option<&Hotkeys>, s: &Settings, overlay: bool) -> Option<String> {
+    if key_works(hotkeys, s, &s.hotkey_assist, "assist") {
+        Some(s.hotkey_assist.clone())
+    } else {
+        (!overlay).then(|| "A".to_string())
     }
 }
 
@@ -525,6 +538,7 @@ impl App {
             Command::Challenge => self.input(Input::Primary),
             Command::Summary => self.input(Input::Summary),
             Command::Dismiss => self.input(Input::Dismiss),
+            Command::Assist => self.input(Input::Assist),
             Command::Menu => self.want_menu = true,
             Command::Progress => {
                 self.menu.show(menu::Tab::Progress);
@@ -860,9 +874,12 @@ impl App {
             }
         }
         let (practice, recap) = (self.settings.hotkey_challenge.clone(), self.settings.hotkey_summary.clone());
-        let works = practice_key_works(self.hotkeys.as_ref(), &self.settings);
+        let works = key_works(self.hotkeys.as_ref(), &self.settings, &practice, "say");
+        let assist = assist_key(self.hotkeys.as_ref(), &self.settings, self.resolved.overlay);
         let Some(scene) = &mut self.scene else { return };
-        let keys = |o: &mut lesson::Options| (o.hotkey, o.hotkey_works, o.summary_hotkey) = (practice, works, recap);
+        let keys = |o: &mut lesson::Options| {
+            (o.hotkey, o.hotkey_works, o.summary_hotkey, o.assist_hotkey) = (practice, works, recap, assist);
+        };
         self.lesson.set_options(keys, scene);
         scene.hud.cheats = None; // rebuilt with the new keys when next shown
         scene.hud.toast(note, 4.0);
@@ -1038,6 +1055,7 @@ impl App {
         let n = self.settings.native;
         let keys = [
             (self.settings.hotkey_challenge.as_str(), T::CheatPractice.get(n)),
+            (self.settings.hotkey_assist.as_str(), T::CheatAssist.get(n)),
             (self.settings.hotkey_menu.as_str(), T::CheatPanel.get(n)),
             (self.settings.hotkey_summary.as_str(), T::CheatRecap.get(n)),
             (self.settings.hotkey_grab.as_str(), T::CheatHand.get(n)),
@@ -1168,6 +1186,7 @@ impl App {
             Key::Named(NamedKey::Tab) => self.want_menu = true,
             Key::Character(c) => match c.to_lowercase().as_str() {
                 "s" => self.input(Input::Summary),
+                "a" => self.input(Input::Assist),
                 "m" => self.want_menu = true,
                 "p" => self.toggle_pause(),
                 "h" => {

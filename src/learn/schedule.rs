@@ -43,6 +43,8 @@ pub struct QuestionAttempt {
     /// 1 for the first try of a question, up to the lesson's `MAX_TRIES`.
     pub try_number: u32,
     pub mode: Mode,
+    /// Help showed the hidden answer first (#461).
+    pub assisted: bool,
 }
 
 /// Why a question came up (#333): what `pick` found, in the order it looks.
@@ -104,8 +106,8 @@ pub fn steps(log: &[QuestionAttempt], asked: Answer, max_tries: u32) -> Vec<Step
 pub enum Grade {
     /// Right on the first try, at the tier asked (and recalled from box 2 up).
     Clean,
-    /// Right, but on a later try, with a shorter tier, or repeated where it
-    /// had to be recalled.
+    /// Right, but on a later try, with a shorter tier, repeated where it had
+    /// to be recalled, or after help showed the answer (#461).
     Improve,
     /// Every try failed (or the learner left after a miss).
     Miss,
@@ -190,7 +192,7 @@ pub fn grade(tries: &[&QuestionAttempt], asked: Answer, box_index: u8) -> Grade 
     let first = pass.try_number <= 1;
     let full = pass.tier.is_none_or(|t| rank(t) >= rank(asked));
     let recalled = box_index < 2 || pass.mode == Mode::Recall;
-    if first && full && recalled { Grade::Clean } else { Grade::Improve }
+    if first && full && recalled && !pass.assisted { Grade::Clean } else { Grade::Improve }
 }
 
 /// Every question's card, replaying `log` in order. A question's tries run
@@ -403,7 +405,7 @@ mod tests {
 
     fn try_(ask: &str, d: i64, n: u32, success: bool, mode: Mode) -> QuestionAttempt {
         let tier = success.then_some(Answer::Complete);
-        QuestionAttempt { ask: ask.into(), day: day(d), success, tier, try_number: n, mode }
+        QuestionAttempt { ask: ask.into(), day: day(d), success, tier, try_number: n, mode, assisted: false }
     }
 
     /// A clean answer on day `d`, in the mode its box asks for.
@@ -916,5 +918,21 @@ mod tests {
         let c = boxed(&[(ask("Water.").as_str(), 3)]);
         let next = pick(&deck.phrases, &questions, &c, day(0), Some(&ask("Water."))).unwrap();
         assert_eq!(deck.phrases[next].say, "Just water, please.");
+    }
+
+    #[test]
+    fn a_pass_after_help_keeps_the_box_in_every_box() {
+        let assisted = |mode| QuestionAttempt { assisted: true, ..try_("q", 9, 1, true, mode) };
+        for mode in [Mode::Repeat, Mode::Recall] {
+            for box_index in 0..=CONQUERED {
+                assert_eq!(
+                    grade(&[&assisted(mode)], Answer::All, box_index),
+                    Grade::Improve,
+                    "{mode:?} box {box_index}"
+                );
+            }
+        }
+        let plain = try_("q", 9, 1, true, Mode::Recall);
+        assert_eq!(grade(&[&plain], Answer::All, 2), Grade::Clean, "the same answer without help climbs");
     }
 }

@@ -53,6 +53,8 @@ pub enum Cmd {
     Say,
     /// Show the end-of-day recap in the running app.
     Summary,
+    /// Ask for help mid-lesson: hear the phrase, see what it means and how it sounds (Ctrl+Alt+H).
+    Assist,
     /// Open the control panel in the running app.
     Menu,
     /// Register desktop shortcuts for the hotkeys (GNOME; needed on Wayland).
@@ -174,6 +176,8 @@ pub enum Scenario {
     TwoMonitors,
     /// Deep snow and the frost mage's snowboard ride (#454).
     Board,
+    /// Asking for help from memory: "Help" opens the help card, the phrase is said, the answer passes (#461).
+    Assist,
     /// The control panel on its PROGRESSO tab, at the panel's own size (one frame).
     Progress,
 }

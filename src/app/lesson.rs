@@ -73,6 +73,8 @@ pub enum Input {
     Summary,
     /// Esc / dismiss.
     Dismiss,
+    /// The help key: show and say the phrase, then listen again (#461).
+    Assist,
     Speech(SpeechEvent),
     Tick {
         dt: f32,
@@ -93,6 +95,8 @@ pub struct Options {
     /// registered, or a GNOME shortcut). When not, hints name only the orb.
     pub hotkey_works: bool,
     pub summary_hotkey: String,
+    /// The help key, where it reaches the app; None keeps it out of the footers (#461).
+    pub assist_hotkey: Option<String>,
     pub summary_at: NaiveTime,
     /// Seconds idle before the warrior nudges you (from the commitment level).
     pub ask_every: f32,
@@ -253,6 +257,10 @@ pub struct Lesson {
     cut_in: bool,
     /// This question already heard a cut-in miss again: the next one counts.
     cut_in_heard_again: bool,
+    /// Help showed an answer that was hidden: a pass is not a clean one (#461).
+    assisted: bool,
+    /// The help card is on screen: more to read, so more time to think (#461).
+    assist_open: bool,
     /// What the last challenge showed and why it came, for the trace (#333).
     trace_note: Option<String>,
     /// The dialogue under way, turn by turn (#446).
@@ -312,6 +320,8 @@ impl Lesson {
             onset_ms: None,
             cut_in: false,
             cut_in_heard_again: false,
+            assisted: false,
+            assist_open: false,
             trace_note: None,
             dialogue: None,
             dialogue_offered: false,
@@ -439,6 +449,9 @@ impl Lesson {
             T::TipRecap.fill(n, &[&self.opts.summary_hotkey]),
             T::TipSun.fill(n, &[&SUN_COMBO]),
         ];
+        if let Some(say) = matcher::assist_phrases(&self.deck.language).first().filter(|_| self.opts.can_listen) {
+            tips.push(T::TipAssist.fill(n, &[say]));
+        }
         tips.extend(self.deck.tips.iter().cloned());
         for &i in self.selection().iter().take(80) {
             if let Some(t) = &self.deck.phrases[i].tip {
@@ -596,6 +609,7 @@ impl Lesson {
                 self.hush(&mut jobs);
                 self.close(scene);
             }
+            Input::Assist => self.assist_key(scene, &mut jobs),
             Input::Speech(ev) => self.speech(ev, scene, &mut jobs),
         }
         jobs
@@ -641,6 +655,64 @@ impl Lesson {
         }
     }
 
+    /// The help key (#461). It works wherever the lesson waits for the learner,
+    /// also with no mic. Not while the voice reads (it would only start over)
+    /// nor while an answer already said is being judged.
+    fn assist_key(&mut self, scene: &mut Scene, jobs: &mut Vec<Job>) {
+        let State::Challenge { stage, .. } = self.state else { return };
+        let judging = scene.hud.caption.as_ref().is_some_and(|c| c.status == Status::Thinking);
+        match stage {
+            Stage::Listening if judging => return,
+            Stage::Listening => jobs.push(Job::StopListening),
+            Stage::Confirm | Stage::RetryPause { .. } | Stage::WaitUser { .. } => {}
+            Stage::Speaking | Stage::Result { .. } => return,
+        }
+        self.assist("key", scene, jobs);
+    }
+
+    /// Opens the help card: what the phrase means, how it sounds and when it is
+    /// said, then the phrase aloud and the mic again (#461). Not a try: nothing
+    /// is recorded. A hidden answer is now shown, so the item goes on as a
+    /// repeat and its pass counts like one after a miss, never as a clean one.
+    fn assist(&mut self, via: &str, scene: &mut Scene, jobs: &mut Vec<Job>) {
+        let State::Challenge { phrase, mode, tries, card, .. } = self.state else { return };
+        let revealed = mode == Mode::Recall && tries == 0;
+        self.assisted |= revealed;
+        self.onset_ms = None;
+        self.cut_in = false;
+        scene.set_listening(false);
+        scene.set_thinking(false);
+        self.replay(phrase, tries, scene, jobs);
+        self.assist_open = true;
+        let p = self.phrase(phrase).clone();
+        let shown = self.shown(&p);
+        let view = if card.is_some() && p.ask.is_some() {
+            self.question_caption_written(&p)
+        } else {
+            QuestionView { segments: vec![Segment::Target(shown.clone())], breaks: Vec::new() }
+        };
+        self.trace_note = Some(format!("assist: via={via} tries={tries} revealed={revealed}"));
+        let Some(c) = &mut scene.hud.caption else { return };
+        c.voiced = cue::voiced(&view.segments, &[Segment::Target(shown.clone())]);
+        c.active = c.voiced[0];
+        (c.segments, c.breaks) = (view.segments, view.breaks);
+        c.alts = Vec::new(); // one phrase to read: the card explains this one
+        c.counted = None;
+        c.listen = None;
+        // Written for `say`: another tier on screen sounds different.
+        c.respelling = p.respelling.filter(|_| shown == p.say);
+        c.situation = p.situation;
+        c.tip = p.tip;
+    }
+
+    /// `footer` with the help key after it, where the key reaches the app.
+    fn with_assist(&self, footer: String) -> String {
+        match &self.opts.assist_hotkey {
+            Some(key) => format!("{footer} · {}", T::FooterAssist.fill(self.opts.native, &[key])),
+            None => footer,
+        }
+    }
+
     fn start_challenge(&mut self, scene: &mut Scene, jobs: &mut Vec<Job>) {
         if self.opts.exercise == Exercise::Questions {
             return self.start_question(scene, jobs);
@@ -663,6 +735,7 @@ impl Lesson {
         self.state = State::Challenge { phrase: i, mode, stage: Stage::Speaking, tries: 0, job, card: None };
         self.silences = 0;
         self.cut_in_heard_again = false;
+        (self.assisted, self.assist_open) = (false, false);
         self.idle_for = 0.0;
         scene.set_practicing(true);
         let ask = self.line(if mode == Mode::Recall { Lines::MageAskRecall } else { Lines::MageAskRepeat });
@@ -683,6 +756,8 @@ impl Lesson {
             feedback: None,
             heard: None,
             tip: None,
+            respelling: None,
+            situation: None,
             footer: String::new(),
             tag: self.tag(&p, mode),
             listen: None,
@@ -874,6 +949,7 @@ impl Lesson {
         self.state = State::Challenge { phrase: i, mode, stage: Stage::Speaking, tries: 0, job, card: Some(card) };
         self.silences = 0;
         self.cut_in_heard_again = false;
+        (self.assisted, self.assist_open) = (false, false);
         self.idle_for = 0.0;
         scene.set_practicing(true);
         let ask = self.line(if mode == Mode::Recall { Lines::MageAskRecall } else { Lines::MageAskRepeat });
@@ -898,6 +974,8 @@ impl Lesson {
             feedback: None,
             heard: None,
             tip: None,
+            respelling: None,
+            situation: None,
             footer: String::new(),
             tag: self.tag(&p, mode),
             listen: None,
@@ -969,13 +1047,17 @@ impl Lesson {
 
     fn after_cue(&mut self, scene: &mut Scene, jobs: &mut Vec<Job>) {
         let slack = if self.beginner() { matcher::BEGINNER_SLACK } else { 0 };
+        let footer = if self.opts.can_listen { T::FooterDone } else { T::FooterConfirm };
+        let footer = self.with_assist(footer.fill(self.opts.native, &[&self.opts.hotkey]));
         let State::Challenge { phrase, mode, stage, job, .. } = &mut self.state else { return };
         // Room for the longest tier: any of them is a right answer.
         let words = self.deck.phrases[*phrase].tiers().iter().map(|(_, s)| s.split_whitespace().count()).max();
         let words = words.unwrap_or(1);
         let recall = *mode == Mode::Recall;
+        // Recalling, or reading the help card, takes longer than repeating.
+        let more = recall || self.assist_open;
         let mut plan = ListenPlan::for_phrase(words, recall);
-        plan.think = self.opts.listen_seconds + if recall { 4.0 } else { 0.0 };
+        plan.think = self.opts.listen_seconds + if more { 4.0 } else { 0.0 };
         if self.opts.can_listen {
             scene.set_listening(true);
         }
@@ -985,7 +1067,7 @@ impl Lesson {
             if let Some(c) = cap {
                 c.active = None;
                 c.status = Status::Listening;
-                c.footer = T::FooterDone.fill(self.opts.native, &[&self.opts.hotkey]);
+                c.footer = footer;
                 c.listen = Some(Meter { level: 0.0, speaking: false, think_left: plan.think, think_total: plan.think });
             }
             let question = self.opts.exercise == Exercise::Questions;
@@ -996,7 +1078,7 @@ impl Lesson {
             if let Some(c) = cap {
                 c.active = None;
                 c.status = Status::Confirm;
-                c.footer = T::FooterConfirm.fill(self.opts.native, &[&self.opts.hotkey]);
+                c.footer = footer;
             }
         }
     }
@@ -1031,6 +1113,9 @@ impl Lesson {
             }
             (State::Challenge { stage: Stage::Speaking, .. }, SpeechEvent::Failed { error, .. }) => {
                 scene.hud.toast(T::VoiceUnavailable.fill(self.opts.native, &[&error]), 5.0);
+                if let Some(c) = &mut scene.hud.caption {
+                    c.respelling = None; // it supports the voice, never stands in for it (#461)
+                }
                 self.after_cue(scene, jobs);
             }
             (State::Challenge { stage: Stage::Listening, .. }, SpeechEvent::Level { level, speaking, .. }) => {
@@ -1074,6 +1159,10 @@ impl Lesson {
                 let lang = &self.deck.language;
                 let (m, best) = matcher::score_any(&texts, &say, &heard, slack, lang);
                 let passed = m.passed(self.opts.threshold) && !self.lists_choices(&p, &heard);
+                if !passed && matcher::asks_for_assist(&text, lang, &texts) {
+                    self.assist("voice", scene, jobs);
+                    return;
+                }
                 if !passed && std::mem::take(&mut self.cut_in) && !self.cut_in_heard_again {
                     // Its start was said before the mic opened, so whisper got only
                     // the tail: not a try. Heard again once per question (#380).
@@ -1110,6 +1199,7 @@ impl Lesson {
                     c.heard = Some(text.clone());
                     // After a miss the phrase's tip stays through the next tries (#102).
                     c.tip = if passed { None } else { p.tip.clone() };
+                    (c.respelling, c.situation) = (None, None);
                     if passed && !hidden {
                         // Now that it's said, show every other way to say it.
                         c.alts = p
@@ -1148,10 +1238,11 @@ impl Lesson {
     /// Listening failed: `note` says why, and the learner confirms the answer themselves.
     fn confirm_instead(&self, scene: &mut Scene, note: String) {
         scene.hud.toast(note, 6.0);
+        let footer = self.with_assist(T::FooterConfirm.fill(self.opts.native, &[&self.opts.hotkey]));
         if let Some(c) = &mut scene.hud.caption {
             c.listen = None;
             c.status = Status::Confirm;
-            c.footer = T::FooterConfirm.fill(self.opts.native, &[&self.opts.hotkey]);
+            c.footer = footer;
         }
     }
 
@@ -1186,11 +1277,11 @@ impl Lesson {
     /// The hotkey is named only where it reaches the app.
     fn silence_footer(&self, left: f32) -> String {
         let (n, secs) = (self.opts.native, left.max(0.0).ceil() as u32);
-        if self.opts.hotkey_works {
+        self.with_assist(if self.opts.hotkey_works {
             T::FooterSilence.fill(n, &[&self.opts.hotkey, &secs])
         } else {
             T::FooterSilenceOrb.fill(n, &[&secs])
-        }
+        })
     }
 
     /// Tells the learner what they just learned and what the path opened.
@@ -1245,7 +1336,8 @@ impl Lesson {
         // A guided dialogue turn shows its answer: it is said, not recalled.
         // A clean turn from memory moves no box either (only a miss does): the
         // question was already reinforced, the dialogue has its own card (#446).
-        let clean_turn = self.dialogue.is_some() && passed && tries == 0;
+        let assisted = self.assisted;
+        let clean_turn = self.dialogue.is_some() && passed && tries == 0 && !assisted;
         let graded = question.filter(|_| !self.guided_turn() && !clean_turn);
         let turn = self
             .dialogue
@@ -1268,6 +1360,7 @@ impl Lesson {
             level: Some(self.opts.max_level.clone()),
             onset_ms: self.onset_ms.take(),
             dialogue: turn,
+            assisted,
         };
         let attempt = Attempt {
             at: Local::now(),
@@ -1284,7 +1377,7 @@ impl Lesson {
         let over = passed || tries >= MAX_TRIES;
         let news = graded.filter(|_| over).map(|before| self.question_news(&p, before, scene));
         if over && let Some(run) = &mut self.dialogue {
-            run.retried |= passed && tries > 1;
+            run.retried |= passed && (tries > 1 || assisted);
             run.missed |= !passed;
         }
         let with_news = |line: String| match &news {
@@ -1431,6 +1524,7 @@ impl Lesson {
         };
         self.state = State::Challenge { phrase, mode: Mode::Repeat, stage: Stage::Speaking, tries, job, card };
         self.silences = 0; // asked again: the next silence gets its own second chance
+        self.assist_open = false;
         let tag = self.tag(&p, Mode::Repeat);
         let shown = self.shown(&p);
         let alts = self.alternatives(&p);
@@ -1440,6 +1534,7 @@ impl Lesson {
             c.heard = None;
             c.footer = String::new();
             c.tag = tag;
+            (c.respelling, c.situation) = (None, None);
             let view = if card.is_some() && p.ask.is_some() {
                 self.question_reveal(&p)
             } else {
@@ -1606,6 +1701,7 @@ mod tests {
             hotkey: "Ctrl+Alt+M".into(),
             hotkey_works: true,
             summary_hotkey: "Ctrl+Alt+J".into(),
+            assist_hotkey: Some("Ctrl+Alt+H".into()),
             summary_at: NaiveTime::from_hms_opt(21, 0, 0).unwrap(),
             ask_every: 60.0,
             practice: Practice::Repeat,
@@ -2504,9 +2600,9 @@ mod tests {
         let cap = f.scene.hud.caption.as_ref().unwrap();
         assert_eq!(cap.status, Status::Silent, "not the wrong-answer header");
         assert_eq!(cap.heard.as_deref(), Some("(silêncio)"));
-        assert_eq!(footer(&f), "Ctrl+Alt+M ou clique no orbe para tentar de novo · fecha em 25 s");
+        assert_eq!(footer(&f), "Ctrl+Alt+M ou clique no orbe para tentar de novo · fecha em 25 s · Ctrl+Alt+H: ajuda");
         assert!(f.tick(10.5).is_empty(), "no automatic retry");
-        assert!(footer(&f).ends_with("fecha em 15 s"), "{}", footer(&f));
+        assert!(footer(&f).contains("fecha em 15 s"), "{}", footer(&f));
         f.tick(WAIT_USER - 10.5 + 0.5);
         assert!(f.lesson.is_idle(), "closes when the count reaches 0: someone who walked away was asked twice");
         assert!(no_attempts(&f));
@@ -2527,7 +2623,7 @@ mod tests {
 
     #[test]
     fn where_the_hotkey_does_not_reach_the_app_the_silence_hint_names_only_the_orb() {
-        let mut f = fixture_with(Options { hotkey_works: false, ..options(true) });
+        let mut f = fixture_with(Options { hotkey_works: false, assist_hotkey: None, ..options(true) });
         let id = listening(&mut f);
         f.send(Input::Speech(SpeechEvent::NoSpeech { id }));
         f.send(Input::Speech(SpeechEvent::NoSpeech { id }));
@@ -2963,14 +3059,14 @@ mod tests {
         let mut f = english_fixture("es", "A1");
         let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
         f.send(Input::Speech(SpeechEvent::Spoken { id }));
-        assert_eq!(f.scene.hud.caption.as_ref().unwrap().footer, "Done? Ctrl+Alt+M · Esc: cancel");
+        assert_eq!(f.scene.hud.caption.as_ref().unwrap().footer, "Done? Ctrl+Alt+M · Esc: cancel · Ctrl+Alt+H: help");
         f.send(Input::Speech(SpeechEvent::NoSpeech { id }));
         assert_eq!(f.scene.mage_bubble(), Some("Huh? Say it again!"));
         f.send(Input::Speech(SpeechEvent::NoSpeech { id }));
         let cap = f.scene.hud.caption.as_ref().unwrap();
         assert_eq!(cap.heard.as_deref(), Some("(silence)"));
         assert_eq!(f.scene.mage_bubble(), Some("Huh? I heard nothing!"));
-        assert_eq!(cap.footer, "Ctrl+Alt+M or click the orb to try again · closes in 25 s");
+        assert_eq!(cap.footer, "Ctrl+Alt+M or click the orb to try again · closes in 25 s · Ctrl+Alt+H: help");
         f.send(Input::Dismiss);
         f.send(Input::Summary);
         let summary = f.scene.hud.summary.as_ref().unwrap();
@@ -3856,5 +3952,269 @@ mod tests {
             f.lesson.set_options(|o| o.topics = vec![topic.into()], &mut f.scene);
             assert!(!f.lesson.questions().is_empty(), "{topic} has no question at pre-A1");
         }
+    }
+
+    // ---------------------------------------------------------------- asking for help (#461)
+
+    const ASSIST_DECK: &str = "language='en'\nnative='pt-BR'\ntitle='t'\nlanguage_name='inglês'\n\
+         [[phrase]]\nsay='No, thanks.'\nmeaning='Não, obrigado.'\nsituation='Na loja.'\ntip='Só No soa seco.'\n\
+         respelling='nôu, thénks.'\nask='Can I help you?'\npolished=\"No, thanks, I'm okay.\"\ntopic='compras'\nlevel='A1'";
+
+    fn assist_fixture(src: &str, practice: Practice, exercise: Exercise) -> Fixture {
+        let mut f = fixture_deck(src);
+        f.lesson.set_options(|o| (o.practice, o.exercise) = (practice, exercise), &mut f.scene);
+        f
+    }
+
+    fn cap(f: &Fixture) -> &Caption {
+        f.scene.hud.caption.as_ref().expect("a caption")
+    }
+
+    /// Asks the next item and opens the mic; returns its job.
+    fn ask(f: &mut Fixture) -> u64 {
+        let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        id
+    }
+
+    fn hear(f: &mut Fixture, id: u64, text: &str) -> Vec<Job> {
+        f.send(Input::Speech(SpeechEvent::Heard { id, text: text.into(), replay_seconds: 0.0 }))
+    }
+
+    fn think_time(jobs: &[Job]) -> f32 {
+        jobs.iter()
+            .find_map(|j| if let Job::Listen { plan, .. } = j { Some(plan.think) } else { None })
+            .expect("a listen")
+    }
+
+    fn records(f: &Fixture) -> Vec<crate::store::history::AnswerRecord> {
+        f.lesson.history.answers("en").unwrap()
+    }
+
+    #[test]
+    fn saying_help_opens_the_card_says_the_phrase_and_listens_again() {
+        for exercise in [Exercise::Phrases, Exercise::Questions] {
+            let mut f = assist_fixture(ASSIST_DECK, Practice::Recall, exercise);
+            let id = ask(&mut f);
+            assert!(!cap(&f).segments.iter().any(|s| s.text() == "No, thanks."), "asked from memory");
+            let (spoken, parts) = Fixture::speak_job(&hear(&mut f, id, "Help."));
+            assert_eq!(parts.len(), 1);
+            assert_eq!((parts[0].text.as_str(), parts[0].lang.as_str()), ("No, thanks.", "en"));
+            let c = cap(&f);
+            assert!(c.segments.iter().any(|s| s.is_target() && s.text() == "No, thanks."));
+            assert_eq!(c.meaning, "Não, obrigado.");
+            assert_eq!(c.respelling.as_deref(), Some("nôu, thénks."));
+            assert_eq!(c.situation.as_deref(), Some("Na loja."));
+            assert_eq!(c.tip.as_deref(), Some("Só No soa seco."));
+            assert!(c.heard.is_none() && c.feedback.is_none(), "not judged");
+            let jobs = f.send(Input::Speech(SpeechEvent::Spoken { id: spoken }));
+            assert_eq!(think_time(&jobs), 11.0, "7 s, and 4 more to read the card");
+            assert_eq!(cap(&f).status, Status::Listening);
+            assert!(cap(&f).respelling.is_some(), "the card stays while the learner answers");
+            assert!(records(&f).is_empty(), "nothing is recorded");
+        }
+    }
+
+    #[test]
+    fn help_uses_up_no_try() {
+        let mut f = assist_fixture(ASSIST_DECK, Practice::Repeat, Exercise::Phrases);
+        let mut id = ask(&mut f);
+        for _ in 0..5 {
+            id = Fixture::speak_job(&hear(&mut f, id, "I need help.")).0;
+            f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        }
+        hear(&mut f, id, "banana split");
+        assert!(cap(&f).footer.starts_with("Tentativa 1/3"), "{}", cap(&f).footer);
+        assert!(cap(&f).respelling.is_none(), "the result is not the card");
+    }
+
+    #[test]
+    fn the_help_key_works_with_the_microphone_off() {
+        let mut f = fixture(false);
+        f.lesson.set_deck(Deck::parse(ASSIST_DECK).unwrap(), &mut f.scene);
+        ask(&mut f);
+        assert!(cap(&f).footer.contains("Ctrl+Alt+H"), "{}", cap(&f).footer);
+        let (id, _) = Fixture::speak_job(&f.send(Input::Assist));
+        assert!(cap(&f).respelling.is_some());
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        assert_eq!(cap(&f).status, Status::Confirm);
+        f.send(Input::Primary);
+        assert_eq!(records(&f).len(), 1);
+        assert_eq!(records(&f)[0].how.try_number, 1);
+    }
+
+    #[test]
+    fn the_help_key_closes_the_open_mic_and_its_late_result_is_ignored() {
+        let mut f = assist_fixture(ASSIST_DECK, Practice::Repeat, Exercise::Phrases);
+        let id = ask(&mut f);
+        let jobs = f.send(Input::Assist);
+        assert_eq!(jobs[0], Job::StopListening);
+        Fixture::speak_job(&jobs);
+        assert!(hear(&mut f, id, "banana split").is_empty());
+        assert!(records(&f).is_empty() && cap(&f).respelling.is_some());
+    }
+
+    #[test]
+    fn the_help_key_waits_for_the_voice_and_for_an_answer_being_judged() {
+        let mut f = assist_fixture(ASSIST_DECK, Practice::Repeat, Exercise::Phrases);
+        assert!(f.send(Input::Assist).is_empty(), "nothing is being asked");
+        let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
+        assert!(f.send(Input::Assist).is_empty(), "the phrase is being read");
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        f.send(Input::Speech(SpeechEvent::Thinking { id, onset_ms: None, cut_in: false }));
+        assert!(f.send(Input::Assist).is_empty(), "an answer was said");
+        hear(&mut f, id, "No, thanks.");
+        assert_eq!(cap(&f).status, Status::Passed);
+        assert!(f.send(Input::Assist).is_empty(), "it is over");
+    }
+
+    #[test]
+    fn the_help_key_works_after_a_miss_and_after_two_silences() {
+        let mut f = assist_fixture(ASSIST_DECK, Practice::Recall, Exercise::Phrases);
+        let id = ask(&mut f);
+        hear(&mut f, id, "banana split");
+        let (id, _) = Fixture::speak_job(&f.send(Input::Assist));
+        assert!(cap(&f).respelling.is_some());
+        assert!(f.tick(RETRY_PAUSE + 0.2).is_empty(), "the pause it cut short does not replay it again");
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        hear(&mut f, id, "No, thanks.");
+        assert!(!records(&f)[1].how.assisted, "the miss had already shown the answer");
+        assert_eq!(records(&f)[1].how.try_number, 2);
+
+        let mut f = assist_fixture(ASSIST_DECK, Practice::Repeat, Exercise::Phrases);
+        let id = ask(&mut f);
+        for _ in 0..2 {
+            f.send(Input::Speech(SpeechEvent::NoSpeech { id }));
+        }
+        assert_eq!(cap(&f).status, Status::Silent);
+        assert!(cap(&f).footer.contains("Ctrl+Alt+H"));
+        Fixture::speak_job(&f.send(Input::Assist));
+        assert!(f.tick(WAIT_USER + 1.0).is_empty() && !f.lesson.is_idle(), "the countdown is over");
+    }
+
+    #[test]
+    fn the_card_keeps_its_time_when_the_first_silence_opens_the_mic_again() {
+        let mut f = assist_fixture(ASSIST_DECK, Practice::Repeat, Exercise::Phrases);
+        let id = ask(&mut f);
+        let (id, _) = Fixture::speak_job(&hear(&mut f, id, "Help"));
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        let jobs = f.send(Input::Speech(SpeechEvent::NoSpeech { id }));
+        assert_eq!(think_time(&jobs), 11.0);
+        assert!(cap(&f).respelling.is_some());
+    }
+
+    #[test]
+    fn an_answer_that_holds_the_help_phrase_is_judged_as_an_answer() {
+        let deck = ASSIST_DECK.replace("say='No, thanks.'", "say='Can you help me?'").replace("polished=", "#");
+        let deck = deck.replace("#\"No, thanks, I'm okay.\"\n", "");
+        for (heard, passed) in [("Can you help me?", true), ("Help me.", false)] {
+            let mut f = assist_fixture(&deck, Practice::Repeat, Exercise::Phrases);
+            let id = ask(&mut f);
+            hear(&mut f, id, heard);
+            assert_eq!(records(&f).len(), 1, "{heard}: judged");
+            assert_eq!(records(&f)[0].success, passed, "{heard}");
+        }
+    }
+
+    #[test]
+    fn a_phrase_without_a_respelling_shows_the_rest() {
+        let deck = ASSIST_DECK.replace("respelling='nôu, thénks.'\n", "");
+        let mut f = assist_fixture(&deck, Practice::Repeat, Exercise::Phrases);
+        let id = ask(&mut f);
+        hear(&mut f, id, "Help");
+        let c = cap(&f);
+        assert!(c.respelling.is_none() && c.situation.is_some() && c.tip.is_some());
+    }
+
+    #[test]
+    fn the_respelling_is_never_shown_for_another_tier_nor_without_the_voice() {
+        let mut f = assist_fixture(ASSIST_DECK, Practice::Repeat, Exercise::Phrases);
+        f.lesson.set_options(|o| o.answer = Answer::Polished, &mut f.scene);
+        let id = ask(&mut f);
+        hear(&mut f, id, "Help");
+        assert!(cap(&f).respelling.is_none(), "it is written for `say`");
+
+        let mut f = assist_fixture(ASSIST_DECK, Practice::Repeat, Exercise::Phrases);
+        let id = ask(&mut f);
+        let (id, _) = Fixture::speak_job(&hear(&mut f, id, "Help"));
+        f.send(Input::Speech(SpeechEvent::Failed { id, error: "no voice".into() }));
+        assert!(cap(&f).respelling.is_none() && cap(&f).situation.is_some());
+    }
+
+    /// The box of the one question after a first-try pass, with or without help.
+    fn box_after(practice: Practice, asks_for_help: bool) -> (u8, bool) {
+        let mut f = assist_fixture(ASSIST_DECK, practice, Exercise::Questions);
+        let before = Attempt {
+            at: Local::now() - chrono::Duration::days(9),
+            language: "en".into(),
+            say: "No, thanks.".into(),
+            meaning: String::new(),
+            heard: String::new(),
+            score: 1.0,
+            success: true,
+        };
+        let how = Answered {
+            exercise: Exercise::Questions,
+            ask: Some("Can I help you?".into()),
+            tier: Some(Answer::Complete),
+            mode: Some(Mode::Repeat),
+            ..Answered::default()
+        };
+        f.lesson.history.record_answer(&before, &how).unwrap();
+        let mut id = ask(&mut f);
+        if asks_for_help {
+            id = Fixture::speak_job(&hear(&mut f, id, "Help")).0;
+            f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        }
+        hear(&mut f, id, "No, thanks.");
+        assert_eq!(cap(&f).status, Status::Passed);
+        (f.lesson.cards()["Can I help you?"].box_index, records(&f).last().unwrap().how.assisted)
+    }
+
+    #[test]
+    fn a_question_passed_after_help_keeps_its_box_when_the_answer_was_hidden() {
+        assert_eq!(box_after(Practice::Recall, false), (2, false), "from memory it climbs");
+        assert_eq!(box_after(Practice::Recall, true), (1, true), "help showed the answer");
+        assert_eq!(box_after(Practice::Repeat, true), (2, false), "the answer was on screen all along");
+    }
+
+    #[test]
+    fn asking_twice_still_counts_as_help_and_the_next_item_starts_clean() {
+        let mut f = assist_fixture(ASSIST_DECK, Practice::Recall, Exercise::Phrases);
+        let mut id = ask(&mut f);
+        for _ in 0..2 {
+            id = Fixture::speak_job(&hear(&mut f, id, "Help")).0;
+            f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        }
+        hear(&mut f, id, "No, thanks.");
+        f.finish();
+        let id = ask(&mut f);
+        hear(&mut f, id, "No, thanks.");
+        let assisted: Vec<bool> = records(&f).iter().map(|r| r.how.assisted).collect();
+        assert_eq!(assisted, [true, false]);
+    }
+
+    #[test]
+    fn a_dialogue_turn_passed_after_help_is_not_a_clean_one() {
+        let mut f = dialogue_fixture(&[10, 9, 7]);
+        let (id, _) = Fixture::speak_job(&next(&mut f));
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        let (id, _) = Fixture::speak_job(&hear(&mut f, id, "I need help."));
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        hear(&mut f, id, "Brazil.");
+        assert_eq!(f.lesson.cards()["Where are you from?"].box_index, 3, "the box is kept");
+        play_turn(&mut f, true);
+        next(&mut f);
+        assert_eq!(toast(&f), "Diálogo concluído. Ele volta para você treinar de novo.");
+        let log = f.lesson.history.dialogue_log("en").unwrap();
+        assert_eq!((log[0].success, log[0].try_number), (true, 2), "like a turn that needed a retry");
+    }
+
+    #[test]
+    fn the_help_key_is_named_only_where_it_reaches_the_app() {
+        let mut f = assist_fixture(ASSIST_DECK, Practice::Repeat, Exercise::Phrases);
+        f.lesson.set_options(|o| o.assist_hotkey = None, &mut f.scene);
+        ask(&mut f);
+        assert_eq!(cap(&f).footer, "Terminou? Ctrl+Alt+M · Esc: cancelar");
     }
 }

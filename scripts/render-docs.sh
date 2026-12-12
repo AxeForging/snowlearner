@@ -82,6 +82,7 @@ clip summon summon 30 75 steady
 clip forms forms 30 112 steady
 clip blackhole blackhole 150 80 relentless
 clip question question 120 75 committed
+clip assist assist 120 135 committed
 
 # The PROGRESSO tab is one still at the panel's own size (#271).
 if wanted progress; then
