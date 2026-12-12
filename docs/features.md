@@ -94,6 +94,8 @@ and shows a card: the phrase, what it means, roughly how it sounds written in yo
   waits while the voice is reading and while an answer you already said is being checked.
 - When the answer was hidden (from memory), help shows it, so that pass counts like one after a
   miss: a question keeps its box instead of climbing, and a dialogue comes back for another go.
+- Asking again after two silences shows a hidden answer too, so the pass after it counts the
+  same way.
 - Ask in the language you are learning. *Preciso de ajuda* in an English lesson is not
   understood: the recognizer, listening in English, tends to translate it.
 - When the phrase itself holds those words (*Help!*, *Can you help me?*), saying them is

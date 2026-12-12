@@ -42,7 +42,7 @@ pub struct Answered {
     pub onset_ms: Option<u32>,
     /// The dialogue this answer was a turn of, as "<id> <turn>/<turns>" (#446).
     pub dialogue: Option<String>,
-    /// Help showed the hidden answer before this try (#461).
+    /// The app showed the hidden answer before this try: help, or asking again after two silences (#461, #478).
     pub assisted: bool,
 }
 

@@ -257,7 +257,8 @@ pub struct Lesson {
     cut_in: bool,
     /// This question already heard a cut-in miss again: the next one counts.
     cut_in_heard_again: bool,
-    /// Help showed an answer that was hidden: a pass is not a clean one (#461).
+    /// The app showed an answer that was hidden, for help or by asking again
+    /// after two silences: a pass is not a clean one (#461, #478).
     assisted: bool,
     /// The help card is on screen: more to read, so more time to think (#461).
     assist_open: bool,
@@ -677,7 +678,6 @@ impl Lesson {
     fn assist(&mut self, via: &str, scene: &mut Scene, jobs: &mut Vec<Job>) {
         let State::Challenge { phrase, mode, tries, card, .. } = self.state else { return };
         let revealed = mode == Mode::Recall && tries == 0;
-        self.assisted |= revealed;
         self.onset_ms = None;
         self.cut_in = false;
         scene.set_listening(false);
@@ -1519,7 +1519,11 @@ impl Lesson {
         let p = self.phrase(phrase).clone();
         let job = self.job_id();
         let card = match self.state {
-            State::Challenge { card, .. } => card,
+            State::Challenge { card, mode, .. } => {
+                // From here on the answer is on screen: after a miss the miss says so.
+                self.assisted |= mode == Mode::Recall && tries == 0;
+                card
+            }
             _ => None,
         };
         self.state = State::Challenge { phrase, mode: Mode::Repeat, stage: Stage::Speaking, tries, job, card };
@@ -4187,6 +4191,52 @@ mod tests {
         assert_eq!(box_after(Practice::Recall, false), (2, false), "from memory it climbs");
         assert_eq!(box_after(Practice::Recall, true), (1, true), "help showed the answer");
         assert_eq!(box_after(Practice::Repeat, true), (2, false), "the answer was on screen all along");
+    }
+
+    /// Two silences, then the hotkey asks again; returns the new listen.
+    fn ask_again_after_silence(f: &mut Fixture, id: u64) -> u64 {
+        for _ in 0..2 {
+            f.send(Input::Speech(SpeechEvent::NoSpeech { id }));
+        }
+        f.tick(1.0);
+        let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        id
+    }
+
+    #[test]
+    fn a_hidden_answer_shown_after_two_silences_is_not_a_clean_pass() {
+        for (practice, assisted) in [(Practice::Recall, true), (Practice::Repeat, false)] {
+            let mut f = assist_fixture(ASSIST_DECK, practice, Exercise::Questions);
+            let id = ask(&mut f);
+            let id = ask_again_after_silence(&mut f, id);
+            hear(&mut f, id, "No, thanks.");
+            assert_eq!(cap(&f).status, Status::Passed);
+            let how = &records(&f)[0].how;
+            assert_eq!((how.assisted, how.try_number), (assisted, 1), "{practice:?}");
+        }
+        // After a miss the answer was already on screen, and the miss says so.
+        let mut f = assist_fixture(ASSIST_DECK, Practice::Recall, Exercise::Questions);
+        let id = ask(&mut f);
+        hear(&mut f, id, "banana split");
+        let (id, _) = Fixture::speak_job(&f.tick(RETRY_PAUSE + 0.2));
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        let id = ask_again_after_silence(&mut f, id);
+        hear(&mut f, id, "No, thanks.");
+        assert!(records(&f).iter().all(|r| !r.how.assisted));
+    }
+
+    #[test]
+    fn a_dialogue_turn_asked_again_after_two_silences_is_not_a_clean_one() {
+        let mut f = dialogue_fixture(&[10, 9, 7]);
+        let (id, _) = Fixture::speak_job(&next(&mut f));
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        let id = ask_again_after_silence(&mut f, id);
+        hear(&mut f, id, "Brazil.");
+        assert_eq!(f.lesson.cards()["Where are you from?"].box_index, 3, "the box is kept");
+        play_turn(&mut f, true);
+        next(&mut f);
+        assert_eq!(toast(&f), "Diálogo concluído. Ele volta para você treinar de novo.");
     }
 
     #[test]

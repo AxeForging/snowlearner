@@ -43,7 +43,7 @@ pub struct QuestionAttempt {
     /// 1 for the first try of a question, up to the lesson's `MAX_TRIES`.
     pub try_number: u32,
     pub mode: Mode,
-    /// Help showed the hidden answer first (#461).
+    /// The app showed the hidden answer first: help, or asking again after two silences (#461, #478).
     pub assisted: bool,
 }
 
