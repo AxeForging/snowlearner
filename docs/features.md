@@ -88,12 +88,14 @@ and shows a card: the phrase, what it means, roughly how it sounds written in yo
 
 - It is **not a try**: nothing is recorded, the streak of right answers stays, and you can ask as
   often as you like.
-- A small slip of the recognizer still counts: *I need the help* or *Needy help* is heard as
-  *I need help*, unless the answer itself holds those words.
+- A small slip of the recognizer still counts: *I need help* with one extra word (*I need the
+  help*, *I need your help*), or *Needy help*, unless the answer itself holds those words.
 - The key also works with the microphone off, after a miss and when the app heard nothing. It
   waits while the voice is reading and while an answer you already said is being checked.
 - When the answer was hidden (from memory), help shows it, so that pass counts like one after a
   miss: a question keeps its box instead of climbing, and a dialogue comes back for another go.
+- Asking again after two silences shows a hidden answer too, so the pass after it counts the
+  same way.
 - Ask in the language you are learning. *Preciso de ajuda* in an English lesson is not
   understood: the recognizer, listening in English, tends to translate it.
 - When the phrase itself holds those words (*Help!*, *Can you help me?*), saying them is

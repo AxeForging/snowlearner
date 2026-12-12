@@ -149,7 +149,7 @@ ask = "Are you leaving already?"
 polished = "Sorry, I really have to go now."
 meaning = "Desculpa, tenho que ir."
 accept = ["Sorry, I need to go", "Yes, I have to go"]
-tip = "'Have to' (ter que) soa 'háf tu', com 'f'."
+tip = "'Have to' (ter que) soa 'héf tu', com 'f' e com o 'h' soprado, como o 'r' de 'rato'."
 
 [[phrase]]
 topic = "primeiros contatos"

@@ -212,7 +212,7 @@ short = "Together, please."
 polished = "Could we sit together, please?"
 meaning = "Podemos sentar juntos?"
 accept = ["Could we sit together?", "Can we sit next to each other?"]
-tip = "'Together' soa 'tuguéder', com o 'th' com a língua entre os dentes."
+tip = "'Together' soa 'tuguéther', com o 'th' com a língua entre os dentes."
 
 [[phrase]]
 topic = "viagem"
@@ -237,7 +237,7 @@ ask = "Can I see your passport, please?"
 polished = "Sure, here's my passport."
 meaning = "Claro, aqui está."
 accept = ["Here it is", "Sure, here you are"]
-tip = "Em 'here it is' as palavras se ligam: soa 'rí-ri-tiz'."
+tip = "Em 'here it is' as palavras se ligam: soa 'hí-ri-tiz', com o 'h' soprado, como o 'r' de 'rato', e o 't' de 'tatu'."
 
 [[phrase]]
 topic = "viagem"

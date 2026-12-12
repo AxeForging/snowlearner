@@ -311,24 +311,25 @@ pub fn assist_phrases(lang: &str) -> &'static [&'static str] {
     ASSIST_PHRASES.iter().find(|(l, _)| *l == base).map_or(&[], |(_, phrases)| phrases)
 }
 
-/// What the recognizer wrote when a learner said an English help phrase, next
-/// to that phrase (#472). Only forms really seen: the first two from a person
-/// at the mic, the others from synthetic Brazilian voices (#469).
-const ASSIST_MISHEARD: &[(&str, &str)] = &[
-    ("I need the help", "I need help"),
-    ("Needy help", "I need help"),
-    ("I needed help", "I need help"),
-    ("I needs help", "I need help"),
-    ("I need to help", "I need help"),
-];
+/// True for what the recognizer writes when a learner says "I need help" and it
+/// slips: one extra word before "help" ("the", "to", "your"), another ending on
+/// "need", or "Needy help". Of 19 calls by one person, 11 came back like this
+/// (#472, #482), each with whatever word the model fancied, so the shape
+/// counts and not a list of words.
+fn is_misheard_need(words: &[String]) -> bool {
+    match words.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+        ["needy", "help"] | ["i", "needed" | "needs", "help"] => true,
+        ["i", "need" | "needed" | "needs", extra, "help"] => *extra != "no",
+        _ => false,
+    }
+}
 
 /// True when the whole transcript is a call for help in `lang`, as written or
-/// as it is known to be misheard. Never when one of `answers` holds those
-/// words, heard or meant ("Can you help me?"): there they are the answer, or a
-/// piece of it (#461).
+/// misheard. Never when one of `answers` holds those words, heard or meant
+/// ("Can you help me?"): there they are the answer, or a piece of it (#461).
 pub fn asks_for_assist<A: AsRef<str>>(heard: &str, lang: &str, answers: &[A]) -> bool {
     let said = normalize(heard);
-    let meant = ASSIST_MISHEARD.iter().find(|(h, _)| normalize(h) == said).map_or(said.clone(), |(_, p)| normalize(p));
+    let meant = if is_misheard_need(&said) { normalize("I need help") } else { said.clone() };
     let in_an_answer =
         |words: &[String]| answers.iter().any(|a| normalize(a.as_ref()).windows(words.len()).any(|w| w == words));
     assist_phrases(lang).iter().any(|p| normalize(p) == meant) && !in_an_answer(&said) && !in_an_answer(&meant)
@@ -1122,15 +1123,21 @@ mod tests {
 
     #[test]
     fn a_call_for_help_heard_with_a_small_slip_still_counts() {
-        // What the base model wrote for a learner saying "I need help" (#472).
-        for said in ["I need the help.", "Needy help."] {
+        // What the base model wrote for a learner saying "I need help" (#472, #482).
+        for said in ["I need the help.", "I need to help.", "I need your help.", "I needed help.", "Needy help."] {
             assert!(asks_for_assist(said, "en", &NONE), "{said}");
             assert!(asks_for_assist(said, "en", &["Full-time."]), "{said}");
             assert!(!asks_for_assist(said, "en", &["I need help with this bug."]), "{said}: a try at the answer");
             assert!(!asks_for_assist(said, "es", &NONE), "{said}");
         }
         assert!(!asks_for_assist("I need the help.", "en", &["I need the help of a doctor."]));
-        for said in ["I need the help of a doctor.", "I need to help him.", "I don't need help.", "I need the menu."] {
+        for said in [
+            "I need the help of a doctor.",
+            "I need to help him.",
+            "I don't need help.",
+            "I need no help.",
+            "I need the menu.",
+        ] {
             assert!(!asks_for_assist(said, "en", &NONE), "{said}");
         }
     }

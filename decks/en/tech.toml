@@ -192,7 +192,7 @@ short = "Is there a ticket?"
 polished = "Do we already have a ticket for this bug?"
 meaning = "Já temos um ticket pra isso?"
 accept = ["Is there a ticket for this?"]
-tip = "'Ticket' soa como 'tíkit', sem 'e' no fim: não é 'tíquete'."
+tip = "'Ticket' soa como 'tíkit', com o 't' de 'tatu' e sem 'e' no fim: não é 'tíquete'."
 
 [[phrase]]
 topic = "tecnologia"
@@ -357,7 +357,7 @@ short = "Roll back."
 polished = "I think we should roll back now."
 meaning = "Vamos reverter."
 accept = ["We should roll back", "Let's roll it back"]
-tip = "'Let's' termina com 's' audível: 'léts rôul bék'."
+tip = "'Let's' termina com 's' audível: 'léts rôul bék'. O 'r' é o do interior, não o de 'rato'."
 
 [[phrase]]
 topic = "tecnologia"

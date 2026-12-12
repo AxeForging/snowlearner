@@ -110,7 +110,7 @@ short = "The receipt, please."
 polished = "Could I have the receipt, please?"
 meaning = "Pode me dar a nota?"
 accept = ["Could I have the receipt?", "Can I get the receipt?"]
-tip = "'Receipt' se fala 'ri-SÍT': o 'p' é mudo."
+tip = "'Receipt' se fala 'ri-SSÍT', com 's' de 'sapo': o 'p' é mudo."
 
 [[phrase]]
 topic = "compras"

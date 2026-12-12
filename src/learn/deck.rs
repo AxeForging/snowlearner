@@ -2209,6 +2209,24 @@ mod tests {
         assert!(deck.localize(Native::En, &[&stale]).is_err());
     }
 
+    /// One spelling for one sound (#479): a tip that spells an English word
+    /// with 'h' never writes that 'h' as 'r', or "hot" reads like "rot".
+    #[test]
+    fn no_tip_spells_the_english_h_with_an_r() {
+        let deck = Deck::builtin("en").unwrap();
+        for (say, tip) in deck.phrases.iter().filter_map(|p| Some((&p.say, p.tip.as_ref()?))) {
+            let quoted: Vec<String> = tip.split('\'').skip(1).step_by(2).map(str::to_lowercase).collect();
+            let about_h = quoted.first().is_some_and(|w| w.starts_with('h'));
+            let as_r = quoted.iter().find(|w| w.starts_with('r') && !["r", "rato"].contains(&w.as_str()));
+            assert!(!about_h || as_r.is_none(), "{say}: {tip}");
+            // In Portuguese a written 'h' is silent: the tip has to say it is a breath.
+            let portuguese = |w: &str| ["há ", "horário "].iter().any(|p| w.starts_with(p));
+            let spelled = |w: &String| w.starts_with('h') && !w.is_ascii() && !portuguese(w);
+            assert!(!quoted.iter().any(spelled) || tip.contains("sopr"), "{say}: {tip}");
+            assert!(!tip.contains("polícs"), "{say}: {tip}");
+        }
+    }
+
     /// The convention `language-teacher` set for pt-BR learners (#461).
     #[test]
     fn every_portuguese_respelling_follows_the_convention() {

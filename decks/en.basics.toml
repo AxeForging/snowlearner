@@ -14,7 +14,7 @@ say = "Hello."
 polished = "Hello, how are you?"
 meaning = "Olá."
 accept = ["Hi"]
-tip = "'Hello' soa como 'relôu'. O 'h' é aspirado, como um 'r' suave."
+tip = "'Hello' soa como 'helôu'. O 'h' é só um sopro leve, como o 'r' de 'rato'."
 
 [[phrase]]
 topic = "primeiros contatos"
@@ -97,7 +97,7 @@ say = "Coffee."
 polished = "A coffee, please."
 meaning = "Café."
 accept = ["Coffee, please"]
-tip = "'Coffee' soa como 'cófi', com a força no começo."
+tip = "'Coffee' soa como 'kófi', com a força no começo."
 
 [[phrase]]
 topic = "restaurante"
@@ -107,7 +107,7 @@ say = "Tea."
 polished = "Tea for me, please."
 meaning = "Chá."
 accept = ["Tea, please"]
-tip = "'Tea' soa como 'tí', com o 'i' longo."
+tip = "'Tea' soa como 'tíi', com o 'i' longo e o 't' de 'tatu': não 'tchi'."
 
 [[phrase]]
 topic = "restaurante"
@@ -138,7 +138,7 @@ say = "Help!"
 polished = "Help, please! I fell."
 meaning = "Socorro!"
 accept = ["Help me!"]
-tip = "'Help' soa como 'rélp'. O 'l' é bem curtinho."
+tip = "'Help' soa como 'hélp'. O 'h' é um sopro, como o 'r' de 'rato', e o 'l' é bem curtinho."
 
 [[phrase]]
 topic = "rotina e transporte"
@@ -176,7 +176,7 @@ situation = "O motorista pergunta de novo, e agora é para o outro lado."
 say = "Right."
 polished = "Now turn right, please."
 meaning = "Direita."
-tip = "'Right' soa como 'ráit'. Também quer dizer 'certo'."
+tip = "'Right' soa como 'ráit', com o 'r' do interior, não o de 'rato'. Também quer dizer 'certo'."
 
 [[phrase]]
 topic = "rotina e transporte"
@@ -232,7 +232,7 @@ say = "Two."
 polished = "Two, please."
 meaning = "Dois."
 accept = ["Two, please"]
-tip = "'Two' soa como 'tú', com o 'u' longo. Igual a 'to' e 'too'."
+tip = "'Two' soa como 'túu', com o 'u' longo. Igual a 'to' e 'too'."
 
 [[phrase]]
 topic = "comida e compras"
@@ -291,7 +291,7 @@ say = "Here."
 polished = "Right here, thanks."
 meaning = "Aqui."
 accept = ["Right here", "Over here"]
-tip = "'Here' soa como 'rír'."
+tip = "'Here' soa como 'hír'. O 'h' é um sopro, como o 'r' de 'rato'."
 
 [[phrase]]
 topic = "rotina e transporte"
@@ -333,7 +333,7 @@ ask = "Cash or card?"
 polished = "By card, please."
 meaning = "Cartão."
 accept = ["By card", "Credit card", "Debit card"]
-tip = "'Card' soa como 'cárd'."
+tip = "'Card' soa como 'kárd'."
 
 [[phrase]]
 topic = "restaurante"
@@ -342,7 +342,7 @@ situation = "Na cafeteria, perguntam se o seu chá é quente ou gelado."
 say = "Hot."
 polished = "Hot, please."
 meaning = "Quente."
-tip = "'Hot' soa como 'rót', com o 'h' aspirado."
+tip = "'Hot' soa como 'hót'. O 'h' é um sopro, como o 'r' de 'rato'."
 
 [[phrase]]
 topic = "restaurante"
@@ -352,7 +352,7 @@ say = "Cold."
 polished = "Cold, please."
 meaning = "Gelada."
 accept = ["Cold, please"]
-tip = "'Cold' soa como 'côuld'. Não confunda com 'called'."
+tip = "'Cold' soa como 'kôuld'. Não confunda com 'called'."
 
 [[phrase]]
 topic = "restaurante"
@@ -407,7 +407,7 @@ say = "Delicious!"
 polished = "Delicious, thank you!"
 meaning = "Delicioso!"
 accept = ["It's delicious", "Very good"]
-tip = "'Delicious' soa como 'delíshâs': o 'ci' vira 'sh', e a força cai no 'li'."
+tip = "'Delicious' soa como 'delíshas': o 'ci' vira 'sh', e a força cai no 'li'."
 
 [[phrase]]
 topic = "viagem"
@@ -553,7 +553,7 @@ ask = "Nice meeting you!"
 polished = "You too! Take care."
 meaning = "Pra mim também!"
 accept = ["You too, bye", "Same here"]
-tip = "Responda 'You too!' (iú tú). Não diga 'Me too': isso é 'eu também' e soa como se você tivesse gostado de conhecer a si mesmo."
+tip = "Responda 'You too!' (iu túu). Não diga 'Me too': isso é 'eu também' e soa como se você tivesse gostado de conhecer a si mesmo."
 
 [[phrase]]
 topic = "primeiros contatos"
@@ -643,7 +643,7 @@ say = "How much?"
 polished = "How much is this, please?"
 meaning = "Quanto?"
 accept = ["How much is this?"]
-tip = "'How much' soa como 'ráu match'."
+tip = "'How much' soa como 'hau mâtch'. O 'h' é um sopro, como o 'r' de 'rato'."
 
 [[phrase]]
 topic = "restaurante"
@@ -742,7 +742,7 @@ situation = "Alguém acabou de roubar a bolsa de uma senhora na sua frente."
 say = "Call the police!"
 polished = "Someone call the police, now!"
 meaning = "Chama a polícia!"
-tip = "'Police' soa como 'polícs', com a força no 'lí'."
+tip = "'Police' soa como 'palíis', com a força no 'líi', de 'i' longo."
 
 [[phrase]]
 topic = "comida e compras"
@@ -752,7 +752,7 @@ say = "I'm hungry."
 polished = "Yes, I'm really hungry."
 meaning = "Estou com fome."
 accept = ["I am hungry", "I'm so hungry"]
-tip = "'Hungry' (fome) soa como 'rângri'. Não confunda com 'angry' (bravo)."
+tip = "'Hungry' (fome) soa como 'hângri', com o 'h' soprado, como o 'r' de 'rato'. Não confunda com 'angry' (bravo)."
 
 [[phrase]]
 topic = "saúde e social"
@@ -909,7 +909,7 @@ situation = "O médico pergunta, de zero a dez, quanto está doendo: nove."
 say = "Nine."
 polished = "A nine. It really hurts."
 meaning = "Nove."
-tip = "'Hurts' é 'hârts', sem 'i' antes do 's'. Fale tudo junto, sem pausa após 'nine'."
+tip = "'Hurts' é 'hârts', com o 'h' soprado, como o 'r' de 'rato', e sem 'i' antes do 's'. Fale tudo junto, sem pausa após 'nine'."
 
 [[phrase]]
 topic = "compras"
@@ -1064,7 +1064,7 @@ say = "Roll back!"
 polished = "We should roll back now."
 meaning = "Faz o rollback!"
 accept = ["Rollback!", "Roll it back!"]
-tip = "'Roll' termina com 'l' de verdade: 'rôul', não 'rôu'."
+tip = "'Roll' termina com 'l' de verdade: 'rôul', não 'rôu'. O 'r' é o do interior, não o de 'rato'."
 
 [[phrase]]
 topic = "tecnologia"
@@ -1122,7 +1122,7 @@ say = "Approved."
 polished = "I approved your pull request."
 meaning = "Aprovado."
 accept = ["It's approved", "I approved it", "Yes, approved."]
-tip = "'Approved' soa como 'aprúvd'. O '-ed' não vira sílaba."
+tip = "'Approved' soa como 'aprúuvd'. O '-ed' não vira sílaba."
 
 [[phrase]]
 topic = "tecnologia"
@@ -1145,7 +1145,7 @@ say = "Deployed."
 polished = "It's deployed to production now."
 meaning = "Deploy feito, já está no ar."
 accept = ["It's deployed", "It's live", "Yes, it's live."]
-tip = "'Deployed' soa como 'diplóid'. O '-ed' não vira sílaba."
+tip = "'Deployed' soa como 'deplóid'. O '-ed' não vira sílaba."
 
 [[phrase]]
 topic = "tecnologia"

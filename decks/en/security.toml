@@ -115,7 +115,7 @@ short = "I found a vulnerability."
 polished = "I found a vulnerability in the login page, and I can reproduce it."
 meaning = "Achei uma vulnerabilidade na página de login."
 accept = ["I found a security issue in the login page.", "There's a vulnerability in the login page."]
-tip = "'Vulnerability' tem a força no 'bi': 'vâl-ne-ra-BÍ-li-ti'."
+tip = "'Vulnerability' tem a força no 'bi': 'vâl-ne-ra-BÍ-li-ti', com o 't' de 'tatu' no fim."
 
 [[phrase]]
 topic = "cibersegurança"
@@ -157,7 +157,7 @@ short = "We've isolated the servers."
 polished = "So far, we've isolated the affected servers while we investigate."
 meaning = "Isolamos os servidores afetados enquanto investigamos."
 accept = ["We isolated the affected servers while we investigate.", "We've isolated the affected servers while we look into it."]
-tip = "'Isolated' começa com 'ai': 'ÁI-so-lei-tid'. Não é 'i-zo-LA-do'."
+tip = "'Isolated' começa com 'ai': 'ÁI-sso-lei-ted'. Não é 'i-zo-LA-do'."
 
 [[phrase]]
 topic = "cibersegurança"
@@ -232,7 +232,7 @@ say = "Password reset."
 polished = "I need a password reset, please."
 meaning = "Reset de senha."
 accept = ["Reset password.", "Reset my password.", "Password reset, please."]
-tip = "'Password' soa 'PÉS-uârd', com D seco no fim. 'Reset' tem S de verdade, não Z: 'RÍ-sét', não 'rezéti'."
+tip = "'Password' soa 'PÉS-uârd', com D seco no fim. 'Reset' tem S de verdade, não Z: 'RÍ-sét', não 'rezéti'. O 'r' é o do interior, não o de 'rato'."
 
 [[phrase]]
 topic = "cibersegurança"
