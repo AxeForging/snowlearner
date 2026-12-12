@@ -102,10 +102,15 @@ impl Run {
 }
 
 /// Is the pile steep going down from `x` in direction `dir` (±1)?
-/// `ice_line` is the ice line's height in pixels.
+/// `ice_line` is the ice line's height in pixels. Not while the crest is
+/// still ahead: a run from just below it would turn back at its first step
+/// and carry them down the side they climbed (#476).
 pub fn steep(snow: &Snow, x: f32, dir: f32, ice_line: f32) -> bool {
     let here = snow.height_at(x);
-    here >= MIN_DEPTH * ice_line && (here - snow.height_at(x + dir.signum() * REACH)) / REACH >= SLOPE
+    let ahead = |columns: f32| snow.height_at(x + dir.signum() * columns);
+    here >= MIN_DEPTH * ice_line
+        && (here - ahead(REACH)) / REACH >= SLOPE
+        && (1..REACH as i32).all(|i| ahead(i as f32) <= here)
 }
 
 /// Test pile: a peak `height` px tall at column `at` of a `width`-column
@@ -140,6 +145,28 @@ mod tests {
         assert!(!steep(&peak(100, 40.0, 50.0, 0.25, 30.0), 45.0, -1.0, 40.0), "gentle slope");
         assert!(!steep(&peak(100, 40.0, 50.0, 0.8, 3.0), 50.0, 1.0, 40.0), "too little snow under the feet");
         assert!(!steep(&Snow::new(100, 40.0), 50.0, 1.0, 40.0));
+    }
+
+    /// #476: 4 columns ahead a sharp crest is already behind him and the drop
+    /// is enough, but the next column is still higher.
+    #[test]
+    fn a_slide_starts_at_the_crest_never_just_below_it() {
+        let s = peak(100, 40.0, 50.0, 1.0, 30.0);
+        for (below, dir) in [(49.0, 1.0), (51.0, -1.0)] {
+            assert!(!steep(&s, below, dir, 40.0), "from {below}, the crest is still ahead");
+        }
+        for (x, dir) in [(50.0, 1.0), (50.0, -1.0), (51.0, 1.0), (49.0, -1.0)] {
+            assert!(steep(&s, x, dir, 40.0), "from {x}, downhill all the way");
+        }
+        // A single grain higher within the stretch the slope is measured over.
+        for ahead in 1..=REACH as i32 {
+            let bump = pile(100, 40.0, |i| match i as i32 - 50 {
+                0 => 20.0,
+                d if d == ahead => 21.0,
+                _ => 10.0,
+            });
+            assert!(!steep(&bump, 50.0, 1.0, 40.0), "a higher column {ahead} ahead");
+        }
     }
 
     /// A `width`-column pile `height(column)` px deep (whole grains).

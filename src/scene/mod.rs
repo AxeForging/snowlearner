@@ -3944,6 +3944,30 @@ mod tests {
         assert!(moved < 8.0, "walking pace: {moved}");
     }
 
+    /// #476: a run started just below the crest carried him back down the side
+    /// he had climbed, over and over.
+    #[test]
+    fn the_warrior_gets_over_a_sharp_crest_to_where_he_is_heading() {
+        for (from, to) in [(95.0, 150.0), (145.0, 90.0)] {
+            let mut s = Scene::new(240, 135, 18, Commitment::Steady.pace(), true);
+            s.set_practicing(true); // no new snowfall or ice
+            for f in &mut s.flakes {
+                f.falling = false;
+            }
+            let half = warrior::WIDTH as f32 / 2.0;
+            s.snow = slide::peak(240, s.snow.cap(), 120.0, 1.0, 28.0);
+            s.warrior.x = from - half;
+            s.warrior.walk_to(to - half);
+            let side = (from - 120.0_f32).signum();
+            // 25 px at his walk of 7 px/s, and as much again to spare.
+            let over = (0..(8 * 30)).any(|_| {
+                s.step(1.0 / 30.0);
+                (s.warrior.x + half - 120.0) * side < -5.0
+            });
+            assert!(over, "from {from} to {to}: still at {}", s.warrior.x + half);
+        }
+    }
+
     #[test]
     fn the_frost_mage_slides_down_a_steep_pile_and_shouts_once() {
         let (slid, lines, moved) = ride(&mut on_a_peak(19, true, 0.8), true);

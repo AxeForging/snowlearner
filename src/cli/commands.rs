@@ -1088,6 +1088,20 @@ fn snapshot(
             let study = crate::lang::text::language_name(settings.native, &deck.language);
             script.push((0.2, Box::new(move |s: &mut Scene| s.idle_nudge(&study))));
         }
+        Scenario::Crest => {
+            // Sharp peaks 60 px apart, 1 px down per column; he starts in one valley and heads past the next peak.
+            let (w, peak) = (width as f32, height as f32 * crate::scene::ICE_LINE * 0.8);
+            scene.snow = crate::scene::snow::Snow::new(width, scene.snow.cap());
+            for x in 0..width {
+                let from_valley = ((x as f32 - w / 2.0).rem_euclid(60.0) - 30.0).abs();
+                for _ in 0..(peak - 30.0 + from_valley) as i32 {
+                    scene.snow.add_grain(x as f32);
+                }
+            }
+            scene.set_practicing(true); // no new ice on the peaks
+            scene.warrior.x = w / 2.0 - 30.0;
+            scene.warrior.walk_to(w / 2.0 + 40.0);
+        }
         Scenario::OrbPress => {
             scene.hole = (width as f32 * 0.5, height as f32 * 0.3);
             for at in [0.3, 1.6] {
