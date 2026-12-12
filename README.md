@@ -14,7 +14,7 @@ On Windows (PowerShell): `irm https://raw.githubusercontent.com/AxeForging/snowl
 
 ## How it works
 
-Snow piles up over whatever you're working on, and frost creeps in from the edges. Start a
+Snow piles up over whatever you're working on, from the bottom of the screen to the top. Start a
 lesson, hear a real situation, **answer out loud**: every right answer melts some of it.
 Speech is recognized offline, on your machine. English, Spanish or Brazilian Portuguese.
 

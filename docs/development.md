@@ -61,6 +61,7 @@ make test-speech        # real speech recognition end-to-end (needs model + espe
 make lint               # rustfmt --check + clippy -D warnings (all feature sets)
 gh workflow run release --ref <branch>  # build the three OS archives as artifacts, without publishing
 scripts/render-docs.sh  # re-render the README clips (animated WebP) from the real scene
+cargo test --release --lib -- --ignored --nocapture fill_times step_costs  # how fast the screen fills, what a frame costs
 scripts/evidence.sh owl-lesson /tmp/owl.gif  # a staged scenario as a GIF + what the arrows did (PR evidence)
 ```
 

@@ -13,7 +13,7 @@ src/
                      machine (pure), menu.rs = control panel (pure), platform.rs = session decisions
   scene/             pure seeded simulation; one file per actor/element
                      (mage, pyro = fire mage, warrior, mobs, friends, fire, ice, snow, frost,
-                     blanket = pile + edge snow drawn as one, glass = frost crystals on the glass,
+                     blanket = pile + side-wall snow drawn as one, glass = frost crystals on the glass,
                      vortex = black hole + orb, hand = magic hand, slide = sliding down steep piles,
                      owl = ice owl + its snowballs, backdrop, hud, rng)
   render/            canvas.rs (CPU pixels), font.rs (bitmap font), screen.rs (picks the presenter),

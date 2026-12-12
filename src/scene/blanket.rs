@@ -1,9 +1,9 @@
-//! The snow blanket: the ground pile and the snow on the top and side edges
+//! The snow blanket: the ground pile and the snow on the side walls
 //! drawn as one field. Each edge is a distance to its own surface; the
 //! blanket is their smooth union, so the edges meet in rounded curves and
 //! every pixel is shaded by its depth under one continuous surface — the
 //! snow frames the screen in one piece, with no seam where a wall meets the
-//! top or the ground. Only the pixels near an edge are ever evaluated, and only
+//! ground. Only the pixels near an edge are ever evaluated, and only
 //! the rows and columns whose snow moved.
 
 use super::frost::{Edge, Frost};
@@ -32,7 +32,6 @@ struct Field {
     w: i32,
     rows: i32,
     ground_y: f32,
-    top: Vec<f32>,
     ground: Vec<f32>,
     left: Vec<f32>,
     right: Vec<f32>,
@@ -41,15 +40,15 @@ struct Field {
 impl Field {
     fn new(w: i32, h: i32, snow: &Snow, frost: &Frost, ground_y: i32) -> Field {
         let along = |n: i32, f: &dyn Fn(f32) -> f32| (0..n).map(|i| f(i as f32).round()).collect();
+        // Below the ground line (window mode) is the landscape, never snow.
+        let rows = h.min(ground_y);
         Field {
             w,
-            // Below the ground line (window mode) is the landscape, never snow.
-            rows: h.min(ground_y),
+            rows,
             ground_y: ground_y as f32,
-            top: along(w, &|x| frost.depth_at(Edge::Top, x)),
             ground: along(w, &|x| snow.height_at(x)),
-            left: along(h, &|y| frost.depth_at(Edge::Left, y)),
-            right: along(h, &|y| frost.depth_at(Edge::Right, y)),
+            left: along(rows, &|y| frost.depth_at(Edge::Left, y)),
+            right: along(rows, &|y| frost.depth_at(Edge::Right, y)),
         }
     }
 
@@ -57,14 +56,13 @@ impl Field {
     fn sdf(&self, x: i32, y: i32) -> f32 {
         let (i, j) = (x as usize, y as usize);
         let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
-        let (t, g, l, r) = (self.top[i], self.ground[i], self.left[j], self.right[j]);
+        let (g, l, r) = (self.ground[i], self.left[j], self.right[j]);
         let (left, right) = (px - l, (self.w as f32 - r) - px);
-        let (top, ground) = (py - t, (self.ground_y - g) - py);
+        let down = (self.ground_y - g) - py;
         // The curve is only as big as the thinner of the two snows it joins:
         // where one side has none, the other meets the glass square on.
         let (across, side) = if left < right { (left, l) } else { (right, r) };
-        let (down, lid) = if top < ground { (top, t) } else { (ground, g) };
-        smin(across, down, FILLET.min(side).min(lid))
+        smin(across, down, FILLET.min(side).min(g))
     }
 
     fn is_snow(&self, x: i32, y: i32) -> bool {
@@ -84,27 +82,22 @@ impl Field {
 struct Reach {
     w: i32,
     rows: i32,
-    tops: Vec<i32>,
     grounds: Vec<i32>,
     lefts: Vec<i32>,
     rights: Vec<i32>,
-    top_band: i32,
     ground_band: i32,
 }
 
 impl Reach {
     fn new(f: &Field) -> Reach {
         let reach = |depth: f32| (depth + FILLET * 0.25).ceil() as i32 + 2;
-        let tops: Vec<i32> = f.top.iter().map(|&t| reach(t)).collect();
         let grounds: Vec<i32> = f.ground.iter().map(|&g| f.ground_y as i32 - reach(g)).collect();
         let lefts: Vec<i32> = f.left.iter().map(|&l| reach(l).min(f.w)).collect();
         let rights = f.right.iter().zip(&lefts).map(|(&r, &l)| (f.w - reach(r)).max(l)).collect();
         Reach {
             w: f.w,
             rows: f.rows,
-            top_band: tops.iter().copied().max().unwrap_or(0),
             ground_band: grounds.iter().copied().min().unwrap_or(f.rows),
-            tops,
             grounds,
             lefts,
             rights,
@@ -116,9 +109,9 @@ impl Reach {
         let j = y as usize;
         let (left, right) = (self.lefts[j], self.rights[j]);
         (0..left).chain(right..self.w).for_each(&mut f);
-        // Between the walls only the top and the ground bands hold snow.
-        if y < self.top_band || y >= self.ground_band {
-            (left..right).filter(|&x| y < self.tops[x as usize] || y >= self.grounds[x as usize]).for_each(f);
+        // Between the walls only the ground band holds snow.
+        if y >= self.ground_band {
+            (left..right).filter(|&x| y >= self.grounds[x as usize]).for_each(f);
         }
     }
 
@@ -127,7 +120,7 @@ impl Reach {
         let i = x as usize;
         for y in 0..self.rows {
             let j = y as usize;
-            if x < self.lefts[j] || x >= self.rights[j] || y < self.tops[i] || y >= self.grounds[i] {
+            if x < self.lefts[j] || x >= self.rights[j] || y >= self.grounds[i] {
                 f(y);
             }
         }
@@ -187,7 +180,7 @@ impl Blanket {
                     glint[j * w as usize..(j + 1) * w as usize].fill(false);
                     reach.row(y, |x| paint(layer, glint, x, y));
                 }
-                for i in moved(&old.top, &field.top, &old.ground, &field.ground) {
+                for i in moved(&old.ground, &field.ground, &old.ground, &field.ground) {
                     let x = i as i32;
                     for y in 0..rows as usize {
                         layer[y * w as usize + i] = CLEAR;
@@ -243,14 +236,27 @@ mod tests {
         assert!(again.bytes() == fresh.bytes(), "the kept blanket matches one worked out from scratch");
     }
 
-    /// A screen with snow `n` px deep along the top and the left for the first
-    /// `run` px, and a ground pile `g` px high under the left wall.
+    #[test]
+    fn wall_snow_moving_below_the_ground_line_is_landscape_not_a_crash() {
+        // #488: in window mode the walls go on behind the land, where nothing is drawn.
+        let (snow, mut frost) = corner(6, 40, 6);
+        let mut kept = Blanket::default();
+        kept.draw(&mut Canvas::new(120, 80), &snow, &frost, 70, 0.0, false);
+        frost.add_grain(Edge::Left, 78.0);
+        frost.add_grain(Edge::Left, 50.0);
+        let (mut again, mut fresh) = (Canvas::new(120, 80), Canvas::new(120, 80));
+        kept.draw(&mut again, &snow, &frost, 70, 0.0, false);
+        draw(&mut fresh, &snow, &frost, 70, 0.0, false);
+        assert!(again.bytes() == fresh.bytes());
+    }
+
+    /// A screen with snow `n` px deep on the last `run` rows of the left wall,
+    /// and a ground pile `g` px high on the first `run` columns.
     fn corner(n: usize, run: usize, g: usize) -> (Snow, Frost) {
         let mut frost = Frost::new(120, 80);
         for i in 0..run {
             for _ in 0..n {
-                frost.add_grain(Edge::Top, i as f32);
-                frost.add_grain(Edge::Left, i as f32);
+                frost.add_grain(Edge::Left, (79 - i) as f32);
             }
         }
         let mut snow = Snow::new(120, 30.0);
@@ -264,11 +270,11 @@ mod tests {
 
     #[test]
     fn where_two_edges_meet_the_snow_curves_instead_of_a_corner() {
-        let (snow, frost) = corner(6, 40, 0);
+        let (snow, frost) = corner(6, 40, 6);
         let f = Field::new(120, 80, &snow, &frost, 80);
-        assert!(f.is_snow(6, 6), "the inside corner is filled by the curve");
-        assert!(!f.is_snow(20, 20), "but the open screen stays open");
-        assert!(f.is_snow(3, 30) && f.is_snow(30, 3), "both edges are there");
+        assert!(f.is_snow(6, 73), "the inside corner is filled by the curve");
+        assert!(!f.is_snow(20, 60), "but the open screen stays open");
+        assert!(f.is_snow(3, 60) && f.is_snow(30, 77), "both edges are there");
     }
 
     #[test]

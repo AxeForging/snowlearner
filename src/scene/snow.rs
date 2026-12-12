@@ -22,12 +22,15 @@ pub fn shade(depth: i32, x: i32, y: i32) -> Rgba {
 pub struct Snow {
     heights: Vec<f32>,
     cap: f32,
-    frozen: bool,
+    /// How tall a column may get for now, up to `cap`, and whether what lands
+    /// on one that tall goes to its neighbors or is lost (`set_limit`).
+    limit: f32,
+    evens: bool,
 }
 
 impl Snow {
     pub fn new(width: i32, cap: f32) -> Self {
-        Snow { heights: vec![0.0; width.max(1) as usize], cap, frozen: false }
+        Snow { heights: vec![0.0; width.max(1) as usize], cap, limit: cap, evens: true }
     }
 
     /// Keeps the existing pile, stretched to the new width.
@@ -36,12 +39,15 @@ impl Snow {
         let n = width.max(1) as usize;
         self.heights = (0..n).map(|i| if old.is_empty() { 0.0 } else { old[i * old.len() / n].min(cap) }).collect();
         self.cap = cap;
+        self.limit = cap;
     }
 
-    /// A frozen pile takes no more snow and keeps its shape, peaks and all;
-    /// it can still melt.
-    pub fn set_frozen(&mut self, frozen: bool) {
-        self.frozen = frozen;
+    /// New snow raises no column past `limit` (at most the cap); taller ones
+    /// keep their height. What does not fit goes to the nearest column with
+    /// room when it `evens` out, and is lost when not.
+    pub fn set_limit(&mut self, limit: f32, evens: bool) {
+        self.limit = limit.min(self.cap);
+        self.evens = evens;
     }
 
     pub fn width(&self) -> usize {
@@ -57,17 +63,38 @@ impl Snow {
         self.heights[i]
     }
 
+    /// The tallest column, in pixels.
+    pub fn peak(&self) -> f32 {
+        self.heights.iter().copied().fold(0.0, f32::max)
+    }
+
+    /// Lays `amount` px on column `i`; what does not fit under the limit goes to
+    /// the nearest column with room, so the pile fills evenly to the top
+    /// (#488), unless `set_limit` says it is lost. Returns how much stayed.
+    fn lay(&mut self, i: usize, amount: f32) -> f32 {
+        let n = self.heights.len();
+        let mut left = amount;
+        for away in 0..if self.evens { n } else { 1 } {
+            for j in [i.checked_sub(away), Some(i + away)].into_iter().flatten().filter(|&j| j < n) {
+                let h = &mut self.heights[j];
+                let put = (self.limit - *h).clamp(0.0, left);
+                *h += put;
+                left -= put;
+            }
+            if left <= 0.0 {
+                break;
+            }
+        }
+        amount - left
+    }
+
     /// Adds `amount` px of snow centered on `x`, spread over ±`spread` columns.
     pub fn add(&mut self, x: f32, amount: f32, spread: f32) {
-        if self.frozen {
-            return;
-        }
         let spread = spread.max(1.0);
         let (lo, hi) = ((x - spread * 2.0).floor() as i64, (x + spread * 2.0).ceil() as i64);
         for i in lo.max(0)..=hi.min(self.heights.len() as i64 - 1) {
             let d = (i as f32 - x) / spread;
-            let h = &mut self.heights[i as usize];
-            *h = (*h + amount * (-d * d).exp()).min(self.cap);
+            self.lay(i as usize, amount * (-d * d).exp());
         }
     }
 
@@ -77,27 +104,15 @@ impl Snow {
         self.add(x, pixels / (spread.max(1.0) * std::f32::consts::PI.sqrt()), spread);
     }
 
-    /// One settled snowflake: exactly one pixel on the column it landed on.
-    /// False when it missed the pile, the column is already at the cap or the
-    /// pile is frozen.
+    /// One settled snowflake: exactly one pixel, on the column it landed on or
+    /// the nearest one with room. False when it missed the pile or the whole
+    /// pile is full.
     pub fn add_grain(&mut self, x: f32) -> bool {
-        if x < 0.0 || self.frozen {
-            return false;
-        }
-        match self.heights.get_mut(x as usize) {
-            Some(h) if *h < self.cap => {
-                *h = (*h + 1.0).min(self.cap);
-                true
-            }
-            _ => false,
-        }
+        x >= 0.0 && (x as usize) < self.heights.len() && self.lay(x as usize, 1.0) > 0.0
     }
 
     /// Adds a thin even layer.
     pub fn dust(&mut self, amount: f32) {
-        if self.frozen {
-            return;
-        }
         for h in &mut self.heights {
             *h = (*h + amount).min(self.cap);
         }
@@ -228,8 +243,7 @@ mod tests {
         assert_eq!(s.fill(), 1.0 / 30.0, "only that column");
         s.add_grain(4.2);
         s.add_grain(4.9);
-        assert!(!s.add_grain(4.5), "full column takes no more");
-        assert_eq!(s.height_at(4.0), 3.0);
+        assert_eq!(s.height_at(4.0), 3.0, "up to the cap");
         assert!(!s.add_grain(-3.0) && !s.add_grain(10.0), "off the pile");
     }
 
@@ -314,16 +328,19 @@ mod tests {
     }
 
     #[test]
-    fn a_frozen_pile_takes_no_more_snow_but_still_melts() {
-        let mut s = Snow::new(50, 30.0);
-        s.add(25.0, 10.0, 3.0);
-        let before = s.fill();
-        s.set_frozen(true);
-        assert!(!s.add_grain(25.0));
-        s.add(10.0, 10.0, 3.0);
-        s.dust(2.0);
-        assert_eq!(s.fill(), before, "it keeps its shape");
-        s.melt(0.5);
-        assert!(s.fill() < before, "but a right answer still melts it");
+    fn snow_landing_on_a_full_column_goes_to_the_nearest_one_with_room() {
+        let mut s = Snow::new(10, 3.0);
+        for _ in 0..5 {
+            assert!(s.add_grain(4.0));
+        }
+        assert_eq!((s.height_at(4.0), s.height_at(3.0) + s.height_at(5.0)), (3.0, 2.0), "beside it");
+        s.add(4.0, 6.0, 1.0);
+        assert!((0..10).all(|x| s.height_at(x as f32) <= 3.0), "never over the cap");
+        let mut grains = 0;
+        while s.add_grain(9.0) {
+            grains += 1;
+            assert!(grains < 100, "a full pile takes no more");
+        }
+        assert!((s.fill() - 1.0).abs() < 1e-4, "every column got full: {}", s.fill());
     }
 }
