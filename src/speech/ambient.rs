@@ -226,10 +226,17 @@ fn recognizer(cfg: AmbientSettings) -> Pass {
 /// Records the output until switched off, opening it again whenever it
 /// changes or fails.
 fn capture(device: &str, gates: &Gates, tx: &SyncSender<Chunk>, notify: &impl Fn(AmbientEvent)) {
+    // Said once, however many times it is tried: the log is not for repeating it.
+    let mut said = String::new();
     while !gates.stopped() {
+        let opened = Instant::now();
         if let Err(e) = record(device, gates, tx, notify) {
-            trace::line(format_args!("ambient: cannot hear the output: {e:#}"));
-            notify(AmbientEvent::CannotHear { error: format!("{e:#}") });
+            let error = format!("{e:#}");
+            if error != said || opened.elapsed() > 5 * DEVICE_CHECK {
+                trace::line(format_args!("ambient: cannot hear the output: {error}"));
+                said = error.clone();
+            }
+            notify(AmbientEvent::CannotHear { error });
             let until = Instant::now() + DEVICE_CHECK;
             while Instant::now() < until && !gates.stopped() {
                 std::thread::sleep(TICK);

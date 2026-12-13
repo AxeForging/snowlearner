@@ -230,6 +230,10 @@ impl Hud {
     }
 
     pub fn draw(&self, c: &mut Canvas, ground_y: i32, time: f32) {
+        // Under the lesson's card where they meet: meanwhile nothing is heard anyway.
+        if let Some(sign) = &self.ambient {
+            draw_ambient(c, sign, time);
+        }
         if let Some(cap) = &self.caption {
             draw_caption(c, cap, self.native, ground_y, time);
         }
@@ -238,9 +242,6 @@ impl Hud {
         }
         if let Some(st) = &self.stats {
             draw_stats(c, st);
-        }
-        if let Some(sign) = &self.ambient {
-            draw_ambient(c, sign, time);
         }
         if let Some(lines) = &self.help {
             draw_help(c, lines);
