@@ -181,8 +181,8 @@ pub enum Scenario {
     /// Two snow peaks: the frost mage throws ice on his way down one, and the
     /// warrior, cold, skis down the other before he lights his campfire (#477).
     Ski,
-    /// Hours without practicing: the screen nearly full of snow, the walls too,
-    /// then one right answer (#488).
+    /// Hours without practicing: the screen nearly full of snow, then
+    /// one right answer (#488).
     Buried,
     /// Asking for help from memory: "Help" opens the help card, the phrase is said, the answer passes (#461).
     Assist,

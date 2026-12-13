@@ -37,16 +37,13 @@ pub struct Pace {
     pub wind: f32,
     /// How far the gusts swing around that mean, px/s.
     pub gust: f32,
-    /// How hard the frost sprayed onto the edges bites (a cube itself leaves
-    /// only its own pixels on the pile, #180).
-    pub snow_per_cube: f32,
     /// Time between friend summons (snowman, penguin).
     pub summon_every: f32,
     /// Time between the mage nudging you to practice.
     pub ask_every: f32,
     /// Mage walking speed in virtual px/s.
     pub walk_speed: f32,
-    /// Share of snow + frost one correct phrase melts (the fire mage's fireball).
+    /// Share of the snow one correct phrase melts (the fire mage's fireball).
     /// Deliberately small: digging out takes a real practice session.
     pub melt_fraction: f32,
     /// Time between icicle rains (icicles fall from the top of the screen).
@@ -67,7 +64,6 @@ impl Commitment {
                 thrown_ratio: 0.84,
                 wind: 10.0,
                 gust: 5.0,
-                snow_per_cube: 3.0,
                 summon_every: 240.0,
                 ask_every: 1800.0,
                 walk_speed: 6.0,
@@ -85,7 +81,6 @@ impl Commitment {
                 thrown_ratio: 0.74,
                 wind: 20.0,
                 gust: 12.0,
-                snow_per_cube: 4.0,
                 summon_every: 120.0,
                 ask_every: 1200.0,
                 walk_speed: 9.0,
@@ -101,7 +96,6 @@ impl Commitment {
                 thrown_ratio: 0.7,
                 wind: 50.0,
                 gust: 25.0,
-                snow_per_cube: 5.0,
                 summon_every: 75.0,
                 ask_every: 720.0,
                 walk_speed: 12.0,
@@ -118,7 +112,6 @@ impl Commitment {
                 thrown_ratio: 1.22,
                 wind: 160.0,
                 gust: 50.0,
-                snow_per_cube: 6.0,
                 summon_every: 45.0,
                 ask_every: 360.0,
                 walk_speed: 16.0,
@@ -156,7 +149,6 @@ mod tests {
             assert!(hard.snowfall >= easy.snowfall, "{:?}", pair);
             assert!(hard.settle_share >= easy.settle_share, "{:?}", pair);
             assert!(hard.wind > easy.wind && hard.gust > easy.gust, "{:?}", pair);
-            assert!(hard.snow_per_cube > easy.snow_per_cube, "{:?}", pair);
             assert!(hard.summon_every < easy.summon_every, "{:?}", pair);
             assert!(hard.ask_every < easy.ask_every, "{:?}", pair);
             assert!(hard.melt_fraction < easy.melt_fraction, "{:?}", pair);

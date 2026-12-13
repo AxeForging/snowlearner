@@ -16,7 +16,7 @@ pairs work too.
 1. **Mage** — pixel-art mage walks along the bottom of the screen and throws ice
    cubes that shatter and pile up as snow.
 2. **Summons** — every so often the mage summons a friend (snowman, penguin) that
-   bursts frost onto the screen edges.
+   bursts snow (onto the screen edges too, until #488).
 3. **Warrior** — a small warrior tries to survive the freeze: wanders, builds
    *fogueiras* (campfires) that melt a hollow in the snow, and has a warmth meter that
    drops as the screen freezes. He gives pt-BR tips (hotkey, hint for the next phrase).

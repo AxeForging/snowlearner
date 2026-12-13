@@ -3375,8 +3375,14 @@ mod tests {
         play_turn(&mut f, true);
         play_turn(&mut f, true);
         next(&mut f);
-        f.settle();
-        before - f.scene.snow.fill()
+        // The lowest it gets, not where it ends: past a dialogue the mage may
+        // throw again, and that snow is no melt.
+        let mut low = f.scene.snow.fill();
+        for _ in 0..75 {
+            f.scene.step(1.0 / 30.0);
+            low = low.min(f.scene.snow.fill());
+        }
+        before - low
     }
 
     #[test]

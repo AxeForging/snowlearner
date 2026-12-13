@@ -9,7 +9,6 @@ pub mod comet;
 pub mod fire;
 pub mod form;
 pub mod friends;
-pub mod frost;
 pub mod glass;
 pub mod hand;
 pub mod hud;
@@ -41,7 +40,6 @@ use comet::Comet;
 use fire::{Fire, Flash};
 use form::Form;
 use friends::Friend;
-use frost::{Edge, Frost};
 use glass::Glass;
 use hud::Hud;
 use ice::{Cube, Icicle, Kind, Particle};
@@ -233,9 +231,6 @@ pub struct Scene {
     pub mage: Mage,
     pub warrior: Warrior,
     pub snow: Snow,
-    pub frost: Frost,
-    /// The pile reached the ice line and the edges are freezing.
-    frozen_over: bool,
     /// Frost crystals on the glass, laid out for this screen size.
     glass: Glass,
     /// The snow blanket as last drawn; redrawn only when the snow moves.
@@ -379,8 +374,6 @@ impl Scene {
             mage: Mage::new(w as f32 * 0.15),
             warrior: Warrior::new(w as f32 * 0.7),
             snow: Snow::new(w, snow_cap(h, transparent)),
-            frost: Frost::new(w, h),
-            frozen_over: false,
             glass: Glass::new(w, h),
             blanket: RefCell::default(),
             warp_frames: RefCell::new((Canvas::new(1, 1), Canvas::new(1, 1))),
@@ -462,7 +455,7 @@ impl Scene {
         s
     }
 
-    /// A screen with only the weather — snowfall, the pile and the wall snow —
+    /// A screen with only the weather — snowfall and the pile —
     /// following the freeze level given by `set_freeze_target` (the primary
     /// screen's). Nobody lives here: no mages, warrior, mobs, lesson or HUD.
     pub fn weather(w: i32, h: i32, seed: u64, pace: Pace, transparent: bool) -> Self {
@@ -487,7 +480,6 @@ impl Scene {
         self.w = w;
         self.h = h;
         self.snow.resize(w, snow_cap(h, self.transparent));
-        self.frost.resize(w, h);
         self.glass = Glass::new(w, h);
         if !self.transparent {
             self.backdrop = Some(Backdrop::new(w, h));
@@ -556,13 +548,6 @@ impl Scene {
         (1.0 - DEEP_PILE_SLOWDOWN * self.pile_level()) * self.pace.settle_share
     }
 
-    /// Whether the ground pile reached the ice line, where the edges freeze;
-    /// once frozen over, only a real melt (practicing) below 90% of the line
-    /// thaws them, not a campfire nibbling at it.
-    fn edges_freeze(&self) -> bool {
-        self.pile_level() >= 1.0 || (self.frozen_over && self.pile_level() >= 0.9)
-    }
-
     /// 0 = clear, `LINE_LEVEL` = the pile at the ice line, 1 = the screen
     /// full of snow (#488): drives the warrior's chill and the other monitors.
     pub fn freeze_level(&self) -> f32 {
@@ -592,66 +577,10 @@ impl Scene {
         line * (level / LINE_LEVEL).min(1.0) + (self.snow.cap() - line).max(0.0) * past
     }
 
-    /// Where the left edge of `who`, at `x` with the feet at `feet`, may be:
-    /// on the stage for the two mages, between the side walls' snow on the
-    /// rows the body takes, `margin` px off either (#488).
-    fn room_for(&self, who: hand::Who, feet: f32) -> (f32, f32) {
-        let ((lo, hi), width, tall, margin) = match who {
-            hand::Who::Mage => (self.stage_span(), mage::WIDTH, mage::HEIGHT, 2.0),
-            hand::Who::Warrior => ((0.0, self.w as f32), warrior::WIDTH, warrior::HEIGHT, 4.0),
-        };
-        let (left, right) = self.walls_at(feet, tall);
-        (lo.max(left) + margin, hi.min(self.w as f32 - right) - margin - width as f32)
-    }
-
-    /// How deep the left and right walls' snow is on the `tall` rows above `feet`.
-    fn walls_at(&self, feet: f32, tall: i32) -> (f32, f32) {
-        let rows = feet.floor() as i32 - tall..=feet.ceil() as i32;
-        let deepest = |e| rows.clone().map(|y| self.frost.depth_at(e, y as f32)).fold(0.0, f32::max).ceil();
-        (deepest(Edge::Left), deepest(Edge::Right))
-    }
-
-    /// `x` moved off the side walls' snow. Another column puts the feet on
-    /// other rows, whose snow may reach further, so it looks again until it fits.
-    fn off_the_walls(&self, who: hand::Who, mut x: f32) -> f32 {
-        let half = match who {
-            hand::Who::Mage => mage::WIDTH,
-            hand::Who::Warrior => warrior::WIDTH,
-        } as f32
-            / 2.0;
-        let (mut lo, mut hi) = (f32::MIN, f32::MAX);
-        for _ in 0..8 {
-            let (l, r) = self.room_for(who, self.feet_y(x + half));
-            (lo, hi) = (lo.max(l), hi.min(r));
-            let to = if lo > hi { (lo + hi) / 2.0 } else { x.clamp(lo, hi) };
-            if to == x {
-                break;
-            }
-            x = to;
-        }
-        x
-    }
-
-    /// Whoever the snow of a wall reached moves along with its surface, and
-    /// turns away from it. Not one held by the hand or still falling.
-    fn step_off_the_walls(&mut self) {
-        if self.lift_mage.is_none() {
-            let x = self.off_the_walls(hand::Who::Mage, self.mage.x);
-            if x != self.mage.x {
-                self.mage.dir = (x - self.mage.x).signum();
-                self.mage.x = x;
-            }
-        }
-        if self.lift_warrior.is_none() {
-            let x = self.off_the_walls(hand::Who::Warrior, self.warrior.x);
-            if x != self.warrior.x {
-                self.warrior.x = x;
-                self.warrior.walk_to(x); // there already: he picks another place to go
-            }
-        }
-        if self.pyro.visible() {
-            self.pyro.x = self.off_the_walls(hand::Who::Mage, self.pyro.x);
-        }
+    /// How far the ice crystals have grown on the glass: 0 up to the ice line,
+    /// 1 from `GLASS_FULL_AT` of the way to a full screen on.
+    fn glass_ice(&self) -> f32 {
+        (self.past_line() / GLASS_FULL_AT).min(1.0)
     }
 
     pub fn cubes_in_flight(&self) -> usize {
@@ -867,8 +796,7 @@ impl Scene {
                 self.orb_press = None;
             }
         }
-        let glass = (self.frost.coverage() / GLASS_FULL_AT).min(1.0);
-        let want = ((glass - SHELL_FROM) / (1.0 - SHELL_FROM)).clamp(0.0, 1.0);
+        let want = ((self.glass_ice() - SHELL_FROM) / (1.0 - SHELL_FROM)).clamp(0.0, 1.0);
         self.orb_shell = if want > self.orb_shell { (self.orb_shell + dt / SHELL_GROW_S).min(want) } else { want };
     }
 
@@ -983,7 +911,6 @@ impl Scene {
                 self.particles.push(Particle::new(Kind::Steam, px, py, vx, vy, life, hex(0xc9d3e8)));
             }
         }
-        self.frost.melt(melt);
         self.snow.thaw(x, 24.0, 40.0, 0.25);
         self.flashes.push(Flash::new(x, y, spell.flash_radius()));
         for i in 0..20 * spell.radius() as usize {
@@ -1137,7 +1064,6 @@ impl Scene {
         let (spend, life) = (comet::SUMMON_SPEND_S, comet::SUMMON_LIFE);
         let people = comet::spawn_embers(x, area, 0.0, spell.embers(), budget, spend, life, w, &mut self.rng);
         self.embers.extend(people);
-        self.frost.melt(melt);
         self.flashes.push(Flash::new(x, y, spell.flash_radius() * 0.5));
         for i in 0..8 * spell.radius() as usize {
             let a = self.rng.range(std::f32::consts::PI, std::f32::consts::TAU);
@@ -1206,7 +1132,6 @@ impl Scene {
         self.sun_t = SUN_SECONDS;
         self.stun_t = SUN_SECONDS * 2.5;
         self.snow.melt(SUN_MELT);
-        self.frost.melt(SUN_MELT * 1.5);
         if self.weather.is_none() {
             self.mage.say(T::MageSun.get(self.native), 3.0);
             self.warrior.say(T::WarriorSun.get(self.native), 3.0);
@@ -1248,7 +1173,6 @@ impl Scene {
 
     fn comet_landed(&mut self, x: f32) {
         self.sound(Sound::Comet);
-        self.frost.melt(SUN_MELT * 1.5);
         let y = self.feet_y(x) - 2.0;
         for i in 0..60 {
             let a = self.rng.range(std::f32::consts::PI, std::f32::consts::TAU);
@@ -1499,8 +1423,8 @@ impl Scene {
             self.mage.tick_bubble(dt);
             None
         } else {
-            let (lo, hi) = self.room_for(hand::Who::Mage, self.feet_y(self.mage.x + mage::WIDTH as f32 / 2.0));
-            self.mage.step(dt, self.pace.walk_speed, lo, hi, roll)
+            let (lo, hi) = self.stage_span();
+            self.mage.step(dt, self.pace.walk_speed, lo + 2.0, hi - mage::WIDTH as f32 - 2.0, roll)
         };
         match mage_event {
             Some(mage::Event::Release { x, y }) => {
@@ -1767,14 +1691,10 @@ impl Scene {
             self.warrior.tick_bubble(dt);
             None
         } else {
-            let (lo, hi) = self.room_for(hand::Who::Warrior, self.feet_y(wx));
-            self.warrior.step(dt, freeze, near_fire, lo, hi.max(lo), roll)
+            self.warrior.step(dt, freeze, near_fire, 4.0, w - warrior::WIDTH as f32 - 4.0, roll)
         };
         match warrior_event {
-            Some(warrior::Event::FireLit { x }) => {
-                let (left, right) = self.walls_at(self.feet_y(x), warrior::HEIGHT);
-                self.fires.push(Fire::new(x.min(w - right - 6.0).max(left + 6.0)));
-            }
+            Some(warrior::Event::FireLit { x }) => self.fires.push(Fire::new(x.clamp(6.0, w - 6.0))),
             Some(warrior::Event::Strike { x }) => self.strike(x),
             Some(warrior::Event::Shoot { x, y }) => self.loose(x, y),
             None => {}
@@ -1828,18 +1748,12 @@ impl Scene {
             self.next_tip = self.rng.range(35.0, 80.0);
         }
 
-        // Ambient: past the ice line, corner frost creeps faster the more
-        // buried the screen is.
-        self.update_ice_line();
-        if self.edges_freeze() {
-            self.frost.creep(dt, 0.02 + self.pile_level() * 0.25);
-        }
+        self.limit_the_peaks();
         // A finer scene has more columns to spread a drift over: settling
         // view² times as often keeps its piles the shape they are at 480x270 (#181).
         for _ in 0..settles(self.h) {
             self.snow.settle();
         }
-        self.frost.settle();
 
         self.step_particles(dt);
         for f in &mut self.flashes {
@@ -1860,19 +1774,10 @@ impl Scene {
         {
             self.laid.0 += _settled as f32;
         }
-        self.step_off_the_walls();
-    }
-
-    /// From the ice line on the side walls freeze too, on top of the pile.
-    fn update_ice_line(&mut self) {
-        self.frozen_over = self.edges_freeze();
-        self.limit_the_peaks();
-        self.frost.set_pile(self.feet_y(0.0), self.feet_y(self.w as f32 - 1.0));
     }
 
     /// Weather-only step, as a full scene fills: the pile rises toward the
-    /// height `target` stands for (`mean_at`), and from the ice line on the
-    /// side walls freeze over too. Snowfall is as thick as `target` says.
+    /// height `target` stands for (`mean_at`).
     fn step_weather(&mut self, dt: f32, target: f32) {
         self.time += dt;
         // Paused on the main monitor: this screen's snow is in the black hole too.
@@ -1888,9 +1793,8 @@ impl Scene {
             self.melt_flakes_in_the_sun();
         }
         let k = (WEATHER_FOLLOW * dt).min(1.0);
-        let (w, h) = (self.w as f32, self.h as f32);
+        let w = self.w as f32;
         let pile_want = self.mean_at(target);
-        let edges_want = ((target - LINE_LEVEL) / WEATHER_WALLS_OVER).clamp(0.0, 1.0) * GLASS_FULL_AT;
         let pile = self.snow.mean();
         if pile < pile_want && !sunny {
             let x = self.rng.range(0.0, w);
@@ -1898,20 +1802,10 @@ impl Scene {
         } else if pile > 0.0 {
             self.snow.melt((1.0 - pile_want / pile) * k);
         }
-        self.update_ice_line();
-        let cover = self.frost.coverage();
-        if self.frozen_over && cover < edges_want && !sunny {
-            let edge = *self.rng.pick(&[Edge::Left, Edge::Right]);
-            let at = self.rng.range(0.0, h);
-            let strength = self.frost_strength() * (edges_want - cover) / edges_want * WEATHER_FROST * dt;
-            self.frost.burst(edge, at, strength, h * 0.15);
-        } else if cover > edges_want {
-            self.frost.melt((1.0 - edges_want / cover) * k);
-        }
+        self.limit_the_peaks();
         for _ in 0..settles(self.h) / 2 {
             self.snow.settle();
         }
-        self.frost.settle();
         let target = if sunny { 0 } else { snowfall(self.pool, self.pace.snowfall) };
         self.fall_flakes(dt, target);
         // The steam of the flakes the sun melted.
@@ -1940,26 +1834,20 @@ impl Scene {
     /// Moves the snowfall with `target` flakes of the pool in the air. New
     /// ones enter at the top; surplus ones stop only once they land, so the
     /// snowfall thickens and thins without flakes popping in or out mid-air.
-    /// Every flake that lands — on the ground pile, or (past the ice line) on
-    /// the side wall the wind blew it into, then sliding down to what holds
-    /// it — stays as one pixel of snow (one height per column/row, so
-    /// thousands of grains cost nothing). Returns how many settled.
+    /// Every flake that lands on the pile stays as one pixel of snow (one
+    /// height per column, so thousands of grains cost nothing); nothing sticks
+    /// to the sides of the screen (#488). Returns how many settled.
     fn fall_flakes(&mut self, dt: f32, target: usize) -> usize {
         let w = self.w as f32;
         let (transparent, time, h) = (self.transparent, self.time, self.h);
         let gust = wind(time, self.pace.wind, self.pace.gust);
         // As fast on screen at any `pixel_scale` (#181).
         let view = view_scale(h);
-        let walls_hold = self.edges_freeze();
         let keep = self.landing_share();
         // Under the sun nothing that lands stays (#171).
         let sunny = self.sun_t > 0.0;
-        let (snow, frost) = (&mut self.snow, &mut self.frost);
-        // A new flake starts in the open sky, between whatever the walls hold.
-        let spawn_x = |f: &Flake, frost: &Frost| {
-            let (l, r) = (frost.depth_at(Edge::Left, 0.0), frost.depth_at(Edge::Right, 0.0));
-            (f.phase * 997.0 + time * 31.0).rem_euclid(w).clamp(l + 1.0, (w - r - 2.0).max(l + 1.0))
-        };
+        let snow = &mut self.snow;
+        let spawn_x = |f: &Flake| (f.phase * 997.0 + time * 31.0).rem_euclid(w).clamp(1.0, (w - 2.0).max(1.0));
         let mut settled = 0;
         for (i, f) in self.flakes.iter_mut().enumerate() {
             if !f.falling {
@@ -1968,57 +1856,22 @@ impl Scene {
                 }
                 f.falling = true;
                 f.y = -1.0;
-                f.x = spawn_x(f, frost);
+                f.x = spawn_x(f);
             }
             f.y += f.speed * view * dt;
             f.x += ((time * 1.3 + f.phase).sin() * 3.0 + gust) * view * dt;
             // The snowfield goes on past the screen (#183): blown off one side,
-            // a flake comes back in on the other at the same height, unless
-            // the wall it crossed has snow to slide down or hold it.
-            let open_side = if f.x < 0.0 {
-                frost.depth_at(Edge::Left, f.y) < 1.0
-            } else {
-                f.x >= w && frost.depth_at(Edge::Right, f.y) < 1.0
-            };
-            if open_side {
+            // a flake comes back in on the other at the same height.
+            if !(0.0..w).contains(&f.x) {
                 f.x = f.x.rem_euclid(w);
             }
-            let stays = lands_on_pile(f, transparent);
-            let wall = if f.x <= frost.depth_at(Edge::Left, f.y) {
-                Some(Edge::Left)
-            } else if f.x >= w - frost.depth_at(Edge::Right, f.y) {
-                Some(Edge::Right)
-            } else {
-                None
-            };
-            // A wall holds a flake only past the ice line, on what is under
-            // it; otherwise the flake slides down the glass, or the wall's
-            // snow, until something does or it reaches the pile.
-            let wall = match wall {
-                Some(edge) if walls_hold && frost.holds(edge, f.y) => Some(edge),
-                Some(edge) => {
-                    let depth = frost.depth_at(edge, f.y);
-                    f.x = if edge == Edge::Left { depth } else { w - 1.0 - depth }.clamp(0.0, w - 1.0);
-                    None
-                }
-                None => None,
-            };
-            let landed = match wall {
-                Some(edge) => {
-                    settled += usize::from(stays && !sunny && frost.add_grain(edge, f.y));
-                    true
-                }
-                None if f.y >= ground_at(snow, transparent, h, f.x) => {
-                    // A deep pile keeps only `keep` of the flakes (#170): the rest melt in.
-                    let sticks = rng::hash01((f.x * 7.0) as i32, (time * 60.0) as i32) < keep;
-                    settled += usize::from(stays && sticks && !sunny && snow.add_grain(f.x));
-                    true
-                }
-                None => false,
-            };
-            if landed {
+            if f.y >= ground_at(snow, transparent, h, f.x) {
+                // A deep pile keeps only `keep` of the flakes (#170): the rest melt in.
+                let sticks = rng::hash01((f.x * 7.0) as i32, (time * 60.0) as i32) < keep;
+                let stays = lands_on_pile(f, transparent);
+                settled += usize::from(stays && sticks && !sunny && snow.add_grain(f.x));
                 f.y = -1.0;
-                f.x = spawn_x(f, frost);
+                f.x = spawn_x(f);
                 f.falling = i < target;
             }
         }
@@ -2030,14 +1883,12 @@ impl Scene {
     /// (`slide::Run`, #384), kicking up a little snow. `can` false (lifted,
     /// busy with something he does not do on the move) drops the run. Riding moves no snow.
     fn ride(&mut self, who: hand::Who, can: bool, x: f32, dt: f32) -> Ride {
-        let (width, dir, mut run) = match who {
-            hand::Who::Mage => (mage::WIDTH, self.mage.dir, self.mage_run.take()),
-            hand::Who::Warrior => (warrior::WIDTH, self.warrior.dir, self.warrior_run.take()),
+        let (width, dir, margin, mut run) = match who {
+            hand::Who::Mage => (mage::WIDTH, self.mage.dir, 2.0, self.mage_run.take()),
+            hand::Who::Warrior => (warrior::WIDTH, self.warrior.dir, 4.0, self.warrior_run.take()),
         };
         let half = width as f32 / 2.0;
-        let feet = x + half;
-        let (lo, hi) = self.room_for(who, self.feet_y(feet));
-        let (lo, hi) = (lo + half, hi + half);
+        let (feet, lo, hi) = (x + half, margin + half, self.w as f32 - half - margin);
         let starts = can
             && run.is_none()
             && (lo..=hi).contains(&(feet + dir)) // room to go: not against the edge
@@ -2412,28 +2263,14 @@ impl Scene {
         self.particles.retain(Particle::alive);
     }
 
-    /// A friend sprays frost onto the nearer side wall and one picked at
-    /// random, and snow that falls back and piles one grain a flake (#216).
+    /// A friend sprays snow that falls back and piles one grain a flake (#216).
     fn frost_burst(&mut self, x: f32, y: f32) {
-        let h = self.h as f32;
-        let strength = self.frost_strength();
-        let near = self.frost.nearest_edge(x);
-        let other = *self.rng.pick(&[Edge::Left, Edge::Right]);
-        let at = self.rng.range(0.0, h * 0.8);
-        if self.edges_freeze() {
-            self.frost.burst(near, y, strength, h * 0.15);
-            self.frost.burst(other, at, strength * 0.7, h * 0.15);
-        }
         for i in 0..30 {
             let a = self.rng.range(-3.0, -0.14); // upward fan
             let sp = self.rng.range(60.0, 140.0);
             let p = Particle::new(Kind::Spray, x, y, a.cos() * sp, a.sin() * sp, SPRAY_LIFE, hex(ICE_COLORS[i % 3]));
             self.particles.push(p);
         }
-    }
-
-    fn frost_strength(&self) -> f32 {
-        (self.h.min(self.w) as f32 * 0.08).max(4.0) * (self.pace.snow_per_cube / 4.0)
     }
 
     pub fn draw(&self, c: &mut Canvas) {
@@ -2534,8 +2371,8 @@ impl Scene {
             }
             None => c.clear(CLEAR),
         }
-        self.glass.draw(c, (self.frost.coverage() / GLASS_FULL_AT).min(1.0));
-        self.blanket.borrow_mut().draw(c, &self.snow, &self.frost, self.ground_y() as i32, self.time, self.transparent);
+        self.glass.draw(c, self.glass_ice());
+        self.blanket.borrow_mut().draw(c, &self.snow, self.ground_y() as i32, self.time, self.transparent);
         for f in self.flakes.iter().filter(|f| f.falling) {
             c.dot(f.x, f.y, if f.speed > 13.0 { hex(0xffffff) } else { hex(0xc9d0f2) });
         }
@@ -2556,11 +2393,11 @@ impl Scene {
     /// Everything that lives in the world (not the landscape, not the HUD).
     fn draw_world(&self, c: &mut Canvas) {
         let gy = self.ground_y();
-        // The glass frosts over as the edges freeze; the snow covers its roots.
-        self.glass.draw(c, (self.frost.coverage() / GLASS_FULL_AT).min(1.0));
-        // Ground pile and edge snow as one blanket; scenery, so everyone and
+        // Ice crystals on the glass; the pile covers the ones it reaches.
+        self.glass.draw(c, self.glass_ice());
+        // The pile is scenery, so everyone and
         // everything they say stays in front of it.
-        self.blanket.borrow_mut().draw(c, &self.snow, &self.frost, gy as i32, self.time, self.transparent);
+        self.blanket.borrow_mut().draw(c, &self.snow, gy as i32, self.time, self.transparent);
         for fire in &self.fires {
             fire.draw(c, self.feet_y(fire.x), self.time);
         }
@@ -2641,7 +2478,7 @@ impl Scene {
 }
 
 /// The wind holds one side for minutes and turns over in a few seconds, so
-/// each side wall gets its turn of snow and no side is favored (#183).
+/// no side of the screen gets more of the snow (#183).
 const WIND_TURN_S: f32 = 600.0;
 /// Periods of the two gusts that make the wind swing over seconds.
 const GUST_PERIODS_S: (f32, f32) = (7.3, 3.1);
@@ -2667,11 +2504,6 @@ const SPRAY_LIFE: f32 = 4.0;
 
 /// Share of the gap to the target level a weather-only screen closes per second.
 const WEATHER_FOLLOW: f32 = 0.5;
-/// How much the target level rises past the ice line until a weather-only
-/// screen's walls are full, as they fill on the primary (#488).
-const WEATHER_WALLS_OVER: f32 = 0.02;
-/// How hard a weather-only screen's walls frost over while behind the target.
-const WEATHER_FROST: f32 = 30.0;
 
 /// Mobs of a wave reach the screen up to this many seconds apart.
 const MOB_ARRIVAL_SPREAD_S: f32 = 4.0;
@@ -2719,7 +2551,7 @@ fn draw_sun(c: &mut Canvas, time: f32, fade: f32) {
 }
 
 /// Once the ground pile's mean height reaches this share of the screen, the
-/// side walls start to freeze; before that, snow never sticks to them.
+/// glass starts to grow ice crystals.
 pub const ICE_LINE: f32 = 0.30;
 /// The freeze level of a pile at the ice line (#488): the rest, up to 1, is
 /// the pile rising from there to the top.
@@ -2753,10 +2585,10 @@ enum Ride {
     Ended(slide::End),
 }
 
-/// Wall-snow coverage at which the glass is fully frosted over: about full walls.
-const GLASS_FULL_AT: f32 = 0.8;
+/// How far from the ice line to a full screen the glass has all its crystals.
+const GLASS_FULL_AT: f32 = 0.25;
 /// The orb's ice shell (#410): it starts once the glass is this far frosted
-/// (share of `GLASS_FULL_AT`), takes `SHELL_GROW_S` to grow back in full,
+/// (share of `glass_ice`), takes `SHELL_GROW_S` to grow back in full,
 /// and a press breaks it once it is at least `SHELL_BREAKS_AT` thick.
 const SHELL_FROM: f32 = 0.5;
 const SHELL_GROW_S: f32 = 4.0;
@@ -2817,16 +2649,14 @@ mod tests {
     }
 
     #[test]
-    fn a_correct_phrase_melts_snow_and_frost() {
+    fn a_correct_phrase_melts_snow() {
         let mut s = Scene::new(240, 135, 2, Commitment::Relentless.pace(), true);
         bury_to_the_line(&mut s);
         run(&mut s, 150.0);
-        let (snow, frost) = (s.snow.fill(), s.frost.coverage());
-        assert!(frost > 0.0, "friends should have frosted the edges");
+        let snow = s.snow.fill();
         s.celebrate(1.0, Spell::Fireball, 0.0);
         let melt = Commitment::Relentless.pace().melt_fraction;
         assert!(s.snow.fill() <= snow * (1.0 - melt) + 1e-4);
-        assert!(s.frost.coverage() <= frost * (1.0 - melt) + 1e-4);
         assert!(s.snow.fill() > 0.0, "one answer never clears everything");
     }
 
@@ -3394,7 +3224,6 @@ mod tests {
         assert_eq!(fought.mobs_out(), 0);
         let heights = |s: &Scene| (0..240).map(|x| s.snow.height_at(x as f32)).collect::<Vec<f32>>();
         assert_eq!(heights(&plain), heights(&fought));
-        assert_eq!(plain.frost.coverage(), fought.frost.coverage());
     }
 
     #[test]
@@ -3690,24 +3519,19 @@ mod tests {
         s.snow.fill() * s.snow.width() as f32 * s.snow.cap()
     }
 
-    /// Snow on the ground plus snow stuck to the side walls, in pixels.
-    fn walls(s: &Scene) -> f32 {
-        (0..s.h).map(|y| s.frost.depth_at(Edge::Left, y as f32) + s.frost.depth_at(Edge::Right, y as f32)).sum()
-    }
-
     #[test]
     fn every_flake_that_lands_stays_as_one_pixel_of_snow() {
         let mut s = Scene::new(480, 270, 5, Commitment::Chill.pace(), true);
         let all = s.flakes.len();
-        let before = pile(&s) + walls(&s);
+        let before = pile(&s);
         let mut landed = 0;
         for _ in 0..(60 * 30) {
             landed += s.fall_flakes(1.0 / 30.0, all);
             s.time += 1.0 / 30.0;
         }
         assert!(landed > 300, "enough landings to measure, got {landed}");
-        let added = pile(&s) + walls(&s) - before;
-        assert!((added - landed as f32).abs() < 0.5, "{landed} grains landed, ground and walls grew {added}");
+        let added = pile(&s) - before;
+        assert!((added - landed as f32).abs() < 0.5, "{landed} grains landed, the pile grew {added}");
     }
 
     #[test]
@@ -3809,7 +3633,7 @@ mod tests {
         assert!(lo * 10 >= hi * 8, "flakes per third: {thirds:?}");
     }
 
-    /// Fills the ground pile up to the 30% line, where the walls start to freeze.
+    /// Fills the ground pile up to the 30% line, where the crystals start to grow.
     fn bury_to_the_line(s: &mut Scene) {
         let line = s.h as f32 * ICE_LINE;
         for x in 0..s.w {
@@ -3826,14 +3650,6 @@ mod tests {
         }
     }
 
-    /// Fills both side walls as deep as they go (#488).
-    fn fill_walls(s: &mut Scene) {
-        for y in 0..s.h {
-            while s.frost.add_grain(Edge::Left, y as f32) {}
-            while s.frost.add_grain(Edge::Right, y as f32) {}
-        }
-    }
-
     #[test]
     fn past_the_line_the_pile_keeps_rising_until_it_fills_the_screen_from_the_bottom() {
         // #488: nothing sticks to the top, every column ends at 85% of the height.
@@ -3846,7 +3662,7 @@ mod tests {
             let now = s.freeze_level();
             assert!(now >= level - 2e-3, "the level fell from {level} to {now} while the snow only builds up");
             level = now;
-            if line_at.is_none() && s.frozen_over {
+            if line_at.is_none() && s.pile_level() >= 1.0 {
                 assert!((now - LINE_LEVEL).abs() < 0.02, "0.6 at the ice line: {now}");
                 line_at = Some(t);
             }
@@ -3862,81 +3678,48 @@ mod tests {
         assert!(s.freeze_level() > 0.99, "a full screen is at 1: {}", s.freeze_level());
     }
 
-    #[test]
-    fn with_full_walls_nothing_is_drawn_along_the_top_between_them() {
-        let mut s = Scene::new(480, 270, 4, Commitment::Chill.pace(), true);
-        bury_past_the_line(&mut s, 0.5);
-        fill_walls(&mut s);
-        s.step(1.0 / 30.0);
-        let mut c = Canvas::new(480, 270);
-        s.glass.draw(&mut c, 1.0);
-        s.blanket.borrow_mut().draw(&mut c, &s.snow, &s.frost, 270, 0.0, true);
-        assert_eq!(c.opaque_in(100, 0, 280, 40), 0, "the top is open sky");
-    }
-
-    /// Whether a body `width` x `tall` at `x`, standing at `feet`, touches a side wall.
-    fn in_a_wall(s: &Scene, x: f32, feet: f32, width: i32, tall: i32) -> bool {
-        (feet as i32 - tall..feet as i32).any(|y| {
-            s.frost.depth_at(Edge::Left, y as f32) > x
-                || s.w as f32 - s.frost.depth_at(Edge::Right, y as f32) < x + width as f32
-        })
+    /// The snow of `s` alone, as drawn over the desktop.
+    fn snow_drawn(s: &Scene) -> Canvas {
+        let mut c = Canvas::new(s.w, s.h);
+        s.blanket.borrow_mut().draw(&mut c, &s.snow, s.ground_y() as i32, 0.0, s.transparent);
+        c
     }
 
     #[test]
-    fn nobody_walks_into_a_wall_of_snow() {
-        // #488: 15.8% of the frames had the frost mage's body inside a wall.
-        for (seed, share) in [(1, 0.0), (2, 0.0), (3, 0.5), (4, 1.0), (5, 0.2)] {
-            let mut s = Scene::new(480, 270, seed, Commitment::Steady.pace(), true);
-            bury_past_the_line(&mut s, share);
-            fill_walls(&mut s);
-            s.mage.x = 2.0;
-            s.warrior.x = 466.0;
-            s.warrior.walk_to(480.0);
-            for i in 0..(180 * 30) {
-                if i % 900 == 0 {
-                    s.set_practicing(i % 1800 == 0);
+    fn snow_only_lies_on_the_pile_never_up_the_sides_or_along_the_top() {
+        // #488: the side walls used to freeze over with snow that fell nowhere near them.
+        for weather in [false, true] {
+            let pace = Commitment::Relentless.pace();
+            let mut s =
+                if weather { Scene::weather(240, 135, 4, pace, true) } else { Scene::new(240, 135, 4, pace, true) };
+            s.set_freeze_target(0.9);
+            bury_past_the_line(&mut s, 0.2);
+            for _ in 0..20 {
+                run(&mut s, 30.0);
+                s.frost_burst(3.0, 30.0); // a friend bursting right by the edge
+                let c = snow_drawn(&s);
+                for x in 0..s.w {
+                    let rim = (s.feet_y(x as f32).round() as i32 - 1).max(0);
+                    assert_eq!(c.opaque_in(x, 0, 1, rim), 0, "snow over the pile at column {x} (weather: {weather})");
                 }
-                s.step(1.0 / 30.0);
-                let (m, w, p) = (s.mage.x, s.warrior.x, s.pyro.x);
-                let half = mage::WIDTH as f32 / 2.0;
-                let (mf, pf) = (s.feet_y(m + half), s.feet_y(p + half));
-                let wf = s.feet_y(w + warrior::WIDTH as f32 / 2.0);
-                assert!(!in_a_wall(&s, m, mf, mage::WIDTH, mage::HEIGHT), "seed {seed}: the frost mage at {m}");
-                assert!(!in_a_wall(&s, w, wf, warrior::WIDTH, warrior::HEIGHT), "seed {seed}: the warrior at {w}");
-                let inside = s.pyro.visible() && in_a_wall(&s, p, pf, mage::WIDTH, mage::HEIGHT);
-                assert!(!inside, "seed {seed}: the fire mage at {p}");
             }
         }
     }
 
     #[test]
-    fn the_frost_mage_turns_back_at_a_wall_instead_of_marching_on_the_spot() {
-        let mut s = Scene::new(480, 270, 3, Commitment::Steady.pace(), true);
-        bury_past_the_line(&mut s, 0.5);
-        fill_walls(&mut s);
-        s.set_practicing(false);
-        s.mage.x = 40.0;
-        s.mage.dir = -1.0;
-        s.next_throw = 1e6;
-        s.next_summon = 1e6;
-        s.next_icicles = 1e6;
-        s.next_owl = 1e6;
-        run(&mut s, 30.0);
-        assert!(s.mage.x > 60.0, "he walked away from the wall: {}", s.mage.x);
-    }
-
-    #[test]
-    fn a_wall_that_grows_moves_a_frozen_warrior_along_with_its_surface() {
-        let mut s = Scene::new(480, 270, 3, Commitment::Steady.pace(), true);
-        bury_past_the_line(&mut s, 0.3);
-        s.warrior.x = 4.0;
-        s.warrior.act = warrior::Act::Frozen;
-        s.step(1.0 / 30.0);
-        let before = s.warrior.x;
-        fill_walls(&mut s);
-        s.step(1.0 / 30.0);
-        assert!(s.warrior.x > before + 8.0, "pushed from {before} to {}", s.warrior.x);
-        assert_eq!(s.warrior.act, warrior::Act::Frozen, "and still frozen");
+    fn the_glass_grows_its_crystals_slowly_past_the_line() {
+        let mut s = Scene::new(480, 270, 4, Commitment::Chill.pace(), true);
+        bury_to_the_line(&mut s);
+        assert_eq!(s.glass_ice(), 0.0, "clear glass up to the line");
+        let mut grown = 0.0;
+        for share in [0.1, 0.2, GLASS_FULL_AT + 0.02] {
+            bury_past_the_line(&mut s, share);
+            assert!(s.glass_ice() > grown, "more ice at {share}: {} after {grown}", s.glass_ice());
+            grown = s.glass_ice();
+        }
+        assert_eq!(grown, 1.0);
+        s.snow.melt(0.1);
+        assert!(s.glass_ice() > 0.0 && s.glass_ice() < 1.0, "an answer thaws part of it: {}", s.glass_ice());
     }
 
     #[test]
@@ -3945,7 +3728,6 @@ mod tests {
             for transparent in [true, false] {
                 let mut s = Scene::new(w, h, 3, Commitment::Steady.pace(), transparent);
                 bury_past_the_line(&mut s, 1.0);
-                fill_walls(&mut s);
                 s.set_practicing(true);
                 run(&mut s, 2.0);
                 for (who, x, width, tall) in [
@@ -3965,12 +3747,10 @@ mod tests {
     fn a_right_answer_melts_the_same_share_of_a_full_screen() {
         let mut s = Scene::new(480, 270, 3, Commitment::Steady.pace(), true);
         bury_past_the_line(&mut s, 1.0);
-        fill_walls(&mut s);
-        let (snow, walls_before) = (s.snow.total(), walls(&s));
+        let snow = s.snow.total();
         s.impact(240.0, 30.0, s.pace.melt_fraction, Spell::Fireball);
         let left = 1.0 - s.pace.melt_fraction;
         assert!((s.snow.total() / snow - left).abs() < 0.03, "{} of the pile left", s.snow.total() / snow);
-        assert!((walls(&s) / walls_before - left).abs() < 0.03, "and of the walls");
     }
 
     /// The cost of one step, printed, not judged: it depends on the machine (#488).
@@ -3978,13 +3758,10 @@ mod tests {
     #[test]
     #[ignore = "a measurement, run by hand in release"]
     fn step_costs() {
-        for (name, share, walled) in [("clear", None, false), ("line", Some(0.0), true), ("full", Some(1.0), true)] {
+        for (name, share) in [("clear", None), ("line", Some(0.0)), ("full", Some(1.0))] {
             let mut s = Scene::new(960, 540, 3, Commitment::Steady.pace(), true);
             if let Some(share) = share {
                 bury_past_the_line(&mut s, share);
-            }
-            if walled {
-                fill_walls(&mut s);
             }
             run(&mut s, 2.0);
             let (mut step, mut draw) = (0.0, 0.0);
@@ -4007,38 +3784,20 @@ mod tests {
     fn fill_times() {
         for c in [Commitment::Chill, Commitment::Steady, Commitment::Committed, Commitment::Relentless] {
             let mut s = Scene::new(480, 270, 7, c.pace(), true);
-            let (mut t, mut line, mut walled) = (0.0, 0.0, 0.0);
+            let (mut t, mut line) = (0.0, 0.0);
             while s.freeze_level() < 0.99 && t < 24.0 * 3600.0 {
                 s.step(0.1);
                 t += 0.1;
-                if line == 0.0 && s.frozen_over {
+                if line == 0.0 && s.pile_level() >= 1.0 {
                     line = t / 60.0;
                 }
-                if walled == 0.0 && s.frost.coverage() > 0.8 {
-                    walled = s.freeze_level();
-                }
             }
-            println!("{c:?}: line {line:.0} min, walls full at level {walled:.2}, full {:.0} min", t / 60.0);
+            println!("{c:?}: line {line:.0} min, full {:.0} min", t / 60.0);
         }
     }
 
     #[test]
-    fn the_edges_stay_clear_until_the_pile_reaches_the_line() {
-        let mut s = Scene::new(480, 270, 9, Commitment::Relentless.pace(), true);
-        for _ in 0..(20 * 60 * 10) {
-            s.step(0.1);
-            if s.frozen_over {
-                break;
-            }
-            assert_eq!(s.frost.coverage(), 0.0, "edge snow at {:.2} of the line, before it", s.pile_level());
-        }
-        bury_to_the_line(&mut s);
-        run(&mut s, 120.0);
-        assert!(s.frost.coverage() > 0.0, "past the line, the edges freeze");
-    }
-
-    #[test]
-    fn before_the_line_a_flake_blown_off_one_side_comes_back_on_the_other_and_nothing_sticks_to_the_walls() {
+    fn a_flake_blown_off_one_side_comes_back_on_the_other() {
         // #183: blown off one side, a flake comes back in on the other.
         let mut s = Scene::new(480, 270, 9, Commitment::Relentless.pace(), true);
         let all = s.flakes.len();
@@ -4048,48 +3807,8 @@ mod tests {
             landed += s.fall_flakes(1.0 / 30.0, all);
             s.time += 1.0 / 30.0;
         }
-        assert_eq!(walls(&s), 0.0, "nothing sticks to the walls yet");
         assert!((pile(&s) - before - landed as f32).abs() < 0.5, "what settled is on the pile");
         assert!(landed > 0);
-    }
-
-    #[test]
-    fn past_the_line_the_snow_climbs_both_walls_from_the_pile() {
-        let mut s = Scene::new(480, 270, 9, Commitment::Chill.pace(), true);
-        bury_to_the_line(&mut s);
-        run(&mut s, WIND_TURN_S); // the wind has blown from both sides
-        let line = s.feet_y(0.0) as i32;
-        for e in [Edge::Left, Edge::Right] {
-            let at = |y: i32| s.frost.depth_at(e, y as f32);
-            assert!(at(line - 1) >= 1.0, "{e:?} wall snow starts on the pile");
-            assert!((0..line - 1).all(|y| at(y) <= at(y + 1) + 1.0), "{e:?} wall snow rests on what is under it");
-        }
-    }
-
-    #[test]
-    fn characters_and_their_words_stay_in_front_of_the_wall_snow() {
-        let mut s = Scene::new(480, 270, 12, Commitment::Chill.pace(), true);
-        s.warrior.x = 2.0;
-        s.warrior.say("Aperte Ctrl+Alt+M e fale comigo!", 9.0);
-        let mut clear = Canvas::new(480, 270);
-        s.draw(&mut clear);
-        for y in 0..270 {
-            while s.frost.add_grain(Edge::Left, y as f32) {}
-        }
-        let mut walled = Canvas::new(480, 270);
-        s.draw(&mut walled);
-        let feet = s.feet_y(s.warrior.x + warrior::WIDTH as f32 / 2.0) as i32;
-        let (mut seen, mut hidden) = (0, 0);
-        for y in (feet - 40).max(0)..feet - 1 {
-            for x in 0..60 {
-                if clear.opaque_in(x, y, 1, 1) == 1 {
-                    seen += 1;
-                    hidden += usize::from(clear.get(x, y) != walled.get(x, y));
-                }
-            }
-        }
-        assert!(seen > 50, "the warrior and his bubble are on screen: {seen}");
-        assert_eq!(hidden, 0, "{hidden} of {seen} warrior/bubble pixels covered by wall snow");
     }
 
     #[test]
@@ -4100,13 +3819,13 @@ mod tests {
             s.snow.add_grain(240.0);
         }
         assert!(s.snow.height_at(240.0) > line + 10.0, "a peak climbs past the line: {}", s.snow.height_at(240.0));
-        assert!(!s.edges_freeze(), "one peak is not the pile at the line");
+        assert!(s.pile_level() < 1.0, "one peak is not the pile at the line");
         for x in 0..s.w {
             while s.snow.height_at(x as f32) < line {
                 s.snow.add_grain(x as f32);
             }
         }
-        assert!(s.edges_freeze(), "the whole pile at the line is");
+        assert!(s.pile_level() >= 1.0, "the whole pile at the line is");
     }
 
     #[test]
@@ -4121,13 +3840,9 @@ mod tests {
         assert!((big - small).abs() < 0.01 && small <= ice::cube_pixels(), "480x270 {small} vs 960x540 {big}");
     }
 
-    /// Buries every edge and the ground as deep as they go.
+    /// Buries the ground as deep as it goes.
     fn bury(s: &mut Scene) {
         s.snow.dust(1000.0);
-        for y in 0..s.h {
-            while s.frost.add_grain(Edge::Left, y as f32) {}
-            while s.frost.add_grain(Edge::Right, y as f32) {}
-        }
     }
 
     #[test]
@@ -4726,7 +4441,7 @@ mod tests {
         let mut s = snowed(24, 1.0);
         s.stun_t = 1000.0;
         s.step(1.0 / 30.0);
-        assert!(s.frozen_over, "the pile is at the ice line");
+        assert!(s.pile_level() >= 0.99, "the pile is at the ice line");
         assert!(s.owl_ready(), "open sky over it");
         s.snow.set_limit(s.snow.cap(), true);
         for _ in 0..90 {
@@ -5024,14 +4739,10 @@ mod tests {
         }
     }
 
-    /// Frosts every edge of the glass over.
+    /// Buries `s` until the glass has all its crystals.
     fn frosted(s: &mut Scene) {
-        for edge in [Edge::Left, Edge::Right] {
-            for pos in (0..s.w.max(s.h)).step_by(4) {
-                s.frost.burst(edge, pos as f32, 100.0, 40.0);
-            }
-        }
-        assert!(s.frost.coverage() >= GLASS_FULL_AT, "frosted: {}", s.frost.coverage());
+        bury_past_the_line(s, GLASS_FULL_AT + 0.1);
+        assert_eq!(s.glass_ice(), 1.0);
     }
 
     #[test]
@@ -5044,7 +4755,6 @@ mod tests {
         run(&mut twin, vortex::FLARE_S + 0.05);
         assert_eq!(s.orb_look().press, None, "over in {} s", vortex::FLARE_S);
         assert_eq!(s.snow.total(), twin.snow.total(), "nothing melts");
-        assert_eq!(s.frost.coverage(), twin.frost.coverage(), "no frost removed");
         assert_eq!((s.mage.x, s.warrior.x), (twin.mage.x, twin.warrior.x), "the world goes on as without it");
     }
 
@@ -5056,7 +4766,7 @@ mod tests {
         frosted(&mut s);
         run(&mut s, SHELL_GROW_S + 0.5);
         assert!((s.orb_look().shell - 1.0).abs() < 1e-3, "frosted glass, full shell: {}", s.orb_look().shell);
-        let frost = s.frost.coverage();
+        let ice = s.glass_ice();
         let played = s.press_orb();
         assert!(
             matches!(played, Ok(vortex::OrbPress::Shatter(shell)) if shell > 0.99),
@@ -5065,7 +4775,7 @@ mod tests {
         assert!(matches!(s.orb_look().press, Some((vortex::OrbPress::Shatter(_), _))));
         assert_eq!(s.orb_look().shell, 0.0, "the shell is broken");
         assert!(s.particles.iter().filter(|p| p.kind == Kind::Shard).count() >= 8, "shards fall into the scene");
-        assert!(s.frost.coverage() >= frost - 1e-6, "the glass stays frosted: only the orb's shell broke");
+        assert!(s.glass_ice() >= ice - 1e-6, "the glass stays frosted: only the orb's shell broke");
         run(&mut s, 1.0);
         let regrowing = s.orb_look().shell;
         assert!(regrowing > 0.0 && regrowing < 1.0, "it grows back slowly: {regrowing}");
@@ -5302,7 +5012,7 @@ mod tests {
     }
 
     /// Idle on the learner's screen (480×270), at `pace`: minutes from a clear
-    /// screen until the edges freeze, then minutes for them to freeze again
+    /// screen until the pile is at the line, then minutes for it to be there again
     /// after one right answer melts its share at the line.
     fn refill_minutes(pace: Pace, seed: u64) -> (f32, f32) {
         refill_minutes_on(480, 270, pace, seed)
@@ -5313,16 +5023,16 @@ mod tests {
         let mut s = Scene::new(w, h, seed, pace, true);
         let dt = 0.1;
         let mut t = 0.0;
-        while !s.edges_freeze() && t < 6.0 * 3600.0 {
+        while s.pile_level() < 1.0 && t < 6.0 * 3600.0 {
             s.step(dt);
             t += dt;
         }
         let x = s.mage.x + mage::WIDTH as f32 / 2.0;
         let y = s.feet_y(x) - 12.0;
         s.impact(x, y, s.pace.melt_fraction, Spell::Fireball);
-        assert!(!s.edges_freeze(), "one answer thaws the edges");
+        assert!(s.pile_level() < 1.0, "one answer brings it below the line");
         let mut back = 0.0;
-        while !s.edges_freeze() && back < 3.0 * 3600.0 {
+        while s.pile_level() < 1.0 && back < 3.0 * 3600.0 {
             s.step(dt);
             back += dt;
         }
@@ -5348,7 +5058,7 @@ mod tests {
     #[test]
     fn at_pixel_scale_2_the_screen_fills_in_the_same_time() {
         // #181: 960x540 froze Steady in 287 min and Committed in 105 (123 and 38 at 480x270).
-        // The wind's drifts against a wall still differ a little, mostly in the refill.
+        // The wind's drifts still differ a little, mostly in the refill.
         // The scene is chaotic: one seed swings ±12% on its own, so the sizes
         // are compared on the mean of three (#384).
         let near = |a: f32, b: f32, by: f32| (a / b - 1.0).abs() <= by;
@@ -5504,7 +5214,7 @@ mod tests {
     fn at_steady_most_of_the_pile_comes_from_the_snowfall() {
         let mut s = Scene::new(480, 270, 7, Commitment::Steady.pace(), true);
         let mut t = 0.0;
-        while !s.edges_freeze() && t < 4.0 * 3600.0 {
+        while s.pile_level() < 1.0 && t < 4.0 * 3600.0 {
             s.step(0.1);
             t += 0.1;
         }
@@ -5565,7 +5275,7 @@ mod tests {
     #[test]
     fn a_weather_screen_allocates_nothing_for_actors_effects_or_hud() {
         // Secondary monitors must stay cheap: after minutes of heavy weather the
-        // only heap a weather screen holds is the flakes, pile, walls and blanket.
+        // only heap a weather screen holds is the flakes, pile and blanket.
         let mut s = Scene::weather(640, 360, 18, Commitment::Relentless.pace(), true);
         s.set_freeze_target(1.0);
         run(&mut s, 120.0);
@@ -5620,31 +5330,29 @@ mod tests {
         run(&mut s, 90.0);
         let up = s.freeze_level();
         assert!((up - 0.9).abs() < 0.08, "climbed to the primary's level: {up}");
-        assert!(s.frozen_over && s.frost.coverage() > 0.2, "pile at the line, edges frozen");
+        assert_eq!(s.glass_ice(), 1.0, "and the glass has its crystals");
         s.set_freeze_target(0.1);
         run(&mut s, 20.0);
         let down = s.freeze_level();
         assert!((down - 0.1).abs() < 0.06, "melted with the primary: {down}");
-        assert!(!s.frozen_over, "the pile thawed below the line");
+        assert_eq!(s.glass_ice(), 0.0, "clear glass below the line");
     }
 
     #[test]
-    fn a_weather_screen_s_walls_freeze_only_once_its_pile_is_at_the_line() {
+    fn a_weather_screen_s_glass_freezes_only_once_its_pile_is_at_the_line() {
         let mut s = Scene::weather(320, 180, 19, Commitment::Steady.pace(), true);
         s.set_freeze_target(0.45);
         for _ in 0..(60 * 30) {
             s.step(1.0 / 30.0);
-            assert_eq!(s.frost.coverage(), 0.0, "edge snow before the pile reached the line");
+            assert_eq!(s.glass_ice(), 0.0, "crystals before the pile reached the line");
         }
-        assert!(!s.frozen_over);
         assert!((s.pile_level() - 0.75).abs() < 0.08, "the pile alone carries the level: {}", s.pile_level());
         s.set_freeze_target(0.8);
         run(&mut s, 60.0);
-        assert!(s.frozen_over, "the pile reached the line");
         let line = s.h as f32 * ICE_LINE;
         let half = (line + s.snow.cap()) / 2.0;
         assert!((s.snow.mean() - half).abs() < 5.0, "halfway from the line to the top: {} vs {half}", s.snow.mean());
-        assert!(s.frost.coverage() > 0.1, "and the walls froze: {}", s.frost.coverage());
+        assert_eq!(s.glass_ice(), 1.0, "and the glass froze");
         s.set_freeze_target(1.0);
         run(&mut s, 60.0);
         assert!(s.freeze_level() > 0.98, "full with the primary: {}", s.freeze_level());
