@@ -110,6 +110,8 @@ for it, fill its keys in `config.toml`; only then does the panel's *Quem transcr
 | `openai` | everything that plays, to that server | `ambient_url`, `ambient_model`, `ambient_key` |
 | `groq` | everything that plays, to Groq | `ambient_key = "gsk_…"` |
 
+- `ambient_device` takes a name exactly as `snowlearner audio speakers` prints it, as `speaker` does. A
+  name that matches none means the system default, and the sign says which output is heard.
 - **A paid server charges for all of it.** One hour of radio is up to one hour of audio sent. The
   sign counts the minutes transcribed since the app started; silence is not sent.
 - OpenAI's own API: `ambient_url = "https://api.openai.com/v1"` and `ambient_model = "gpt-transcribe"`
