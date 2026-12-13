@@ -181,6 +181,8 @@ pub enum Scenario {
     /// Two snow peaks: the frost mage throws ice on his way down one, and the
     /// warrior, cold, skis down the other before he lights his campfire (#477).
     Ski,
+    /// The warrior frozen on the side of a snow peak: monsters go past him and slimes roll down (#489).
+    FrozenWarrior,
     /// Hours without practicing: the screen nearly full of snow, then
     /// one right answer (#488).
     Buried,
