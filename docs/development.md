@@ -16,6 +16,24 @@ on your machine and how to fix the rest; started from the menu, the app logs to 
 (`snowlearner config path`). Linux needs a voice installed for the app to talk
 (`speech-dispatcher` or `espeak-ng`, present on most desktops). No GPU required.
 
+## Windows and Microsoft Defender
+
+Paste the install command in a PowerShell window that is already open. Passed as an argument
+(`powershell -Command "irm … | iex"`, also from `cmd`, the Run box or a script), Defender blocks the
+same command as `Trojan:Win32/Commando.B!ml`: it distrusts that shape of command line. Typed in the
+window, it raised no detection (checked on Windows 11 on 2026-12-13, #521).
+
+The executable is not signed, and Defender may flag a new build by mistake (`…!ml` names are
+machine-learning verdicts). Every build of the release workflow therefore scans it, and a flagged
+one stops the release before it is published. When that happens:
+
+1. Read the name Defender gave in the log of the *build* job.
+2. Send the file to Microsoft as a false positive: <https://www.microsoft.com/wdsi/filesubmission>.
+3. Run the failed job again once the definitions change, or release the next version.
+
+The verdict changes with Defender's definitions, so a clean scan lowers the chance of a warning and
+does not rule it out. Never work around it with an antivirus exclusion.
+
 ## Build from source
 
 **From source:** `cargo install --git https://github.com/AxeForging/snowlearner`, then `snowlearner setup`.

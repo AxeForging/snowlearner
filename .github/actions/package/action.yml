@@ -21,6 +21,14 @@ runs:
         echo "CMAKE_CXX_FLAGS_RELEASE=-MD -O2 -Ob2 -DNDEBUG" >> "$GITHUB_ENV"
     - shell: bash
       run: cargo build --release --locked
+    # Defender has flagged one of our builds (#521): a flagged one fails here, before it is
+    # packaged, so it is never published. The runner image turns cloud checks off, and the
+    # machine-learning verdicts (names ending in `!ml`) may depend on them.
+    - if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        Set-MpPreference -MAPSReporting Advanced -DisableBlockAtFirstSeen $false
+        scripts/defender-scan.ps1 -Path target/release/snowlearner.exe
     - name: package
       shell: bash
       run: |
