@@ -100,7 +100,9 @@ and shows a card: the phrase, what it means, roughly how it sounds written in yo
 - It is **not a try**: nothing is recorded, the streak of right answers stays, and you can ask as
   often as you like.
 - A small slip of the recognizer still counts: *I need help* with one extra word (*I need the
-  help*, *I need your help*), or *Needy help*, unless the answer itself holds those words.
+  help*, *I need your help*), or *Needy help*, unless the answer itself holds those words. It
+  counts in either of the two passes over your answer, except when the second pass was hinted
+  those words.
 - The key also works with the microphone off, after a miss and when the app heard nothing. It
   waits while the voice is reading and while an answer you already said is being checked.
 - When the answer was hidden (from memory), help shows it, so that pass counts like one after a

@@ -216,13 +216,17 @@ impl Expect {
     /// heard no words at all: the hint would only put the answer there (#465,
     /// a burst of noise came back "" and then, hinted, "No." for "No."),
     /// nor when it heard a call for help, which the hint would turn into the
-    /// answer (#461).
+    /// answer (#461). A call for help that only the hinted pass made out counts
+    /// too (#509), unless the hint holds those words and may have put them there.
     pub fn pick(&self, first: String, hinted: impl FnOnce(&str) -> Option<String>) -> String {
         if self.accepts(&first) || normalize(&first).is_empty() || self.asks_for_assist(&first) {
             return first;
         }
         match hinted(&self.hint) {
             Some(second) if self.accepts(&second) => second,
+            Some(second) if self.asks_for_assist(&second) && asks_for_assist(&second, &self.lang, &[&self.hint]) => {
+                second
+            }
             _ => first,
         }
     }
@@ -1166,5 +1170,21 @@ mod tests {
             assert_eq!(heard, said);
         }
         assert_eq!(e.pick("Yellow.".into(), |_| Some("Hello.".into())), "Hello.", "any other miss still gets it");
+    }
+
+    #[test]
+    fn a_call_for_help_heard_only_by_the_hinted_pass_still_counts() {
+        // A practice of 2026-12-13: "I need help", heard by the base model (#509).
+        let (first, second) = ("I need to help him.", "I need help.");
+        let pick = |e: &Expect, second: &str| e.pick(first.into(), |_| Some(second.into()));
+        assert_eq!(pick(&expect_en("Deployed."), second), second);
+        assert_eq!(pick(&expect_en("Deployed."), "I need the help."), "I need the help.", "with its slip too");
+
+        assert_eq!(pick(&expect_en("Deployed."), "Deployed."), "Deployed.", "an accepted answer wins");
+        assert_eq!(pick(&expect_en("Deployed."), "Applied."), first, "any other miss is not shown");
+        let bug = expect_en("I need help with this bug.");
+        assert_eq!(pick(&bug, second), first, "a piece of the answer");
+        let near = Expect { hint: "I need help. Thanks. Deployed.".into(), ..expect_en("Deployed.") };
+        assert_eq!(pick(&near, second), first, "the hint may have put it there");
     }
 }
