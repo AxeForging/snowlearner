@@ -164,7 +164,10 @@ screen, and there was no way to tweak it while running (hotkeys didn't work on W
    (#113); with none in reach and a bat the nearest mob, he draws a bow and an arrow
    flies an arc to the bat and brings it down (#118). While the bow is out the sword is
    put away; the bow, its drawn string and the nocked arrow point at the target, and the
-   cut's trail and finishing arc burn in fire colors (#401). No snow moves.
+   cut's trail and finishing arc burn in fire colors (#401). No snow moves. A frozen warrior
+   is nobody's target: monsters keep their direction and leave by that side, with no death
+   effect and no warmth. Slimes roll down steep snow by the characters' slide rules, and a
+   run that would turn back ends instead (#489).
 8. **Control** — magic orb (overlay: its own draggable window; window mode: in-scene):
    click = practice, Ctrl+click = panel, right-click = pause. Panel window edits settings
    live and saves them. Pause = black hole: the frame trembles, then is warped into the

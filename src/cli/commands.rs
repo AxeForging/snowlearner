@@ -1120,6 +1120,23 @@ fn snapshot(
             script.push((0.3, Box::new(|s: &mut Scene| s.mage.start_throw(false))));
             script.push((0.3, Box::new(|s: &mut Scene| s.warrior.warmth = 0.4)));
         }
+        Scenario::FrozenWarrior => {
+            // He is stuck on the right side of a peak; a wave comes in from the left, one from the right.
+            use crate::scene::mobs::Kind::{Bat, Slime};
+            let (w, peak) = (width as f32, height as f32 * crate::scene::ICE_LINE * 0.9);
+            scene.snow = crate::scene::snow::Snow::new(width, scene.snow.cap());
+            for x in 0..width {
+                for _ in 0..(peak - (x as f32 - w / 2.0).abs() * 0.7).max(6.0) as i32 {
+                    scene.snow.add_grain(x as f32);
+                }
+            }
+            scene.set_practicing(true); // no new ice on the peak
+            scene.warrior.x = w * 0.6 - crate::scene::warrior::WIDTH as f32 / 2.0;
+            scene.warrior.act = crate::scene::warrior::Act::Frozen;
+            for (kind, at, dir) in [(Slime, 0.42, 1.0), (Slime, 0.3, 1.0), (Bat, 0.1, 1.0), (Slime, 0.72, -1.0)] {
+                scene.add_mob(kind, w * at, dir);
+            }
+        }
         Scenario::Buried => {
             scene.snow.dust(height as f32 * (crate::scene::SNOW_TOP - 0.1));
             script.push((2.0, Box::new(|s: &mut Scene| s.set_practicing(true))));

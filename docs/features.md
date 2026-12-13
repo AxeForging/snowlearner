@@ -50,7 +50,9 @@ coming with one arrow from his **bow** (off his back, an arrow from the quiver, 
 lesson too, when no monster is his to fight (it only startles it: the snowballs keep coming); a right answer lets him finish the
 monster he is fighting or shoot down one out of reach. He gives you tips (false friends,
 pronunciation traps), climbs a steep snow pile to its crest, skis down the other side and coasts up the next one as far as his speed carries him (when he is cold, the campfire waits for the end of the run) — and freezes
-solid if you ignore him. What the characters say on their own (tips, taunts, friends' shouts)
+solid if you ignore him. Monsters leave a frozen warrior alone: each one goes past him the way it was
+going and off the screen, and any still there when he thaws goes after him again. Slimes
+roll down steep snow, frozen warrior or not, and stop rolling to fight when they reach him. What the characters say on their own (tips, taunts, friends' shouts)
 waits until you leave mouse and keyboard alone: half a minute for a one-line bubble, five
 minutes for a longer one, and it goes as soon as you're back. Replies to you always show
 (Windows, GNOME, X11 and macOS; `snowlearner doctor` shows which one as `away`).

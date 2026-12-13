@@ -1,7 +1,11 @@
 //! Small frost monsters that wander in from the screen edges and go after the
 //! warrior. He fights back with his sword; each bite chills him, each win warms him.
+//! Slimes roll down steep snow. Past a frozen warrior they all go on their way
+//! and leave by the other side of the screen (#489).
 
 use super::rng::Rng;
+use super::slide;
+use super::snow::Snow;
 use crate::render::canvas::{Canvas, Rgba, bayer, hex};
 
 const PAL: &[(char, Rgba)] = &[
@@ -28,6 +32,16 @@ const HURT_PAL: &[(char, Rgba)] = &[
 const SLIME: &[&str] = &["..LLLL..", ".LWCCCD.", "LCECCECD", "LCCCCCCD", "DCCRRCDd", ".dddddd."];
 const BAT_UP: &[&str] = &["D.......D", "DD.CCC.DD", ".DDCECDD.", "...CCC...", "....d...."];
 const BAT_DOWN: &[&str] = &["...CCC...", ".DDCECDD.", "DD.CCC.DD", "D...d...D", "........."];
+
+/// A slime on the roll, a quarter turn to the right from one to the next.
+const ROLL: [&[&str]; 4] = [
+    &["..LLL..", ".LWCCD.", "LCECECD", "LCCCCCD", "DCCRCCd", ".DCCCd.", "..ddd.."],
+    &["..LLL..", ".LWCCD.", "LCCCECD", "LCRCCCD", "DCCCECd", ".DCCCd.", "..ddd.."],
+    &["..LLL..", ".LWCCD.", "LCCRCCD", "LCCCCCD", "DCECECd", ".DCCCd.", "..ddd.."],
+    &["..LLL..", ".LWCCD.", "LCECCCD", "LCCCRCD", "DCECCCd", ".DCCCd.", "..ddd.."],
+];
+/// Px a 7 px round body rolls in a quarter turn.
+const ROLL_QUARTER: f32 = 5.5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -75,9 +89,19 @@ pub const REACH: (f32, f32) = (3.0, 7.0);
 /// How fast crowded mobs of a kind step apart (px/s): a shuffle, not a jump.
 pub const SEPARATION_SPEED: f32 = 12.0;
 
+/// What a mob moves over: the pile, the ice line's height and the scene's
+/// scale (`Run::step`).
+pub struct Ground<'a> {
+    pub snow: &'a Snow,
+    pub ice_line: f32,
+    pub view: f32,
+}
+
 pub struct Mob {
     pub kind: Kind,
     pub x: f32,
+    /// The way it is going (±1). With the warrior frozen it keeps it (#489).
+    pub dir: f32,
     pub hp: i32,
     /// Own speed factor (×0.8–1.2), so a wave doesn't move as one block.
     pub pace: f32,
@@ -93,6 +117,12 @@ pub struct Mob {
     hurt: f32,
     bite_cd: f32,
     dying: Option<f32>,
+    /// On its way out of the screen: nobody to go after.
+    leaving: bool,
+    /// Slimes: rolling down steep snow, by the characters' own rules.
+    run: Option<slide::Run>,
+    /// Px rolled so far, to the right: how far its body has turned.
+    rolled: f32,
 }
 
 impl Mob {
@@ -100,6 +130,7 @@ impl Mob {
         Mob {
             kind,
             x,
+            dir: 1.0,
             hp: kind.hp(),
             pace: rng.range(0.8, 1.2),
             phase: rng.range(0.0, std::f32::consts::TAU),
@@ -110,6 +141,9 @@ impl Mob {
             hurt: 0.0,
             bite_cd: BITE_EVERY * 0.5,
             dying: None,
+            leaving: false,
+            run: None,
+            rolled: 0.0,
         }
     }
 
@@ -127,6 +161,21 @@ impl Mob {
         self.dying.is_none_or(|t| t < DEATH)
     }
 
+    /// Rolling down steep snow.
+    pub fn rolling(&self) -> bool {
+        self.run.is_some()
+    }
+
+    /// Off the screen, `w` wide, by the side it was going to.
+    pub fn out(&self, w: f32) -> bool {
+        self.leaving && if self.dir > 0.0 { self.x > w } else { self.x + (self.kind.width() as f32) < 0.0 }
+    }
+
+    /// Which of `ROLL` shows how far its body has turned.
+    fn roll_frame(&self) -> usize {
+        (self.rolled / ROLL_QUARTER).floor().rem_euclid(ROLL.len() as f32) as usize
+    }
+
     /// Takes a sword hit from the side of `from_x`. Returns true if it died.
     pub fn hit(&mut self, from_x: f32) -> bool {
         if !self.fighting() {
@@ -134,6 +183,7 @@ impl Mob {
         }
         self.hp -= 1;
         self.hurt = 0.25;
+        self.run = None;
         self.x += if from_x < self.center() { 7.0 } else { -7.0 };
         if self.hp <= 0 {
             self.dying = Some(0.0);
@@ -142,8 +192,9 @@ impl Mob {
         false
     }
 
-    /// Walks toward `target_x` (the warrior); bites when adjacent.
-    pub fn step(&mut self, dt: f32, target_x: f32) -> Option<Event> {
+    /// Goes after the warrior at `target` and bites when adjacent. With no
+    /// one to go after (he is frozen, #489) it keeps its way out of the screen.
+    pub fn step(&mut self, dt: f32, target: Option<f32>, ground: &Ground) -> Option<Event> {
         self.t += dt;
         self.hurt = (self.hurt - dt).max(0.0);
         if let Some(d) = &mut self.dying {
@@ -151,17 +202,48 @@ impl Mob {
             return None;
         }
         self.bite_cd -= dt;
-        let dx = target_x - self.center();
-        if dx.abs() > self.reach {
-            if self.hurt <= 0.0 {
-                self.x += dx.signum() * self.kind.speed() * self.pace * dt;
+        self.leaving = target.is_none();
+        let mut room = f32::INFINITY;
+        if let Some(x) = target {
+            let dx = x - self.center();
+            if dx.abs() <= self.reach {
+                self.run = None;
+                if self.bite_cd > 0.0 {
+                    return None;
+                }
+                self.bite_cd = BITE_EVERY;
+                return Some(Event::Bite);
             }
-            None
-        } else if self.bite_cd <= 0.0 {
-            self.bite_cd = BITE_EVERY;
-            Some(Event::Bite)
-        } else {
-            None
+            self.dir = dx.signum();
+            // Just inside its reach: a fast roll never goes over him.
+            room = dx.abs() - self.reach + 0.5;
+        }
+        if self.hurt <= 0.0 {
+            let hop = self.kind.speed() * self.pace * dt;
+            self.x += self.dir * self.roll(dt, ground).unwrap_or(hop).min(room);
+        }
+        None
+    }
+
+    /// A slime on steep snow going down rolls like the characters slide
+    /// (`slide::Run`): how far this frame took it, or `None` when it hops.
+    /// Where a run would turn back it ends, so a dip never holds it (#453).
+    fn roll(&mut self, dt: f32, ground: &Ground) -> Option<f32> {
+        let feet = self.center();
+        if self.run.is_none() && self.kind == Kind::Slime && slide::steep(ground.snow, feet, self.dir, ground.ice_line)
+        {
+            self.run = Some(slide::Run::new(self.dir, slide::V_START, ground.snow.height_at(feet)));
+        }
+        let run = self.run.as_mut()?;
+        match run.step(ground.snow, feet, f32::NEG_INFINITY, f32::INFINITY, dt, ground.view) {
+            Ok(to) if run.dir == self.dir => {
+                self.rolled += to - feet;
+                Some((to - feet).abs())
+            }
+            _ => {
+                self.run = None;
+                None
+            }
         }
     }
 
@@ -169,6 +251,10 @@ impl Mob {
         let x = self.x.round() as i32;
         let t = self.t + self.phase;
         let (rows, y) = match self.kind {
+            Kind::Slime if self.rolling() => {
+                let ball = ROLL[self.roll_frame()];
+                (ball, feet_y.round() as i32 - ball.len() as i32)
+            }
             Kind::Slime => {
                 let hop = ((t * 8.0).sin().abs() * 3.0).round() as i32;
                 (SLIME, feet_y.round() as i32 - SLIME.len() as i32 - hop)
@@ -207,13 +293,18 @@ impl Mob {
 /// The separation rule of boids (Reynolds, 1987), along x: fighting mobs of
 /// the same kind that overlap step apart, each by up to half the overlap and
 /// at most `SEPARATION_SPEED`, so a wave spreads out instead of stacking on
-/// the warrior. Kinds don't crowd each other: a bat flies over a slime.
+/// the warrior. Kinds don't crowd each other: a bat flies over a slime. Nor do
+/// a rolling one, or two on their way out by opposite sides: they would hold
+/// each other there (#489).
 pub fn separate(mobs: &mut [Mob], dt: f32) {
     let max_step = SEPARATION_SPEED * dt;
     for i in 0..mobs.len() {
         for j in i + 1..mobs.len() {
             let (a, b) = (&mobs[i], &mobs[j]);
             if a.kind != b.kind || !a.fighting() || !b.fighting() {
+                continue;
+            }
+            if a.rolling() || b.rolling() || (a.leaving && b.leaving && a.dir != b.dir) {
                 continue;
             }
             let room = a.kind.width() as f32;
@@ -234,13 +325,117 @@ pub fn separate(mobs: &mut [Mob], dt: f32) {
 mod tests {
     use super::*;
     use crate::scene::rng::Rng;
+    use crate::scene::slide::peak;
+
+    const DT: f32 = 1.0 / 30.0;
+
+    fn ground(snow: &Snow) -> Ground<'_> {
+        Ground { snow, ice_line: 40.0, view: 1.0 }
+    }
+
+    fn heading(kind: Kind, center: f32, dir: f32, seed: u64) -> Mob {
+        let mut m = Mob::new(kind, center - kind.width() as f32 / 2.0, &mut Rng::new(seed));
+        m.dir = dir;
+        m
+    }
+
+    #[test]
+    fn a_slime_rolls_down_steep_snow_faster_than_it_hops_and_a_bat_flies_as_ever() {
+        let snow = peak(240, 60.0, 100.0, 0.8, 30.0);
+        for dir in [1.0, -1.0] {
+            let mut slime = heading(Kind::Slime, 100.0, dir, 1);
+            let mut bat = heading(Kind::Bat, 100.0, dir, 2);
+            let height = bat.height;
+            let (mut rolled, mut frames) = (0, std::collections::BTreeSet::new());
+            for _ in 0..30 {
+                slime.step(DT, None, &ground(&snow));
+                bat.step(DT, None, &ground(&snow));
+                rolled += slime.rolling() as i32;
+                frames.insert(slime.roll_frame());
+                assert!(!bat.rolling());
+            }
+            let went = (slime.center() - 100.0) * dir;
+            assert!(rolled >= 25, "rolled {rolled} of 30 frames");
+            assert!(went > Kind::Slime.speed() * 1.2 * 1.5, "{went} px in a second");
+            assert_eq!(frames.len(), ROLL.len(), "its body turns all the way round");
+            assert!(((bat.center() - 100.0) * dir - Kind::Bat.speed() * bat.pace).abs() < 0.1);
+            assert_eq!(bat.height, height);
+        }
+    }
+
+    #[test]
+    fn a_slime_climbing_or_on_the_flat_hops_at_its_own_pace() {
+        let uphill = peak(240, 60.0, 100.0, 0.8, 30.0);
+        let flat = Snow::new(240, 60.0);
+        for (snow, what) in [(&uphill, "climbing"), (&flat, "flat")] {
+            let mut m = heading(Kind::Slime, 75.0, 1.0, 3);
+            for _ in 0..30 {
+                m.step(DT, None, &ground(snow));
+                assert!(!m.rolling(), "{what}");
+            }
+            assert!((m.center() - 75.0 - Kind::Slime.speed() * m.pace).abs() < 0.1, "{what}");
+        }
+    }
+
+    /// The case fixed for the characters in #453.
+    #[test]
+    fn a_slime_rolls_into_a_dip_and_hops_out_of_it_without_ever_turning_back() {
+        for (slope, far) in [(0.6, 30.0), (0.8, 40.0), (1.0, 60.0), (2.0, 60.0)] {
+            // A valley between two peaks at `far` px each side of 120.
+            let mut snow = Snow::new(240, 80.0);
+            for i in 0..240 {
+                let h = 10.0 + ((i as f32 - 120.0).abs().min(far) * slope).min(60.0);
+                for _ in 0..h as i32 {
+                    snow.add_grain(i as f32);
+                }
+            }
+            let mut m = heading(Kind::Slime, 120.0 - far + 1.0, 1.0, 4);
+            let mut rolled = false;
+            for _ in 0..(40 * 30) {
+                let was = m.x;
+                m.step(DT, None, &ground(&snow));
+                rolled |= m.rolling();
+                assert!(m.x > was, "slope {slope}: stands or turns back at {was}");
+            }
+            assert!(rolled && m.center() > 240.0, "slope {slope}: ends at {}", m.center());
+        }
+    }
+
+    #[test]
+    fn a_rolling_slime_stops_at_the_warrior_at_any_scale_and_bites() {
+        for view in [1.0, 2.0, 4.0] {
+            let snow = peak(240, 60.0, 100.0, 0.8, 50.0);
+            let mut m = heading(Kind::Slime, 100.0, 1.0, 5);
+            let (mut rolled, mut bites) = (false, 0);
+            for _ in 0..(8 * 30) {
+                bites += m.step(DT, Some(140.0), &Ground { view, ..ground(&snow) }).is_some() as i32;
+                rolled |= m.rolling();
+                assert!(m.center() < 140.0, "view {view}: rolled over him");
+            }
+            assert!(rolled && !m.rolling() && bites > 0, "view {view}: {bites} bites");
+        }
+    }
+
+    #[test]
+    fn a_hit_stops_a_rolling_slime_and_costs_it_one_hp_like_any_other() {
+        let snow = peak(240, 60.0, 100.0, 0.8, 30.0);
+        let mut m = heading(Kind::Slime, 100.0, 1.0, 6);
+        for _ in 0..10 {
+            m.step(DT, None, &ground(&snow));
+        }
+        assert!(m.rolling());
+        let (hp, x) = (m.hp, m.x);
+        assert!(!m.hit(200.0));
+        assert!(!m.rolling() && m.hp == hp - 1 && m.x < x, "knocked back");
+    }
 
     #[test]
     fn walks_to_the_warrior_and_bites_on_a_cooldown() {
+        let flat = Snow::new(240, 60.0);
         let mut m = Mob::new(Kind::Slime, 0.0, &mut Rng::new(1));
         let mut bites = 0;
         for _ in 0..(20 * 30) {
-            if let Some(Event::Bite) = m.step(1.0 / 30.0, 100.0) {
+            if let Some(Event::Bite) = m.step(DT, Some(100.0), &ground(&flat)) {
                 bites += 1;
             }
         }
@@ -250,6 +445,7 @@ mod tests {
 
     #[test]
     fn dies_after_enough_hits_and_disappears() {
+        let flat = Snow::new(240, 60.0);
         let mut m = Mob::new(Kind::Bat, 50.0, &mut Rng::new(2));
         assert!(!m.hit(40.0));
         assert!(m.x > 50.0, "knocked back away from the sword");
@@ -257,7 +453,7 @@ mod tests {
         assert!(!m.fighting());
         assert!(!m.hit(40.0), "can't kill twice");
         for _ in 0..30 {
-            m.step(1.0 / 30.0, 0.0);
+            m.step(DT, Some(0.0), &ground(&flat));
         }
         assert!(!m.present());
     }

@@ -1735,15 +1735,17 @@ impl Scene {
         let wc = self.warrior.x + warrior::WIDTH as f32 / 2.0;
         let frozen = self.warrior.act == warrior::Act::Frozen;
         let mut bites = 0;
+        let ground = mobs::Ground { snow: &self.snow, ice_line: self.h as f32 * ICE_LINE, view: view_scale(self.h) };
         for m in &mut self.mobs {
-            if let Some(mobs::Event::Bite) = m.step(dt, wc) {
+            if let Some(mobs::Event::Bite) = m.step(dt, (!frozen).then_some(wc), &ground) {
                 bites += 1;
             }
         }
         mobs::separate(&mut self.mobs, dt);
         self.fly_arrows(dt);
-        self.mobs.retain(Mob::present);
-        if bites > 0 && !frozen {
+        let w = self.w as f32;
+        self.mobs.retain(|m| m.present() && !m.out(w));
+        if bites > 0 {
             self.warrior.warmth = (self.warrior.warmth - 0.06 * bites as f32).max(0.01);
             if self.rng.chance(0.4) {
                 self.ambient_say(hand::Who::Warrior, T::WarriorCold.get(self.native), 1.2);
@@ -1994,9 +1996,17 @@ impl Scene {
             let from_left = if split { self.rng.chance(0.5) } else { wc > w / 2.0 };
             let late = self.rng.range(0.0, MOB_ARRIVAL_SPREAD_S) * kind.speed() * mob.pace;
             mob.x = if from_left { -10.0 - late } else { w + 2.0 + late };
+            mob.dir = if from_left { 1.0 } else { -1.0 };
             self.mobs.push(mob);
         }
         self.ambient_say(hand::Who::Warrior, T::WarriorMobs.get(self.native), 2.5);
+    }
+
+    /// One monster at `x`, going toward `dir` (±1): for staged clips.
+    pub fn add_mob(&mut self, kind: mobs::Kind, x: f32, dir: f32) {
+        let mut mob = Mob::new(kind, x, &mut self.rng);
+        mob.dir = dir;
+        self.mobs.push(mob);
     }
 
     /// Where an arrow hits a mob: a bat in the air over its column, a
@@ -3584,6 +3594,104 @@ mod tests {
             added <= in_air as f32 + 0.5 && added >= settled * 0.9,
             "the {in_air} flakes in the air settled, pile grew {added}"
         );
+    }
+
+    /// The warrior frozen on the right side of a steep peak, with no new ice or waves (#489).
+    fn frozen_on_a_slope(seed: u64) -> Scene {
+        let mut s = Scene::new(240, 135, seed, Commitment::Chill.pace(), true);
+        s.snow = slide::peak(240, s.snow.cap(), 120.0, 0.8, 34.0);
+        s.set_practicing(true);
+        s.warrior.x = 140.0 - warrior::WIDTH as f32 / 2.0;
+        s.warrior.act = warrior::Act::Frozen;
+        s
+    }
+
+    #[test]
+    fn monsters_go_past_a_frozen_warrior_and_leave_the_screen() {
+        for seed in 0..12 {
+            let mut s = frozen_on_a_slope(seed);
+            // A monster's own pace tells it from the others; where it was 10 s ago.
+            let mut was: Vec<(u32, f32)> = Vec::new();
+            for i in 0..(150 * 30) {
+                if i % (15 * 30) == 0 && i < 60 * 30 {
+                    s.spawn_mobs();
+                }
+                if i % (10 * 30) == 0 {
+                    for m in &s.mobs {
+                        if let Some((_, x)) = was.iter().find(|(id, _)| *id == m.pace.to_bits()) {
+                            assert!((m.x - x).abs() >= 2.0, "seed {seed}, {} s: {:?} stands at {x}", i / 30, m.kind);
+                        }
+                    }
+                    was = s.mobs.iter().map(|m| (m.pace.to_bits(), m.x)).collect();
+                }
+                s.step(1.0 / 30.0);
+                assert!(s.mobs.iter().all(Mob::fighting), "seed {seed}: they leave, nobody dies");
+            }
+            assert!(s.mobs.is_empty(), "seed {seed}: {} never left", s.mobs.len());
+            assert_eq!(s.warrior.act, warrior::Act::Frozen);
+        }
+    }
+
+    #[test]
+    fn slimes_that_meet_head_on_by_a_frozen_warrior_get_past_each_other() {
+        let mut s = frozen_on_a_slope(1);
+        s.snow = snow::Snow::new(240, s.snow.cap());
+        for x in [-10.0, 242.0] {
+            s.add_mob(mobs::Kind::Slime, x, if x < 0.0 { 1.0 } else { -1.0 });
+        }
+        run(&mut s, 45.0);
+        assert!(s.mobs.is_empty(), "stuck at {:?}", s.mobs.iter().map(|m| m.x).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn monsters_still_on_screen_turn_back_to_the_warrior_once_he_thaws() {
+        let mut s = frozen_on_a_slope(2);
+        for (kind, x) in [(mobs::Kind::Slime, 190.0), (mobs::Kind::Bat, 60.0)] {
+            s.add_mob(kind, x, if x > 140.0 { 1.0 } else { -1.0 });
+        }
+        run(&mut s, 1.0);
+        assert!(s.mobs[0].x > 190.0 && s.mobs[1].x < 60.0, "both on their way out");
+        let (slime, bat) = (s.mobs[0].x, s.mobs[1].x);
+        (s.warrior.act, s.warrior.warmth) = (warrior::Act::Wander, 1.0);
+        run(&mut s, 0.5);
+        assert!(s.mobs[0].x < slime && s.mobs[1].x > bat, "both after him again");
+    }
+
+    #[test]
+    fn a_slime_that_rolls_down_to_the_warrior_stops_bites_and_can_be_killed() {
+        let (mut rolled, mut bitten) = (false, false);
+        for seed in 0..6 {
+            let mut s = frozen_on_a_slope(seed);
+            (s.warrior.act, s.warrior.warmth) = (warrior::Act::Wander, 1.0);
+            s.add_mob(mobs::Kind::Slime, 112.0, 1.0);
+            let mut warmth = s.warrior.warmth;
+            for _ in 0..(40 * 30) {
+                s.step(1.0 / 30.0);
+                let wc = s.warrior.x + warrior::WIDTH as f32 / 2.0;
+                for m in s.mobs.iter().filter(|m| m.fighting()) {
+                    rolled |= m.rolling();
+                    assert!(!m.rolling() || (m.center() - wc).abs() > m.reach - 1.0, "seed {seed}: rolls on over him");
+                }
+                bitten |= s.warrior.warmth < warmth - 0.05;
+                warmth = s.warrior.warmth;
+            }
+            assert_eq!(s.mobs_out(), 0, "seed {seed}: he wins the fight");
+        }
+        assert!(rolled && bitten, "rolled {rolled}, bitten {bitten}");
+    }
+
+    #[test]
+    fn an_arrow_finds_a_slime_on_the_roll() {
+        let mut s = frozen_on_a_slope(3);
+        s.warrior.x = 180.0;
+        (s.warrior.act, s.warrior.warmth) = (warrior::Act::Wander, 1.0);
+        s.add_mob(mobs::Kind::Slime, 118.0, 1.0);
+        run(&mut s, 0.4);
+        assert!(s.mobs[0].rolling(), "on its way down");
+        let (from, at) = ((180.0, 60.0), s.mob_point(&s.mobs[0]));
+        s.arrows.push(Arrow::new(from, at).shot_at(Aim::Mob { lethal: true }));
+        run(&mut s, 0.5);
+        assert_eq!(s.mobs_out(), 0, "the arrow follows it down and kills it");
     }
 
     /// Waves over many seeds: where each mob starts, relative to its side.
