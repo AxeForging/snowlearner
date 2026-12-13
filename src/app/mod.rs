@@ -61,6 +61,9 @@ enum UserEvent {
     Speech(SpeechEvent),
     /// Device and voice lists for the panel, loaded off the UI thread.
     AudioLists(u64, Box<AudioLists>),
+    /// How loud each output is, while a list of them is open (#517).
+    #[cfg(feature = "audio")]
+    OutputLevels(Vec<(String, f32)>),
     /// Ambient listening (#462), with the run it belongs to.
     Ambient(u64, AmbientEvent),
 }
@@ -203,6 +206,8 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Resul
         ambient: None,
         ambient_run: 0,
         ambient_state: AmbientState::default(),
+        #[cfg(feature = "audio")]
+        output_levels: None,
         hotkeys,
         main: None,
         scene: None,
@@ -374,6 +379,9 @@ struct App {
     /// Which run of it is on: words still on their way from an older one are dropped.
     ambient_run: u64,
     ambient_state: AmbientState,
+    /// The outputs being measured for the panel (#517); None = none is open.
+    #[cfg(feature = "audio")]
+    output_levels: Option<crate::speech::outputs::OutputLevels>,
     hotkeys: Option<Hotkeys>,
     main: Option<Surface>,
     scene: Option<Scene>,
@@ -791,6 +799,22 @@ impl App {
             self.lesson.hear(&text);
         }
         self.show_ambient();
+    }
+
+    /// Measures the outputs exactly while a list of them is on screen (#517).
+    #[cfg(feature = "audio")]
+    fn watch_outputs(&mut self) {
+        let wanted = self.menu_win.is_some() && self.menu.picks_output();
+        if self.output_levels.as_ref().is_some_and(|l| !wanted || l.names() != self.menu.speakers) {
+            self.output_levels = None;
+        }
+        if wanted && self.output_levels.is_none() {
+            self.menu.output_levels.clear();
+            let proxy = self.proxy.clone();
+            self.output_levels = Some(crate::speech::outputs::OutputLevels::start(&self.menu.speakers, move |now| {
+                let _ = proxy.send_event(UserEvent::OutputLevels(now));
+            }));
+        }
     }
 
     fn show_ambient(&mut self) {
@@ -1581,6 +1605,8 @@ impl ApplicationHandler<UserEvent> for App {
                 }
             }
             UserEvent::AudioLists(..) => {}
+            #[cfg(feature = "audio")]
+            UserEvent::OutputLevels(now) => self.menu.hear_outputs(now),
             UserEvent::Ambient(run, ev) if run == self.ambient_run && self.ambient.is_some() => self.ambient_event(ev),
             UserEvent::Ambient(..) => {}
         }
@@ -1601,6 +1627,8 @@ impl ApplicationHandler<UserEvent> for App {
         }
         self.update_cheats();
         self.update_hand();
+        #[cfg(feature = "audio")]
+        self.watch_outputs();
         if self.save_orb_at.is_some_and(|t| Instant::now() >= t) {
             self.save_orb_at = None;
             if let Err(e) = self.settings.save(&self.paths.config_file()) {

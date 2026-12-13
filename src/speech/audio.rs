@@ -124,6 +124,45 @@ pub fn loopback(host: &cpal::Host, name: &str) -> Result<Loopback> {
     }
 }
 
+/// What a stream hands over, block by block.
+pub type Blocks = mpsc::Receiver<Result<Vec<f32>, cpal::Error>>;
+
+/// Records what the output plays for as long as the stream is kept.
+pub fn record(Loopback { output, device, config }: &Loopback) -> Result<(cpal::Stream, Blocks)> {
+    fn build<T>(
+        source: &cpal::Device,
+        config: cpal::StreamConfig,
+        tx: mpsc::Sender<Result<Vec<f32>, cpal::Error>>,
+    ) -> Result<cpal::Stream, cpal::Error>
+    where
+        T: cpal::SizedSample + Send + 'static,
+        f32: cpal::FromSample<T>,
+    {
+        let failed = tx.clone();
+        source.build_input_stream(
+            config,
+            move |data: &[T], _: &_| drop(tx.send(Ok(to_f32(data)))),
+            move |e| drop(failed.send(Err(e))),
+            None,
+        )
+    }
+    let (tx, blocks) = mpsc::channel();
+    let stream = open_stream(config.config(), true, |c: cpal::StreamConfig| {
+        by_sample_type!(config.sample_format(), T => build::<T>(device, c, tx.clone()),
+            _ => Err(cpal::Error::new(cpal::ErrorKind::UnsupportedConfig)))
+    })
+    .map_err(|e| anyhow!("opening {:?}: {e}", output.name))?;
+    stream.play().map_err(|e| anyhow!("listening to {:?}: {e}", output.name))?;
+    Ok((stream, blocks))
+}
+
+/// Stream news that takes nothing away: a glitch, or the system moving the
+/// stream to a new default output (the device check opens it again).
+pub fn passing(kind: cpal::ErrorKind) -> bool {
+    use cpal::ErrorKind::{DeviceChanged, RealtimeDenied, Xrun};
+    matches!(kind, DeviceChanged | RealtimeDenied | Xrun)
+}
+
 /// Streaming TTS servers (Kokoro-FastAPI) send the header before they know
 /// the length and write 0xFFFFFFFF as the RIFF and data sizes. A data size
 /// that overruns what arrived becomes what arrived (whole sample frames).
