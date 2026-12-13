@@ -25,7 +25,9 @@ window, it raised no detection (checked on Windows 11 on 2026-12-13, #521).
 
 The executable is not signed, and Defender may flag a new build by mistake (`…!ml` names are
 machine-learning verdicts). Every build of the release workflow therefore scans it, and a flagged
-one stops the release before it is published. When that happens:
+one stops the release before it is published (`scripts/defender-scan.ps1`). The scan also fails when
+it proves nothing: old definitions, no answer from Defender's cloud, or a test file it should flag
+and did not; running the job again is then enough. When a build is flagged:
 
 1. Read the name Defender gave in the log of the *build* job.
 2. Send the file to Microsoft as a false positive: <https://www.microsoft.com/wdsi/filesubmission>.
