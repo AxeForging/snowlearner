@@ -408,6 +408,14 @@ impl Lesson {
         self.refresh_stats(scene);
     }
 
+    /// Words heard playing on the computer (#462): kept, and nothing else.
+    pub fn hear(&mut self, text: &str) {
+        let words = crate::learn::heard::words(text);
+        if let Err(e) = self.history.hear(&self.deck.language, &words, Local::now()) {
+            eprintln!("could not keep the words heard: {e:#}");
+        }
+    }
+
     /// What you know, are learning and comes next, for the current filters.
     pub fn progress(&self) -> crate::learn::progress::Progress {
         let stats = self.history.stats(&self.deck.language, Local::now().date_naive()).unwrap_or_default();

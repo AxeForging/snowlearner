@@ -171,6 +171,8 @@ pub struct Speech {
     /// Speak jobs sent up to this order number are hushed.
     hush: Arc<AtomicU64>,
     sent: AtomicU64,
+    /// Jobs sent and not finished yet.
+    pending: Arc<AtomicU64>,
     /// Engine description, e.g. "speech-dispatcher (spd-say)".
     pub tts: String,
     pub tts_ok: bool,
@@ -191,6 +193,8 @@ impl Speech {
         let stop_worker = stop.clone();
         let hush = Arc::new(AtomicU64::new(0));
         let hush_worker = hush.clone();
+        let pending = Arc::new(AtomicU64::new(0));
+        let pending_worker = pending.clone();
         std::thread::Builder::new()
             .name("speech".into())
             .spawn(move || {
@@ -295,10 +299,16 @@ impl Speech {
                             notify(SpeechEvent::Failed { id, error: "built without speech recognition".into() });
                         }
                     }
+                    pending_worker.fetch_sub(1, Ordering::SeqCst);
                 }
             })
             .expect("spawning speech thread");
-        Speech { tx, stop, hush, sent: AtomicU64::new(0), tts, tts_ok, can_listen, level }
+        Speech { tx, stop, hush, sent: AtomicU64::new(0), pending, tts, tts_ok, can_listen, level }
+    }
+
+    /// Speaking or listening, or about to: ambient listening holds meanwhile (#462).
+    pub fn busy(&self) -> bool {
+        self.pending.load(Ordering::SeqCst) > 0
     }
 
     pub fn send(&self, job: Job) {
@@ -307,6 +317,7 @@ impl Speech {
             Job::StopSpeaking => self.hush.store(self.sent.load(Ordering::SeqCst), Ordering::SeqCst),
             other => {
                 let seq = self.sent.fetch_add(1, Ordering::SeqCst) + 1;
+                self.pending.fetch_add(1, Ordering::SeqCst);
                 let _ = self.tx.send((seq, other));
             }
         }

@@ -51,6 +51,8 @@ pub struct Settings {
     pub hotkey_progress: String,
     /// Help mid-lesson: hear the phrase, see what it means and how it sounds (#461).
     pub hotkey_assist: String,
+    /// Turns ambient listening on and off (#462).
+    pub hotkey_ambient: String,
     /// Where the magic orb sits on screen (overlay mode); negative = top-right corner.
     pub orb_x: i32,
     pub orb_y: i32,
@@ -88,6 +90,16 @@ pub struct Settings {
     pub mic: String,
     /// Speaker for audio the app plays itself ("" = default).
     pub speaker: String,
+    /// Ambient listening (#462): the output it hears ("" = system default,
+    /// wherever it goes). `snowlearner audio speakers` lists them.
+    pub ambient_device: String,
+    /// Who turns what plays into text, with the choices of `stt_engine` but
+    /// never taken from it: a server hears the radio only when chosen here.
+    pub ambient_engine: SttEngine,
+    /// That server's address, model and key, as `stt_url`, `stt_model` and `stt_key`.
+    pub ambient_url: String,
+    pub ambient_model: String,
+    pub ambient_key: String,
     /// auto (repeat new phrases, recall known ones) | repeat | recall.
     pub practice: Practice,
     /// phrases (say a phrase) | questions (answer a question asked in the
@@ -133,6 +145,7 @@ impl Default for Settings {
             hotkey_grab: "Ctrl+Alt+G".into(),
             hotkey_progress: "Ctrl+Alt+P".into(),
             hotkey_assist: "Ctrl+Alt+H".into(),
+            hotkey_ambient: "Ctrl+Alt+O".into(),
             orb_x: -1,
             orb_y: -1,
             summary_time: "21:00".into(),
@@ -152,6 +165,11 @@ impl Default for Settings {
             stt_key: String::new(),
             mic: String::new(),
             speaker: String::new(),
+            ambient_device: String::new(),
+            ambient_engine: SttEngine::Local,
+            ambient_url: String::new(),
+            ambient_model: String::new(),
+            ambient_key: String::new(),
             practice: Practice::Auto,
             exercise: Exercise::Phrases,
             answer: Answer::All,
@@ -233,7 +251,9 @@ const HEADER: &str = "# snowlearner config (also editable live: `snowlearner men
     # learner_name: your first name; the interview greets you by it (\"\" = none)\n\
     # ipc_port: local port for `snowlearner say|menu|quit`; change it if another program holds it\n\
     # stt_engine: local (offline) | openai | asr = a Whisper server at stt_url hears your answers\n\
-    #   | groq = Groq's cloud hears them, with your API key in stt_key (console.groq.com/keys)\n\n";
+    #   | groq = Groq's cloud hears them, with your API key in stt_key (console.groq.com/keys)\n\
+    # ambient_engine: who hears what the computer plays while ambient listening is on: local (offline)\n\
+    #   | openai | asr = the server at ambient_url | groq = with ambient_key. Never taken from stt_engine\n\n";
 
 /// Screen rows the automatic `pixel_scale` aims the scene at: the learner's
 /// 1080p at 2 put the characters inside the taskbar (#181).
@@ -312,11 +332,16 @@ impl Settings {
         if self.tts_engine == TtsEngine::Http && !self.tts_url.starts_with("http") {
             bail!("`tts_url` must be an http(s) URL, got {:?}", self.tts_url);
         }
-        if self.stt_key.trim().chars().any(char::is_whitespace) {
-            bail!("`stt_key` must be one word with no spaces inside");
-        }
-        if matches!(self.stt_engine, SttEngine::Openai | SttEngine::Asr) && !self.stt_url.starts_with("http") {
-            bail!("`stt_url` must be an http(s) URL when `stt_engine` is not \"local\", got {:?}", self.stt_url);
+        for (prefix, engine, url, key) in [
+            ("stt", self.stt_engine, &self.stt_url, &self.stt_key),
+            ("ambient", self.ambient_engine, &self.ambient_url, &self.ambient_key),
+        ] {
+            if key.trim().chars().any(char::is_whitespace) {
+                bail!("`{prefix}_key` must be one word with no spaces inside");
+            }
+            if matches!(engine, SttEngine::Openai | SttEngine::Asr) && !url.starts_with("http") {
+                bail!("`{prefix}_url` must be an http(s) URL when `{prefix}_engine` is not \"local\", got {url:?}");
+            }
         }
         if self.tts_engine == TtsEngine::Command && self.tts_command.trim().is_empty() {
             bail!("`tts_command` is required when `tts_engine = \"command\"`");
@@ -343,6 +368,12 @@ impl Settings {
     /// The Whisper server answers go to, or None when recognition is local.
     pub fn remote_stt(&self) -> Option<Remote> {
         Remote::new(self.stt_engine, &self.stt_url, &self.stt_model, &self.stt_key)
+    }
+
+    /// The Whisper server ambient listening sends what plays to, or None when
+    /// it stays on the machine. Never the lessons' server by itself.
+    pub fn remote_ambient(&self) -> Option<Remote> {
+        Remote::new(self.ambient_engine, &self.ambient_url, &self.ambient_model, &self.ambient_key)
     }
 
     /// The voice engine these settings describe.
@@ -394,6 +425,28 @@ mod tests {
     fn missing_file_gives_defaults() {
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(Settings::load(&dir.path().join("nope.toml")).unwrap(), Settings::default());
+    }
+
+    #[test]
+    fn a_server_for_the_lessons_never_hears_what_the_computer_plays() {
+        let lessons = Settings {
+            stt_engine: SttEngine::Groq,
+            stt_key: "gsk_lessons".into(),
+            stt_url: "http://192.168.0.10:9000".into(),
+            ..Settings::default()
+        };
+        assert!(lessons.remote_stt().is_some());
+        assert_eq!(lessons.remote_ambient(), None, "ambient listening stays local until a server is chosen for it");
+        let radio = Settings { ambient_engine: SttEngine::Groq, ambient_key: "gsk_radio".into(), ..Default::default() };
+        assert_eq!(radio.remote_stt(), None, "and the other way around");
+        assert_eq!(radio.remote_ambient().unwrap().key, crate::speech::remote::ApiKey::new("gsk_radio"));
+    }
+
+    #[test]
+    fn an_ambient_server_without_an_address_or_with_a_broken_key_is_refused_by_name() {
+        let error = |s: Settings| format!("{:#}", s.validate().unwrap_err());
+        assert!(error(Settings { ambient_engine: SttEngine::Asr, ..Default::default() }).contains("`ambient_url`"));
+        assert!(error(Settings { ambient_key: "two words".into(), ..Default::default() }).contains("`ambient_key`"));
     }
 
     #[test]

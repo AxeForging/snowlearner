@@ -183,6 +183,32 @@ the corner of the screen.
 It listens like a patient teacher: thinking time before you start, room to hesitate
 mid-sentence, a live mic meter, and your hotkey to say "done".
 
+## Listen to the computer
+
+You play the radio, the news or a podcast in the language you learn; the app writes down the
+words it hears. Turn it on and off with `Ctrl+Alt+O`, `snowlearner ambient` or the panel's
+**ÁUDIO** tab (*Escutar o computador*). It hears **what the computer plays**, never your
+microphone, and it is always off when the app starts.
+
+While it is on, a sign in the corner names the output being heard. It follows the system's
+default output, so plugging in headphones moves it along; *Qual saída* (`ambient_device`) fixes
+it on one. If that one is unplugged, it goes back to the default until it returns.
+
+`snowlearner ambient --words` lists what was heard, the most frequent first, with the first and
+last time. Words you already know from the lessons are left out, and those heard only once are
+apart, because the recognizer may have made them up. Only the words are kept, with the practice
+history: no audio and no sentences are saved, and the log says how long each piece was, never what it said.
+
+Your lessons come first: while one runs, or while the app itself is speaking, it does not listen.
+
+Who turns the sound into text is a choice of its own (`ambient_engine`): `local` unless you
+change it, whatever `stt_engine` the lessons use. With a server, the sign also says that the audio
+leaves your computer, to whom, and how many minutes were transcribed there.
+See [configuration](configuration.md#listen-to-the-computer).
+
+It works on Windows and on Linux with PulseAudio or PipeWire. It does not on macOS, nor on a Linux
+with bare ALSA: there the sign says it can't hear the computer.
+
 ## Voices
 
 Voices: your OS's own, or **Kokoro** / any OpenAI-compatible TTS server, or any command
@@ -276,6 +302,8 @@ It records, one timestamped line per step:
 No cloud, no LLM required: recognition is whisper.cpp running offline. A Whisper server you run,
 or Groq's cloud with your own key, can do it instead (`stt_engine`, see [configuration](configuration.md#audio--voices)); only then does your
 answers' audio leave the machine.
+What the computer plays is only heard after you turn that on, is transcribed on the machine unless you
+pick a server for it (`ambient_engine`), and is never saved as audio.
 **No GPU needed**: everything is drawn on the CPU and blitted to the window, redrawing only
 what changed. About 2–3% of one CPU core and ~30 MB RAM while running (release build; the
 speech model adds ~150 MB during a lesson and is freed 2 minutes after).

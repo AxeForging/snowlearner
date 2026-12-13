@@ -1,3 +1,4 @@
+pub mod ambient;
 pub mod bench;
 pub mod effects;
 pub mod endpoint;
@@ -8,6 +9,7 @@ pub mod remote;
 pub mod replay;
 pub mod resample;
 pub mod resident;
+pub mod segment;
 pub mod tail;
 pub mod trace;
 pub mod transcriber;

@@ -135,6 +135,16 @@ pub struct Toast {
     pub left: f32,
 }
 
+/// What ambient listening is doing (#462).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AmbientSign {
+    /// The output heard, or what is wrong.
+    pub text: String,
+    /// The audio leaves the machine: to whom, and how many minutes so far.
+    pub leaves: Option<String>,
+    pub failing: bool,
+}
+
 #[derive(Default)]
 pub struct Hud {
     pub caption: Option<Caption>,
@@ -143,6 +153,8 @@ pub struct Hud {
     pub stats: Option<Stats>,
     /// Key/mouse cheat sheet (window mode, `H`).
     pub help: Option<Vec<String>>,
+    /// Ambient listening is on (#462): stays up as long as it is.
+    pub ambient: Option<AmbientSign>,
     /// Compact shortcut sheet next to the orb (hover / Ctrl+Alt held).
     pub cheats: Option<Cheats>,
     /// The learner's own language, for the HUD's own words ("OUÇA", "Ouvi:").
@@ -191,6 +203,7 @@ const BORDER: Rgba = hex(0x4ea2d8);
 
 const MIC: &[&str] = &[".##.", ".##.", ".##.", "#..#", ".##.", "..#.", ".###"];
 const SPEAKER: &[&str] = &["..#..", ".##.#", "###..", "###.#", ".##..", "..#.#"];
+const EAR: &[&str] = &[".##.", "#..#", "#.##", "#..#", ".#.#", ".##.", "..#."];
 const CHECK: &[&str] = &["....#", "...#.", "#.#..", ".#..."];
 const CROSS: &[&str] = &["#...#", ".#.#.", "..#..", ".#.#.", "#...#"];
 
@@ -226,6 +239,9 @@ impl Hud {
         if let Some(st) = &self.stats {
             draw_stats(c, st);
         }
+        if let Some(sign) = &self.ambient {
+            draw_ambient(c, sign, time);
+        }
         if let Some(lines) = &self.help {
             draw_help(c, lines);
         }
@@ -236,6 +252,27 @@ impl Hud {
             let w = font::text_width(&t.text);
             font::draw_outlined(c, (c.w - w) / 2, 6, &t.text, hex(0xffffff), hex(0x1b1942));
         }
+    }
+}
+
+/// Under the stats, on the right: an ear with waves coming in, the output
+/// heard and, in a warmer color, that the audio leaves the machine.
+fn draw_ambient(c: &mut Canvas, sign: &AmbientSign, time: f32) {
+    let outline = hex(0x1b1942);
+    let y = 4 + 2 * font::LINE_H + 6;
+    let ink = if sign.failing { MISS } else { TARGET };
+    let x = c.w - font::text_width(&sign.text) - 6;
+    font::draw_outlined(c, x, y, &sign.text, ink, outline);
+    let (ex, ey) = (x - 14, y + 1);
+    c.rect(ex - 1, ey - 1, 13, 10, outline);
+    c.sprite(EAR, &[('#', ink)], ex + 6, ey, false);
+    let waves = if sign.failing { 0 } else { (time * 2.0) as i32 % 3 + 1 };
+    for i in 0..waves.min(2) {
+        c.rect(ex + 3 - i * 3, ey + 3 - i, 1, 2 + i * 2, ink);
+    }
+    if let Some(leaves) = &sign.leaves {
+        let x = c.w - font::text_width(leaves) - 6;
+        font::draw_outlined(c, x, y + font::LINE_H, leaves, ADVICE, outline);
     }
 }
 

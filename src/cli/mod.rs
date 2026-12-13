@@ -66,6 +66,12 @@ pub enum Cmd {
     Pause,
     /// Magic hand for 15 s: drag the mage or the warrior around (Ctrl+Alt+G).
     Grab,
+    /// Listen to what the computer plays and keep its words, on or off (Ctrl+Alt+O).
+    Ambient {
+        /// List the words heard instead (works without the app running).
+        #[arg(long)]
+        words: bool,
+    },
     /// Your progress: words → expressions → phrases (opens the panel, or prints it
     /// when the app isn't running).
     Progress {
@@ -188,6 +194,8 @@ pub enum Scenario {
     Buried,
     /// Asking for help from memory: "Help" opens the help card, the phrase is said, the answer passes (#461).
     Assist,
+    /// Ambient listening on: the sign that names the output, then one that says the audio leaves (#462).
+    Ambient,
     /// The control panel on its PROGRESSO tab, at the panel's own size (one frame).
     Progress,
 }

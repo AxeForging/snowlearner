@@ -333,7 +333,7 @@ fn snapshot_stages_the_question_exercise_and_the_progress_tab() {
         assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
         (u32::from_be_bytes(bytes[16..20].try_into().unwrap()), u32::from_be_bytes(bytes[20..24].try_into().unwrap()))
     };
-    for (scenario, want) in [("question", (400, 200)), ("progress", (464, 496))] {
+    for (scenario, want) in [("question", (400, 200)), ("progress", (464, 568))] {
         let out = home.dir.path().join(format!("{scenario}.png"));
         let o = home.run(&[
             "snapshot",
@@ -708,6 +708,44 @@ fn assist_asks_the_running_instance_for_help() {
     home.config(&format!("ipc_port = {}\n", addr.port()));
     assert!(home.run(&["assist"]).status.success());
     assert_eq!(rx.recv_timeout(Duration::from_secs(3)).unwrap(), Command::Assist);
+}
+
+#[test]
+fn ambient_switches_listening_in_the_running_instance() {
+    let home = Home::new();
+    let (tx, rx) = mpsc::channel();
+    let addr = ipc::serve(0, move |c| tx.send(c).unwrap()).unwrap();
+    home.config(&format!("ipc_port = {}\n", addr.port()));
+    assert!(home.run(&["ambient"]).status.success());
+    assert_eq!(rx.recv_timeout(Duration::from_secs(3)).unwrap(), Command::Ambient);
+}
+
+#[test]
+fn ambient_words_lists_what_was_heard_without_what_the_lessons_taught() {
+    let home = Home::new();
+    let out = stdout(&home.run(&["ambient", "--words"]));
+    assert!(out.contains("Nenhuma palavra ouvida") && out.contains("Ctrl+Alt+O"), "how to start: {out}");
+    let h = home.history();
+    let now = chrono::Local::now();
+    for word in ["bridge", "thanks", "bridge", "wool"] {
+        h.hear("en", &[word.to_string()], now).unwrap();
+    }
+    for _ in 0..2 {
+        h.record(&Attempt {
+            at: now,
+            language: "en".into(),
+            say: "Thanks.".into(),
+            meaning: "Obrigado.".into(),
+            heard: "thanks".into(),
+            score: 1.0,
+            success: true,
+        })
+        .unwrap();
+    }
+    let out = stdout(&home.run(&["ambient", "--words"]));
+    let (often, once) = out.split_once("uma vez só").expect("two groups");
+    assert!(often.contains("2  bridge") && once.contains("1  wool"), "{out}");
+    assert!(!out.contains("thanks") && out.contains("1 que você já sabe"), "known from the lessons: {out}");
 }
 
 #[test]

@@ -18,7 +18,7 @@ use crate::speech::remote::{SttEngine, mask_key};
 use crate::speech::voices::{TtsEngine, kokoro_default, kokoro_voice};
 
 pub const WIDTH: i32 = 232;
-pub const HEIGHT: i32 = 248;
+pub const HEIGHT: i32 = 284;
 const ROW_H: i32 = 12;
 const TABS_Y: i32 = 13;
 const TOP: i32 = 28;
@@ -71,6 +71,12 @@ pub enum Item {
     ReplayVoice,
     /// The hit of the spell on the frost mage (`sound_effects`, #273).
     SoundEffects,
+    /// Ambient listening on or off (#462).
+    Ambient,
+    /// The output it hears.
+    AmbientDevice,
+    /// Who turns what plays into text.
+    AmbientEngine,
     /// The global hotkeys, one row each.
     KeyPractice,
     KeyAssist,
@@ -78,6 +84,7 @@ pub enum Item {
     KeyPanel,
     KeyGrab,
     KeyProgress,
+    KeyAmbient,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -144,10 +151,20 @@ pub const AUDIO: &[Item] = &[
     Item::Speaker,
     Item::ReplayVoice,
     Item::SoundEffects,
+    Item::Ambient,
+    Item::AmbientDevice,
+    Item::AmbientEngine,
 ];
 
-pub const KEYS: &[Item] =
-    &[Item::KeyPractice, Item::KeyAssist, Item::KeyRecap, Item::KeyPanel, Item::KeyGrab, Item::KeyProgress];
+pub const KEYS: &[Item] = &[
+    Item::KeyPractice,
+    Item::KeyAssist,
+    Item::KeyRecap,
+    Item::KeyPanel,
+    Item::KeyGrab,
+    Item::KeyProgress,
+    Item::KeyAmbient,
+];
 
 /// The setting a hotkey row changes.
 fn hotkey(s: &mut Settings, item: Item) -> Option<&mut String> {
@@ -158,6 +175,7 @@ fn hotkey(s: &mut Settings, item: Item) -> Option<&mut String> {
         Item::KeyPanel => &mut s.hotkey_menu,
         Item::KeyGrab => &mut s.hotkey_grab,
         Item::KeyProgress => &mut s.hotkey_progress,
+        Item::KeyAmbient => &mut s.hotkey_ambient,
         _ => return None,
     })
 }
@@ -204,6 +222,7 @@ pub enum Action {
     PracticeNow,
     Summary,
     TogglePause,
+    ToggleAmbient,
     TestMic,
     TestVoices,
     /// Not now to moving up a level: the offer stays away for a while.
@@ -228,6 +247,8 @@ pub struct Menu {
     pub voices_native: Vec<String>,
     pub voices_learning: Vec<String>,
     pub paused: bool,
+    /// Ambient listening is on (#462). Not a setting: it starts off every time.
+    pub ambient: bool,
     /// Live mic level while testing (None = not testing).
     pub meter: Option<f32>,
     /// Result line of the last mic/voice test.
@@ -328,7 +349,18 @@ fn with_default(names: &[String]) -> Vec<String> {
     std::iter::once(String::new()).chain(names.iter().cloned()).collect()
 }
 
-fn shorten(s: &str, max: usize) -> String {
+/// A recognizer by the name the learner reads.
+pub fn engine_label(engine: SttEngine, n: Native) -> &'static str {
+    match engine {
+        SttEngine::Local => T::SttLocal,
+        SttEngine::Openai => T::SttOpenai,
+        SttEngine::Asr => T::SttAsr,
+        SttEngine::Groq => T::SttGroq,
+    }
+    .get(n)
+}
+
+pub fn shorten(s: &str, max: usize) -> String {
     if s.chars().count() <= max { s.to_string() } else { format!("{}…", s.chars().take(max - 1).collect::<String>()) }
 }
 
@@ -392,6 +424,7 @@ impl Menu {
             voices_native: Vec::new(),
             voices_learning: Vec::new(),
             paused: false,
+            ambient: false,
             meter: None,
             test_result: String::new(),
             status: String::new(),
@@ -554,6 +587,18 @@ impl Menu {
                 each(s, all, |c, e| c.stt_engine = e)
             }
             Item::Speaker => each(s, with_default(&self.speakers), |c, m| c.speaker = m),
+            Item::AmbientDevice => each(s, with_default(&self.speakers), |c, m| c.ambient_device = m),
+            // A server is offered only once the config has what it needs (#462).
+            Item::AmbientEngine => {
+                let mut all = vec![SttEngine::Local];
+                if !s.ambient_key.trim().is_empty() {
+                    all.push(SttEngine::Groq);
+                }
+                if !s.ambient_url.is_empty() {
+                    all.extend([SttEngine::Openai, SttEngine::Asr]);
+                }
+                each(s, all, |c, e| c.ambient_engine = e)
+            }
             Item::ReplayVoice => each(s, [false, true], |c, on| c.replay_voice = on),
             Item::SoundEffects => each(s, [false, true], |c, on| c.sound_effects = on),
             Item::Engine => {
@@ -688,6 +733,7 @@ impl Menu {
             Item::PracticeNow => Action::PracticeNow,
             Item::Summary => Action::Summary,
             Item::Pause => Action::TogglePause,
+            Item::Ambient => Action::ToggleAmbient,
             Item::Quit => Action::Quit,
             Item::LevelUp => {
                 let Some(next) = self.level_offer.take() else { return Action::None };
@@ -866,10 +912,21 @@ impl Menu {
         (not_x - 12 - font::text_width(&yes), not_x)
     }
 
-    /// Under a Kokoro voice row: who the voice is (gender, language and
+    /// Under an ambient listening row: what it does, and how a server gets
+    /// on the list. Under a Kokoro voice row: who the voice is (gender, language and
     /// accent, read from its id), or which one "automática" plays.
     pub fn voice_note(&self, s: &Settings) -> Option<String> {
-        if self.tab != Tab::Audio || s.tts_engine != TtsEngine::Http {
+        if self.tab != Tab::Audio {
+            return None;
+        }
+        match self.item() {
+            Item::Ambient => return Some(T::AmbientNote.get(s.native).into()),
+            Item::AmbientEngine if self.choices(Item::AmbientEngine, s).len() == 1 => {
+                return Some(T::AmbientServerNote.get(s.native).into());
+            }
+            _ => {}
+        }
+        if s.tts_engine != TtsEngine::Http {
             return None;
         }
         let (voice, lang) = match self.item() {
@@ -927,18 +984,16 @@ impl Menu {
             Item::Pause => if self.paused { T::Paused } else { T::Active }.get(n).into(),
             Item::Mic => auto(&s.mic, T::SystemDefault),
             Item::Speaker => auto(&s.speaker, T::SystemDefault),
+            Item::Ambient => if self.ambient { T::AmbientOn } else { T::AmbientOff }.get(n).into(),
+            Item::AmbientDevice => auto(&s.ambient_device, T::SystemDefault),
             Item::ReplayVoice => yes_no(s.replay_voice),
             Item::SoundEffects => yes_no(s.sound_effects),
             Item::Endpoint => {
                 let url = s.tts_url.split_once("://").map_or(s.tts_url.as_str(), |(_, r)| r);
                 shorten(url, 22)
             }
-            Item::SttEngine => match s.stt_engine {
-                SttEngine::Local => T::SttLocal.get(n).into(),
-                SttEngine::Openai => T::SttOpenai.get(n).into(),
-                SttEngine::Asr => T::SttAsr.get(n).into(),
-                SttEngine::Groq => T::SttGroq.get(n).into(),
-            },
+            Item::SttEngine => engine_label(s.stt_engine, n).into(),
+            Item::AmbientEngine => engine_label(s.ambient_engine, n).into(),
             Item::Name if s.learner_name.is_empty() => T::NameNone.get(n).into(),
             Item::Name => s.learner_name.clone(),
             Item::SttKey if s.stt_key.trim().is_empty() => T::KeyNone.get(n).into(),
@@ -999,12 +1054,16 @@ impl Menu {
             Item::Speaker => T::ItemSpeaker,
             Item::ReplayVoice => T::ItemReplayVoice,
             Item::SoundEffects => T::ItemSoundEffects,
+            Item::Ambient => T::ItemAmbient,
+            Item::AmbientDevice => T::ItemAmbientDevice,
+            Item::AmbientEngine => T::ItemAmbientEngine,
             Item::KeyPractice => T::ItemKeyPractice,
             Item::KeyAssist => T::ItemKeyAssist,
             Item::KeyRecap => T::ItemKeyRecap,
             Item::KeyPanel => T::ItemKeyPanel,
             Item::KeyGrab => T::ItemKeyGrab,
             Item::KeyProgress => T::ItemKeyProgress,
+            Item::KeyAmbient => T::ItemKeyAmbient,
         }
         .get(native)
     }
@@ -1456,10 +1515,10 @@ mod tests {
         m.key(Key::Enter, &mut s);
         let offered = list_texts(&m, &s);
         assert!(offered.contains(&"Ctrl+Alt+M".to_string()) && offered.contains(&"Ctrl+Alt+Y".to_string()));
-        for held in ["Ctrl+Alt+J", "Ctrl+Alt+K", "Ctrl+Alt+G", "Ctrl+Alt+P", "Ctrl+Alt+H"] {
+        for held in ["Ctrl+Alt+J", "Ctrl+Alt+K", "Ctrl+Alt+G", "Ctrl+Alt+P", "Ctrl+Alt+H", "Ctrl+Alt+O"] {
             assert!(!offered.contains(&held.to_string()), "{held} belongs to another action");
         }
-        assert_eq!(offered.len(), 26 + 10 - 5, "every free letter and digit");
+        assert_eq!(offered.len(), 26 + 10 - 6, "every free letter and digit");
         // Stepping right from I skips J and K (recap, panel) and lands on L.
         s.hotkey_challenge = "Ctrl+Alt+I".into();
         m.close_list();
@@ -1841,6 +1900,60 @@ mod tests {
     }
 
     #[test]
+    fn ambient_listening_is_switched_by_its_row_and_is_no_setting() {
+        let mut m = menu();
+        let mut s = Settings::default();
+        select(&mut m, Item::Ambient);
+        assert_eq!(m.value(Item::Ambient, &s), T::AmbientOff.get(s.native), "off until the learner turns it on");
+        assert_eq!(m.key(Key::Enter, &mut s), Action::ToggleAmbient);
+        assert_eq!(s, Settings::default(), "nothing to save: the next start is off again");
+        m.ambient = true;
+        assert_eq!(m.value(Item::Ambient, &s), T::AmbientOn.get(s.native));
+    }
+
+    #[test]
+    fn ambient_listening_offers_the_speakers_and_only_the_servers_the_config_has() {
+        let mut m = menu();
+        m.speakers = vec!["Laptop".into(), "Fuxi-H3".into()];
+        let mut s = Settings { speaker: "Laptop".into(), ..Default::default() };
+        select(&mut m, Item::AmbientDevice);
+        m.key(Key::Right, &mut s);
+        m.key(Key::Right, &mut s);
+        assert_eq!((s.ambient_device.as_str(), s.speaker.as_str()), ("Fuxi-H3", "Laptop"), "apart from the voice's");
+        let engines =
+            |s: &Settings| m.choices(Item::AmbientEngine, s).iter().map(|c| c.ambient_engine).collect::<Vec<_>>();
+        let lessons = Settings { stt_key: GROQ_KEY.into(), stt_url: "http://x:9000".into(), ..Default::default() };
+        assert_eq!(engines(&lessons), [SttEngine::Local], "the lessons' server is not taken over");
+        let own = Settings { ambient_key: GROQ_KEY.into(), ambient_url: "http://x:9000".into(), ..Default::default() };
+        assert_eq!(engines(&own), [SttEngine::Local, SttEngine::Groq, SttEngine::Openai, SttEngine::Asr]);
+    }
+
+    #[test]
+    fn the_ambient_rows_and_notes_fit_the_panel() {
+        let mut m = menu();
+        for native in Native::ALL {
+            let device = "Realtek Digital Output (High Definition Audio)".to_string();
+            let s = Settings {
+                native,
+                ambient_device: device,
+                ambient_engine: SttEngine::Openai,
+                ambient_url: "http://x/v1".into(),
+                ..Default::default()
+            };
+            for item in [Item::Ambient, Item::AmbientDevice, Item::AmbientEngine, Item::KeyAmbient] {
+                let row = font::text_width(Menu::label(item, native)) + font::text_width(&m.value(item, &s));
+                assert!(row + font::text_width("< > ") + 16 + font::ADVANCE <= WIDTH, "{item:?} {native:?}");
+            }
+            let local = Settings { native, ..Default::default() };
+            for item in [Item::Ambient, Item::AmbientEngine] {
+                select(&mut m, item);
+                let note = m.voice_note(&local).expect("a note");
+                assert!(font::wrap(&note, WIDTH - 16).len() <= 3, "{note:?}");
+            }
+        }
+    }
+
+    #[test]
     fn a_speech_server_is_offered_only_once_it_has_an_address() {
         let m = menu();
         let s = Settings::default();
@@ -1958,7 +2071,7 @@ mod tests {
     #[test]
     fn the_audio_tab_ends_with_the_sound_switches() {
         // What you hear: the voices, the speaker, then your own answer and the effects (#273).
-        assert_eq!(AUDIO[AUDIO.len() - 3..], [Item::Speaker, Item::ReplayVoice, Item::SoundEffects]);
+        assert_eq!(AUDIO[10..13], [Item::Speaker, Item::ReplayVoice, Item::SoundEffects]);
     }
 
     #[test]
@@ -2134,6 +2247,8 @@ mod tests {
         Item::KeyPanel,
         Item::KeyGrab,
         Item::KeyProgress,
+        Item::KeyAmbient,
+        Item::AmbientDevice,
     ];
 
     /// The options an open list shows, as the panel reads them.

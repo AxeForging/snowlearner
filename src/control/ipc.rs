@@ -24,6 +24,8 @@ pub enum Command {
     Quit,
     /// Open the control panel on the PROGRESSO tab.
     Progress,
+    /// Ambient listening on or off (#462).
+    Ambient,
 }
 
 impl Command {
@@ -38,6 +40,7 @@ impl Command {
             "grab" => Some(Command::Grab),
             "quit" => Some(Command::Quit),
             "progress" => Some(Command::Progress),
+            "ambient" => Some(Command::Ambient),
             _ => None,
         }
     }
@@ -53,6 +56,7 @@ impl Command {
             Command::Grab => "grab",
             Command::Quit => "quit",
             Command::Progress => "progress",
+            Command::Ambient => "ambient",
         }
     }
 }
@@ -135,8 +139,15 @@ mod tests {
     fn commands_round_trip_to_the_running_instance() {
         let (tx, rx) = mpsc::channel();
         let addr = serve(0, move |c| tx.send(c).unwrap()).unwrap();
-        for cmd in [Command::Challenge, Command::Summary, Command::Assist, Command::Menu, Command::Pause, Command::Quit]
-        {
+        for cmd in [
+            Command::Challenge,
+            Command::Summary,
+            Command::Assist,
+            Command::Menu,
+            Command::Pause,
+            Command::Ambient,
+            Command::Quit,
+        ] {
             send(addr.port(), cmd).unwrap();
             assert_eq!(rx.recv_timeout(Duration::from_secs(2)).unwrap(), cmd);
         }

@@ -237,3 +237,24 @@ Zira voice), and the speech end-to-end tests pass with it.
 - **Not adopted: both passes at once on the faster build** (about 2.5 s for every answer). It
   doubles the CPU spent on every answer to speed up one in four; it is worth its own change only
   if real sessions show hinted answers above 4 s.
+
+## Ambient listening (2026-12-13, #462)
+
+The learner turns it on; the app transcribes what the computer plays and counts the words in
+`heard_words` (language, word, count, first and last time). Nothing else is kept.
+
+- **Where the sound comes from.** Windows: the output device itself, opened for recording (WASAPI
+  loopback). Linux: the PulseAudio/PipeWire source `<sink>.monitor`. Never the microphone. Any other
+  host is refused with a message.
+- **Continuous, in pieces cut at pauses** of 15 to 28 s, inside whisper's 30 s window. Measured on a
+  Ryzen 7 2700 with `base` over 25 s of speech: 4.8 s on two threads, 8.3 s on one, about 3 s on
+  four or six. Two threads keep up five times over, so listening only now and then was not needed.
+- **A model instance of its own**, freed when idle: sharing the lessons' worker would make an answer
+  wait up to 5 s for the radio.
+- **Held during lessons and the app's own speech**, plus half a second for the speaker to fall silent.
+  What was heard before is transcribed after the lesson.
+- **WASAPI sends nothing while nothing plays**, so time without blocks counts as silence.
+- **The output is checked every 2 s**; when the one to hear changes, the stream is opened again.
+- **At most two pieces wait.** A slower machine loses the newest instead of lagging behind.
+- **A separate recognizer choice** (`ambient_engine`), because agreeing to send one's answers to a
+  server is not agreeing to send everything the computer plays.
