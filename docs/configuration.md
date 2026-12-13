@@ -129,15 +129,16 @@ for it, fill its keys in `config.toml`; only then does the panel's *Quem transcr
 
 `snowlearner ambient --words` shows what each word means, looked up in this order:
 
-1. the deck you practice;
-2. the word list inside the app (English for Portuguese speakers), with the base of a plural or a verb form;
-3. your translation server, only if you set one:
+1. the common meanings checked by hand (English for Portuguese speakers);
+2. the deck you practice;
+3. the word list inside the app (the same pair), with the base of a plural or a verb form;
+4. your translation server, only if you set one:
 
 ```toml
 translate_url = "http://localhost:5000"   # a LibreTranslate server; "" (default) = nothing is sent
 ```
 
-Only the words the first two do not have are sent, as bare words in one request each time you ask for
+Only the words the first three do not have are sent, as bare words in one request each time you ask for
 the list: no sentence, no audio, no count. A server that is down, or takes more than 15 s, leaves them
 *(sem significado)* and the list comes all the same. A word the server hands back unchanged also stays
 without a meaning. To run one ([LibreTranslate](https://github.com/LibreTranslate/LibreTranslate)):

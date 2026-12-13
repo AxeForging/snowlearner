@@ -210,8 +210,9 @@ apart, because the recognizer may have made them up. Only the words are kept, wi
 history: no audio and no sentences are saved, and the log says how long each piece was, never what it said.
 
 Each word comes with its meaning, offline, when you learn English and speak Portuguese. The app looks
-in this order: the lessons' own meanings, then a list of about 18,000 common words that ships with
-it. A plural or a verb form shows its base too: `gardens  jardim (garden)`. One meaning is shown, the
+in this order: about 1,000 common meanings checked by hand, the lessons' own meanings, then a list of
+about 18,000 common words that ships with it. So "right" is *certo, direita*, and not only the
+*Direita* of the lesson about directions. A plural or a verb form shows its base too: `gardens  jardim (garden)`. One meaning is shown, the
 most common, so it may not be the one you heard. A word found nowhere says *(sem significado)*: often
 it is a name, or a mistake of the recognizer. Other language pairs only have the lessons' meanings.
 A [translation server of your own](configuration.md#meanings-of-heard-words) can fill in the rest.

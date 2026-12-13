@@ -261,7 +261,7 @@ The learner turns it on; the app transcribes what the computer plays and counts 
 
 ## Meanings of heard words (2026-12-13, #463)
 
-`learn/glossary.rs` looks a word up in the deck, the hand-curated corrections, the irregular forms,
+`learn/glossary.rs` looks a word up in the hand-curated corrections, the deck, the irregular forms,
 the generated list, then the regular base forms. Pure, with no network.
 
 - **Why WikDict.** Compared with FreeDict and Apertium (GPL), MUSE (non-commercial) and
@@ -278,6 +278,10 @@ the generated list, then the regular base forms. Pure, with no network.
   names of people, unknown acronyms and vulgar words filtered, about 1 in 20 in a later one of 220.
 - **Checking each translation back** (Portuguese to English) was tried and dropped: it agreed with the
   reviewed words 1,666 times out of 2,015, against 1,755 for WikDict's own first choice.
+- **The corrections come before the deck** (#532; #463 had the deck first). A lesson's meaning fits its
+  situation: "right" was "Direita" and "pleasure" was "A passeio". The 73 one-word phrases of the
+  English deck were compared with the common meaning: 56 have no correction and show the deck's, 17 have one.
+  A deck of your own also comes after the corrections. The lessons themselves keep their meanings.
 - **A question in the deck is not a meaning.** "Sorry?" is "Como? Pode repetir?"; the word is "desculpa".
 - **Set expressions are in the list** ("give up"), but only single words are stored today, so none
   shows up in `ambient --words`.

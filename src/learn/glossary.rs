@@ -1,6 +1,7 @@
 //! What a heard word means in the learner's language, with no network (#463).
-//! Looked up in the order a learner should trust it: the deck's own
-//! hand-written meanings, the hand-curated corrections, then the word list.
+//! Looked up in the order a learner should trust it: the hand-curated
+//! corrections, the deck's own meanings, which fit one situation ("Right." is
+//! "Direita" there, #532), then the word list.
 //! An inflected form ("gardens", "went") falls back to its base. A word found
 //! nowhere has no meaning: nothing is ever guessed. Pure.
 
@@ -86,11 +87,11 @@ impl Glossary {
     /// What `word` (or a short set expression, "give up") means, or None.
     pub fn look_up(&self, word: &str) -> Option<Meaning> {
         let word = word.trim().to_lowercase();
-        if let Some(text) = self.deck.get(&key(&word)) {
-            return Some(Meaning { text: text.clone(), base: None });
-        }
         if let Some(text) = self.curated.get(word.as_str()) {
             return (!text.is_empty()).then(|| Meaning { text: text.to_string(), base: None });
+        }
+        if let Some(text) = self.deck.get(&key(&word)) {
+            return Some(Meaning { text: text.clone(), base: None });
         }
         // "found" is "find" before it is the verb "to found".
         if let Some(meaning) = self.irregular.get(word.as_str()).and_then(|base| self.of_base(base, false)) {
@@ -199,6 +200,13 @@ mod tests {
     }
 
     #[test]
+    fn the_common_meaning_wins_over_the_one_of_a_lesson() {
+        let g = english();
+        assert_eq!(text(&g, "right").split(", ").next(), Some("certo"), "not only the \"Direita\" of the lesson");
+        assert_eq!(text(&g, "help").split(", ").next(), Some("ajudar"), "not only \"Socorro!\"");
+    }
+
+    #[test]
     fn the_decks_meaning_wins_over_the_word_list() {
         let g = english();
         assert_eq!(text(&g, "water"), "Água");
@@ -206,7 +214,8 @@ mod tests {
         assert_eq!(text(&g, "sorry"), "desculpa", "not what \"Sorry?\" asks");
         let deck = Deck::builtin_for("en", Native::PtBr).unwrap();
         let single = |say: &str| key(say).split(' ').count() == 1;
-        for p in deck.phrases.iter().filter(|p| single(&p.say) && !p.say.ends_with('?')) {
+        let corrected = |say: &str| g.curated.contains_key(key(say).as_str());
+        for p in deck.phrases.iter().filter(|p| single(&p.say) && !p.say.ends_with('?') && !corrected(&p.say)) {
             assert_eq!(text(&g, &key(&p.say)), p.meaning.trim_end_matches(['.', '!']), "{}", p.say);
         }
     }
