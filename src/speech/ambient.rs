@@ -265,39 +265,14 @@ fn record(_: &str, _: &Gates, _: &SyncSender<Chunk>, _: &impl Fn(AmbientEvent)) 
 /// fails (Err) or ambient listening is switched off (Ok).
 #[cfg(feature = "audio")]
 fn record(device: &str, gates: &Gates, tx: &SyncSender<Chunk>, notify: &impl Fn(AmbientEvent)) -> Result<()> {
-    use super::audio::{self, Loopback};
+    use super::audio;
     use super::segment::Segmenter;
-    use anyhow::{anyhow, bail};
-    use cpal::traits::{DeviceTrait, StreamTrait};
-    use std::sync::mpsc;
+    use anyhow::bail;
 
     let host = cpal::default_host();
-    let Loopback { output, device: source, config: supported } = audio::loopback(&host, device)?;
-    let (rate, channels) = (supported.sample_rate(), supported.channels());
-    let (block_tx, blocks) = mpsc::channel::<Result<Vec<f32>, cpal::Error>>();
-    fn build<T>(
-        source: &cpal::Device,
-        config: cpal::StreamConfig,
-        tx: mpsc::Sender<Result<Vec<f32>, cpal::Error>>,
-    ) -> Result<cpal::Stream, cpal::Error>
-    where
-        T: cpal::SizedSample + Send + 'static,
-        f32: cpal::FromSample<T>,
-    {
-        let failed = tx.clone();
-        source.build_input_stream(
-            config,
-            move |data: &[T], _: &_| drop(tx.send(Ok(audio::to_f32(data)))),
-            move |e| drop(failed.send(Err(e))),
-            None,
-        )
-    }
-    let stream = audio::open_stream(supported.config(), true, |config: cpal::StreamConfig| {
-        audio::by_sample_type!(supported.sample_format(), T => build::<T>(&source, config, block_tx.clone()),
-            _ => Err(cpal::Error::new(cpal::ErrorKind::UnsupportedConfig)))
-    })
-    .map_err(|e| anyhow!("opening {:?}: {e}", output.name))?;
-    stream.play().map_err(|e| anyhow!("listening to {:?}: {e}", output.name))?;
+    let source = audio::loopback(&host, device)?;
+    let (_stream, blocks) = audio::record(&source)?;
+    let (rate, channels, output) = (source.config.sample_rate(), source.config.channels(), source.output);
     trace::line(format_args!("ambient: listening to {:?} ({rate} Hz, {channels} ch)", output.name));
     notify(AmbientEvent::Listening { device: output.name.clone() });
 
@@ -310,7 +285,7 @@ fn record(device: &str, gates: &Gates, tx: &SyncSender<Chunk>, notify: &impl Fn(
             Ok(Ok(block)) => super::resample::to_mono(&block, channels),
             // Windows sends nothing at all while nothing plays.
             Err(RecvTimeoutError::Timeout) => quiet.clone(),
-            Ok(Err(e)) if passing(e.kind()) => continue,
+            Ok(Err(e)) if audio::passing(e.kind()) => continue,
             Ok(Err(e)) => bail!("{e}"),
             Err(RecvTimeoutError::Disconnected) => bail!("the stream ended"),
         };
@@ -334,14 +309,6 @@ fn record(device: &str, gates: &Gates, tx: &SyncSender<Chunk>, notify: &impl Fn(
         }
     }
     Ok(())
-}
-
-/// Stream news that takes nothing away: a glitch, or the system moving the
-/// stream to a new default output (the device check opens it again).
-#[cfg(feature = "audio")]
-fn passing(kind: cpal::ErrorKind) -> bool {
-    use cpal::ErrorKind::{DeviceChanged, RealtimeDenied, Xrun};
-    matches!(kind, DeviceChanged | RealtimeDenied | Xrun)
 }
 
 #[cfg(test)]

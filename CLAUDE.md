@@ -30,6 +30,7 @@ src/
                      bench.rs (what `model bench` times: its clip and its passes),
                      recordings.rs (`keep_recordings`: answers kept as WAV for diagnosis),
                      ambient.rs (what the computer plays → text, own threads and model),
+                     outputs.rs (how loud each output is, for the panel's lists),
                      segment.rs (cuts endless sound at its pauses, pure),
                      transcriber.rs (the lesson's two passes, shared by both recognizers),
                      remote.rs (`stt_engine`: a Whisper server, openai or asr shape);

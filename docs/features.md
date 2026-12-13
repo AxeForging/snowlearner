@@ -196,6 +196,11 @@ While it is on, a sign in the corner names the output being heard. It follows th
 default output, so plugging in headphones moves it along; *Qual saída* (`ambient_device`) fixes
 it on one. If that one is unplugged, it goes back to the default until it returns.
 
+Not sure which one is playing? Open the list (Enter on *Qual saída*, or on *Alto-falante*): a small
+wave beside each output moves with the sound playing on it, and is flat where nothing plays. The
+*padrão do sistema* row shows the wave of the output that is the default now. Only the volume is
+read, and only while the list is open.
+
 `snowlearner ambient --words` lists what was heard, the most frequent first, with the first and
 last time. Words you already know from the lessons are left out, and those heard only once are
 apart, because the recognizer may have made them up. Only the words are kept, with the practice
@@ -305,7 +310,8 @@ No cloud, no LLM required: recognition is whisper.cpp running offline. A Whisper
 or Groq's cloud with your own key, can do it instead (`stt_engine`, see [configuration](configuration.md#audio--voices)); only then does your
 answers' audio leave the machine.
 What the computer plays is only heard after you turn that on, is transcribed on the machine unless you
-pick a server for it (`ambient_engine`), and is never saved as audio.
+pick a server for it (`ambient_engine`), and is never saved as audio. The panel's lists of outputs
+also read how loud each one is while they are open, and nothing else.
 **No GPU needed**: everything is drawn on the CPU and blitted to the window, redrawing only
 what changed. About 2–3% of one CPU core and ~30 MB RAM while running (release build; the
 speech model adds ~150 MB during a lesson and is freed 2 minutes after).

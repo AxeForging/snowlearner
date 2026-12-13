@@ -22,6 +22,8 @@ pub mod audio;
 #[cfg(feature = "stt")]
 pub mod mic;
 #[cfg(feature = "audio")]
+pub mod outputs;
+#[cfg(feature = "audio")]
 pub mod recordings;
 #[cfg(feature = "stt")]
 pub mod stt;

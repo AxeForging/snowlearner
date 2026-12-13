@@ -17,6 +17,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 pub const MAX_GAIN_DB: f32 = 24.0;
 /// The limiter's ceiling: -1 dBFS.
 pub const CEILING: f32 = 0.891;
+/// A peak under this (-60 dB) is nothing playing.
+pub const SILENCE: f32 = 0.001;
 const ABSOLUTE_GATE: f64 = -70.0;
 const RELATIVE_GATE: f64 = -10.0;
 const BLOCK_S: f32 = 0.4;

@@ -249,6 +249,9 @@ pub struct Menu {
     pub paused: bool,
     /// Ambient listening is on (#462). Not a setting: it starts off every time.
     pub ambient: bool,
+    /// The last levels of each output being measured, oldest first, by name
+    /// ("" = the system's default); one that could not be opened is not here (#517).
+    pub output_levels: Vec<(String, [f32; WAVE_BARS])>,
     /// Live mic level while testing (None = not testing).
     pub meter: Option<f32>,
     /// Result line of the last mic/voice test.
@@ -373,6 +376,26 @@ fn fit(text: &str, max: i32) -> String {
     out
 }
 
+/// How many past levels an output's wave shows.
+pub const WAVE_BARS: usize = 7;
+/// Pixels a wave takes: bars of 2 with a gap of 1.
+const WAVE_W: i32 = WAVE_BARS as i32 * 3 - 1;
+
+/// An output's last levels, the newest at the right, so it moves with the
+/// sound; a flat line when nothing plays there (#517).
+fn wave(c: &mut Canvas, x: i32, y: i32, levels: &[f32; WAVE_BARS], on: Rgba, flat: Rgba) {
+    for (i, level) in levels.iter().enumerate() {
+        let x = x + i as i32 * 3;
+        if *level > crate::speech::loudness::SILENCE {
+            // By ear, not by amplitude: from -45 dB, two pixels, up to the row at -5 dB.
+            let half = ((level.log10() * 20.0 + 45.0) / 10.0 + 1.0).clamp(1.0, 5.0) as i32;
+            c.rect(x, y + ROW_H / 2 - half, 2, half * 2, on);
+        } else {
+            c.rect(x, y + ROW_H / 2, 2, 1, flat);
+        }
+    }
+}
+
 /// Known (green), learning (yellow), not started (dark).
 fn meter(c: &mut Canvas, x: i32, y: i32, w: i32, t: Tally) {
     c.rect(x, y, w, 5, hex(0x1d2a5a));
@@ -425,6 +448,7 @@ impl Menu {
             voices_learning: Vec::new(),
             paused: false,
             ambient: false,
+            output_levels: Vec::new(),
             meter: None,
             test_result: String::new(),
             status: String::new(),
@@ -1141,6 +1165,35 @@ impl Menu {
         }
     }
 
+    /// Whether the options of `item` are the machine's outputs.
+    fn lists_outputs(item: Item) -> bool {
+        matches!(item, Item::Speaker | Item::AmbientDevice)
+    }
+
+    /// The output on a row of those lists; "" = the system's default.
+    fn output_at(&self, row: usize) -> &str {
+        row.checked_sub(1).and_then(|i| self.speakers.get(i)).map_or("", String::as_str)
+    }
+
+    /// A list of outputs is open: their levels are wanted.
+    pub fn picks_output(&self) -> bool {
+        self.list.is_some_and(|l| Self::lists_outputs(l.item))
+    }
+
+    /// The newest level of each output: its wave moves one bar.
+    pub fn hear_outputs(&mut self, now: Vec<(String, f32)>) {
+        let before = std::mem::take(&mut self.output_levels);
+        self.output_levels = now
+            .into_iter()
+            .map(|(name, level)| {
+                let mut bars = before.iter().find(|(n, _)| *n == name).map_or([0.0; WAVE_BARS], |(_, b)| *b);
+                bars.rotate_left(1);
+                bars[WAVE_BARS - 1] = level;
+                (name, bars)
+            })
+            .collect();
+    }
+
     /// Where the checklist's two count columns end, phrases then questions,
     /// for a list whose rows end at `right`: each column is as wide as its
     /// header (#372).
@@ -1209,7 +1262,11 @@ impl Menu {
             } else if on && counts.is_none() {
                 font::draw(c, right - font::text_width("✓"), y - 2, "✓", gold);
             }
+            let outputs = Self::lists_outputs(list.item);
+            // Beside the ✓'s place, whether this row has one or not.
+            let wave_x = right - 10 - WAVE_W;
             let room = match counts {
+                None if outputs => wave_x - x - 4,
                 Some((p, _)) if checklist => Self::topic_room(n, right, p),
                 Some((p, _)) => Self::topic_room(n, right, p) + 12 - if on { 10 } else { 0 },
                 None => right - x - 6 - if on { 10 } else { 0 },
@@ -1227,6 +1284,9 @@ impl Menu {
             };
             let text = fit(&text, room);
             font::draw(c, x, y - 2, &text, col);
+            if outputs && let Some((_, levels)) = self.output_levels.iter().find(|(n, _)| *n == self.output_at(row)) {
+                wave(c, wave_x, y, levels, hex(0x7dff9b), dim);
+            }
             if on && !checklist && counts.is_some() {
                 // The ✓ sits beside the name, clear of the counts.
                 font::draw(c, x + font::text_width(&text) + 4, y - 2, "✓", gold);
@@ -2241,6 +2301,53 @@ mod tests {
             assert!(cut.starts_with("Realtek Digital Output (Realte") && cut.ends_with('…'), "{item:?}: {cut}");
             m.key(Key::Esc, &mut s.clone());
         }
+    }
+
+    /// The panel with the list of `item` open over these outputs.
+    fn outputs_list(item: Item) -> (Menu, Settings) {
+        let (mut m, mut s) = (menu(), Settings::default());
+        m.speakers = vec!["System (TC-HELICON GoXLR)".into(), "Music (TC-HELICON GoXLR)".into(), "Broken".into()];
+        select(&mut m, item);
+        assert!(!m.picks_output(), "nothing is measured before the list opens");
+        m.key(Key::Enter, &mut s);
+        (m, s)
+    }
+
+    #[test]
+    fn the_output_that_is_playing_moves_in_the_list_and_the_others_stay_flat() {
+        for item in [Item::Speaker, Item::AmbientDevice] {
+            let (mut m, s) = outputs_list(item);
+            assert!(m.picks_output());
+            let green = |m: &Menu, row: i32| {
+                let (c, y) = (render(m, &s), LIST_TOP + row * ROW_H);
+                (y..y + ROW_H)
+                    .flat_map(|y| (0..WIDTH).map(move |x| (x, y)))
+                    .filter(|&(x, y)| c.get(x, y) == Some(hex(0x7dff9b)))
+                    .count()
+            };
+            let heard =
+                |level: f32| vec![(m.speakers[0].clone(), level), (m.speakers[1].clone(), 0.0), (String::new(), level)];
+            let (loud, quiet) = (heard(0.5), heard(0.0));
+            m.hear_outputs(loud.clone());
+            let one = green(&m, 1);
+            assert!(one > 0, "{item:?}");
+            assert_eq!(green(&m, 0), one, "the default is that output");
+            assert_eq!((green(&m, 2), green(&m, 3)), (0, 0), "silent, and not open");
+            m.hear_outputs(loud);
+            assert_eq!(green(&m, 1), 2 * one, "the wave grows with the sound");
+            for _ in 0..WAVE_BARS {
+                m.hear_outputs(quiet.clone());
+            }
+            assert_eq!(green(&m, 1), 0, "flat once it stops");
+            m.key(Key::Esc, &mut s.clone());
+            assert!(!m.picks_output());
+        }
+    }
+
+    #[test]
+    fn a_name_fits_beside_the_wave() {
+        let room = WIDTH - 6 - 10 - WAVE_W - 10 - 4; // as `draw_list` leaves it
+        assert!(font::text_width("System (TC-HELICON GoXLR)") <= room);
     }
 
     /// Every row of both tabs that holds a setting with options to choose.
