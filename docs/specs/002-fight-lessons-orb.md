@@ -94,21 +94,26 @@ screen, and there was no way to tweak it while running (hotkeys didn't work on W
    Relentless, in the ratio of real visibility classes (over 1 km, 0.5-1 km, under
    0.5 km: 1 : 2 : 4). The mage throws a cube every 30 / 15 / 6 / 3 s. Only the
    commitment's `Pace::settle_share` of whatever lands stays (#187: 0.5 / 0.5 / 0.8 /
-   0.8; a flake stands for less snow, the snowfall looks the same), so on 480x270 a
+   0.9; a flake stands for less snow, the snowfall looks the same), so on 480x270 a
    clear screen reaches the ice line in about 4 h at Chill, 2 h at Steady, 39 min at
-   Committed and 30 min at Relentless, one right answer keeps it clear for about 75 /
+   Committed and 26 min at Relentless, one right answer keeps it clear for about 75 /
    34 / 9 / 5 min, and the flakes lay 54-60% of the pile (45% at Relentless; measured
    with the falling spray, #216). Real snow piles up under 1 cm an hour (light) to
    10 cm in 12 h (heavy), about 0.1 px an hour at the scene's ~10 px per metre, so each
    flake stands for far more snow: the fill is time-compressed, the look is not. The
-   wind follows the commitment (#183, `Pace::wind` ± `Pace::gust`, at ~10 px per metre):
-   a light breeze at Chill (10 ± 5 px/s, ~1 m/s), a breeze at Steady (20 ± 12, ~2 m/s),
-   a fresh wind at Committed (50 ± 25, ~5 m/s) and a blizzard at Relentless (160 ± 50,
-   the NWS's 35 mph). It holds a side for about five minutes and turns over in a few
+   wind is the same gentle breeze at every commitment (#499, `WIND` 20 ± `GUST` 12 px/s,
+   ~2 m/s at ~10 px per metre). It used to grow with the commitment up to a blizzard of
+   160 px/s (#183), and the learner could not read the text behind snow that fast: a harder
+   commitment lays more snow, it never moves it faster. It holds a side for about five minutes and turns over in a few
    seconds (`WIND_TURN_S` 600), with gusts over 3-7 s. The snowfield goes on past the
    screen: a flake blown off one side comes back in on the other at the same height,
    so the flakes stay spread over
    the whole width and the fill times above hold.
+   A peak stands at most 20% of the height over the pile's mean (`PEAK_OVER`), and what
+   lands on one that tall goes to the nearest lower column, so the pile rises with every
+   flake that settles (#499). Until then a peak stopped at 60% below the ice line and lost
+   what fell on it: at 960x540 a drift stood still for 20 minutes while the mean crept from
+   24% to 29% in 10.
    Past the ice line (a mean of 30% of the height, `ICE_LINE`) the pile goes on rising,
    keeping the line's 35% of what lands, until every column is at 85% of the screen's
    height (`SNOW_TOP`, #488; it used to stop at the line and ice over the top instead).
@@ -123,13 +128,13 @@ screen, and there was no way to tweak it while running (hotkeys didn't work on W
 
    | Commitment | Ice line | Full screen |
    |---|---|---|
-   | Chill | 231 min | 710 min |
-   | Steady | 126 min | 363 min |
-   | Committed | 38 min | 112 min |
-   | Relentless | 27 min | 79 min |
+   | Chill | 245 min | 769 min |
+   | Steady | 126 min | 361 min |
+   | Committed | 38 min | 113 min |
+   | Relentless | 26 min | 78 min |
 
-   Below the line nothing changed: a peak still stops at 60% of the height and loses what
-   lands on it (`PEAK_TOP`). The owl comes past the line too, until a peak reaches the
+   At 960x540 Committed fills in 92 to 95 min and Relentless in 64 (two and three seeds).
+   The owl comes past the line too, until a peak reaches the
    height it flies at.
    The characters' size is `pixel_scale` (#181): 0, the default for new installs, picks
    it from the monitor's height (2 on 1080p, 3 on 1440p, 4 on 4K), so the characters fit
@@ -139,9 +144,11 @@ screen, and there was no way to tweak it while running (hotkeys didn't work on W
    stays. Any scene taller than
    480x270 keeps those fill times (`view_scale` = rows / 270): the flakes and the wind
    move as fast on screen, the pile settles `view_scale`² times as often, and a sky pool
-   holds `1 + Pace::thrown_ratio · (1 - 1/view_scale²)` times more flakes, because the
-   cubes, icicles, snowballs and spray keep their size (`thrown_ratio` 0.84 / 0.74 / 0.7 /
-   1.22, measured at 480x270). At 960x540 Steady freezes in about 2 h and Committed in 36-43 min.
+   holds `1 + FINE_FLAKES · (1 - 1/view_scale²)` times more flakes at every commitment,
+   because the cubes, icicles, snowballs and spray keep their size. What those lay depends on
+   the commitment (`Pace::thrown_ratio` 0.84 / 0.74 / 0.7 / 1.22, measured at 480x270), so
+   `flake_worth` makes up the rest with how much of the snowfall stays (#499): Relentless has
+   no more flakes in the air than Committed. At 960x540 Steady freezes in about 2 h and Committed in 36-43 min.
    Where a fireball lands, a brief local dithered flash sized by the spell's tier
    (6/10/16 px, never the whole screen, melts nothing). When a phrase becomes known the
    fire mage flares (full flame and a ring of sparks) and the warrior cheers, once per

@@ -22,15 +22,13 @@ pub fn shade(depth: i32, x: i32, y: i32) -> Rgba {
 pub struct Snow {
     heights: Vec<f32>,
     cap: f32,
-    /// How tall a column may get for now, up to `cap`, and whether what lands
-    /// on one that tall goes to its neighbors or is lost (`set_limit`).
+    /// How tall a column may get for now, up to `cap` (`set_limit`).
     limit: f32,
-    evens: bool,
 }
 
 impl Snow {
     pub fn new(width: i32, cap: f32) -> Self {
-        Snow { heights: vec![0.0; width.max(1) as usize], cap, limit: cap, evens: true }
+        Snow { heights: vec![0.0; width.max(1) as usize], cap, limit: cap }
     }
 
     /// Keeps the existing pile, stretched to the new width.
@@ -43,11 +41,9 @@ impl Snow {
     }
 
     /// New snow raises no column past `limit` (at most the cap); taller ones
-    /// keep their height. What does not fit goes to the nearest column with
-    /// room when it `evens` out, and is lost when not.
-    pub fn set_limit(&mut self, limit: f32, evens: bool) {
+    /// keep their height. What does not fit goes to the nearest column with room.
+    pub fn set_limit(&mut self, limit: f32) {
         self.limit = limit.min(self.cap);
-        self.evens = evens;
     }
 
     pub fn width(&self) -> usize {
@@ -70,11 +66,11 @@ impl Snow {
 
     /// Lays `amount` px on column `i`; what does not fit under the limit goes to
     /// the nearest column with room, so the pile fills evenly to the top
-    /// (#488), unless `set_limit` says it is lost. Returns how much stayed.
+    /// (#488). Returns how much stayed: all of it until the pile is full.
     fn lay(&mut self, i: usize, amount: f32) -> f32 {
         let n = self.heights.len();
         let mut left = amount;
-        for away in 0..if self.evens { n } else { 1 } {
+        for away in 0..n {
             for j in [i.checked_sub(away), Some(i + away)].into_iter().flatten().filter(|&j| j < n) {
                 let h = &mut self.heights[j];
                 let put = (self.limit - *h).clamp(0.0, left);
