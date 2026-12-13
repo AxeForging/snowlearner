@@ -3,7 +3,7 @@
 Everything snowlearner does, in detail. The [README](../README.md) has the short version and the clips.
 
 A pixel-art frost mage lives on your desktop and slowly freezes your screen — right over
-whatever you're working on. Snow piles up from the bottom, then climbs the side walls too. The only way to
+whatever you're working on. Snow piles up from the bottom until it fills the screen. The only way to
 win your screen back: **speak the language you're learning.** Every answer you get right
 melts some of it; ignore him and it only gets worse.
 
@@ -11,15 +11,15 @@ melts some of it; ignore him and it only gets worse.
 
 The **frost mage** patrols the bottom of the screen throwing ice, even while he skis
 down a steep pile, calls **icicle rain**,
-and summons **snowmen** and **penguins** that burst frost onto the side walls; once the snow
+and summons **snowmen** and **penguins** that burst into a spray of snow; once the snow
 is deep, an **ice owl** flies over dropping snowballs. He asks the questions — and taunts you.
 
-Left alone, the snow **fills the screen from the bottom up**. A third of the way there the side
-walls freeze over as well, with ice crystals on the glass; nothing ever sticks to the top, where
-the snow falls from. The pile goes on rising until only a strip at the top, 15% of the screen, is
+Left alone, the snow **fills the screen from the bottom up**. Nothing sticks
+to the sides or to the top: snow only lies where it landed. A third of the way there, faint ice
+crystals start to grow on the glass at both sides. The pile goes on rising until only a strip at the top, 15% of the screen, is
 left for the characters to stand in, and hides almost everything you have open. From a clear
-screen that takes about 1 h 40 at the Committed pace and 6 h at Steady. Every right answer melts
-its share of all of it, and pausing clears the screen at once. A wall of snow is a wall: the mages and the warrior turn back at it, and one that grows pushes them along.
+screen that takes a little under 2 h at the Committed pace and 6 h at Steady. Every right answer melts
+its share of all of it, and pausing clears the screen at once.
 
 ## Lessons and the fire mage's spells
 

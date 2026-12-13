@@ -1,5 +1,5 @@
 //! Frost on the glass: fern-like ice crystals that grow in
-//! from the side walls, never from the top (#488), as the screen freezes, like a window icing
+//! from the sides, never from the top (#488), as the pile rises, like a window icing
 //! over. Laid out once per screen size; every crystal pixel knows when it
 //! grows, so a frame only draws the ones the freeze has reached so far.
 
@@ -8,7 +8,10 @@ use crate::render::canvas::{Canvas, Rgba, hex};
 
 /// How far crystals reach in from an edge, as a share of the screen's
 /// shorter side.
-const REACH: f32 = 0.14;
+const REACH: f32 = 0.11;
+/// Rows between one crystal and the next: far enough apart to read the desktop
+/// behind them, now that no wall of snow hides their roots (#488).
+const APART: (f32, f32) = (38.0, 70.0);
 /// Side crystals grow down to here (share of the height): below lies the pile.
 const SIDE_DOWN_TO: f32 = 0.75;
 
@@ -43,7 +46,7 @@ impl Glass {
                 let delay = rng.range(0.1, 0.6);
                 let angle = angle + rng.range(-0.35, 0.35);
                 crystal(&mut grains, rng, start, angle, size, delay);
-                p += rng.range(18.0, 34.0);
+                p += rng.range(APART.0, APART.1);
             }
         };
         seed_along(h as f32 * SIDE_DOWN_TO, &|y| ((0.0, y), 0.0), &mut rng);
@@ -126,16 +129,16 @@ mod tests {
     fn frost_grows_in_from_the_edges_and_never_reaches_the_middle() {
         let (some, all) = (drawn(0.3), drawn(1.0));
         let near_edges = |c: &Canvas| c.opaque_in(0, 0, 20, 200) + c.opaque_in(460, 0, 20, 200);
-        assert!(near_edges(&some) > 0, "it starts at the walls");
+        assert!(near_edges(&some) > 0, "it starts at the sides");
         assert!(all.opaque_in(0, 0, 480, 270) > some.opaque_in(0, 0, 480, 270) * 2, "and keeps growing");
-        assert_eq!(all.opaque_in(80, 0, 320, 270), 0, "nothing between the walls, the top included (#488)");
+        assert_eq!(all.opaque_in(80, 0, 320, 270), 0, "nothing between the sides, the top included (#488)");
     }
 
     #[test]
     fn the_frost_is_thin_crystals_the_desktop_shows_between() {
         let c = drawn(1.0);
         let band = c.opaque_in(0, 0, 20, 200);
-        assert!(band > 200, "frosty down the wall: {band}");
-        assert!(band < 200 * 20 / 2, "but the desktop still shows through: {band} of {}", 200 * 20);
+        assert!(band > 100, "frosty down the side: {band}");
+        assert!(band < 200 * 20 / 5, "but the desktop still shows through: {band} of {}", 200 * 20);
     }
 }

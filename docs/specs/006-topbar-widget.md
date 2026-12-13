@@ -205,10 +205,9 @@ same directory, then `rename`. Schema 1:
   hole stops the clock, as in `Scene::step`). The lesson gets the real elapsed time on each
   wake: one `Tick` with an uncapped `dt`, because the 0.1 cap is a physics cap for the
   scene only. That way `due`, the streak day and the summary keep running.
-- **On show.** `Scene::catch_up(target)` sets the pile and edge snow straight to `target`.
-  It reuses the pile/edges split `step_weather` already uses (pile first up to the ice
-  line, then the edges), extracted as `drift_to(target, k)` and called with `k = 1` until
-  within 0.5 points (bounded loop). Actors, timers and the rng are left as they were.
+- **On show.** `Scene::catch_up(target)` sets the pile straight to `target`.
+  It reuses the way `step_weather` follows a level (`mean_at`), extracted as
+  `drift_to(target, k)` and called with `k = 1` until within 0.5 points (bounded loop). Actors, timers and the rng are left as they were.
 
 **R7. Auto-restore at `wake_at`.**
 - When the estimated frost reaches `wake_at` while minimized, the state becomes `shown`
@@ -249,7 +248,7 @@ same directory, then `rename`. Schema 1:
 
 **R11. State model (pure).** `topbar::widget::build(&Inputs) -> Widget` turns plain inputs
 into the schema-1 struct.
-- Inputs: freeze 0..1, edges frozen, visibility, streak, due, paused, `Progress`, daily
+- Inputs: freeze 0..1, pile at the ice line, visibility, streak, due, paused, `Progress`, daily
   done/goal, freeze ETA, `wake_at`, pid, native language.
 - `text`:
   - Normally `❄ {pct}% · 🔥 {n}d`, plus ` · 📖` when a lesson is due.
@@ -263,7 +262,7 @@ into the schema-1 struct.
 | Level | When |
 |---|---|
 | `idle` | paused or stale |
-| `hot` | freeze ≥ `wake_at − 15` (45% by default), or the edges are frozen over (`Scene::edges_freeze`) |
+| `hot` | freeze ≥ `wake_at − 15` (45% by default), or the pile is at the ice line (`ICE_LINE`) |
 | `warn` | freeze ≥ 30%, or a lesson is due |
 | `ok` | otherwise |
 
@@ -477,7 +476,6 @@ New domain dir `src/topbar/` (`mod.rs` = module list):
 Other files:
 - `scene/catchup.rs`: calibrated curves, `advance`, `secs_until`. Pure. In `scene/mod.rs`:
   - `Scene::catch_up(target)` and `drift_to`, extracted from `step_weather`
-  - `edges_freeze` becomes `pub(crate)`
 - `app/visibility.rs`: `Visibility`, `toggle`, `Refusal`, load/save of `overlay.json`, and
   `next_wake(...)`, which takes the deadlines as arguments. Pure apart from the file I/O.
 - `app/mod.rs`:
@@ -592,7 +590,7 @@ Behaviour-named tests, no mocks inside the crate.
 | R8 | **Toggle round trip through the real binary.** Start a fake IPC listener as in `say_and_summary_reach_a_running_instance`; `snowlearner toggle` (enabled config) delivers `toggle`; disabled config → exit 1 with the install hint, and nothing is sent; no listener → "not running". `Command::parse("toggle")` ↔ `as_str` round-trip. |
 | R9 | Menu: the item is present only when enabled and routes to `toggle`; `b` does the same; a refusal shows the toast text. |
 | R10 | **Heartbeat 10 min.** Writer in a temp dir with an injected clock: same widget twice → one write; changed text → a second write; `updated_at` changes alone → no write; same widget at +9:59 → no write, at +10:00 → a write; no `.tmp` left; stale-on-exit content; unwritable dir → error once, no panic. |
-| R11 / R12 | `build`: text for normal / due / paused / stale; 33.99% → `33%`, 1.0 → `100%`, -0.1 → `0%`; `pid`, `overlay` and `click == ["snowlearner","toggle"]`. Level table: 29/30%, `wake_at − 15` ± 1 with `wake_at` 60 and 80, edges frozen at 10% → hot, paused at 90% → idle, due at 0% → warn. |
+| R11 / R12 | `build`: text for normal / due / paused / stale; 33.99% → `33%`, 1.0 → `100%`, -0.1 → `0%`; `pid`, `overlay` and `click == ["snowlearner","toggle"]`. Level table: 29/30%, `wake_at − 15` ± 1 with `wake_at` 60 and 80, at the ice line → hot, paused at 90% → idle, due at 0% → warn. |
 | R13 | Streak: empty → 0; today only → 1; yesterday + the day before, none today → 2 and alive-not-done; one-day gap → resets; other language ignored (History on a temp DB); duplicate days counted once. |
 | R14 | Lesson: the nudge sets `due`, including via one uncapped 600 s tick; a challenge clears it; paused longer than `ask_every` never sets it. |
 | R15 / R16 | Tooltip in pt-BR and en for shown, minimized (with the ETA to `wake_at`), paused, empty history, everything known; every string passes `font::supports`. Trend: < 30 s → None; 1%/min at 34% → 6 min; falling → None; exactly on a step → the next one. |

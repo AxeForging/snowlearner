@@ -83,20 +83,19 @@ screen, and there was no way to tweak it while running (hotkeys didn't work on W
    `Sound::Impact`) at the same instant; what it leaves behind is gone within a second.
    New snow sticks less the deeper the pile (#170): at the ice line a cube, icicle or
    flake leaves only 35% of what it would on bare ground (`DEEP_PILE_SLOWDOWN`), so at
-   Steady (one cube every 6 s) a clear screen took about 48 min to freeze at the edges
+   Steady (one cube every 6 s) a clear screen took about 48 min to reach it
    and one right answer there kept it clear for about 11 min (it was 26 and 3.3).
    The pile grows only from snow you see land (#180): a cube leaves its own 36 px, an
    icicle 18, an owl's snowball 5, and a friend's spray one grain for each of its 30 flakes
    that comes back down on the pile (#216: it flies up, falls with gravity and settles like a
-   sky flake, nothing under the sun; a flake off the screen leaves nothing; its frost on the
-   edges stays). It snows like real snow, as hard as the commitment says
+   sky flake, nothing under the sun; a flake off the screen leaves nothing). It snows like real snow, as hard as the commitment says
    and however buried the screen already is (`Pace::snowfall`, a share of a pool of one
    flake per 300 px): light at Chill, moderate at Steady, heavy at Committed and
    Relentless, in the ratio of real visibility classes (over 1 km, 0.5-1 km, under
    0.5 km: 1 : 2 : 4). The mage throws a cube every 30 / 15 / 6 / 3 s. Only the
    commitment's `Pace::settle_share` of whatever lands stays (#187: 0.5 / 0.5 / 0.8 /
    0.8; a flake stands for less snow, the snowfall looks the same), so on 480x270 a
-   clear screen freezes at the edges in about 4 h at Chill, 2 h at Steady, 39 min at
+   clear screen reaches the ice line in about 4 h at Chill, 2 h at Steady, 39 min at
    Committed and 30 min at Relentless, one right answer keeps it clear for about 75 /
    34 / 9 / 5 min, and the flakes lay 54-60% of the pile (45% at Relentless; measured
    with the falling spray, #216). Real snow piles up under 1 cm an hour (light) to
@@ -108,29 +107,30 @@ screen, and there was no way to tweak it while running (hotkeys didn't work on W
    the NWS's 35 mph). It holds a side for about five minutes and turns over in a few
    seconds (`WIND_TURN_S` 600), with gusts over 3-7 s. The snowfield goes on past the
    screen: a flake blown off one side comes back in on the other at the same height,
-   unless that wall has snow to slide down or hold it, so the flakes stay spread over
+   so the flakes stay spread over
    the whole width and the fill times above hold.
    Past the ice line (a mean of 30% of the height, `ICE_LINE`) the pile goes on rising,
    keeping the line's 35% of what lands, until every column is at 85% of the screen's
    height (`SNOW_TOP`, #488; it used to stop at the line and ice over the top instead).
-   What lands on a full column goes to the nearest one with room. The side walls freeze
-   from the line on, up from the pile, as before, and take 7 to 9 min; nothing sticks to
-   the top, and the glass grows its crystals from the sides only. The freeze level is the
+   What lands on a full column goes to the nearest one with room. Nothing sticks to the
+   top or to the sides: the side walls used to freeze over from the line on, with snow that
+   had not landed there, and the learner asked for none of it. Only the glass grows its ice
+   crystals from the sides, from the line until the pile is a quarter of the way from there
+   to the top (`Scene::glass_ice`, `GLASS_FULL_AT`); the orb's shell follows them. The freeze level is the
    pile alone: 0.6 at the line, 1 with the screen full (`Scene::freeze_level`), and the
    other monitors fill to the same height. Measured at 480x270, one seed, from a clear
    screen (`fill_times`):
 
    | Commitment | Ice line | Full screen |
    |---|---|---|
-   | Chill | 232 min | 699 min |
-   | Steady | 126 min | 358 min |
-   | Committed | 37 min | 99 min |
-   | Relentless | 27 min | 81 min |
+   | Chill | 231 min | 710 min |
+   | Steady | 126 min | 363 min |
+   | Committed | 38 min | 112 min |
+   | Relentless | 27 min | 79 min |
 
    Below the line nothing changed: a peak still stops at 60% of the height and loses what
    lands on it (`PEAK_TOP`). The owl comes past the line too, until a peak reaches the
-   height it flies at. The mages and the warrior stop at the surface of a wall's snow, on
-   the rows their body takes, and move along when it grows (`Scene::room_for`).
+   height it flies at.
    The characters' size is `pixel_scale` (#181): 0, the default for new installs, picks
    it from the monitor's height (2 on 1080p, 3 on 1440p, 4 on 4K), so the characters fit
    inside the taskbar, as the learner chose; a set value wins. A config from before
