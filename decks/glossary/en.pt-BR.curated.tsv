@@ -1,0 +1,1022 @@
+# Corrections by hand (#463): the 3,000 most frequent words
+# read one by one, then what samples of the rest showed. CC BY-SA, see README.md.
+# Contractions
+i'm	eu sou, eu estou
+it's	é, está
+you're	você é, você está
+he's	ele é, ele está
+she's	ela é, ela está
+we're	nós somos, nós estamos
+they're	eles são, eles estão
+that's	isso é
+there's	há, tem
+here's	aqui está
+what's	o que é, qual é
+who's	quem é, quem está
+where's	onde está, cadê
+how's	como está
+when's	quando é
+why's	por que está
+let's	vamos
+i'll	eu vou
+you'll	você vai
+he'll	ele vai
+she'll	ela vai
+it'll	vai
+we'll	nós vamos
+they'll	eles vão
+that'll	isso vai
+there'll	vai haver
+who'll	quem vai
+what'll	o que vai
+i've	eu tenho
+you've	você tem
+we've	nós temos
+they've	eles têm
+who've	quem tem
+i'd	eu iria, eu gostaria
+you'd	você iria, você tinha
+he'd	ele iria, ele tinha
+she'd	ela iria, ela tinha
+we'd	nós iríamos, nós tínhamos
+they'd	eles iriam, eles tinham
+it'd	seria
+that'd	isso seria
+there'd	haveria
+who'd	quem iria
+don't	não
+doesn't	não
+didn't	não
+isn't	não é, não está
+aren't	não são, não estão
+wasn't	não era, não estava
+weren't	não eram, não estavam
+ain't	não é, não está
+can't	não pode, não consegue
+couldn't	não podia, não conseguia
+won't	não vai
+wouldn't	não iria
+shouldn't	não deveria
+mustn't	não deve
+needn't	não precisa
+mightn't	talvez não
+shan't	não vai
+haven't	não tenho, não tem
+hasn't	não tem
+hadn't	não tinha
+could've	poderia ter
+should've	deveria ter
+would've	teria
+might've	talvez tenha
+must've	deve ter
+y'all	vocês
+ma'am	senhora
+o'clock	horas, em ponto
+c'mon	vamos, anda
+what're	o que são, o que estão
+how're	como estão
+where're	onde estão
+how'd	como
+where'd	onde
+what'd	o que
+why'd	por que
+everything's	tudo é, tudo está
+something's	algo é, algo está
+nothing's	nada é, nada está
+everybody's	todo mundo é, de todo mundo
+everyone's	todo mundo é, de todo mundo
+somebody's	alguém é, de alguém
+someone's	alguém é, de alguém
+nobody's	ninguém é, de ninguém
+today's	de hoje
+# Most frequent words; an empty meaning hides a name
+the	o, a, os, as
+that	isso, aquele, que
+is	é, está
+this	este, isto
+on	em, ligado
+was	era, estava
+be	ser, estar
+are	são, estão, é
+don	
+can	poder, conseguir
+all	todos, tudo
+so	então, tão
+there	lá, ali
+like	gostar, como
+get	conseguir, pegar, ficar
+right	certo, direita
+about	sobre
+up	para cima
+him	ele, o
+well	bem
+her	ela, dela
+will	vai, vou
+got	ter, conseguir, pegar
+did	fez
+going	indo, vai
+time	tempo, hora, vez
+an	um, uma
+okay	tudo bem, ok
+back	de volta, costas
+would	iria, gostaria
+them	eles, elas
+were	eram, estavam
+take	pegar, levar
+been	sido, estado
+gonna	vou, vai
+tell	contar, dizer
+some	alguns, um pouco
+could	podia, poderia
+too	também, demais
+way	caminho, jeito
+down	para baixo
+only	só, único
+people	pessoas
+over	sobre, acabado
+little	pequeno, pouco
+love	amar, amor
+should	deveria
+off	desligado, fora
+am	sou, estou
+any	algum, qualquer
+even	até, mesmo
+doing	fazendo
+sure	claro, certo
+help	ajudar, ajuda
+into	para dentro de
+work	trabalhar, trabalho
+must	dever, ter que
+call	chamar, ligar
+after	depois
+away	embora, longe
+than	do que
+home	casa, lar
+put	colocar, pôr
+great	ótimo, grande
+better	melhor
+keep	manter, continuar
+leave	sair, ir embora, deixar
+does	faz
+around	ao redor, por volta de
+ever	alguma vez, já
+guys	pessoal, caras
+guy	cara
+lot	muito, monte
+done	feito, pronto
+nice	legal, bom
+believe	acreditar
+fine	bem, bom
+kind	tipo, gentil
+through	através, por
+being	sendo, ser
+left	esquerda, saiu
+may	poder, talvez, maio
+bad	ruim, mau
+might	talvez, poderia
+understand	entender
+remember	lembrar
+ask	perguntar, pedir
+show	mostrar, programa
+else	mais, outro
+care	importar-se, cuidado
+mind	mente, importar-se
+best	melhor
+mom	mãe
+together	juntos
+yourself	você mesmo
+job	emprego, trabalho
+move	mover, mudar-se
+most	mais, a maioria
+live	viver, morar, ao vivo
+miss	sentir falta, perder, senhorita
+shit	palavrão, droga
+used	costumava, usado
+such	tal, tão
+fuck	palavrão
+pretty	bonito, bem
+bit	pouco, pedaço
+haven	refúgio
+yet	ainda, já
+guess	achar, adivinhar
+matter	importar, assunto
+meet	encontrar, conhecer
+wanna	querer
+hard	difícil, duro
+myself	eu mesmo
+gone	foi embora, acabou
+end	fim, terminar
+phone	telefone
+play	jogar, tocar, brincar
+fucking	palavrão
+few	poucos
+gotta	ter que
+ago	atrás, há
+hope	esperar, esperança
+lost	perdido, perdeu
+turn	virar, vez
+business	negócios, empresa
+die	morrer
+worry	preocupar-se
+later	mais tarde, depois
+watch	assistir, relógio
+doctor	médico, doutor
+sit	sentar
+late	atrasado, tarde
+under	embaixo de, sob
+change	mudar, mudança
+damn	droga, maldito
+drink	beber, bebida
+its	seu, dele
+whatever	tanto faz, qualquer coisa
+hit	bater, acertar
+times	vezes
+minutes	minutos
+deal	acordo, lidar
+means	significa, meio
+mine	meu, minha
+sleep	dormir, sono
+chance	chance, oportunidade
+anyway	de qualquer forma
+close	fechar, perto
+ain	
+set	definir, conjunto
+shall	dever, vamos
+story	história
+hurt	machucar, doer
+fight	lutar, briga
+rest	descansar, resto
+fire	fogo, demitir
+mr	senhor
+stand	ficar de pé, aguentar
+supposed	deveria, suposto
+anymore	não mais
+shot	tiro
+trouble	problema
+break	quebrar, pausa
+town	cidade
+yours	seu, sua
+couple	casal, alguns
+cool	legal, fresco
+free	livre, grátis
+either	também não, ou
+whoa	uau, opa
+honey	querido, mel
+answer	responder, resposta
+gun	arma
+news	notícias
+hurry	apressar-se, pressa
+save	salvar, economizar
+along	junto, ao longo de
+dog	cachorro
+order	ordem, pedir
+em	eles, os
+pick	escolher, pegar
+cause	causa, porque
+plan	plano, planejar
+sort	tipo
+alright	tudo bem
+promise	prometer, promessa
+safe	seguro
+parents	pais
+john	
+sounds	parece, sons
+sick	doente
+company	empresa, companhia
+ass	bunda
+drive	dirigir
+jack	
+bitch	palavrão
+murder	assassinato, assassinar
+daddy	papai
+fast	rápido
+hang	pendurar
+dance	dançar, dança
+till	até
+lie	mentir, mentira
+master	mestre
+dream	sonho, sonhar
+rather	preferir, bastante
+sign	sinal, assinar
+longer	mais tempo, mais longo
+pull	puxar
+careful	cuidado, cuidadoso
+date	data, encontro
+fault	culpa
+gentlemen	senhores
+mad	bravo, louco
+drop	deixar cair, gota
+clean	limpar, limpo
+picture	foto, imagem
+wonder	perguntar-se, maravilha
+worth	valer, valor
+figure	descobrir, figura
+amazing	incrível
+act	agir, ato
+worried	preocupado
+report	relatório, informar
+missing	desaparecido, faltando
+chief	chefe, principal
+wedding	casamento
+general	geral, general
+kidding	brincando
+ya	você
+class	aula, classe
+officer	policial, oficial
+wake	acordar
+worse	pior
+kiss	beijar, beijo
+court	tribunal, quadra
+building	prédio
+evidence	prova, evidência
+ride	andar de, carona
+tv	TV
+instead	em vez disso
+lying	mentindo, deitado
+train	trem, treinar
+wear	vestir, usar
+michael	
+attack	atacar, ataque
+george	
+bag	bolsa, saco
+david	
+frank	
+joe	
+rock	pedra, rock
+handle	lidar com, cabo
+floor	chão, andar
+ring	anel, tocar
+york	
+lead	liderar, conduzir
+fair	justo, feira
+letter	carta, letra
+single	solteiro, único
+join	juntar-se, participar
+enjoy	aproveitar, gostar
+mike	
+ground	chão, solo
+count	contar
+charge	cobrar, carregar
+honor	honra
+tom	
+crying	chorando
+deep	profundo
+major	importante, principal, major
+stick	vara, grudar
+record	gravar, registro
+america	América, Estados Unidos
+fix	consertar
+bastard	canalha
+forward	para frente
+angry	bravo, com raiva
+park	parque, estacionar
+peter	
+paul	
+dress	vestido, vestir
+mary	
+tough	difícil, durão
+cell	célula, celular
+drunk	bêbado
+share	compartilhar
+camera	câmera
+broken	quebrado
+visit	visitar, visita
+mama	mamãe
+hungry	com fome
+relationship	relacionamento
+lt	tenente
+college	faculdade
+cops	policiais
+la	
+liked	gostar
+joke	piada, brincar
+cop	policial
+store	loja, armazenar
+likes	gostar
+appreciate	agradecer, apreciar
+village	vila, aldeia
+quit	desistir, largar
+james	
+beginning	começo
+dying	morrendo
+whose	de quem, cujo
+plane	avião
+mrs	senhora
+gift	presente, dom
+board	quadro, tábua
+stuck	preso
+support	apoiar, apoio
+henry	
+search	busca, procurar
+suddenly	de repente
+lots	muitos, montes
+rid	livrar
+yo	e aí
+harry	
+worst	pior
+aah	
+fat	gordo, gordura
+bob	
+everywhere	em todo lugar
+arms	braços, armas
+match	partida, combinar
+grand	grandioso, mil
+themselves	eles mesmos
+bother	incomodar
+type	tipo, digitar
+named	chamado
+race	corrida, raça
+allowed	permitido
+nick	
+otherwise	caso contrário
+smoke	fumar, fumaça
+awesome	incrível, demais
+spot	lugar, mancha
+surprised	surpreso
+ourselves	nós mesmos
+earlier	mais cedo, antes
+suit	terno
+bunch	monte, grupo
+according	de acordo
+bigger	maior
+upstairs	no andar de cima
+cross	cruz, atravessar
+pregnant	grávida
+fired	demitido
+adam	
+lock	trancar, fechadura
+breakfast	café da manhã
+however	no entanto
+reading	lendo, leitura
+cost	custo, custar
+acting	atuação
+closer	mais perto
+ray	
+sarah	
+richard	
+raise	levantar, aumentar
+pop	estourar, pop
+mommy	mamãe
+lee	
+hoping	esperar, torcer
+asleep	dormindo
+goddamn	maldito
+jane	
+lay	deitar, pôr
+plenty	bastante
+pants	calça
+asshole	palavrão
+beg	implorar
+fuckin	palavrão
+german	alemão
+cook	cozinhar, cozinheiro
+hall	corredor, salão
+dick	palavrão
+johnny	
+corner	canto, esquina
+apologize	pedir desculpas
+faster	mais rápido
+folks	pessoal
+fellow	sujeito, companheiro
+leaves	sai, folhas
+hanging	pendurado
+hardly	quase não, mal
+trial	julgamento
+hearing	audição, audiência
+file	arquivo
+practice	praticar, prática
+jake	
+super	super
+robert	
+biggest	o maior
+martin	
+breath	respiração, fôlego
+crew	equipe, tripulação
+towards	em direção a
+sight	visão, vista
+greatest	o maior
+serve	servir
+older	mais velho
+pack	empacotar, pacote
+character	personagem, caráter
+charles	
+breathing	respirando, respiração
+sweetie	querido
+numbers	números
+easier	mais fácil
+strike	greve, atingir
+dr	doutor
+kim	
+guest	convidado, hóspede
+female	feminino, fêmea
+release	lançar, soltar
+ho	
+ticket	ingresso, passagem
+male	masculino, macho
+lift	levantar, elevador
+lab	laboratório
+command	comando, ordem
+afford	poder pagar
+nuts	louco, nozes
+tie	gravata, amarrar
+bucks	dólares
+kevin	
+ryan	
+focus	focar, foco
+dan	
+purpose	propósito
+daniel	
+anna	
+lately	ultimamente
+season	temporada, estação
+whenever	sempre que
+shower	chuveiro, banho
+fucked	palavrão
+lonely	solitário
+desk	mesa, escrivaninha
+forced	forçado
+settle	resolver, acomodar-se
+kinda	meio, tipo
+thomas	
+staff	funcionários, equipe
+fan	fã, ventilador
+add	adicionar
+alarm	alarme
+signed	assinar
+medicine	remédio, medicina
+based	baseado
+weather	clima, tempo
+nope	não
+spare	de sobra, poupar
+loose	solto, frouxo
+bright	brilhante, claro
+remind	lembrar
+post	postar, correio
+heading	indo, título
+nah	não
+manage	conseguir, gerenciar
+harder	mais difícil
+block	bloquear, bloco
+fancy	chique
+trade	troca, comércio
+ruined	arruinado
+william	
+outta	fora de
+sooner	mais cedo, antes
+simon	
+hidden	escondido
+cos	porque
+exciting	emocionante, empolgante
+barely	mal, quase não
+goin	indo
+regret	arrepender-se
+subject	assunto, sujeito
+jason	
+caused	causar
+dating	namorar
+santa	Papai Noel
+rush	correr, pressa
+rough	difícil, áspero
+murderer	assassino
+alan	
+square	praça, quadrado
+ruin	arruinar, ruína
+tour	turnê, passeio
+bleep	
+rights	direitos
+smith	
+emily	
+boring	chato, entediante
+re	
+crash	bater, batida, falha
+bedroom	quarto
+lower	mais baixo
+madame	senhora
+toilet	banheiro, vaso sanitário
+priest	padre
+downstairs	no andar de baixo
+tears	lágrimas
+higher	mais alto
+alice	
+rachel	
+pleased	contente
+laura	
+statement	declaração
+younger	mais jovem
+china	China
+particular	específico, particular
+proper	adequado, correto
+site	local, site
+horn	buzina, chifre
+eventually	no final, por fim
+assume	supor, presumir
+glasses	óculos
+request	pedido, solicitar
+doin	fazendo
+regular	comum, regular
+switch	trocar, interruptor
+grave	túmulo
+chase	perseguir
+odd	estranho, ímpar
+sexy	sexy
+affair	caso, assunto
+committed	comprometido
+arthur	
+lucy	
+bang	batida, estrondo
+butt	bunda
+yourselves	vocês mesmos
+headed	indo
+traffic	trânsito
+indian	indiano, indígena
+emma	
+appointment	consulta, compromisso
+crack	rachadura, rachar
+rick	
+disgusting	nojento
+shopping	compras
+march	março, marcha
+piss	xixi
+aside	de lado
+jerk	babaca, idiota
+mail	correio, e-mail
+spell	soletrar, feitiço
+freak	esquisito
+screwed	ferrado
+awake	acordado
+leo	
+luke	
+firm	firme, empresa
+prime	principal
+whore	palavrão
+joking	brincando
+louis	
+text	mensagem, texto
+remove	remover
+performance	apresentação, desempenho
+stronger	mais forte
+rate	taxa, ritmo
+scream	gritar, grito
+dean	reitor
+sean	
+tied	amarrado
+edge	borda, beira
+susan	
+boom	estrondo
+former	antigo, ex
+riding	andando, montando
+motherfucker	palavrão
+tip	dica, gorjeta
+pissed	irritado
+penny	centavo
+claim	afirmar, reivindicar
+properly	corretamente
+chuck	
+cast	elenco
+junior	júnior
+thou	tu
+punch	soco, socar
+warn	avisar
+stranger	desconhecido, estranho
+tear	rasgar, lágrima
+internet	internet
+monsieur	senhor
+tires	pneus
+clark	
+hated	odiar
+cab	táxi
+ordinary	comum
+elizabeth	
+karen	
+goal	objetivo, gol
+expert	especialista
+score	placar, pontuação
+row	fila, fileira
+thy	teu
+armed	armado
+helen	
+schedule	agenda, horário
+victor	
+pie	torta
+taylor	
+parking	estacionamento
+staring	encarar
+unusual	incomum
+trapped	preso
+nasty	nojento, desagradável
+rude	grosseiro, mal-educado
+connected	conectado
+sentence	frase, sentença
+julia	
+anger	raiva
+warrant	mandado
+amanda	
+kinds	tipos
+sucks	é péssimo
+chain	corrente
+robin	
+collect	coletar, colecionar
+id	identidade, identificação
+hug	abraçar, abraço
+design	projeto, projetar
+despite	apesar de
+provide	fornecer
+wire	fio
+thee	ti
+approach	abordagem, aproximar-se
+stock	estoque, ação
+tail	rabo, cauda
+current	atual, corrente
+yard	quintal, jarda
+setting	configuração, cenário
+nothin	nada
+commit	cometer, comprometer-se
+patrick	
+opposite	oposto
+chat	conversar, bate-papo
+mummy	mamãe, múmia
+slip	escorregar
+andrew	
+background	fundo, histórico
+jesse	
+gee	nossa
+attempt	tentar, tentativa
+barking	latir
+gather	reunir, juntar
+maid	empregada
+embarrassing	constrangedor, vergonhoso
+chick	garota, pintinho
+online	on-line
+heavily	fortemente
+perform	apresentar, executar
+thin	fino, magro
+terrific	ótimo, fantástico
+mac	
+guitar	violão, guitarra
+latest	mais recente, último
+swing	balançar, balanço
+sally	
+approaching	aproximar-se
+struggle	lutar, dificuldade
+firing	demitir, atirar
+quarter	um quarto, trimestre
+bound	destinado, amarrado
+guide	guia, guiar
+transfer	transferir, transferência
+guts	coragem, tripas
+greater	maior
+cheer	torcer, aplaudir
+hopefully	tomara
+cheating	traição, trapaça
+demand	exigir, demanda
+particularly	especialmente
+package	pacote
+albert	
+miserable	infeliz, miserável
+joseph	
+argue	discutir, argumentar
+oliver	
+wilson	
+embarrassed	envergonhado
+mobile	móvel, celular
+terribly	terrivelmente
+sec	segundo
+pussy	palavrão
+balance	equilíbrio, saldo
+vincent	
+angela	
+jay	
+jessica	
+gear	equipamento, marcha
+lane	faixa, pista
+wounded	ferido
+charlotte	
+term	termo, prazo
+self	si mesmo
+bud	amigo, botão
+justin	
+bust	flagrar, busto
+el	
+sorta	meio, tipo
+gimme	me dá
+lemme	deixa eu
+dunno	não sei
+gotcha	entendi, te peguei
+lotta	muito
+cuz	porque
+coz	porque
+til	até
+coulda	poderia ter
+shoulda	deveria ter
+woulda	teria
+somethin	algo
+comin	vindo
+lookin	olhando
+talkin	falando
+ms	senhora
+st	rua, santo
+subtitle	legenda
+degree	grau, diploma
+oldest	o mais velho
+youngest	o mais jovem
+strongest	o mais forte
+highest	o mais alto
+lowest	o mais baixo
+easiest	o mais fácil
+hardest	o mais difícil
+fastest	o mais rápido
+longest	o mais longo
+smaller	menor
+smallest	o menor
+larger	maior
+largest	o maior
+cheaper	mais barato
+hotter	mais quente
+colder	mais frio
+happier	mais feliz
+closest	o mais perto
+fewer	menos
+causing	causar
+timing	momento certo
+boarding	embarque
+# Workplace, tech and interviews
+deploy	implantar, publicar
+deployment	implantação
+deadline	prazo
+backlog	lista de pendências
+resume	currículo, retomar
+stakeholder	parte interessada
+standup	reunião diária
+rollback	reverter, reversão
+outage	queda do serviço
+downtime	tempo fora do ar
+uptime	tempo no ar
+pipeline	sequência de etapas, oleoduto
+branch	filial, ramo
+merge	unir, mesclar
+bug	erro, inseto
+debug	depurar, corrigir erros
+patch	correção, remendo
+feature	recurso, funcionalidade
+roadmap	plano de etapas
+ownership	responsabilidade, propriedade
+assignment	tarefa, atribuição
+onboarding	integração
+applicant	candidato
+apply	candidatar-se, aplicar
+application	aplicativo, candidatura
+contractor	prestador de serviço
+freelance	autônomo
+overtime	hora extra
+workload	carga de trabalho
+workflow	fluxo de trabalho
+teammate	colega de equipe
+teamwork	trabalho em equipe
+intern	estagiário
+metric	métrica
+dashboard	painel
+log	registro, registrar
+login	acesso, login
+username	nome de usuário
+upload	enviar arquivo
+upgrade	atualizar, melhorar
+setup	configuração, montagem
+configure	configurar
+container	contêiner, recipiente
+framework	estrutura
+query	consulta, pergunta
+coding	programação
+browser	navegador
+link	link, ligação
+mouse	mouse, camundongo
+laptop	notebook
+desktop	área de trabalho
+headset	fone de ouvido
+inbox	caixa de entrada
+delay	atraso, atrasar
+overdue	atrasado, vencido
+spec	especificação
+encrypt	criptografar
+encryption	criptografia
+breach	violação, brecha
+scale	escala, balança
+scalable	escalável
+reliable	confiável
+bottleneck	gargalo
+workaround	solução alternativa
+troubleshoot	resolver problemas
+dependency	dependência
+automate	automatizar
+automation	automação
+spreadsheet	planilha
+chart	gráfico
+headquarters	sede
+startup	startup, empresa nova
+layoff	demissão em massa
+prioritize	priorizar
+notification	notificação, aviso
+glitch	falha
+battery	bateria, pilha
+submit	enviar
+payroll	folha de pagamento
+prompt	instrução, imediato
+# Wrong entries found outside the 3000 most frequent words
+sympathetic	compreensivo
+compromise	acordo, ceder
+lecture	palestra, aula
+costume	fantasia, traje
+argument	discussão, argumento
+ultimately	no fim das contas
+commute	ir e voltar do trabalho
+tablet	tablet, comprimido
+tag	etiqueta, marcar
+pitch	apresentação, arremesso
+slide	slide, escorregar
+handover	entrega, transferência
+hop	pular
+hopeless	sem esperança
+funk	funk, fedor
+gutsy	corajoso
+kiddo	garoto, garota
+keyhole	buraco da fechadura
+colon	dois-pontos, cólon
+cocoa	cacau
+vegetables	legumes, verduras
+nigger	palavrão
+prick	palavrão
+spunk	coragem
+arnold	
+marcella	
+castro	
+candid	sincero, franco
+stylist	cabeleireiro, produtor de moda
+winger	ponta
+sheath	bainha
+sync	sincronizar
+nightcap	touca de dormir
+foreclosure	execução de hipoteca
+wont	
+cole	
+eleanor	
+timothy	
+natasha	
+manuel	
+irene	
+zelda	
+tuition	mensalidade
+supporter	torcedor, apoiador
+contributor	colaborador
+lingerie	lingerie
+adept	hábil
+jae	
+aka	também conhecido como
+uk	Reino Unido
+rna	RNA
+esp	
+identification	identificação
+arsehole	palavrão
+blowjob	palavrão
+wank	palavrão
+jizz	palavrão
+fag	palavrão
+poof	palavrão
+fart	pum
+fruitcake	bolo de frutas
+brokeback	
+sissy	medroso
+queer	queer
+shitload	montão
+whole milk	leite integral
+splash screen	tela de abertura
+video game console	console de videogame
+motor scooter	scooter
+lower back	lombar
+frame rate	taxa de quadros
+post office box	caixa postal
+identity card	carteira de identidade
+blood red	vermelho-sangue
+# Seen in a real list of heard words.
+goods	mercadorias
+shaft	eixo, poço
+meter	metro, medidor
+lasts	dura
+lasted	durou
+tunnel	túnel
+# Wrong entries in a last random sample.
+disable	desativar
+discharge	alta, descarga
+canteen	refeitório, cantil
+sow	semear, porca
+bark	latir, casca
+minion	capanga
+expectancy	expectativa
+enforce	fazer cumprir
+soil	solo
+hang on	espere, segurar firme
+cough up	desembolsar, tossir
+anthrax	antraz
+scooter	patinete, scooter
+elsewhere	em outro lugar
+ratio	proporção
+grievance	queixa formal
+trance	transe

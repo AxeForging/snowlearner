@@ -36,6 +36,7 @@ ambient_engine = "local" # local | openai | asr | groq: who hears it (see [below
 ambient_url = ""         # address of that openai or asr server
 ambient_model = ""       # model asked of an openai server
 ambient_key = ""         # API key for groq (or an openai server that needs one)
+translate_url = ""       # translation server for heard words with no meaning; "" = none (see [below](#meanings-of-heard-words))
 learner_name = ""        # your first name: the interviewer calls you by it ("" = none); panel: JOGO → Nome
 ```
 
@@ -123,6 +124,30 @@ for it, fill its keys in `config.toml`; only then does the panel's *Quem transcr
   on a Ryzen 7 2700. A computer that can't keep up skips pieces instead of falling behind (the log says so).
 - The recognizer is told it hears the language you learn. Speech in another one gives wrong words,
   and so does music.
+
+### Meanings of heard words
+
+`snowlearner ambient --words` shows what each word means, looked up in this order:
+
+1. the deck you practice;
+2. the word list inside the app (English for Portuguese speakers), with the base of a plural or a verb form;
+3. your translation server, only if you set one:
+
+```toml
+translate_url = "http://localhost:5000"   # a LibreTranslate server; "" (default) = nothing is sent
+```
+
+Only the words the first two do not have are sent, as bare words in one request each time you ask for
+the list: no sentence, no audio, no count. A server that is down, or takes more than 15 s, leaves them
+*(sem significado)* and the list comes all the same. A word the server hands back unchanged also stays
+without a meaning. To run one ([LibreTranslate](https://github.com/LibreTranslate/LibreTranslate)):
+
+```sh
+docker run -p 127.0.0.1:5000:5000 -e LT_LOAD_ONLY=en,pt,pb libretranslate/libretranslate
+```
+
+The word list is under its own licence, CC BY-SA 4.0: sources and credits in
+[`decks/glossary`](../decks/glossary/README.md).
 
 **How listening works:** the mic ignores the first 250 ms (echo of the voice), gives you 6 s to start
 (10 s when recalling from memory — `listen_seconds` tunes it), calibrates on the quietest moments,

@@ -748,6 +748,61 @@ fn ambient_words_lists_what_was_heard_without_what_the_lessons_taught() {
     assert!(!out.contains("thanks") && out.contains("1 que você já sabe"), "known from the lessons: {out}");
 }
 
+/// A translation server for one request: `delay`, then `meanings` in order.
+fn translation_server(meanings: &'static str, delay: Duration) -> (String, mpsc::Receiver<String>) {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let Ok((mut stream, _)) = listener.accept() else { return };
+        let mut got = String::new();
+        while !got.contains("\"target\"") {
+            let mut buf = [0; 4096];
+            match stream.read(&mut buf) {
+                Ok(n) if n > 0 => got.push_str(&String::from_utf8_lossy(&buf[..n])),
+                _ => break,
+            }
+        }
+        let _ = tx.send(got);
+        std::thread::sleep(delay);
+        let body = format!("{{\"translatedText\":{meanings}}}");
+        let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+    });
+    (url, rx)
+}
+
+#[test]
+fn heard_words_come_with_their_meaning_or_say_they_have_none() {
+    let home = Home::new();
+    let now = chrono::Local::now();
+    for word in ["bridge", "gardens", "water", "zarch", "astad"] {
+        home.history().hear("en", &[word.to_string()], now).unwrap();
+    }
+    let line = |out: &str, word: &str| out.lines().find(|l| l.contains(word)).unwrap_or_default().to_string();
+    let out = stdout(&home.run(&["ambient", "--words"]));
+    assert!(line(&out, "bridge").contains("ponte"), "{out}");
+    assert!(line(&out, "gardens").contains("jardim (garden)"), "a plural by its base: {out}");
+    assert!(line(&out, "water").contains("Água"), "the deck's own: {out}");
+    assert!(line(&out, "zarch").contains("sem significado"), "{out}");
+    assert!(out.contains("WikDict") && out.contains("CC BY-SA"), "the sources are credited: {out}");
+
+    let (url, rx) = translation_server(r#"["palavra nova","zarch"]"#, Duration::ZERO);
+    home.config(&format!("translate_url = \"{url}\"\n"));
+    let out = stdout(&home.run(&["ambient", "--words"]));
+    let sent = rx.recv_timeout(Duration::from_secs(2)).unwrap();
+    assert!(sent.contains("astad") && sent.contains("zarch"), "{sent}");
+    assert!(!sent.contains("bridge") && !sent.contains("garden"), "only what has no meaning: {sent}");
+    assert!(line(&out, "astad").contains("palavra nova"), "{out}");
+    assert!(line(&out, "zarch").contains("sem significado"), "handed back as it was: {out}");
+
+    // Nobody listens there any more: the list comes all the same.
+    let o = home.run(&["ambient", "--words"]);
+    let out = stdout(&o);
+    assert!(o.status.success() && line(&out, "bridge").contains("ponte"), "{out}");
+    assert!(line(&out, "astad").contains("sem significado") && out.contains("servidor de tradução"), "{out}");
+}
+
 #[test]
 fn progress_opens_the_panel_of_a_running_instance() {
     let home = Home::new();

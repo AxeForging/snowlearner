@@ -209,6 +209,13 @@ last time. Words you already know from the lessons are left out, and those heard
 apart, because the recognizer may have made them up. Only the words are kept, with the practice
 history: no audio and no sentences are saved, and the log says how long each piece was, never what it said.
 
+Each word comes with its meaning, offline, when you learn English and speak Portuguese. The app looks
+in this order: the lessons' own meanings, then a list of about 18,000 common words that ships with
+it. A plural or a verb form shows its base too: `gardens  jardim (garden)`. One meaning is shown, the
+most common, so it may not be the one you heard. A word found nowhere says *(sem significado)*: often
+it is a name, or a mistake of the recognizer. Other language pairs only have the lessons' meanings.
+A [translation server of your own](configuration.md#meanings-of-heard-words) can fill in the rest.
+
 Your lessons come first: while one runs, or while the app itself is speaking, it does not listen.
 
 Who turns the sound into text is a choice of its own (`ambient_engine`): `local` unless you
@@ -313,7 +320,9 @@ No cloud, no LLM required: recognition is whisper.cpp running offline. A Whisper
 or Groq's cloud with your own key, can do it instead (`stt_engine`, see [configuration](configuration.md#audio--voices)); only then does your
 answers' audio leave the machine.
 What the computer plays is only heard after you turn that on, is transcribed on the machine unless you
-pick a server for it (`ambient_engine`), and is never saved as audio. The panel's lists of outputs
+pick a server for it (`ambient_engine`), and is never saved as audio. The meanings of the words heard
+come from a list inside the app; only with `translate_url` set do the words it does not have, and
+nothing else, go to that server. The panel's lists of outputs
 also read how loud each one is while they are open, and nothing else.
 **No GPU needed**: everything is drawn on the CPU and blitted to the window, redrawing only
 what changed. About 2–3% of one CPU core and ~30 MB RAM while running (release build; the
