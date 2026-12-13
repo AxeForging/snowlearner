@@ -99,6 +99,9 @@ and shows a card: the phrase, what it means, roughly how it sounds written in yo
 
 - It is **not a try**: nothing is recorded, the streak of right answers stays, and you can ask as
   often as you like.
+- It also counts after an attempt, when you start the answer and get stuck: *GMT minus… I need
+  help*. Only the long form does that (*I need help*, *Necesito ayuda*, *Preciso de ajuda*), and
+  only as the last words; *Help* and *Help me* have to be said alone. A right answer still wins.
 - A small slip of the recognizer still counts: *I need help* with one extra word (*I need the
   help*, *I need your help*), or *Needy help*, unless the answer itself holds those words. It
   counts in either of the two passes over your answer, except when the second pass was hinted

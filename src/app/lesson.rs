@@ -4060,6 +4060,21 @@ mod tests {
     }
 
     #[test]
+    fn a_call_for_help_after_an_attempt_is_no_try_either() {
+        for exercise in [Exercise::Phrases, Exercise::Questions] {
+            let mut f = assist_fixture(ASSIST_DECK, Practice::Recall, exercise);
+            let id = ask(&mut f);
+            let (id, _) = Fixture::speak_job(&hear(&mut f, id, "Not and, I need help."));
+            assert!(cap(&f).respelling.is_some(), "the card is open");
+            assert!(records(&f).is_empty(), "nothing is recorded");
+            f.send(Input::Speech(SpeechEvent::Spoken { id }));
+            hear(&mut f, id, "No, thanks, I need help.");
+            assert!(records(&f)[0].success, "a right answer wins over the call");
+            assert_eq!(records(&f)[0].how.try_number, 1);
+        }
+    }
+
+    #[test]
     fn the_help_key_works_with_the_microphone_off() {
         let mut f = fixture(false);
         f.lesson.set_deck(Deck::parse(ASSIST_DECK).unwrap(), &mut f.scene);
