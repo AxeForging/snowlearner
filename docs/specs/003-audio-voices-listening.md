@@ -276,6 +276,14 @@ the generated list, then the regular base forms. Pure, with no network.
 - **Corrected by hand where it counts.** The 3,000 most frequent words were read one by one (1,000
   rows in `en.pt-BR.curated.tsv`). Outside them, about 1 in 10 was wrong in a random sample of 150; with
   names of people, unknown acronyms and vulgar words filtered, about 1 in 20 in a later one of 220.
+- **Words 3,001 to 7,000 read too** (2026-12-13, #534): 941 more rows by hand and 5 changed. Of 200 random words of
+  that range with a meaning, graded without saying which were corrected, 2 were wrong (1 in 100). Less
+  frequent words keep the 1 in 20.
+- **No new rule came out of it.** What was wrong was a rare sense first ("elder" was "sabugueiro"), a
+  false friend ("embarrass" was "embaraçar") or a person's name. A filter for any of them would also
+  drop right meanings, so they are corrected by hand.
+- **A corrected word that is a noun and a verb shows both**, and its forms take that text. The common
+  ones that read badly have a row of their own: "sunk" is "afundar", not the "pia" of "sink".
 - **Checking each translation back** (Portuguese to English) was tried and dropped: it agreed with the
   reviewed words 1,666 times out of 2,015, against 1,755 for WikDict's own first choice.
 - **The corrections come before the deck** (#532; #463 had the deck first). A lesson's meaning fits its
