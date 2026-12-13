@@ -22,7 +22,9 @@ sources below and licensed under [CC BY-SA 4.0](LICENSE), like them.
 
 ## Known limits
 
-- The 3,000 most frequent words were reviewed one by one; about 1 in 20 of the others is wrong or odd.
+- The 7,000 most frequent words were read one by one: the first 3,000 in #463, the rest in #534. In a
+  random sample of 200 from the second part, graded without saying which were corrected, 2 were wrong.
+- About 1 in 20 of the less frequent words is wrong or odd.
 - One meaning is the most common one, not every one: "bank" is "banco", never the side of a river.
 - The sources do not tell Brazilian from European Portuguese. The script drops a word that is at
   least six times more frequent in Portugal's subtitles than in Brazil's; a few may remain.
