@@ -328,15 +328,43 @@ fn is_misheard_need(words: &[String]) -> bool {
     }
 }
 
-/// True when the whole transcript is a call for help in `lang`, as written or
-/// misheard. Never when one of `answers` holds those words, heard or meant
-/// ("Can you help me?"): there they are the answer, or a piece of it (#461).
+/// Words that turn the call right after them into its denial. Spanish and
+/// Portuguese drop the subject, so "No necesito ayuda" ends in the call; in
+/// English the "I" stands between ("No, I need help" is a call).
+fn denials(lang: &str) -> &'static [&'static str] {
+    match lang.split('-').next() {
+        Some("es") => &["no", "nunca", "tampoco"],
+        Some("pt") => &["nao", "nunca"],
+        _ => &[],
+    }
+}
+
+/// The long call for help ("I need help") that closes `said` after an attempt
+/// at the answer, as written or misheard (#522). The short calls only count
+/// alone: "help me" ends too many answers.
+fn closing_call<'a>(said: &'a [String], lang: &str) -> Option<&'a [String]> {
+    let long = normalize(assist_phrases(lang).first()?);
+    let english = long == normalize("I need help");
+    let start = (0..said.len()).find(|&i| said[i..] == long[..] || (english && is_misheard_need(&said[i..])))?;
+    let denied = start > 0 && denials(lang).contains(&said[start - 1].as_str());
+    (!denied).then_some(&said[start..])
+}
+
+/// True when the transcript is a call for help in `lang`, or an attempt that
+/// ends in the long one, as written or misheard. Never when one of `answers`
+/// holds those words, heard or meant ("Can you help me?"): there they are the
+/// answer, or a piece of it (#461).
 pub fn asks_for_assist<A: AsRef<str>>(heard: &str, lang: &str, answers: &[A]) -> bool {
     let said = normalize(heard);
-    let meant = if is_misheard_need(&said) { normalize("I need help") } else { said.clone() };
+    let alone = assist_phrases(lang).iter().map(|p| normalize(p)).find(|p| *p == said);
+    let (call, meant) = match (alone, closing_call(&said, lang)) {
+        (Some(phrase), _) => (&said[..], phrase),
+        (None, Some(call)) => (call, normalize(assist_phrases(lang)[0])),
+        (None, None) => return false,
+    };
     let in_an_answer =
         |words: &[String]| answers.iter().any(|a| normalize(a.as_ref()).windows(words.len()).any(|w| w == words));
-    assist_phrases(lang).iter().any(|p| normalize(p) == meant) && !in_an_answer(&said) && !in_an_answer(&meant)
+    !in_an_answer(call) && !in_an_answer(&meant)
 }
 
 /// The word that joins the options of a choice question in `lang`.
@@ -1118,6 +1146,93 @@ mod tests {
     }
 
     #[test]
+    fn a_call_for_help_at_the_end_of_an_attempt_counts() {
+        for (lang, said, answer) in [
+            ("en", "GMT, Minion, I need help.", "GMT minus three."), // a practice of 2026-12-13 (#522)
+            ("en", "Did you review my PR? I need help.", "Approved."), // 2026-12-12, the hinted pass
+            ("en", "GMT minion I need the help.", "GMT minus three."),
+            ("en", "No, I need help.", "Yes, please."),
+            ("es", "La cuenta... necesito ayuda.", "La cuenta, por favor."),
+            ("pt-BR", "Bom... preciso de ajuda.", "Bom dia."),
+        ] {
+            assert!(asks_for_assist(said, lang, &[answer]), "{lang}: {said}");
+        }
+    }
+
+    #[test]
+    fn a_denied_call_for_help_is_no_call() {
+        // Spanish and Portuguese drop the subject, so the denial still ends in the call.
+        for (lang, said) in [
+            ("en", "Thanks, I don't need help."),
+            ("en", "Thanks, I need no help."),
+            ("es", "Gracias, no necesito ayuda."),
+            ("pt-BR", "Obrigado, não preciso de ajuda."),
+            ("pt-BR", "Eu nunca preciso de ajuda."),
+        ] {
+            assert!(!asks_for_assist(said, lang, &NONE), "{lang}: {said}");
+        }
+    }
+
+    #[test]
+    fn only_the_long_call_counts_after_other_words_and_only_at_the_end() {
+        for said in [
+            "GMT, help.",
+            "GMT minus, help me.",
+            "Deployed. Help, please.",
+            "I need help with my PR.",
+            "I need help. GMT.",
+        ] {
+            assert!(!asks_for_assist(said, "en", &NONE), "{said}");
+        }
+        let yes = ["Yes, please.", "Yes, I need help"];
+        assert!(!asks_for_assist("Yeah, I need help.", "en", &yes), "a try at the answer");
+        assert!(!asks_for_assist("Bug, I need the help.", "en", &["I need help with this bug."]), "misheard, too");
+    }
+
+    #[test]
+    fn a_right_answer_that_ends_in_a_call_for_help_is_accepted() {
+        let e = expect_en("GMT minus three.");
+        let said = "GMT minus three, I need help.";
+        assert!(e.accepts(said) && !e.asks_for_assist(said));
+    }
+
+    #[test]
+    fn no_phrase_of_the_decks_is_taken_for_a_call_for_help_unless_it_is_one() {
+        use crate::{lang::native::Native, learn::deck::Deck};
+        let (mut seen, mut calls) = (0, Vec::new());
+        for (lang, native) in [("en", Native::PtBr), ("es", Native::PtBr), ("es", Native::En), ("pt-BR", Native::En)] {
+            for p in &Deck::builtin_for(lang, native).unwrap().phrases {
+                let answers: Vec<&str> = p.answers().into_iter().map(|(_, a)| a).collect();
+                for said in answers.iter().copied().chain(p.ask.as_deref()) {
+                    seen += 1;
+                    assert!(!asks_for_assist(said, lang, &answers), "{lang}: {said}, in its own lesson");
+                    if asks_for_assist(said, lang, &NONE) {
+                        calls.push(said.to_string());
+                    }
+                }
+            }
+        }
+        assert!(seen > 1000, "{seen}");
+        calls.sort();
+        calls.dedup();
+        // Said in another phrase's lesson, each of these is a call for help indeed.
+        let real = [
+            "Ayuda, por favor",
+            "Eu preciso de ajuda",
+            "Help me!",
+            "Help!",
+            "Help, please!",
+            "I need help.",
+            "Me ajuda!",
+            "Por favor, preciso de ajuda.",
+            "Preciso de ajuda.",
+            "Yes, I need help",
+            "¡Ayuda!",
+        ];
+        assert_eq!(calls, real);
+    }
+
+    #[test]
     fn only_the_exact_call_for_help_counts() {
         for said in ["", "Held.", "Hello.", "Helpful.", "Help me with the door.", "I need health.", "Ayuda."] {
             assert!(!asks_for_assist(said, "en", &NONE), "{said}");
@@ -1165,7 +1280,7 @@ mod tests {
             unscored: String::new(),
             choices: Vec::new(),
         };
-        for said in ["Help.", "I need the help.", "Needy help."] {
+        for said in ["Help.", "I need the help.", "Needy help.", "Yellow, I need help."] {
             let heard = e.pick(said.into(), |_| panic!("the hint would put the answer there"));
             assert_eq!(heard, said);
         }
@@ -1186,5 +1301,11 @@ mod tests {
         assert_eq!(pick(&bug, second), first, "a piece of the answer");
         let near = Expect { hint: "I need help. Thanks. Deployed.".into(), ..expect_en("Deployed.") };
         assert_eq!(pick(&near, second), first, "the hint may have put it there");
+
+        // The same after an attempt, a practice of 2026-12-12 (#522).
+        let (first, second) = ("Did you review my PR? I need the helping.", "Did you review my PR? I need help.");
+        let pick = |e: &Expect| e.pick(first.into(), |_| Some(second.into()));
+        assert_eq!(pick(&expect_en("Approved.")), second);
+        assert_eq!(pick(&Expect { hint: "I need help. Approved.".into(), ..expect_en("Approved.") }), first);
     }
 }
