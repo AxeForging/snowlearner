@@ -136,6 +136,8 @@ impl Flake {
 
 /// Screen pixels per flake in the pool (#180: 500 before).
 const PIXELS_PER_FLAKE: i32 = 300;
+/// Flakes a finer scene adds, as a `Pace::thrown_ratio`: Committed's.
+const FINE_FLAKES: f32 = 0.7;
 /// The scene height the snow's pace was tuned on: the learner's 1920x1080 at
 /// `pixel_scale` 4 (#187).
 const VIEW_HEIGHT: f32 = 270.0;
@@ -168,12 +170,25 @@ fn settles(h: i32) -> i32 {
 }
 
 /// Flakes for a `w`x`h` scene at `pace`: one per `PIXELS_PER_FLAKE`, plus, on
-/// a finer scene, enough to lay what the thrown things no longer cover, so
-/// the screen fills in the same time at any `pixel_scale` (#181).
-fn sky_pool(w: i32, h: i32, pace: &Pace) -> usize {
-    let v = view_scale(h);
+/// a finer scene, some of those it takes to lay what the thrown things no
+/// longer cover (#181). As many at every commitment (#499): `flake_worth`
+/// makes up the rest.
+fn sky_pool(w: i32, h: i32) -> usize {
     let base = (w * h / PIXELS_PER_FLAKE).max(12) as f32;
-    (base * (1.0 + pace.thrown_ratio * (1.0 - 1.0 / (v * v)))).round() as usize
+    (base * (1.0 + FINE_FLAKES * uncovered(h))).round() as usize
+}
+
+/// Share of the thrown snow's cover lost on a scene `h` rows tall: the thrown
+/// things keep their size while the screen holds more pixels.
+fn uncovered(h: i32) -> f32 {
+    let v = view_scale(h);
+    1.0 - 1.0 / (v * v)
+}
+
+/// How much more of the snowfall has to stay for the screen to fill in the
+/// same time at any `pixel_scale` (#181), given the flakes of `sky_pool`.
+fn flake_worth(h: i32, pace: &Pace) -> f32 {
+    (1.0 + pace.thrown_ratio * uncovered(h)) / (1.0 + FINE_FLAKES * uncovered(h))
 }
 
 /// A held spell is cast this much earlier than its flight needs (s); the
@@ -362,7 +377,7 @@ impl Scene {
     pub fn new(w: i32, h: i32, seed: u64, pace: Pace, transparent: bool) -> Self {
         let mut rng = Rng::new(seed);
         let (w, h) = (w.max(80), h.max(60));
-        let pool = sky_pool(w, h, &pace);
+        let pool = sky_pool(w, h);
         let light = snowfall(pool, pace.snowfall);
         let flakes: Vec<Flake> = (0..pool).map(|i| Flake::new(&mut rng, w, h, i < light)).collect();
         let mut s = Scene {
@@ -517,10 +532,10 @@ impl Scene {
         self.fit_pool();
     }
 
-    /// Sizes the sky for this scene and pace (#181). Flakes past the pool
+    /// Sizes the sky for this scene (#181). Flakes past the pool
     /// stay in the vec, idle once they land, so none pops out mid-air.
     fn fit_pool(&mut self) {
-        self.pool = sky_pool(self.w, self.h, &self.pace);
+        self.pool = sky_pool(self.w, self.h);
         while self.flakes.len() < self.pool {
             let f = Flake::new(&mut self.rng, self.w, self.h, false);
             self.flakes.push(f);
@@ -560,14 +575,12 @@ impl Scene {
         ((self.snow.mean() - line) / (self.snow.cap() - line).max(1.0)).clamp(0.0, 1.0)
     }
 
-    /// Past the ice line the pile evens out as it rises to the cap (#488): its
-    /// limit goes up with it, and what lands on a column that tall goes to the
-    /// nearest lower one. Below the line a peak stops at `PEAK_TOP` and loses
-    /// the rest: kept, it would bring the line at 960x540 in 33 min, not 42.
+    /// A peak stands at most `PEAK_OVER` over the pile's mean, and what lands
+    /// on one that tall goes to the nearest lower column: the limit rises with
+    /// every flake that settles, so the pile never stands still (#499), and
+    /// ends level at the cap (#488).
     fn limit_the_peaks(&mut self) {
-        let (cap, past) = (self.snow.cap(), self.past_line());
-        let low = (self.h as f32 * PEAK_TOP).min(cap);
-        self.snow.set_limit(low + (cap - low) * past, past > 0.0);
+        self.snow.set_limit(self.snow.mean() + self.h as f32 * PEAK_OVER);
     }
 
     /// The pile's mean height (px) at a freeze level: `freeze_level` read backwards.
@@ -1840,10 +1853,10 @@ impl Scene {
     fn fall_flakes(&mut self, dt: f32, target: usize) -> usize {
         let w = self.w as f32;
         let (transparent, time, h) = (self.transparent, self.time, self.h);
-        let gust = wind(time, self.pace.wind, self.pace.gust);
+        let gust = wind(time, WIND, GUST);
         // As fast on screen at any `pixel_scale` (#181).
         let view = view_scale(h);
-        let keep = self.landing_share();
+        let keep = self.landing_share() * flake_worth(h, &self.pace);
         // Under the sun nothing that lands stays (#171).
         let sunny = self.sun_t > 0.0;
         let snow = &mut self.snow;
@@ -2477,6 +2490,13 @@ impl Scene {
     }
 }
 
+/// Mean wind, px/s, and how far the gusts swing around it: a gentle breeze,
+/// ~2 m/s at the scene's ~10 px per metre (the warrior, 16 px, is a 1.7 m
+/// adult). The same at every commitment (#499): it used to rise to a blizzard
+/// of 160 px/s, and snow that flies that fast gets in the way of reading. A
+/// harder commitment lays more snow, it does not move it faster.
+const WIND: f32 = 20.0;
+const GUST: f32 = 12.0;
 /// The wind holds one side for minutes and turns over in a few seconds, so
 /// no side of the screen gets more of the snow (#183).
 const WIND_TURN_S: f32 = 600.0;
@@ -2559,9 +2579,10 @@ const LINE_LEVEL: f32 = 0.6;
 /// How much of the screen's height the pile fills in the end: the rest is
 /// where the characters stand, with their speech (#488).
 pub const SNOW_TOP: f32 = 0.85;
-/// The tallest a peak gets while the pile is below the ice line, as a share
-/// of the screen's height.
-const PEAK_TOP: f32 = 0.60;
+/// How far over the pile's mean height a peak may stand, as a share of the
+/// screen's height. Fixed at 60% of the screen until #499: a drift that tall
+/// stood still for 20 minutes, losing what fell on it.
+const PEAK_OVER: f32 = 0.20;
 /// Between which shares of the height, from the top, the ice owl flies.
 const OWL_FLIES: (f32, f32) = (0.1, 0.25);
 /// Share of new snow a pile at the ice line no longer keeps (#170): snow
@@ -3601,24 +3622,23 @@ mod tests {
 
     #[test]
     fn the_wind_holds_a_side_for_minutes_then_turns_and_gusts_around_its_mean() {
-        let pace = Commitment::Steady.pace();
-        let at = |t: f32| wind(t, pace.wind, pace.gust);
+        let at = |t: f32| wind(t, WIND, GUST);
         let samples: Vec<f32> = (0..6000).map(|i| at(i as f32 * WIND_TURN_S / 6000.0)).collect();
-        assert!(samples.iter().any(|&v| v > pace.wind), "gusts past the mean, blowing right");
-        assert!(samples.iter().any(|&v| v < -pace.wind), "and blowing left");
-        assert!(samples.iter().all(|v| v.abs() <= pace.wind + pace.gust + 1e-3));
+        assert!(samples.iter().any(|&v| v > WIND), "gusts past the mean, blowing right");
+        assert!(samples.iter().any(|&v| v < -WIND), "and blowing left");
+        assert!(samples.iter().all(|v| v.abs() <= WIND + GUST + 1e-3));
         let mean = samples.iter().sum::<f32>() / samples.len() as f32;
-        assert!(mean.abs() < pace.wind * 0.05, "no side is favored over a cycle: {mean}");
+        assert!(mean.abs() < WIND * 0.05, "no side is favored over a cycle: {mean}");
         let quarter = WIND_TURN_S / 4.0;
         assert!((0..120).all(|s| at(quarter - 60.0 + s as f32) > 0.0), "it holds its side for minutes");
         let seconds: Vec<f32> = (0..50).map(|i| at(quarter + i as f32 * 0.1)).collect();
         let (lo, hi) = seconds.iter().fold((f32::MAX, f32::MIN), |(lo, hi), &v| (lo.min(v), hi.max(v)));
-        assert!(hi - lo >= pace.gust * 0.5, "gusts swing it within 5 s: {lo}..{hi}");
+        assert!(hi - lo >= GUST * 0.5, "gusts swing it within 5 s: {lo}..{hi}");
     }
 
     #[test]
-    fn a_strong_wind_keeps_the_flakes_spread_over_the_whole_width() {
-        // #183: a blizzard carries the flakes across, yet no side of the screen is left empty.
+    fn the_wind_keeps_the_flakes_spread_over_the_whole_width() {
+        // #183: the wind carries the flakes across, yet no side of the screen is left empty.
         let mut s = Scene::new(480, 270, 7, Commitment::Relentless.pace(), true);
         s.time = WIND_TURN_S / 4.0; // blowing hard to the right
         let mut thirds = [0usize; 3];
@@ -3635,6 +3655,7 @@ mod tests {
 
     /// Fills the ground pile up to the 30% line, where the crystals start to grow.
     fn bury_to_the_line(s: &mut Scene) {
+        s.snow.set_limit(s.snow.cap());
         let line = s.h as f32 * ICE_LINE;
         for x in 0..s.w {
             while s.snow.height_at(x as f32) < line && s.snow.add_grain(x as f32) {}
@@ -3643,6 +3664,7 @@ mod tests {
 
     /// Buries the pile to `share` of its way from the ice line to a full screen (#488).
     fn bury_past_the_line(s: &mut Scene, share: f32) {
+        s.snow.set_limit(s.snow.cap());
         let line = s.h as f32 * ICE_LINE;
         let want = line + (s.snow.cap() - line) * share;
         for x in 0..s.w {
@@ -3676,6 +3698,59 @@ mod tests {
             assert!((full - 1.5..=full + 0.01).contains(&h), "column {x} ends at {h}, not {full}");
         }
         assert!(s.freeze_level() > 0.99, "a full screen is at 1: {}", s.freeze_level());
+    }
+
+    #[test]
+    fn while_nobody_practices_the_pile_never_slows_to_a_stop_on_its_way_up() {
+        // #499: a drift at 60% of the height stood still for 20 minutes, losing
+        // what fell on it, and the pile crept up to the ice line. At 960x540,
+        // the learner's screen.
+        for c in [Commitment::Committed, Commitment::Relentless] {
+            let mut s = Scene::new(960, 540, 1, c.pace(), true);
+            let (mut mean, mut rises) = (0.0, Vec::new());
+            while s.freeze_level() < 0.8 {
+                for _ in 0..6000 {
+                    s.step(0.1);
+                }
+                let now = s.snow.mean() / 540.0;
+                rises.push(now - mean);
+                mean = now;
+            }
+            let slowest = rises.iter().copied().fold(1.0, f32::min);
+            // A deep pile keeps less of what lands (`DEEP_PILE_SLOWDOWN`): about half, never a third.
+            assert!(slowest > rises[0] * 0.5, "{c:?}: share of the screen every 10 min: {rises:.3?}");
+        }
+    }
+
+    #[test]
+    fn what_lands_on_a_peak_as_tall_as_it_gets_goes_to_the_snow_beside_it() {
+        let mut s = Scene::new(480, 270, 1, Commitment::Relentless.pace(), true);
+        s.snow.dust(20.0);
+        s.limit_the_peaks();
+        let before = s.snow.total();
+        for _ in 0..5000 {
+            assert!(s.snow.add_grain(100.0), "nothing is lost below the ice line either (#499)");
+        }
+        assert!((s.snow.total() - before - 5000.0).abs() < 1.0);
+        assert!(s.snow.peak() <= 20.0 + 270.0 * PEAK_OVER + 0.01, "and no peak passes its limit: {}", s.snow.peak());
+    }
+
+    #[test]
+    fn a_harder_commitment_neither_speeds_the_flakes_up_nor_crowds_the_sky_past_committed() {
+        // #499: the blizzard of the hardest level got in the way of reading.
+        let moved = |c: Commitment| {
+            let mut s = Scene::new(960, 540, 3, c.pace(), true);
+            s.time = WIND_TURN_S / 4.0; // the wind at its hardest
+            s.flakes.truncate(50);
+            s.flakes.iter_mut().for_each(|f| (f.x, f.y, f.falling) = (300.0, 10.0, true));
+            s.fall_flakes(0.5, 50);
+            s.flakes.iter().map(|f| (f.x, f.y)).collect::<Vec<_>>()
+        };
+        let in_air = |c: Commitment| falling(&Scene::new(960, 540, 3, c.pace(), true));
+        for c in [Commitment::Chill, Commitment::Steady, Commitment::Relentless] {
+            assert_eq!(moved(c), moved(Commitment::Committed), "{c:?}");
+            assert!(in_air(c) <= in_air(Commitment::Committed), "{c:?}: {} flakes", in_air(c));
+        }
     }
 
     /// The snow of `s` alone, as drawn over the desktop.
@@ -4443,7 +4518,7 @@ mod tests {
         s.step(1.0 / 30.0);
         assert!(s.pile_level() >= 0.99, "the pile is at the ice line");
         assert!(s.owl_ready(), "open sky over it");
-        s.snow.set_limit(s.snow.cap(), true);
+        s.snow.set_limit(s.snow.cap());
         for _ in 0..90 {
             s.snow.add_grain(120.0);
         }
@@ -5103,14 +5178,16 @@ mod tests {
 
     #[test]
     fn a_finer_scene_holds_more_flakes_to_make_up_for_the_thrown_things() {
-        let pace = Commitment::Steady.pace();
-        assert_eq!(sky_pool(480, 270, &pace), 432, "as before at 480x270");
-        let fine = sky_pool(960, 540, &pace) as f32 / (4.0 * 432.0);
-        assert!((fine - (1.0 + pace.thrown_ratio * 0.75)).abs() < 0.01, "{fine}");
+        assert_eq!(sky_pool(480, 270), 432, "as before at 480x270");
+        for c in [Commitment::Chill, Commitment::Steady, Commitment::Committed, Commitment::Relentless] {
+            let pace = c.pace();
+            let fine = sky_pool(960, 540) as f32 / (4.0 * 432.0) * flake_worth(540, &pace);
+            assert!((fine - (1.0 + pace.thrown_ratio * 0.75)).abs() < 0.01, "{c:?}: {fine}");
+        }
         let mut s = Scene::new(480, 270, 1, Commitment::Chill.pace(), true);
         s.set_pace(Commitment::Relentless.pace());
         s.resize(960, 540);
-        assert_eq!(s.pool, sky_pool(960, 540, &s.pace));
+        assert_eq!(s.pool, sky_pool(960, 540));
         assert!(s.flakes.len() >= s.pool);
     }
 

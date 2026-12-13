@@ -18,7 +18,8 @@ Left alone, the snow **fills the screen from the bottom up**. Nothing sticks
 to the sides or to the top: snow only lies where it landed. A third of the way there, faint ice
 crystals start to grow on the glass at both sides. The pile goes on rising until only a strip at the top, 15% of the screen, is
 left for the characters to stand in, and hides almost everything you have open. From a clear
-screen that takes a little under 2 h at the Committed pace and 6 h at Steady. Every right answer melts
+screen that takes a little under 2 h at the Committed pace and 6 h at Steady. A harder
+commitment lays more snow, but the flakes drift at the same gentle speed at every one, so you can read behind them. Every right answer melts
 its share of all of it, and pausing clears the screen at once.
 
 ## Lessons and the fire mage's spells
