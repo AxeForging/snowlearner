@@ -8,7 +8,7 @@ Practice speaking English out loud with a pixel-art frost mage who freezes your 
 curl -fsSL https://raw.githubusercontent.com/AxeForging/snowlearner/main/install.sh | sh
 ```
 
-On Windows (PowerShell): `irm https://raw.githubusercontent.com/AxeForging/snowlearner/main/install.ps1 | iex`
+On Windows, in an open PowerShell window: `irm https://raw.githubusercontent.com/AxeForging/snowlearner/main/install.ps1 | iex`
 
 [Features](docs/features.md) · [Install](#install) · [Use](#use) · [Configuration](docs/configuration.md) · [Development](docs/development.md)
 
@@ -55,7 +55,7 @@ curl -fsSL https://raw.githubusercontent.com/AxeForging/snowlearner/main/install
 curl -fsSL https://raw.githubusercontent.com/AxeForging/snowlearner/main/install.sh | sh -s -- --native en --lang pt-BR   # English speaker, Portuguese
 ```
 
-**Windows (PowerShell):**
+**Windows**: open PowerShell and paste this in its window ([why](docs/development.md#windows-and-microsoft-defender)):
 
 ```powershell
 irm https://raw.githubusercontent.com/AxeForging/snowlearner/main/install.ps1 | iex
