@@ -117,7 +117,7 @@ did	fez
 going	indo, vai
 time	tempo, hora, vez
 an	um, uma
-okay	tudo bem, ok
+okay	tá bom, tudo bem
 back	de volta, costas
 would	iria, gostaria
 them	eles, elas
@@ -163,7 +163,7 @@ ever	alguma vez, já
 guys	pessoal, caras
 guy	cara
 lot	muito, monte
-done	feito, pronto
+done	pronto, feito
 nice	legal, bom
 believe	acreditar
 fine	bem, bom
@@ -1020,3 +1020,15 @@ elsewhere	em outro lugar
 ratio	proporção
 grievance	queixa formal
 trance	transe
+# Words whose lesson has a narrower meaning than the common one (#532)
+stop	parar
+wait	esperar
+cold	frio, resfriado
+coldest	o mais frio
+perfect	perfeito, aperfeiçoar
+pleasure	prazer, lazer
+brazil	Brasil
+morning	manhã
+blocked	bloqueado, travado
+fixed	consertado, corrigido
+deployed	implantado, mobilizado

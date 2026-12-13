@@ -776,7 +776,7 @@ fn translation_server(meanings: &'static str, delay: Duration) -> (String, mpsc:
 fn heard_words_come_with_their_meaning_or_say_they_have_none() {
     let home = Home::new();
     let now = chrono::Local::now();
-    for word in ["bridge", "gardens", "water", "zarch", "astad"] {
+    for word in ["bridge", "gardens", "water", "right", "zarch", "astad"] {
         home.history().hear("en", &[word.to_string()], now).unwrap();
     }
     let line = |out: &str, word: &str| out.lines().find(|l| l.contains(word)).unwrap_or_default().to_string();
@@ -784,6 +784,7 @@ fn heard_words_come_with_their_meaning_or_say_they_have_none() {
     assert!(line(&out, "bridge").contains("ponte"), "{out}");
     assert!(line(&out, "gardens").contains("jardim (garden)"), "a plural by its base: {out}");
     assert!(line(&out, "water").contains("Água"), "the deck's own: {out}");
+    assert!(line(&out, "right").contains("certo"), "the common meaning, not the lesson's: {out}");
     assert!(line(&out, "zarch").contains("sem significado"), "{out}");
     assert!(out.contains("WikDict") && out.contains("CC BY-SA"), "the sources are credited: {out}");
 
