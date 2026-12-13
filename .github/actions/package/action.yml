@@ -22,12 +22,12 @@ runs:
     - shell: bash
       run: cargo build --release --locked
     # Defender has flagged one of our builds (#521): a flagged one fails here, before it is
-    # packaged, so it is never published. The runner image turns cloud checks off, and the
-    # machine-learning verdicts (names ending in `!ml`) may depend on them.
+    # packaged, so it is never published. The runner image turns Defender's real-time
+    # protection and cloud checks off, and the cloud only answers with both on.
     - if: runner.os == 'Windows'
       shell: pwsh
       run: |
-        Set-MpPreference -MAPSReporting Advanced -DisableBlockAtFirstSeen $false
+        Set-MpPreference -MAPSReporting Advanced -DisableBlockAtFirstSeen $false -DisableRealtimeMonitoring $false
         scripts/defender-scan.ps1 -Path target/release/snowlearner.exe
     - name: package
       shell: bash
