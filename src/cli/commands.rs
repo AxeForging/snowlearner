@@ -12,6 +12,7 @@ use crate::control::{
 };
 use crate::lang::{Native, T};
 use crate::learn::deck::Deck;
+use crate::learn::glossary::Glossary;
 use crate::learn::picker::{Exercise, Mode};
 use crate::render::{canvas::Canvas, png_out};
 use crate::scene::Scene;
@@ -20,6 +21,7 @@ use crate::speech::remote::SttEngine;
 use crate::store::history::History;
 use anyhow::{Context, Result, bail};
 use chrono::{Local, NaiveDate};
+use std::collections::HashMap;
 use std::io::{Read, Write};
 
 pub fn dispatch(cli: Cli) -> Result<()> {
@@ -445,7 +447,8 @@ fn report(settings: &Settings, paths: &Paths, date: Option<&str>, speak: bool, a
 
 /// `ambient --words` (#462): the words heard on the computer, the most heard
 /// first, without those already known from the lessons. One heard only once
-/// is apart: the recognizer may have made it up.
+/// is apart: the recognizer may have made it up. Each comes with its meaning
+/// (#463), or says it has none.
 fn heard_words(settings: &Settings, paths: &Paths) -> Result<()> {
     use crate::learn::heard::{known_words, knows};
     let n = settings.native;
@@ -461,20 +464,66 @@ fn heard_words(settings: &Settings, paths: &Paths) -> Result<()> {
     let (once, often): (Vec<_>, Vec<_>) = new.into_iter().partition(|w| w.count == 1);
     let language = crate::lang::text::language_name(n, &deck.language);
     println!("{}", T::AmbientWordsTitle.fill(n, &[&language, &(once.len() + often.len())]));
+    let words: Vec<&str> = often.iter().chain(&once).map(|w| w.word.as_str()).collect();
+    let glossary = Glossary::new(&deck.phrases, &deck.language, n);
+    let (meanings, failure) = meanings_of(&words, &glossary, &deck.language, settings);
+    let meaning = |word: &str| meanings.get(word).cloned().unwrap_or_else(|| T::AmbientWordsNoMeaning.get(n).into());
     let when = |t: &chrono::DateTime<Local>| t.format("%Y-%m-%d %H:%M").to_string();
     for w in &often {
-        println!("  {:>4}  {:<20} {} → {}", w.count, w.word, when(&w.first_at), when(&w.last_at));
+        println!(
+            "  {:>4}  {:<18} {:<32} {} → {}",
+            w.count,
+            w.word,
+            meaning(&w.word),
+            when(&w.first_at),
+            when(&w.last_at)
+        );
     }
     if !once.is_empty() {
         println!("{}", T::AmbientWordsOnce.get(n));
         for w in &once {
-            println!("  {:>4}  {:<20} {}", w.count, w.word, when(&w.first_at));
+            println!("  {:>4}  {:<18} {:<32} {}", w.count, w.word, meaning(&w.word), when(&w.first_at));
         }
+    }
+    if let Some(e) = failure {
+        println!("{}", T::AmbientWordsServerFailed.fill(n, &[&format!("{e:#}")]));
     }
     if !learned.is_empty() {
         println!("{}", T::AmbientWordsKnown.fill(n, &[&learned.len()]));
     }
+    if glossary.has_list() {
+        println!("{}", T::AmbientWordsCredit.get(n));
+    }
     Ok(())
+}
+
+/// The meaning of each of `words` that has one. The learner's translation server, when there is one, is asked
+/// about the rest, once; if it fails they stay without a meaning and the error
+/// comes back.
+fn meanings_of(
+    words: &[&str],
+    glossary: &Glossary,
+    language: &str,
+    settings: &Settings,
+) -> (HashMap<String, String>, Option<anyhow::Error>) {
+    let mut meanings = HashMap::new();
+    let mut unknown = Vec::new();
+    for word in words {
+        match glossary.look_up(word) {
+            Some(meaning) => {
+                meanings.insert(word.to_string(), meaning.to_string());
+            }
+            None => unknown.push(*word),
+        }
+    }
+    let Some(server) = settings.translator() else { return (meanings, None) };
+    match server.meanings(&unknown, language, settings.native.code()) {
+        Ok(found) => {
+            meanings.extend(unknown.iter().zip(found).filter_map(|(word, m)| Some((word.to_string(), m?))));
+            (meanings, None)
+        }
+        Err(e) => (meanings, Some(e)),
+    }
 }
 
 /// `part` of `whole` as a whole percentage (0 when there is no whole).

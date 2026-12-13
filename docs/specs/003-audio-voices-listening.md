@@ -258,3 +258,28 @@ The learner turns it on; the app transcribes what the computer plays and counts 
 - **At most two pieces wait.** A slower machine loses the newest instead of lagging behind.
 - **A separate recognizer choice** (`ambient_engine`), because agreeing to send one's answers to a
   server is not agreeing to send everything the computer plays.
+
+## Meanings of heard words (2026-12-13, #463)
+
+`learn/glossary.rs` looks a word up in the deck, the hand-curated corrections, the irregular forms,
+the generated list, then the regular base forms. Pure, with no network.
+
+- **Why WikDict.** Compared with FreeDict and Apertium (GPL), MUSE (non-commercial) and
+  OpenWordnet-PT (keyed by concept, with no order), it is the only one found with a free licence
+  (CC BY-SA), translations in order and set expressions. The data stays in its own folder with its
+  own licence; the code stays MIT.
+- **Brazilian Portuguese is inferred.** No source marks it. A word at least 6 times more frequent in
+  Portugal's subtitles than in Brazil's is dropped: "autocarro" is 32 times, "desporto" 23, "cão" 2.
+- **An inflected form goes to its base** unless WikDict's score for it is 120 or more: "working" was
+  "funcional" and is now "trabalhar (work)"; "meeting" (142) keeps "reunião".
+  A form in "-ed" or "-ing" takes what the base means as a verb: "tested" is "testar", "tests" is "teste".
+- **Corrected by hand where it counts.** The 3,000 most frequent words were read one by one (1,000
+  rows in `en.pt-BR.curated.tsv`). Outside them, about 1 in 10 was wrong in a random sample of 150; with
+  names of people, unknown acronyms and vulgar words filtered, about 1 in 20 in a later one of 220.
+- **Checking each translation back** (Portuguese to English) was tried and dropped: it agreed with the
+  reviewed words 1,666 times out of 2,015, against 1,755 for WikDict's own first choice.
+- **A question in the deck is not a meaning.** "Sorry?" is "Como? Pode repetir?"; the word is "desculpa".
+- **Set expressions are in the list** ("give up"), but only single words are stored today, so none
+  shows up in `ambient --words`.
+- **The server is asked once**, for all the words without a meaning together, so a slow one costs at
+  most one timeout.

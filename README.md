@@ -96,4 +96,4 @@ Layout and conventions: [CLAUDE.md](CLAUDE.md). More commands and platform suppo
 
 ## License
 
-MIT, as declared in `Cargo.toml`.
+MIT, as declared in `Cargo.toml`. The word list in [decks/glossary](decks/glossary/README.md) is CC BY-SA 4.0.

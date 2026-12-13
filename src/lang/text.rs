@@ -346,6 +346,11 @@ texts! {
         "No word heard yet. Turn it on with {0} while something plays on the computer.";
     AmbientWordsOnce => "Ouvidas uma vez só (podem ser engano do reconhecimento):",
         "Heard only once (the recognizer may be wrong):";
+    AmbientWordsNoMeaning => "(sem significado)", "(no meaning found)";
+    AmbientWordsCredit => "Significados: WikDict e Wiktionary (CC BY-SA 4.0).",
+        "Meanings: WikDict and Wiktionary (CC BY-SA 4.0).";
+    AmbientWordsServerFailed => "O servidor de tradução não ajudou desta vez ({0}).",
+        "The translation server did not help this time ({0}).";
     AmbientWordsKnown => "{0} que você já sabe das lições ficaram de fora.",
         "{0} you already know from the lessons were left out.";
     AlreadyRunning => "O Snowlearner já está aberto: o painel dele foi aberto.",

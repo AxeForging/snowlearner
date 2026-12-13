@@ -170,7 +170,7 @@ impl Remote {
         let url = format!("{}/models", self.url);
         send(&url, self.timeout, |a| self.authorized(a.get(&url)).call())
             .map(|_| ())
-            .map_err(|e| explain(e, &url, self.timeout))
+            .map_err(|e| explain("speech", e, &url, self.timeout))
     }
 
     /// `req` with the key, when there is one.
@@ -184,7 +184,7 @@ impl Remote {
         let url = self.url.clone();
         match send(&url, self.timeout, |a| a.get(&url).call()) {
             Ok(_) | Err(ureq::Error::StatusCode(_)) => Ok(()),
-            Err(e) => Err(explain(e, &url, self.timeout)),
+            Err(e) => Err(explain("speech", e, &url, self.timeout)),
         }
     }
 
@@ -224,14 +224,14 @@ impl Transcriber for Remote {
             self.authorized(a.post(&req.url)).header("Content-Type", &req.content_type).send(&req.body[..])
         })
         .and_then(|mut r| r.body_mut().read_to_string())
-        .map_err(|e| explain(e, &self.endpoint(), self.timeout))?;
+        .map_err(|e| explain("speech", e, &self.endpoint(), self.timeout))?;
         text_of(&reply).map(|t| clean(&t))
     }
 }
 
 /// Sends through an agent with both timeouts, trying IPv4 first for
 /// `localhost` (see `voices::ipv4_first`).
-fn send<T>(
+pub(super) fn send<T>(
     url: &str,
     timeout: Duration,
     call: impl Fn(&ureq::Agent) -> Result<T, ureq::Error>,
@@ -255,18 +255,22 @@ fn send<T>(
     Err(last)
 }
 
-/// A failed request in the learner's terms: down, slow, or refusing.
-fn explain(e: ureq::Error, url: &str, timeout: Duration) -> anyhow::Error {
+/// A failed request to the `server` ("speech", "translation") in the learner's
+/// terms: down, slow, or refusing.
+pub(super) fn explain(server: &str, e: ureq::Error, url: &str, timeout: Duration) -> anyhow::Error {
     match e {
         ureq::Error::StatusCode(code @ (401 | 403)) => {
-            anyhow::Error::new(Refusal::KeyRefused).context(format!("speech server at {url} answered HTTP {code}"))
+            anyhow::Error::new(Refusal::KeyRefused).context(format!("{server} server at {url} answered HTTP {code}"))
         }
         ureq::Error::StatusCode(429) => {
-            anyhow::Error::new(Refusal::Limited).context(format!("speech server at {url} answered HTTP 429"))
+            anyhow::Error::new(Refusal::Limited).context(format!("{server} server at {url} answered HTTP 429"))
         }
-        ureq::Error::StatusCode(code) => anyhow!("speech server at {url} answered HTTP {code}"),
-        ureq::Error::Timeout(_) => anyhow!("speech server at {url} took longer than {} s", timeout.as_secs()),
-        other => anyhow!("speech server at {url} did not answer — is it running? ({other})"),
+        ureq::Error::StatusCode(code) => anyhow!("{server} server at {url} answered HTTP {code}"),
+        ureq::Error::Timeout(ureq::Timeout::Connect) => {
+            anyhow!("{server} server at {url} did not answer — is it running?")
+        }
+        ureq::Error::Timeout(_) => anyhow!("{server} server at {url} took longer than {} s", timeout.as_secs()),
+        other => anyhow!("{server} server at {url} did not answer — is it running? ({other})"),
     }
 }
 
@@ -329,14 +333,14 @@ fn percent(text: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use std::io::{BufRead, BufReader, Read, Write};
     use std::net::TcpListener;
     use std::sync::mpsc;
 
     /// A one-request server: hands over what it received, waits `delay`, then answers `reply`.
-    fn server(reply: impl Into<String>, delay: Duration) -> (String, mpsc::Receiver<String>) {
+    pub(in crate::speech) fn server(reply: impl Into<String>, delay: Duration) -> (String, mpsc::Receiver<String>) {
         let reply = reply.into();
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());

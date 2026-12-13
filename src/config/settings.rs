@@ -6,6 +6,7 @@ use crate::lang::Native;
 use crate::learn::deck::{Answer, Deck, LEVELS};
 use crate::learn::picker::{Exercise, Practice};
 use crate::speech::remote::{Remote, SttEngine};
+use crate::speech::translate::Translator;
 use crate::speech::voices::TtsEngine;
 use anyhow::{Context, Result, bail};
 use chrono::NaiveTime;
@@ -100,6 +101,9 @@ pub struct Settings {
     pub ambient_url: String,
     pub ambient_model: String,
     pub ambient_key: String,
+    /// Translation server for the heard words the app has no meaning for (#463):
+    /// LibreTranslate's address, `http://host:port`; "" = none, nothing is sent.
+    pub translate_url: String,
     /// auto (repeat new phrases, recall known ones) | repeat | recall.
     pub practice: Practice,
     /// phrases (say a phrase) | questions (answer a question asked in the
@@ -170,6 +174,7 @@ impl Default for Settings {
             ambient_url: String::new(),
             ambient_model: String::new(),
             ambient_key: String::new(),
+            translate_url: String::new(),
             practice: Practice::Auto,
             exercise: Exercise::Phrases,
             answer: Answer::All,
@@ -253,7 +258,8 @@ const HEADER: &str = "# snowlearner config (also editable live: `snowlearner men
     # stt_engine: local (offline) | openai | asr = a Whisper server at stt_url hears your answers\n\
     #   | groq = Groq's cloud hears them, with your API key in stt_key (console.groq.com/keys)\n\
     # ambient_engine: who hears what the computer plays while ambient listening is on: local (offline)\n\
-    #   | openai | asr = the server at ambient_url | groq = with ambient_key. Never taken from stt_engine\n\n";
+    #   | openai | asr = the server at ambient_url | groq = with ambient_key. Never taken from stt_engine\n\
+    # translate_url: \"\" = offline; a LibreTranslate server gets the heard words the app has no meaning for\n\n";
 
 /// Screen rows the automatic `pixel_scale` aims the scene at: the learner's
 /// 1080p at 2 put the characters inside the taskbar (#181).
@@ -343,6 +349,9 @@ impl Settings {
                 bail!("`{prefix}_url` must be an http(s) URL when `{prefix}_engine` is not \"local\", got {url:?}");
             }
         }
+        if !self.translate_url.is_empty() && !self.translate_url.starts_with("http") {
+            bail!("`translate_url` must be an http(s) URL, or \"\" for none, got {:?}", self.translate_url);
+        }
         if self.tts_engine == TtsEngine::Command && self.tts_command.trim().is_empty() {
             bail!("`tts_command` is required when `tts_engine = \"command\"`");
         }
@@ -374,6 +383,11 @@ impl Settings {
     /// it stays on the machine. Never the lessons' server by itself.
     pub fn remote_ambient(&self) -> Option<Remote> {
         Remote::new(self.ambient_engine, &self.ambient_url, &self.ambient_model, &self.ambient_key)
+    }
+
+    /// The server asked about heard words without a meaning, or None: the default.
+    pub fn translator(&self) -> Option<Translator> {
+        Translator::new(&self.translate_url)
     }
 
     /// The voice engine these settings describe.
@@ -440,6 +454,16 @@ mod tests {
         let radio = Settings { ambient_engine: SttEngine::Groq, ambient_key: "gsk_radio".into(), ..Default::default() };
         assert_eq!(radio.remote_stt(), None, "and the other way around");
         assert_eq!(radio.remote_ambient().unwrap().key, crate::speech::remote::ApiKey::new("gsk_radio"));
+    }
+
+    #[test]
+    fn no_translation_server_is_asked_unless_one_is_set() {
+        assert_eq!(Settings::default().translator(), None);
+        let set = Settings { translate_url: "http://localhost:5000".into(), ..Default::default() };
+        set.validate().unwrap();
+        assert!(set.translator().is_some());
+        let err = Settings { translate_url: "localhost:5000".into(), ..Default::default() }.validate().unwrap_err();
+        assert!(err.to_string().contains("`translate_url`"), "{err}");
     }
 
     #[test]

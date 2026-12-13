@@ -13,6 +13,7 @@ pub mod segment;
 pub mod tail;
 pub mod trace;
 pub mod transcriber;
+pub mod translate;
 pub mod tts;
 pub mod voices;
 pub mod worker;
