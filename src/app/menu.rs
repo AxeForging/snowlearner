@@ -948,15 +948,13 @@ impl Menu {
 
     fn value(&self, item: Item, s: &Settings) -> String {
         let n = s.native;
-        let auto = |v: &str, empty: T| if v.is_empty() { empty.get(n).to_string() } else { shorten(v, 20) };
+        let auto = |v: &str, empty: T| if v.is_empty() { empty.get(n).to_string() } else { v.to_string() };
         let yes_no = |on: bool| if on { T::Yes } else { T::No }.get(n).to_string();
         match item {
             Item::Native => language_name(n, n.code()),
             Item::Language => language_name(n, &s.learning),
             Item::Commitment => s.commitment.label(n).into(),
-            Item::Topic => {
-                topics_label(n, &s.topics).map_or_else(|| T::AllTopicsShort.get(n).into(), |l| shorten(&l, 20))
-            }
+            Item::Topic => topics_label(n, &s.topics).unwrap_or_else(|| T::AllTopicsShort.get(n).into()),
             Item::Level if s.max_level == PRE_A1 => T::LevelBeginner.get(n).into(),
             Item::Level => T::LevelUpTo.fill(n, &[&s.max_level]),
             Item::Practice => match s.practice {
@@ -988,10 +986,7 @@ impl Menu {
             Item::AmbientDevice => auto(&s.ambient_device, T::SystemDefault),
             Item::ReplayVoice => yes_no(s.replay_voice),
             Item::SoundEffects => yes_no(s.sound_effects),
-            Item::Endpoint => {
-                let url = s.tts_url.split_once("://").map_or(s.tts_url.as_str(), |(_, r)| r);
-                shorten(url, 22)
-            }
+            Item::Endpoint => s.tts_url.split_once("://").map_or(s.tts_url.as_str(), |(_, r)| r).into(),
             Item::SttEngine => engine_label(s.stt_engine, n).into(),
             Item::AmbientEngine => engine_label(s.ambient_engine, n).into(),
             Item::Name if s.learner_name.is_empty() => T::NameNone.get(n).into(),
@@ -999,10 +994,7 @@ impl Menu {
             Item::SttKey if s.stt_key.trim().is_empty() => T::KeyNone.get(n).into(),
             Item::SttKey => mask_key(&s.stt_key),
             Item::SttEndpoint if s.stt_url.is_empty() => T::AddressNone.get(n).into(),
-            Item::SttEndpoint => {
-                let url = s.stt_url.split_once("://").map_or(s.stt_url.as_str(), |(_, r)| r);
-                shorten(url, 22)
-            }
+            Item::SttEndpoint => s.stt_url.split_once("://").map_or(s.stt_url.as_str(), |(_, r)| r).into(),
             Item::Engine => match s.tts_engine {
                 TtsEngine::System => T::EngineSystem.get(n).into(),
                 TtsEngine::Http => "HTTP (Kokoro…)".into(),
@@ -1021,6 +1013,13 @@ impl Menu {
             }
             _ => String::new(),
         }
+    }
+
+    /// `value` cut to what the label leaves of the row, with the brackets a
+    /// selected row adds, so selecting it does not change the text.
+    fn row_value(&self, item: Item, s: &Settings) -> String {
+        let label = font::text_width(Self::label(item, s.native));
+        fit(&self.value(item, s), WIDTH - 10 - label - font::ADVANCE - font::text_width("<  >") - 6)
     }
 
     fn label(item: Item, native: Native) -> &'static str {
@@ -1322,7 +1321,7 @@ impl Menu {
                 font::draw(c, not_x, y - 2, not_now, chosen(!self.level_yes));
                 continue;
             }
-            let value = self.value(*item, s);
+            let value = self.row_value(*item, s);
             if !value.is_empty() {
                 let text = if selected { format!("< {value} >") } else { value };
                 let w = font::text_width(&text);
@@ -1941,7 +1940,7 @@ mod tests {
                 ..Default::default()
             };
             for item in [Item::Ambient, Item::AmbientDevice, Item::AmbientEngine, Item::KeyAmbient] {
-                let row = font::text_width(Menu::label(item, native)) + font::text_width(&m.value(item, &s));
+                let row = font::text_width(Menu::label(item, native)) + font::text_width(&m.row_value(item, &s));
                 assert!(row + font::text_width("< > ") + 16 + font::ADVANCE <= WIDTH, "{item:?} {native:?}");
             }
             let local = Settings { native, ..Default::default() };
@@ -2064,7 +2063,7 @@ mod tests {
         let mut m = menu();
         let s = Settings { voice_learning: "Microsoft Zira Desktop".into(), ..Default::default() };
         select(&mut m, Item::VoiceLearning);
-        assert_eq!(m.value(Item::VoiceLearning, &s), "Microsoft Zira Desk…");
+        assert_eq!(m.value(Item::VoiceLearning, &s), "Microsoft Zira Desktop");
         assert_eq!(m.voice_note(&s), None, "nothing to decode outside Kokoro");
     }
 
@@ -2209,7 +2208,7 @@ mod tests {
                     ..Settings::default()
                 };
                 for item in [Item::SttEngine, Item::SttEndpoint, Item::SttKey] {
-                    let row = font::text_width(Menu::label(item, native)) + font::text_width(&m.value(item, &s));
+                    let row = font::text_width(Menu::label(item, native)) + font::text_width(&m.row_value(item, &s));
                     // label from x = 10, "< value >" ends 6 from the edge, at least one blank cell between.
                     let selected = row + font::text_width("< > ") + 10 + 6 + font::ADVANCE;
                     assert!(selected <= WIDTH, "{item:?} {native:?} {engine:?}: {selected}px");
@@ -2222,6 +2221,26 @@ mod tests {
     fn long_device_names_are_shortened() {
         assert_eq!(shorten("Built-in Audio Analog Stereo Microphone", 10), "Built-in …");
         assert_eq!(shorten("USB", 10), "USB");
+    }
+
+    #[test]
+    fn a_device_name_is_cut_only_when_the_list_has_no_room_for_it() {
+        let mut m = menu();
+        let long = "Realtek Digital Output (Realtek High Definition Audio)";
+        m.speakers = vec!["System (TC-HELICON GoXLR)".into(), long.into()];
+        let s = Settings::default();
+        for item in [Item::Speaker, Item::AmbientDevice] {
+            select(&mut m, item);
+            let row = m.row_value(item, &Settings { speaker: long.into(), ambient_device: long.into(), ..s.clone() });
+            assert!(row.len() > 20 && row.ends_with('…'), "{item:?}: the row uses its room too: {row}");
+            m.key(Key::Enter, &mut s.clone());
+            let texts = list_texts(&m, &s);
+            let room = WIDTH - 6 - 10 - 6 - 10; // as `draw_list` leaves it beside the ✓
+            assert_eq!(fit(&texts[1], room), "System (TC-HELICON GoXLR)", "{item:?}");
+            let cut = fit(&texts[2], room);
+            assert!(cut.starts_with("Realtek Digital Output (Realte") && cut.ends_with('…'), "{item:?}: {cut}");
+            m.key(Key::Esc, &mut s.clone());
+        }
     }
 
     /// Every row of both tabs that holds a setting with options to choose.
