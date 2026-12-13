@@ -148,6 +148,15 @@ pub struct DayPhrase {
     pub best_score: f32,
 }
 
+/// A word heard playing on the computer (#462).
+#[derive(Debug, Clone, PartialEq)]
+pub struct HeardWord {
+    pub word: String,
+    pub count: u32,
+    pub first_at: DateTime<Local>,
+    pub last_at: DateTime<Local>,
+}
+
 pub struct History {
     conn: Connection,
 }
@@ -208,6 +217,14 @@ impl History {
                  success INTEGER NOT NULL,
                  try_number INTEGER NOT NULL,
                  mode TEXT NOT NULL
+             );
+             CREATE TABLE IF NOT EXISTS heard_words (
+                 language TEXT NOT NULL,
+                 word TEXT NOT NULL,
+                 count INTEGER NOT NULL,
+                 first_at TEXT NOT NULL,
+                 last_at TEXT NOT NULL,
+                 PRIMARY KEY (language, word)
              );",
         )?;
         let have: Vec<String> = conn
@@ -273,6 +290,38 @@ impl History {
             params![at.to_rfc3339(), at.date_naive().to_string(), language, key, success, try_number, mode_key(mode)],
         )?;
         Ok(())
+    }
+
+    /// Adds the words heard playing on the computer at `at` (#462): each one
+    /// is kept once, with how many times it was heard.
+    pub fn hear(&self, language: &str, words: &[String], at: DateTime<Local>) -> Result<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        for word in words {
+            tx.execute(
+                "INSERT INTO heard_words (language, word, count, first_at, last_at) VALUES (?1, ?2, 1, ?3, ?3)
+                 ON CONFLICT (language, word) DO UPDATE SET count = count + 1, last_at = ?3",
+                params![language, word, at.to_rfc3339()],
+            )?;
+        }
+        Ok(tx.commit()?)
+    }
+
+    /// The words heard in `language`, the most heard first.
+    pub fn heard_words(&self, language: &str) -> Result<Vec<HeardWord>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT word, count, first_at, last_at FROM heard_words WHERE language = ?1 ORDER BY count DESC, word",
+        )?;
+        let rows = stmt.query_map(params![language], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (word, count, first, last) = row?;
+            let when = |t: &str| DateTime::parse_from_rfc3339(t).map(|t| t.with_timezone(&Local));
+            let (Ok(first_at), Ok(last_at)) = (when(&first), when(&last)) else { continue };
+            out.push(HeardWord { word, count, first_at, last_at });
+        }
+        Ok(out)
     }
 
     /// Every played dialogue in `language`, oldest first, shaped like the
@@ -695,6 +744,37 @@ mod tests {
         let h = History::open(&path).unwrap();
         assert_eq!(h.day_summary("en", at(27, 0).date_naive()).unwrap().len(), 1);
         assert!(!dir.path().join("history.sqlite3.corrupt").exists());
+    }
+
+    #[test]
+    fn a_heard_word_is_kept_once_with_its_count_and_its_first_and_last_time() {
+        let dir = tempfile::tempdir().unwrap();
+        let h = History::open(&dir.path().join("h.sqlite3")).unwrap();
+        let said = |words: &[&str]| words.iter().map(|w| w.to_string()).collect::<Vec<_>>();
+        let (first, later) = (Local::now() - chrono::Duration::days(1), Local::now());
+        h.hear("en", &said(&["the", "bridge", "the"]), first).unwrap();
+        h.hear("en", &said(&["the", "snow"]), later).unwrap();
+        h.hear("es", &said(&["nieve"]), later).unwrap();
+        let heard = h.heard_words("en").unwrap();
+        let counts: Vec<(&str, u32)> = heard.iter().map(|w| (w.word.as_str(), w.count)).collect();
+        assert_eq!(counts, [("the", 3), ("bridge", 1), ("snow", 1)], "the most heard first, one language");
+        assert_eq!((heard[0].first_at, heard[0].last_at), (first, later));
+        assert_eq!((heard[1].first_at, heard[1].last_at), (first, first));
+    }
+
+    #[test]
+    fn a_history_from_before_the_heard_words_gains_them_and_keeps_its_answers() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("h.sqlite3");
+        let h = History::open(&path).unwrap();
+        h.record(&attempt(1, 9, "en", "Thank you.", 1.0, true)).unwrap();
+        h.conn.execute_batch("DROP TABLE heard_words;").unwrap();
+        drop(h);
+        let h = History::open(&path).unwrap();
+        assert!(h.heard_words("en").unwrap().is_empty());
+        h.hear("en", &["ship".to_string()], Local::now()).unwrap();
+        assert_eq!(h.heard_words("en").unwrap().len(), 1);
+        assert_eq!(h.answers("en").unwrap().len(), 1, "the practice is still there");
     }
 
     #[test]

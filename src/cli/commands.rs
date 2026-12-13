@@ -41,6 +41,8 @@ pub fn dispatch(cli: Cli) -> Result<()> {
         Cmd::Pause => remote(&settings, Command::Pause),
         Cmd::Grab => remote(&settings, Command::Grab),
         Cmd::Assist => remote(&settings, Command::Assist),
+        Cmd::Ambient { words: false } => remote(&settings, Command::Ambient),
+        Cmd::Ambient { words: true } => heard_words(&settings, &paths),
         Cmd::Progress { print: false } if remote(&settings, Command::Progress).is_ok() => Ok(()),
         Cmd::Progress { .. } => progress(&settings, &paths),
         Cmd::Report { date, speak, answers } => report(&settings, &paths, date.as_deref(), speak, answers),
@@ -146,6 +148,7 @@ pub(crate) fn shortcut_list(settings: &Settings) -> Vec<gnome::Shortcut> {
         gnome::Shortcut { id: "grab", name: "Snowlearner: mão mágica", keys: settings.hotkey_grab.clone() },
         gnome::Shortcut { id: "assist", name: "Snowlearner: ajuda", keys: settings.hotkey_assist.clone() },
         gnome::Shortcut { id: "progress", name: "Snowlearner: progresso", keys: settings.hotkey_progress.clone() },
+        gnome::Shortcut { id: "ambient", name: "Snowlearner: escutar", keys: settings.hotkey_ambient.clone() },
     ]
 }
 
@@ -436,6 +439,40 @@ fn report(settings: &Settings, paths: &Paths, date: Option<&str>, speak: bool, a
                 crate::app::lesson::target_speed(&settings.max_level),
             )?;
         }
+    }
+    Ok(())
+}
+
+/// `ambient --words` (#462): the words heard on the computer, the most heard
+/// first, without those already known from the lessons. One heard only once
+/// is apart: the recognizer may have made it up.
+fn heard_words(settings: &Settings, paths: &Paths) -> Result<()> {
+    use crate::learn::heard::{known_words, knows};
+    let n = settings.native;
+    let deck = settings.deck(&paths.decks_dir())?;
+    let history = History::open(&paths.db_file())?;
+    let known = known_words(&deck.phrases, &history.stats(&deck.language, Local::now().date_naive())?);
+    let heard = history.heard_words(&deck.language)?;
+    if heard.is_empty() {
+        println!("{}", T::AmbientWordsNone.fill(n, &[&settings.hotkey_ambient]));
+        return Ok(());
+    }
+    let (learned, new): (Vec<_>, Vec<_>) = heard.into_iter().partition(|w| knows(&known, &w.word));
+    let (once, often): (Vec<_>, Vec<_>) = new.into_iter().partition(|w| w.count == 1);
+    let language = crate::lang::text::language_name(n, &deck.language);
+    println!("{}", T::AmbientWordsTitle.fill(n, &[&language, &(once.len() + often.len())]));
+    let when = |t: &chrono::DateTime<Local>| t.format("%Y-%m-%d %H:%M").to_string();
+    for w in &often {
+        println!("  {:>4}  {:<20} {} → {}", w.count, w.word, when(&w.first_at), when(&w.last_at));
+    }
+    if !once.is_empty() {
+        println!("{}", T::AmbientWordsOnce.get(n));
+        for w in &once {
+            println!("  {:>4}  {:<20} {}", w.count, w.word, when(&w.first_at));
+        }
+    }
+    if !learned.is_empty() {
+        println!("{}", T::AmbientWordsKnown.fill(n, &[&learned.len()]));
     }
     Ok(())
 }
@@ -749,6 +786,7 @@ fn doctor(settings: &Settings, paths: &Paths) -> Result<()> {
             (settings.hotkey_grab.as_str(), Command::Grab),
             (settings.hotkey_progress.as_str(), Command::Progress),
             (settings.hotkey_assist.as_str(), Command::Assist),
+            (settings.hotkey_ambient.as_str(), Command::Ambient),
             ("(any key)", Command::Pause),
         ];
         println!("\n{}", platform::shortcut_help(&exe, &bindings));
@@ -1162,6 +1200,19 @@ fn snapshot(
             script.push((0.5, Box::new(|s: &mut Scene| s.spawn_mobs())));
         }
         Scenario::Assist => stage_assist(&deck, settings, &mut scene, &mut script)?,
+        Scenario::Ambient => {
+            use crate::scene::hud::AmbientSign;
+            let n = settings.native;
+            let text = T::AmbientHearing.fill(n, &[&"Laptop"]);
+            let leaves = T::AmbientSends.fill(n, &[&T::SttGroq.get(n), &3]);
+            scene.hud.ambient = Some(AmbientSign { text, leaves: None, failing: false });
+            let server = move |s: &mut Scene| {
+                if let Some(sign) = &mut s.hud.ambient {
+                    sign.leaves = Some(leaves.clone());
+                }
+            };
+            script.push((2.0, Box::new(server)));
+        }
         Scenario::Progress => unreachable!("drawn by snapshot_progress"),
     }
     // The tally says what the clip shows, not the warm-up before it (#429).

@@ -10,7 +10,8 @@ src/
   lib.rs             module list only
   cli/               mod.rs = clap definitions, commands.rs = subcommand bodies
   app/               mod.rs = winit loop + windows (main, orb, panel), lesson.rs = lesson state
-                     machine (pure), menu.rs = control panel (pure), platform.rs = session decisions
+                     machine (pure), menu.rs = control panel (pure), ambient.rs = the ambient listening
+                     sign (pure), platform.rs = session decisions
   scene/             pure seeded simulation; one file per actor/element
                      (mage, pyro = fire mage, warrior, mobs, friends, fire, ice, snow,
                      blanket = the pile as drawn, glass = frost crystals on the glass,
@@ -28,11 +29,14 @@ src/
                      trace.rs (timestamped speech steps in the log),
                      bench.rs (what `model bench` times: its clip and its passes),
                      recordings.rs (`keep_recordings`: answers kept as WAV for diagnosis),
+                     ambient.rs (what the computer plays → text, own threads and model),
+                     segment.rs (cuts endless sound at its pauses, pure),
                      transcriber.rs (the lesson's two passes, shared by both recognizers),
                      remote.rs (`stt_engine`: a Whisper server, openai or asr shape);
                      audio.rs with `audio`; mic.rs + stt.rs (whisper.cpp) with `stt`
   learn/             deck.rs, cue.rs ({{target}} segments), picker.rs, path.rs (words → chunks →
                      phrases, unlock window), progress.rs (known/learning/next per stage & topic),
+                     heard.rs (a transcript → words; which ones the lessons taught),
                      schedule.rs (question boxes: spaced reinforcement for `exercise = "questions"`)
   control/           hotkeys.rs, ipc.rs (localhost commands + single instance), gnome.rs (shortcuts),
                      console.rs (Windows: frees the console, logs to snowlearner.log),

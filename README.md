@@ -75,6 +75,7 @@ what works on your machine. Details and building from source: [docs/development.
 | Your progress: known · learning · next | `Ctrl+Alt+P` | `snowlearner progress` (`--print` in the terminal) |
 | Magic hand (15 s) | hold `Ctrl+Alt` · `Ctrl+Alt+G` | `snowlearner grab` |
 | Pause (black hole) / resume | right-click the orb · `P` | `snowlearner pause` |
+| Listen to what the computer plays and keep its words | `Ctrl+Alt+O` | `snowlearner ambient` (`--words` lists them) |
 | Today's recap | `Ctrl+Alt+J` · `S` | `snowlearner summary` |
 | What you practiced on a day | — | `snowlearner report` (`--answers` one line per answer, `--date YYYY-MM-DD`) |
 | Shortcut cheat sheet | hover the orb · hold `Ctrl+Alt` | — |

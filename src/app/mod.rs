@@ -1,6 +1,7 @@
 //! The desktop app: window/overlay, the control panel window, frame loop,
 //! hotkeys, IPC and speech — wired to the scene and the lesson controller.
 
+pub mod ambient;
 pub mod lesson;
 pub mod menu;
 pub mod platform;
@@ -18,10 +19,12 @@ use crate::render::screen::Screen;
 use crate::scene::Scene;
 use crate::scene::hud::Cheats;
 use crate::scene::sound::Sound;
+use crate::speech::ambient::{Ambient, AmbientEvent, AmbientSettings};
 use crate::speech::tts::Speed;
 use crate::speech::voices::sample_text;
 use crate::speech::worker::{Job, Speech, SpeechEvent, Utterance, VoiceSettings};
 use crate::store::history::History;
+use ambient::AmbientState;
 use anyhow::{Context, Result};
 use lesson::{Input, Lesson, Options};
 use menu::{Action, Item, Menu};
@@ -38,7 +41,10 @@ use winit::window::{Icon, Window, WindowAttributes, WindowId, WindowLevel};
 const FPS: f32 = 30.0;
 /// Window mode keeps at least this many art pixels on screen.
 const WINDOW_VIRTUAL: (u32, u32) = (320, 180);
+/// The panel's size in screen pixels per art pixel, where the screen has room.
 const MENU_SCALE: u32 = 3;
+/// Screen rows the panel leaves free: its title bar and the taskbar.
+const MENU_MARGIN: u32 = 80;
 /// Job ids at or above this belong to the panel's mic/voice tests, not lessons.
 const TEST_IDS: u64 = 1 << 40;
 /// Orb window size in art pixels.
@@ -55,6 +61,8 @@ enum UserEvent {
     Speech(SpeechEvent),
     /// Device and voice lists for the panel, loaded off the UI thread.
     AudioLists(u64, Box<AudioLists>),
+    /// Ambient listening (#462), with the run it belongs to.
+    Ambient(u64, AmbientEvent),
 }
 
 /// What the ÁUDIO tab cycles through. Loading it can be slow (a TTS server
@@ -145,7 +153,8 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Resul
     } else if crate::control::gnome::installed() {
         let keys: Vec<&str> = bindings.iter().map(|(k, _)| *k).collect();
         eprintln!("Hotkeys: GNOME shortcuts active ({}).", keys.join(", "));
-        let missing = crate::control::gnome::missing(&["say", "summary", "menu", "grab", "progress", "assist"]);
+        let missing =
+            crate::control::gnome::missing(&["say", "summary", "menu", "grab", "progress", "assist", "ambient"]);
         if !missing.is_empty() {
             eprintln!("  not registered yet: {} — run `snowlearner setup` to add them.", missing.join(", "));
         }
@@ -191,6 +200,9 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Resul
         commitment,
         lesson,
         speech,
+        ambient: None,
+        ambient_run: 0,
+        ambient_state: AmbientState::default(),
         hotkeys,
         main: None,
         scene: None,
@@ -226,8 +238,14 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Resul
     Ok(())
 }
 
+/// The panel's scale on a screen `screen_h` pixels tall: smaller where
+/// [`MENU_SCALE`] would run past the bottom.
+fn menu_scale(screen_h: u32) -> u32 {
+    (screen_h.saturating_sub(MENU_MARGIN) / menu::HEIGHT as u32).clamp(1, MENU_SCALE)
+}
+
 /// The hotkeys as the settings have them, each with what it does.
-fn bindings(s: &Settings) -> [(&str, Command); 6] {
+fn bindings(s: &Settings) -> [(&str, Command); 7] {
     [
         (s.hotkey_challenge.as_str(), Command::Challenge),
         (s.hotkey_summary.as_str(), Command::Summary),
@@ -235,6 +253,7 @@ fn bindings(s: &Settings) -> [(&str, Command); 6] {
         (s.hotkey_grab.as_str(), Command::Grab),
         (s.hotkey_progress.as_str(), Command::Progress),
         (s.hotkey_assist.as_str(), Command::Assist),
+        (s.hotkey_ambient.as_str(), Command::Ambient),
     ]
 }
 
@@ -350,6 +369,11 @@ struct App {
     commitment: Commitment,
     lesson: Lesson,
     speech: Speech,
+    /// Listening to what the computer plays (#462); None = off, and nothing is open.
+    ambient: Option<Ambient>,
+    /// Which run of it is on: words still on their way from an older one are dropped.
+    ambient_run: u64,
+    ambient_state: AmbientState,
     hotkeys: Option<Hotkeys>,
     main: Option<Surface>,
     scene: Option<Scene>,
@@ -546,6 +570,7 @@ impl App {
                 self.want_menu = true;
             }
             Command::Pause => self.toggle_pause(),
+            Command::Ambient => self.toggle_ambient(),
             Command::Grab => {
                 self.hand_until = match self.hand_until {
                     Some(_) => None,
@@ -731,6 +756,49 @@ impl App {
         }
     }
 
+    /// Ambient listening on or off (#462), from the hotkey, the command or the panel.
+    fn toggle_ambient(&mut self) {
+        if self.ambient.take().is_some() {
+            self.ambient_run += 1;
+            self.menu.ambient = false;
+            if let Some(scene) = &mut self.scene {
+                scene.hud.ambient = None;
+                scene.hud.toast(T::AmbientStopped.get(self.settings.native), 3.0);
+            }
+        } else {
+            self.start_ambient();
+        }
+    }
+
+    /// Starts listening with the settings as they are now, ending an earlier run.
+    fn start_ambient(&mut self) {
+        self.ambient = None;
+        self.ambient_run += 1;
+        let cfg = AmbientSettings::from(&self.settings, &self.paths);
+        let server = cfg.remote.as_ref().map(|r| menu::engine_label(r.engine, self.settings.native).to_string());
+        self.ambient_state.start(server);
+        let (run, proxy) = (self.ambient_run, self.proxy.clone());
+        let held = self.speech.busy() || !self.lesson.is_idle();
+        self.ambient = Some(Ambient::start(cfg, held, move |ev| {
+            let _ = proxy.send_event(UserEvent::Ambient(run, ev));
+        }));
+        self.menu.ambient = true;
+        self.show_ambient();
+    }
+
+    fn ambient_event(&mut self, ev: AmbientEvent) {
+        if let Some(text) = self.ambient_state.event(ev) {
+            self.lesson.hear(&text);
+        }
+        self.show_ambient();
+    }
+
+    fn show_ambient(&mut self) {
+        if let Some(scene) = &mut self.scene {
+            scene.hud.ambient = Some(self.ambient_state.sign(self.settings.native));
+        }
+    }
+
     /// A setting changed in the panel (or by a key): persist and apply live.
     fn apply(&mut self, item: Item) {
         if let Err(e) = self.settings.save(&self.paths.config_file()) {
@@ -845,6 +913,11 @@ impl App {
         if matches!(item, Item::Language | Item::Native | Item::Level) {
             self.fit_topic();
         }
+        // What is heard, by whom and in which language: listening starts over with it.
+        let ambient = [Item::AmbientDevice, Item::AmbientEngine, Item::Language, Item::Native];
+        if self.ambient.is_some() && ambient.contains(&item) {
+            self.start_ambient();
+        }
     }
 
     /// A hotkey was changed to `combo` in the panel: the new set is registered
@@ -929,6 +1002,7 @@ impl App {
                 self.input(Input::Summary);
             }
             Action::TogglePause => self.toggle_pause(),
+            Action::ToggleAmbient => self.toggle_ambient(),
             Action::TestMic => {
                 self.test_id += 1;
                 self.menu.meter = Some(0.0);
@@ -1060,6 +1134,7 @@ impl App {
             (self.settings.hotkey_summary.as_str(), T::CheatRecap.get(n)),
             (self.settings.hotkey_grab.as_str(), T::CheatHand.get(n)),
             (self.settings.hotkey_progress.as_str(), T::CheatProgress.get(n)),
+            (self.settings.hotkey_ambient.as_str(), T::CheatAmbient.get(n)),
         ];
         // The HUD is drawn over the stage only (#423): the orb from its left.
         let anchor = (scene.hole.0 - scene.stage_span().0, scene.hole.1);
@@ -1083,7 +1158,8 @@ impl App {
         self.refresh_audio_lists();
         self.menu.close_list(); // a fresh panel opens on its rows
         self.refresh_level_offer();
-        let size = PhysicalSize::new(menu::WIDTH as u32 * MENU_SCALE, menu::HEIGHT as u32 * MENU_SCALE);
+        let scale = menu_scale(self.screen.h);
+        let size = PhysicalSize::new(menu::WIDTH as u32 * scale, menu::HEIGHT as u32 * scale);
         let attrs = Window::default_attributes()
             .with_title(T::PanelWindow.get(self.settings.native))
             .with_window_icon(Self::icon())
@@ -1099,8 +1175,7 @@ impl App {
         };
         match Screen::new(window.clone(), false) {
             Ok(screen) => {
-                self.menu_win =
-                    Some(Surface { window, screen, canvas: Canvas::new(menu::WIDTH, menu::HEIGHT), scale: MENU_SCALE })
+                self.menu_win = Some(Surface { window, screen, canvas: Canvas::new(menu::WIDTH, menu::HEIGHT), scale })
             }
             Err(e) => eprintln!("could not draw the panel: {e:#}"),
         }
@@ -1137,6 +1212,10 @@ impl App {
             }
         }
         self.input(Input::Tick { dt, now: chrono::Local::now() });
+        // The lesson and the app's own voice are not what the learner listens to.
+        if let Some(ambient) = &self.ambient {
+            ambient.hold(self.speech.busy() || !self.lesson.is_idle());
+        }
         // The overlay stacks above the panel on X11: leave its spot clear.
         let panel = self.panel_rect();
         if let (Some(scene), Some(main)) = (&mut self.scene, &self.main) {
@@ -1410,8 +1489,8 @@ impl ApplicationHandler<UserEvent> for App {
                 WindowEvent::RedrawRequested => self.draw_menu(),
                 WindowEvent::CursorMoved { position, .. } => self.cursor = (position.x, position.y),
                 WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. } => {
-                    let (x, y) =
-                        ((self.cursor.0 / MENU_SCALE as f64) as i32, (self.cursor.1 / MENU_SCALE as f64) as i32);
+                    let scale = self.menu_win.as_ref().map_or(MENU_SCALE, |m| m.scale) as f64;
+                    let (x, y) = ((self.cursor.0 / scale) as i32, (self.cursor.1 / scale) as i32);
                     let action = self.menu.click(x, y, &mut self.settings);
                     self.menu_action(action, el);
                 }
@@ -1502,6 +1581,8 @@ impl ApplicationHandler<UserEvent> for App {
                 }
             }
             UserEvent::AudioLists(..) => {}
+            UserEvent::Ambient(run, ev) if run == self.ambient_run && self.ambient.is_some() => self.ambient_event(ev),
+            UserEvent::Ambient(..) => {}
         }
     }
 

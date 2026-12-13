@@ -31,6 +31,11 @@ model = "base"           # tiny | base | small
 keep_recordings = false  # true = keep your last 20 answers as WAV (see below)
 replay_voice = false     # true = hear your answer played back when you get it right (memory only); panel: ÁUDIO
 sound_effects = true     # false = no sound effects (spell hits, strikes, arrows, slides); panel: ÁUDIO
+ambient_device = ""      # output heard by "listen to the computer"; "" = system default
+ambient_engine = "local" # local | openai | asr | groq: who hears it (see [below](#listen-to-the-computer))
+ambient_url = ""         # address of that openai or asr server
+ambient_model = ""       # model asked of an openai server
+ambient_key = ""         # API key for groq (or an openai server that needs one)
 learner_name = ""        # your first name: the interviewer calls you by it ("" = none); panel: JOGO → Nome
 ```
 
@@ -91,6 +96,33 @@ on screen, in the log and in `snowlearner doctor`. A refused key or a reached li
 is said in your language and the lesson goes on by self-confirmation. Groq's model is fixed;
 `stt_model` is only for your own `openai` server. `stt_key` is also sent, as a Bearer token, to an
 `openai` server that needs one.
+
+### Listen to the computer
+
+[What it does](features.md#listen-to-the-computer). Its recognizer is set apart from the lessons'
+one: **choosing a server in `stt_engine` never sends it what your computer plays.** To use a server
+for it, fill its keys in `config.toml`; only then does the panel's *Quem transcreve* offer it.
+
+| `ambient_engine` | what leaves the machine | config |
+|---|---|---|
+| `local` (default) | nothing | `model = "base"`, the same file the lessons use |
+| `asr` | everything that plays, to your server | `ambient_url = "http://192.168.0.10:9000"` |
+| `openai` | everything that plays, to that server | `ambient_url`, `ambient_model`, `ambient_key` |
+| `groq` | everything that plays, to Groq | `ambient_key = "gsk_…"` |
+
+- `ambient_device` takes a name exactly as `snowlearner audio speakers` prints it, as `speaker` does. A
+  name that matches none means the system default, and the sign says which output is heard.
+- **A paid server charges for all of it.** One hour of radio is up to one hour of audio sent. The
+  sign counts the minutes transcribed since the app started; silence is not sent.
+- OpenAI's own API: `ambient_url = "https://api.openai.com/v1"` and `ambient_model = "gpt-transcribe"`
+  (a model name is required there). The request follows OpenAI's published API, but it has not
+  been tried with a real key.
+- A refused key, a reached limit or a server that is down is said in the sign. That piece of audio
+  is lost, not sent again, and the next one is tried.
+- `local` uses 2 threads while something is being said: about 5 s of work for each 25 s of speech
+  on a Ryzen 7 2700. A computer that can't keep up skips pieces instead of falling behind (the log says so).
+- The recognizer is told it hears the language you learn. Speech in another one gives wrong words,
+  and so does music.
 
 **How listening works:** the mic ignores the first 250 ms (echo of the voice), gives you 6 s to start
 (10 s when recalling from memory — `listen_seconds` tunes it), calibrates on the quietest moments,

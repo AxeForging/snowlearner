@@ -79,6 +79,51 @@ pub fn output(name: &str) -> Result<cpal::Device> {
     host.default_output_device().context("no speaker found")
 }
 
+/// An output of the machine, as the system identifies it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Output {
+    pub name: String,
+    id: String,
+}
+
+/// An output to record from (#462): what it plays, not a microphone.
+pub struct Loopback {
+    pub output: Output,
+    pub device: cpal::Device,
+    pub config: cpal::SupportedStreamConfig,
+}
+
+/// The output `name` ("" = system default) on `host`. One that is unplugged
+/// falls back to the default, as [`output`] does.
+pub fn output_to_hear(host: &cpal::Host, name: &str) -> Result<(cpal::Device, Output)> {
+    let named = if name.is_empty() { None } else { host.output_devices()?.find(|d| name_of(d) == name) };
+    let device = named.or_else(|| host.default_output_device()).context("no speaker found")?;
+    let output = Output { name: name_of(&device), id: device.id().map_err(|e| anyhow!("{e}"))?.id().to_string() };
+    Ok((device, output))
+}
+
+/// Opens the output `name` for recording: on Windows the device itself
+/// (WASAPI loopback), on a Linux sound server its monitor source.
+pub fn loopback(host: &cpal::Host, name: &str) -> Result<Loopback> {
+    let (device, output) = output_to_hear(host, name)?;
+    match host.id().name() {
+        "WASAPI" => {
+            let config = device.default_output_config().context("the speaker has no usable config")?;
+            Ok(Loopback { output, device, config })
+        }
+        "PulseAudio" => {
+            let monitor = format!("{}.monitor", output.id);
+            let device = host
+                .input_devices()?
+                .find(|d| d.id().is_ok_and(|id| id.id() == monitor))
+                .with_context(|| format!("{:?} has no monitor source", output.name))?;
+            let config = device.default_input_config().context("the monitor has no usable config")?;
+            Ok(Loopback { output, device, config })
+        }
+        other => Err(anyhow!("{other} cannot record what the computer plays")),
+    }
+}
+
 /// Streaming TTS servers (Kokoro-FastAPI) send the header before they know
 /// the length and write 0xFFFFFFFF as the RIFF and data sizes. A data size
 /// that overruns what arrived becomes what arrived (whole sample frames).
@@ -242,7 +287,6 @@ macro_rules! by_sample_type {
         $body
     }};
 }
-#[allow(unused_imports)] // used by `mic.rs`, which only the `stt` feature builds
 pub(crate) use by_sample_type;
 
 /// Whether a stream opens in `format`, the device's own: any cpal 0.18

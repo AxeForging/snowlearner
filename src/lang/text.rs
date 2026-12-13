@@ -76,6 +76,15 @@ texts! {
     ItemSpeaker => "Alto-falante", "Speaker";
     ItemReplayVoice => "Ouvir minha resposta", "Hear my answer";
     ItemSoundEffects => "Efeitos sonoros", "Sound effects";
+    ItemAmbient => "Escutar o computador", "Listen to the computer";
+    ItemAmbientDevice => "Qual saída", "Output";
+    ItemAmbientEngine => "Quem transcreve", "Who transcribes";
+    AmbientOn => "ligado", "on";
+    AmbientOff => "desligado", "off";
+    AmbientNote => "Guarda as palavras do que está tocando. Começa sempre desligado.",
+        "Keeps the words of what is playing. It always starts off.";
+    AmbientServerNote => "Para usar um servidor, ponha ambient_key (Groq) ou ambient_url na config.",
+        "To use a server, set ambient_key (Groq) or ambient_url in the config.";
     Yes => "Sim", "Yes";
     No => "Não", "No";
     ItemKeyPractice => "Praticar", "Practice";
@@ -84,6 +93,7 @@ texts! {
     ItemKeyPanel => "Painel", "Panel";
     ItemKeyGrab => "Mão mágica", "Magic hand";
     ItemKeyProgress => "Progresso", "Progress";
+    ItemKeyAmbient => "Escutar o PC", "Listen to the PC";
     KeyTaken => "{0} (em uso)", "{0} (in use)";
     KeysHelp => "(em uso): outro programa já tem esse atalho. Enter lista as teclas livres pra trocar.",
         "(in use): another program already has that hotkey. Enter lists the free keys to switch to.";
@@ -317,8 +327,27 @@ texts! {
     CheatRecap => "resumo do dia", "today's recap";
     CheatHand => "mão mágica", "magic hand";
     CheatProgress => "progresso", "progress";
+    CheatAmbient => "escutar o computador", "listen to the computer";
     CheatFooter => "Orbe: clique pratica · Ctrl+clique painel · direito pausa",
         "Orb: click practices · Ctrl+click panel · right pauses";
+    // The sign while ambient listening is on (#462).
+    AmbientOpening => "Abrindo o som do computador...", "Opening the computer's sound...";
+    AmbientHearing => "Escutando: {0}", "Listening to: {0}";
+    AmbientSends => "O áudio sai daqui: {0} · {1} min", "Audio leaves this PC: {0} · {1} min";
+    AmbientCannotHear => "Não consigo escutar o som do computador", "I can't hear the computer's sound";
+    AmbientNoModel => "Falta o modelo: snowlearner model download", "No speech model: snowlearner model download";
+    AmbientKeyMissing => "O Groq precisa de ambient_key na config", "Groq needs ambient_key in the config";
+    AmbientKeyRefused => "O servidor recusou a chave (ambient_key)", "The server refused the key (ambient_key)";
+    AmbientLimited => "O servidor chegou no limite. Sigo tentando.", "The server's limit is reached. I keep trying.";
+    AmbientFailed => "A transcrição falhou. Sigo tentando.", "Transcription failed. I keep trying.";
+    AmbientStopped => "Parei de escutar o computador.", "I stopped listening to the computer.";
+    AmbientWordsTitle => "Palavras ouvidas em {0}: {1}", "Words heard in {0}: {1}";
+    AmbientWordsNone => "Nenhuma palavra ouvida ainda. Ligue com {0} enquanto algo toca no computador.",
+        "No word heard yet. Turn it on with {0} while something plays on the computer.";
+    AmbientWordsOnce => "Ouvidas uma vez só (podem ser engano do reconhecimento):",
+        "Heard only once (the recognizer may be wrong):";
+    AmbientWordsKnown => "{0} que você já sabe das lições ficaram de fora.",
+        "{0} you already know from the lessons were left out.";
     AlreadyRunning => "O Snowlearner já está aberto: o painel dele foi aberto.",
         "Snowlearner is already open: its panel is now showing.";
     StartFailed => "O Snowlearner não abriu", "Snowlearner did not start";
