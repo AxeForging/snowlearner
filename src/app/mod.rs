@@ -1,0 +1,1869 @@
+//! The desktop app: window/overlay, the control panel window, frame loop,
+//! hotkeys, IPC and speech — wired to the scene and the lesson controller.
+
+pub mod ambient;
+pub mod flashcard;
+pub mod lesson;
+pub mod menu;
+pub mod platform;
+
+use crate::app::lesson::target_speed;
+use crate::config::level::Commitment;
+use crate::config::paths::Paths;
+use crate::config::settings::Settings;
+use crate::control::hotkeys::Hotkeys;
+use crate::control::ipc::{self, Command};
+use crate::lang::{Lines, T};
+use crate::learn::deck::Deck;
+use crate::render::canvas::Canvas;
+use crate::render::screen::Screen;
+use crate::scene::Scene;
+use crate::scene::hud::Cheats;
+use crate::scene::sound::Sound;
+use crate::speech::ambient::{Ambient, AmbientEvent, AmbientSettings};
+use crate::speech::tts::Speed;
+use crate::speech::voices::sample_text;
+use crate::speech::worker::{Job, Speech, SpeechEvent, Utterance, VoiceSettings};
+use crate::store::history::History;
+use ambient::AmbientState;
+use anyhow::{Context, Result};
+use flashcard::{Button, FlashcardView};
+use lesson::{Input, Lesson, Options};
+use menu::{Action, Item, Menu};
+use platform::{Rect, Resolved, Session};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use winit::application::ApplicationHandler;
+use winit::dpi::{PhysicalPosition, PhysicalSize};
+use winit::event::{ElementState, KeyEvent, Modifiers, MouseButton, WindowEvent};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
+use winit::keyboard::{Key, NamedKey};
+use winit::window::{Icon, Window, WindowAttributes, WindowId, WindowLevel};
+
+const FPS: f32 = 30.0;
+/// Window mode keeps at least this many art pixels on screen.
+const WINDOW_VIRTUAL: (u32, u32) = (320, 180);
+/// The panel's size in screen pixels per art pixel, where the screen has room.
+const MENU_SCALE: u32 = 3;
+/// Screen rows the panel leaves free: its title bar and the taskbar.
+const MENU_MARGIN: u32 = 80;
+/// Job ids at or above this belong to the panel's mic/voice tests, not lessons.
+const TEST_IDS: u64 = 1 << 40;
+/// Orb window size in art pixels.
+const ORB_ART: i32 = 22;
+/// Weather-only monitors redraw every this many frames (snow drifts slowly;
+/// half the frames is half the canvas diffing on every extra monitor).
+const WEATHER_EVERY: u64 = 2;
+/// How often the monitor list is re-read (one cheap query to the display).
+const MONITOR_CHECK: Duration = Duration::from_secs(2);
+
+#[derive(Debug)]
+enum UserEvent {
+    Ipc(Command),
+    Speech(SpeechEvent),
+    /// Device and voice lists for the panel, loaded off the UI thread.
+    AudioLists(u64, Box<AudioLists>),
+    /// How loud each output is, while a list of them is open (#517).
+    #[cfg(feature = "audio")]
+    OutputLevels(Vec<(String, f32)>),
+    /// Ambient listening (#462), with the run it belongs to.
+    Ambient(u64, AmbientEvent),
+}
+
+/// What the ÁUDIO tab cycles through. Loading it can be slow (a TTS server
+/// to ask, PowerShell to start, many audio devices), so it never runs on the
+/// UI thread.
+#[derive(Debug)]
+struct AudioLists {
+    mics: Vec<String>,
+    speakers: Vec<String>,
+    voices_native: Vec<String>,
+    voices_learning: Vec<String>,
+}
+
+impl AudioLists {
+    fn load(settings: &Settings) -> AudioLists {
+        let voice = settings.voice();
+        // The panel cycles with ←/→: keep the lists short (the CLI shows everything).
+        let short = |mut v: Vec<String>| {
+            v.truncate(40);
+            v
+        };
+        #[cfg(feature = "audio")]
+        let (mics, speakers) = (crate::speech::audio::input_names(), crate::speech::audio::output_names());
+        #[cfg(not(feature = "audio"))]
+        let (mics, speakers) = (Vec::new(), Vec::new());
+        AudioLists {
+            mics,
+            speakers,
+            voices_native: short(voice.voices(settings.native.code()).unwrap_or_default()),
+            voices_learning: short(voice.voices(&settings.learning).unwrap_or_default()),
+        }
+    }
+}
+
+pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Result<()> {
+    crate::speech::trace::line(format_args!("{}", crate::speech::trace::started(env!("CARGO_PKG_VERSION"))));
+    // The port first: when it is taken, nothing else has been opened yet.
+    let port = settings.ipc_port;
+    let claimed = ipc::claim(port).map_err(|e| {
+        let config = paths.config_file();
+        anyhow::Error::new(e).context(T::PortBlocked.fill(settings.native, &[&port, &config.display()]))
+    })?;
+
+    let session = Session::detect();
+    let xwayland = std::env::var_os("DISPLAY").is_some_and(|d| !d.is_empty());
+    let resolved = platform::resolve(settings.mode, session, xwayland);
+    if let Some(note) = &resolved.note {
+        eprintln!("{note}");
+    }
+
+    let deck = settings.deck(&paths.decks_dir())?;
+    let history = History::open(&paths.db_file())?;
+    let event_loop = build_event_loop(&resolved)?;
+    let proxy = event_loop.create_proxy();
+
+    let ipc_proxy = proxy.clone();
+    claimed.serve(move |cmd| {
+        let _ = ipc_proxy.send_event(UserEvent::Ipc(cmd));
+    })?;
+
+    let speech_proxy = proxy.clone();
+    let speech = Speech::start(VoiceSettings::from(&settings, &paths), move |ev| {
+        let _ = speech_proxy.send_event(UserEvent::Speech(ev));
+    });
+    if !speech.tts_ok {
+        eprintln!("Voice engine unavailable ({}); captions will still show. Run `snowlearner doctor`.", speech.tts);
+    }
+    if !speech.can_listen {
+        eprintln!(
+            "Speech recognition off (no model). Phrases are confirmed with the hotkey. `snowlearner model download` enables it."
+        );
+    }
+
+    let bindings = bindings(&settings);
+    let hotkeys = if session.global_hotkeys() {
+        match Hotkeys::register(&bindings) {
+            Ok(h) => {
+                for (_, why) in &h.taken {
+                    eprintln!("Hotkey unavailable: {why}");
+                }
+                Some(h)
+            }
+            Err(e) => {
+                eprintln!("Global hotkeys unavailable: {e:#}");
+                None
+            }
+        }
+    } else if crate::control::gnome::installed() {
+        let keys: Vec<&str> = bindings.iter().map(|(k, _)| *k).collect();
+        eprintln!("Hotkeys: GNOME shortcuts active ({}).", keys.join(", "));
+        let missing = crate::control::gnome::missing(&crate::cli::commands::shortcut_list(&settings).map(|s| s.id));
+        if !missing.is_empty() {
+            eprintln!("  not registered yet: {} — run `snowlearner setup` to add them.", missing.join(", "));
+        }
+        None
+    } else {
+        let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "snowlearner".into());
+        eprintln!("{}", platform::shortcut_help(&exe, &bindings));
+        None
+    };
+
+    let commitment = level.unwrap_or(settings.commitment);
+    let opts = Options {
+        native: settings.native,
+        threshold: settings.match_threshold,
+        can_listen: speech.can_listen,
+        listen_seconds: settings.listen_seconds,
+        hotkey: settings.hotkey_challenge.clone(),
+        hotkey_works: key_works(hotkeys.as_ref(), &settings, &settings.hotkey_challenge, "say"),
+        assist_hotkey: assist_key(hotkeys.as_ref(), &settings, resolved.overlay),
+        summary_hotkey: settings.hotkey_summary.clone(),
+        summary_at: settings.summary_at()?,
+        ask_every: commitment.pace().ask_every,
+        practice: settings.practice,
+        exercise: settings.exercise,
+        answer: settings.answer,
+        topics: settings.topics.clone(),
+        max_level: settings.max_level.clone(),
+        daily_goal: settings.daily_goal,
+        replay_voice: settings.replay_voice,
+    };
+    let languages = available_languages(&paths, &settings.learning);
+    let mut menu = Menu::new(languages, deck.topic_counts(&settings.max_level));
+    menu.levels = deck.topic_levels();
+    menu.keys_taken = hotkeys.as_ref().map(|h| taken_keys(h, &settings)).unwrap_or_default();
+    let lesson = Lesson::new(deck, opts, history);
+
+    let mut app = App {
+        proxy: proxy.clone(),
+        lists_gen: 0,
+        settings,
+        paths,
+        resolved,
+        commitment,
+        lesson,
+        speech,
+        ambient: None,
+        ambient_run: 0,
+        ambient_state: AmbientState::default(),
+        #[cfg(feature = "audio")]
+        output_levels: None,
+        hotkeys,
+        main: None,
+        scene: None,
+        screen: platform::FALLBACK_SCREEN,
+        weather: Vec::new(),
+        layout: platform::Overlay::single(platform::FALLBACK_SCREEN),
+        beside: Vec::new(),
+        strip: None,
+        next_monitor_check: Instant::now(),
+        away: crate::control::away::Away::start(),
+        seed: 1,
+        frames: 0,
+        menu,
+        menu_win: None,
+        want_menu: false,
+        card: FlashcardView::new(),
+        card_win: None,
+        want_card: false,
+        card_job: None,
+        progress_at: Instant::now(),
+        modifiers: Modifiers::default(),
+        orb: None,
+        orb_press: None,
+        orb_cursor: (0.0, 0.0),
+        overlay_origin: (0, 0),
+        save_orb_at: None,
+        orb_hover: false,
+        mods_held: false,
+        hand_until: None,
+        hand_on: false,
+        test_id: TEST_IDS,
+        cursor: (0.0, 0.0),
+        last: Instant::now(),
+        next_frame: Instant::now(),
+    };
+    event_loop.run_app(&mut app).context("event loop failed")?;
+    Ok(())
+}
+
+/// The panel's scale on a screen `screen_h` pixels tall: smaller where
+/// [`MENU_SCALE`] would run past the bottom.
+fn menu_scale(screen_h: u32) -> u32 {
+    (screen_h.saturating_sub(MENU_MARGIN) / menu::HEIGHT as u32).clamp(1, MENU_SCALE)
+}
+
+/// The hotkeys as the settings have them, each with what it does.
+fn bindings(s: &Settings) -> [(&str, Command); 8] {
+    [
+        (s.hotkey_challenge.as_str(), Command::Challenge),
+        (s.hotkey_summary.as_str(), Command::Summary),
+        (s.hotkey_menu.as_str(), Command::Menu),
+        (s.hotkey_grab.as_str(), Command::Grab),
+        (s.hotkey_progress.as_str(), Command::Progress),
+        (s.hotkey_assist.as_str(), Command::Assist),
+        (s.hotkey_ambient.as_str(), Command::Ambient),
+        (s.hotkey_flashcard.as_str(), Command::Flashcard),
+    ]
+}
+
+/// The combinations that could not be registered, as the settings write them.
+fn taken_keys(hotkeys: &Hotkeys, s: &Settings) -> Vec<String> {
+    let all = bindings(s);
+    let lost = |cmd| all.iter().find(|(_, c)| *c == cmd).map(|(k, _)| k.to_string());
+    hotkeys.taken.iter().filter_map(|(cmd, _)| lost(*cmd)).collect()
+}
+
+/// Whether the hotkey `combo` (GNOME shortcut `id`) reaches the app here: a
+/// global hotkey that registered, or our GNOME shortcut. Neither (Wayland
+/// without `setup`, a combination another program holds) means hints leave
+/// it out: the practice one names only the orb.
+fn key_works(hotkeys: Option<&Hotkeys>, s: &Settings, combo: &str, id: &str) -> bool {
+    match hotkeys {
+        Some(h) => !taken_keys(h, s).iter().any(|k| k == combo),
+        None => crate::control::gnome::installed() && crate::control::gnome::missing(&[id]).is_empty(),
+    }
+}
+
+/// The help key as the lesson footers name it (#461): the hotkey where it
+/// reaches the app, else the window's own `A`, else none.
+fn assist_key(hotkeys: Option<&Hotkeys>, s: &Settings, overlay: bool) -> Option<String> {
+    if key_works(hotkeys, s, &s.hotkey_assist, "assist") {
+        Some(s.hotkey_assist.clone())
+    } else {
+        (!overlay).then(|| "A".to_string())
+    }
+}
+
+/// Built-in decks plus any custom `<decks_dir>/<lang>.toml`.
+fn available_languages(paths: &Paths, current: &str) -> Vec<String> {
+    let mut langs: Vec<String> = Deck::builtin_languages().iter().map(|l| l.to_string()).collect();
+    if let Ok(entries) = std::fs::read_dir(paths.decks_dir()) {
+        for e in entries.flatten() {
+            let p = e.path();
+            if p.extension().is_some_and(|x| x == "toml")
+                && let Some(stem) = p.file_stem().and_then(|s| s.to_str())
+                && !langs.iter().any(|l| l == stem)
+            {
+                langs.push(stem.to_string());
+            }
+        }
+    }
+    if !langs.iter().any(|l| l == current) {
+        langs.push(current.to_string());
+    }
+    langs
+}
+
+fn build_event_loop(resolved: &Resolved) -> Result<EventLoop<UserEvent>> {
+    let mut builder = EventLoop::<UserEvent>::with_user_event();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    if resolved.force_x11 {
+        use winit::platform::x11::EventLoopBuilderExtX11;
+        builder.with_x11();
+    }
+    let _ = resolved;
+    builder.build().context("could not open a window (no display?)")
+}
+
+/// A window with its screen (CPU or GPU presenter) and art canvas.
+struct Surface {
+    window: Arc<Window>,
+    screen: Screen,
+    canvas: Canvas,
+    scale: u32,
+}
+
+/// The word card's window (#464), with the mouse over it.
+struct CardWindow {
+    surface: Surface,
+    /// In window pixels; None while the mouse is elsewhere.
+    cursor: Option<(f64, f64)>,
+    /// Where the button went down: a drag if it moves, a click if not.
+    press: Option<(f64, f64)>,
+}
+
+impl CardWindow {
+    /// The art pixel under the mouse.
+    fn art_cursor(&self) -> Option<(i32, i32)> {
+        let scale = self.surface.scale as f64;
+        self.cursor.map(|(x, y)| ((x / scale).floor() as i32, (y / scale).floor() as i32))
+    }
+}
+
+/// An overlay window on a monitor beside the primary: its slice of the
+/// scene (#423), copied from the strip every frame.
+struct Beside {
+    surface: Surface,
+    slice: platform::Slice,
+}
+
+/// An overlay window on one of the other monitors: weather only, following
+/// the primary scene's freeze level.
+struct Weather {
+    surface: Surface,
+    scene: Scene,
+    last: Instant,
+}
+
+/// A window's outer rect (title bar included) in physical screen pixels.
+fn panel_rect(w: &Window) -> Option<Rect> {
+    let (pos, size) = (w.outer_position().ok()?, w.outer_size());
+    Some(Rect { x: pos.x, y: pos.y, w: size.width, h: size.height })
+}
+
+/// The monitors as winit reports them, for `platform::overlay_layout`.
+fn monitors(el: &ActiveEventLoop) -> Vec<platform::Monitor> {
+    let primary = el.primary_monitor();
+    el.available_monitors()
+        .map(|m| {
+            let (pos, size) = (m.position(), m.size());
+            platform::Monitor {
+                rect: Rect { x: pos.x, y: pos.y, w: size.width, h: size.height },
+                primary: primary.as_ref() == Some(&m),
+            }
+        })
+        .collect()
+}
+
+struct App {
+    proxy: EventLoopProxy<UserEvent>,
+    /// Latest panel list request; older answers are dropped.
+    lists_gen: u64,
+    settings: Settings,
+    paths: Paths,
+    resolved: Resolved,
+    commitment: Commitment,
+    lesson: Lesson,
+    speech: Speech,
+    /// Listening to what the computer plays (#462); None = off, and nothing is open.
+    ambient: Option<Ambient>,
+    /// Which run of it is on: words still on their way from an older one are dropped.
+    ambient_run: u64,
+    ambient_state: AmbientState,
+    /// The outputs being measured for the panel (#517); None = none is open.
+    #[cfg(feature = "audio")]
+    output_levels: Option<crate::speech::outputs::OutputLevels>,
+    hotkeys: Option<Hotkeys>,
+    main: Option<Surface>,
+    scene: Option<Scene>,
+    /// The monitor the main window (overlay) and the orb sit on.
+    screen: Rect,
+    /// Overlay mode: weather-only windows on the monitors above or below.
+    weather: Vec<Weather>,
+    /// Overlay mode: the windows on the monitors beside the primary, each
+    /// showing its slice of the one scene (#423).
+    beside: Vec<Beside>,
+    /// The whole scene when it spans several monitors (#423), and the
+    /// primary's slice of it; None on one monitor (drawn straight to `main`).
+    strip: Option<(Canvas, platform::Slice)>,
+    /// The monitors the overlay was laid out for; re-checked every few
+    /// seconds so a monitor plugged in, unplugged or resized is followed.
+    layout: platform::Overlay,
+    next_monitor_check: Instant,
+    /// How long the learner has been away from mouse and keyboard (#260).
+    away: crate::control::away::Away,
+    seed: u64,
+    frames: u64,
+    menu: Menu,
+    menu_win: Option<Surface>,
+    /// Open the panel on the next loop turn (needs the ActiveEventLoop).
+    want_menu: bool,
+    /// The word card (#464): what it shows, and its window while it is open.
+    card: FlashcardView,
+    card_win: Option<CardWindow>,
+    /// Open the card, or close it, on the next loop turn (as `want_menu`).
+    want_card: bool,
+    /// The job saying the card's word, so its failure is told on the card.
+    card_job: Option<u64>,
+    /// When the PROGRESSO numbers were last read from the history.
+    progress_at: Instant,
+    cursor: (f64, f64),
+    modifiers: Modifiers,
+    /// The draggable magic orb (overlay mode; window mode draws it in-scene).
+    orb: Option<Surface>,
+    orb_press: Option<(f64, f64)>,
+    orb_cursor: (f64, f64),
+    /// Top-left of the overlay window in screen pixels (maps the orb to the scene).
+    overlay_origin: (i32, i32),
+    save_orb_at: Option<Instant>,
+    /// Why the cheat sheet is up: hovering the orb and/or Ctrl+Alt held.
+    orb_hover: bool,
+    mods_held: bool,
+    /// Magic hand requested by `snowlearner grab` until this moment.
+    hand_until: Option<Instant>,
+    hand_on: bool,
+    test_id: u64,
+    last: Instant,
+    next_frame: Instant,
+}
+
+impl App {
+    fn overlay_attributes(rect: Rect) -> WindowAttributes {
+        let (pos, size) = (PhysicalPosition::new(rect.x, rect.y), PhysicalSize::new(rect.w, rect.h));
+        #[allow(unused_mut)]
+        let mut attrs = Window::default_attributes()
+            .with_title("Snowlearner")
+            .with_transparent(true)
+            .with_decorations(false)
+            .with_resizable(false)
+            .with_window_level(WindowLevel::AlwaysOnTop)
+            .with_position(pos)
+            .with_inner_size(size);
+        #[cfg(windows)]
+        {
+            use winit::platform::windows::WindowAttributesExtWindows;
+            attrs = attrs.with_skip_taskbar(true);
+        }
+        #[cfg(all(unix, not(target_os = "macos")))]
+        {
+            use winit::platform::x11::WindowAttributesExtX11;
+            // Unmanaged window: stays above, no taskbar entry, no focus stealing.
+            attrs = attrs.with_override_redirect(true);
+        }
+        attrs
+    }
+
+    /// The frost mage as the window icon (title bar, taskbar, Alt+Tab).
+    fn icon() -> Option<Icon> {
+        let art = crate::scene::mage::portrait();
+        Icon::from_rgba(art.bytes().to_vec(), art.w as u32, art.h as u32).ok()
+    }
+
+    fn window_attributes(&self) -> WindowAttributes {
+        Window::default_attributes()
+            .with_title("Snowlearner")
+            .with_window_icon(Self::icon())
+            .with_inner_size(PhysicalSize::new(1280, 720))
+            .with_min_inner_size(PhysicalSize::new(WINDOW_VIRTUAL.0, WINDOW_VIRTUAL.1))
+    }
+
+    fn fit(&mut self, width: u32, height: u32) {
+        let Some(main) = &mut self.main else { return };
+        main.scale = if self.resolved.overlay {
+            self.settings.scale_for(height)
+        } else {
+            (width / WINDOW_VIRTUAL.0).min(height / WINDOW_VIRTUAL.1).max(1)
+        };
+        let (vw, vh) = (width.div_ceil(main.scale) as i32, height.div_ceil(main.scale) as i32);
+        main.canvas = Canvas::new(vw, vh);
+        // Over several monitors side by side, one scene across them all (#423).
+        let scale = main.scale;
+        self.strip = None;
+        if self.resolved.overlay && !self.beside.is_empty() {
+            let mut cut = platform::slices(&self.layout.strip, scale);
+            if let Some(p) = cut.iter_mut().find(|c| c.rect == self.layout.primary) {
+                // The main window's real size, whatever the layout said.
+                p.w = vw;
+                p.h = vh;
+            }
+            let mut x0 = 0;
+            for c in &mut cut {
+                c.x0 = x0;
+                x0 += c.w;
+            }
+            for b in &mut self.beside {
+                if let Some(c) = cut.iter().find(|c| c.rect == b.slice.rect) {
+                    b.slice = *c;
+                    b.surface.scale = scale;
+                    if (b.surface.canvas.w, b.surface.canvas.h) != (c.w, c.h) {
+                        b.surface.canvas = Canvas::new(c.w, c.h);
+                    }
+                }
+            }
+            if let Some(&p) = cut.iter().find(|c| c.rect == self.layout.primary) {
+                self.strip = Some((Canvas::new(x0, vh), p));
+                self.overlay_origin = platform::scene_origin(&p, scale);
+            }
+        }
+        let (stage, w) = match &self.strip {
+            Some((c, p)) => (Some((p.x0, p.w)), c.w),
+            None => (None, vw),
+        };
+        if let Some(scene) = &mut self.scene {
+            scene.resize(w, vh);
+            scene.set_stage(stage);
+        }
+    }
+
+    /// Screen pixels inside the main window to scene pixels: past the slices
+    /// left of the primary when the scene spans several monitors (#423).
+    fn to_scene_xy(&self, (x, y): (f64, f64)) -> (f32, f32) {
+        let scale = self.main.as_ref().map(|m| m.scale).unwrap_or(1) as f64;
+        let left = self.strip.as_ref().map_or(0, |(_, p)| p.x0) as f32;
+        ((x / scale) as f32 + left, (y / scale) as f32)
+    }
+
+    /// One click-through window per monitor beside the primary (#423),
+    /// showing its slice of the scene. Skipped where the desktop can't show
+    /// through: an opaque window would black out a screen.
+    fn open_beside(&mut self, el: &ActiveEventLoop) {
+        self.beside.clear();
+        let rects: Vec<Rect> = self.layout.beside().collect();
+        for rect in rects {
+            let Ok(window) = el.create_window(Self::overlay_attributes(rect)).map(Arc::new) else {
+                eprintln!("could not open the scene on the monitor at {},{}", rect.x, rect.y);
+                continue;
+            };
+            let _ = window.set_cursor_hittest(false);
+            let screen = match Screen::new(window.clone(), true) {
+                Ok(s) if s.transparent() => s,
+                Ok(_) => {
+                    eprintln!("No transparent windows: the scene stays on the primary monitor.");
+                    self.beside.clear();
+                    return;
+                }
+                Err(e) => {
+                    eprintln!("could not draw the scene on another monitor: {e:#}");
+                    continue;
+                }
+            };
+            let slice = platform::Slice { rect, x0: 0, w: 1, h: 1 };
+            self.beside
+                .push(Beside { surface: Surface { window, screen, canvas: Canvas::new(1, 1), scale: 1 }, slice });
+        }
+    }
+
+    fn input(&mut self, input: Input) {
+        let Some(scene) = &mut self.scene else { return };
+        for job in self.lesson.handle(input, scene) {
+            self.speech.send(job);
+        }
+        if let Some(note) = self.lesson.take_trace_note() {
+            crate::speech::trace::line(format_args!("{note}"));
+        }
+    }
+
+    fn command(&mut self, cmd: Command, el: &ActiveEventLoop) {
+        match cmd {
+            Command::Challenge => self.input(Input::Primary),
+            Command::Summary => self.input(Input::Summary),
+            Command::Dismiss => self.input(Input::Dismiss),
+            Command::Assist => self.input(Input::Assist),
+            Command::Menu => self.want_menu = true,
+            Command::Progress => {
+                self.menu.show(menu::Tab::Progress);
+                self.menu.progress = None; // fresh numbers
+                self.want_menu = true;
+            }
+            Command::Pause => self.toggle_pause(),
+            Command::Ambient => self.toggle_ambient(),
+            Command::Flashcard => self.want_card = true,
+            Command::Grab => {
+                self.hand_until = match self.hand_until {
+                    Some(_) => None,
+                    None => Some(Instant::now() + Duration::from_secs(15)),
+                };
+            }
+            Command::Quit => el.exit(),
+        }
+    }
+
+    fn ctrl(&self) -> bool {
+        self.modifiers.state().control_key() || self.modifiers.state().super_key()
+    }
+
+    /// A small window over the desktop that takes the mouse: the orb, the word card.
+    fn floating_attributes(title: &str, pos: PhysicalPosition<i32>, size: PhysicalSize<u32>) -> WindowAttributes {
+        #[allow(unused_mut)]
+        let mut attrs = Window::default_attributes()
+            .with_title(title)
+            .with_transparent(true)
+            .with_decorations(false)
+            .with_resizable(false)
+            .with_window_level(WindowLevel::AlwaysOnTop)
+            .with_position(pos)
+            .with_inner_size(size);
+        #[cfg(windows)]
+        {
+            use winit::platform::windows::WindowAttributesExtWindows;
+            attrs = attrs.with_skip_taskbar(true);
+        }
+        #[cfg(all(unix, not(target_os = "macos")))]
+        {
+            use winit::platform::x11::{WindowAttributesExtX11, WindowType};
+            attrs = attrs.with_x11_window_type(vec![WindowType::Utility]);
+        }
+        attrs
+    }
+
+    fn open_orb(&mut self, el: &ActiveEventLoop) {
+        let m = self.screen;
+        let scale = self.settings.scale_for(m.h).max(2);
+        let side = ORB_ART as u32 * scale;
+        let pos = if self.settings.orb_x >= 0 && self.settings.orb_y >= 0 {
+            PhysicalPosition::new(self.settings.orb_x, self.settings.orb_y)
+        } else {
+            PhysicalPosition::new(m.x + m.w as i32 - side as i32 - 24, m.y + 48)
+        };
+        let attrs = Self::floating_attributes("Snowlearner orb", pos, PhysicalSize::new(side, side));
+        let Ok(window) = el.create_window(attrs).map(Arc::new) else {
+            eprintln!("could not create the orb; use the panel hotkey instead");
+            return;
+        };
+        match Screen::new(window.clone(), true) {
+            Ok(screen) => {
+                self.orb = Some(Surface { window, screen, canvas: Canvas::new(ORB_ART, ORB_ART), scale });
+                self.sync_hole(pos.x, pos.y);
+            }
+            Err(e) => eprintln!("could not draw the orb: {e:#}"),
+        }
+    }
+
+    /// One click-through weather window per extra monitor. Skipped where the
+    /// desktop can't show through: an opaque window would black out a screen.
+    fn open_weather(&mut self, el: &ActiveEventLoop, rects: &[Rect], seed: u64) {
+        for (i, &rect) in rects.iter().enumerate() {
+            let scale = self.settings.scale_for(rect.h);
+            let Ok(window) = el.create_window(Self::overlay_attributes(rect)).map(Arc::new) else {
+                eprintln!("could not open the snow on the monitor at {},{}", rect.x, rect.y);
+                continue;
+            };
+            let _ = window.set_cursor_hittest(false);
+            let screen = match Screen::new(window.clone(), true) {
+                Ok(s) if s.transparent() => s,
+                Ok(_) => {
+                    eprintln!("No transparent windows: the other monitors stay without snow.");
+                    return;
+                }
+                Err(e) => {
+                    eprintln!("could not draw the snow on another monitor: {e:#}");
+                    continue;
+                }
+            };
+            let size = window.inner_size();
+            let (w, h) = (size.width.div_ceil(scale) as i32, size.height.div_ceil(scale) as i32);
+            let scene = Scene::weather(w, h, seed.wrapping_add(i as u64 + 1), self.commitment.pace(), true);
+            let surface = Surface { window, screen, canvas: Canvas::new(w, h), scale };
+            self.weather.push(Weather { surface, scene, last: Instant::now() });
+        }
+    }
+
+    /// The panel or the word card on screen, while the overlay could cover it.
+    /// Only one of them is open at a time.
+    fn panel_rect(&self) -> Option<Rect> {
+        let open = self.menu_win.as_ref().or(self.card_win.as_ref().map(|w| &w.surface));
+        open.filter(|_| self.resolved.overlay).and_then(|m| panel_rect(&m.window))
+    }
+
+    /// Follows a monitor change: the main overlay moves/resizes onto the
+    /// primary monitor (a `Resized` event refits the scene) and the weather
+    /// windows are rebuilt for the other monitors.
+    fn relayout(&mut self, el: &ActiveEventLoop, new: platform::Overlay) {
+        let p = new.primary;
+        if let Some(m) = &self.main {
+            m.window.set_outer_position(PhysicalPosition::new(p.x, p.y));
+            let _ = m.window.request_inner_size(PhysicalSize::new(p.w, p.h));
+        }
+        self.screen = p;
+        self.overlay_origin = (p.x, p.y);
+        self.weather.clear();
+        self.open_weather(el, &new.weather, self.seed);
+        self.layout = new;
+        self.open_beside(el);
+        // Refit now; a `Resized` event refits again once the window has moved.
+        self.fit(p.w, p.h);
+        if let Some(pos) = self.orb.as_ref().and_then(|o| o.window.outer_position().ok()) {
+            self.sync_hole(pos.x, pos.y);
+        }
+    }
+
+    /// Steps and draws the weather window `i` at the primary's freeze level.
+    fn draw_weather(&mut self, i: usize) {
+        let level = self.scene.as_ref().map(Scene::freeze_level).unwrap_or(0.0);
+        let paused = self.scene.as_ref().is_some_and(Scene::paused);
+        let suns = self.scene.as_ref().map_or(0, Scene::suns);
+        // The black hole in screen pixels: this screen's snow is pulled toward it.
+        let main_scale = self.main.as_ref().map_or(1.0, |m| m.scale as f32);
+        let (hx, hy) = self.scene.as_ref().map_or((0.0, 0.0), |s| s.hole);
+        let hole = (hx * main_scale + self.overlay_origin.0 as f32, hy * main_scale + self.overlay_origin.1 as f32);
+        let panel = self.panel_rect();
+        let Some(wx) = self.weather.get_mut(i) else { return };
+        let now = Instant::now();
+        let dt = (now - wx.last).as_secs_f32().min(0.2);
+        wx.last = now;
+        wx.scene.set_freeze_target(level);
+        wx.scene.follow_suns(suns);
+        let at = wx.surface.window.outer_position().map(|p| (p.x, p.y)).unwrap_or_default();
+        let s = wx.surface.scale as f32;
+        wx.scene.hole = ((hole.0 - at.0 as f32) / s, (hole.1 - at.1 as f32) / s);
+        wx.scene.set_paused(paused);
+        wx.scene.keep_clear = panel.map(|win| platform::to_scene(win, at, wx.surface.scale));
+        wx.scene.step(dt);
+        wx.scene.draw(&mut wx.surface.canvas);
+        wx.surface.screen.present(&wx.surface.canvas, wx.surface.scale);
+    }
+
+    /// Points the black hole at the orb's center (screen → scene coordinates).
+    fn sync_hole(&mut self, orb_x: i32, orb_y: i32) {
+        let (Some(orb), Some(main), Some(scene)) = (&self.orb, &self.main, &mut self.scene) else { return };
+        let half = (ORB_ART as u32 * orb.scale / 2) as i32;
+        let (sx, sy) = (orb_x + half - self.overlay_origin.0, orb_y + half - self.overlay_origin.1);
+        scene.hole = (sx as f32 / main.scale as f32, sy as f32 / main.scale as f32);
+        scene.orb_r = crate::scene::ORB_R * orb.scale as f32 / main.scale as f32;
+    }
+
+    fn draw_orb(&mut self) {
+        let (time, paused, look) =
+            self.scene.as_ref().map(|s| (s.time, s.paused(), s.orb_look())).unwrap_or((0.0, false, Default::default()));
+        if let Some(o) = &mut self.orb {
+            o.canvas.clear(crate::render::canvas::CLEAR);
+            let c = ORB_ART as f32 / 2.0;
+            crate::scene::vortex::draw_orb(&mut o.canvas, (c, c), 6.0, time, paused, look);
+            o.screen.present(&o.canvas, o.scale);
+        }
+    }
+
+    /// Orb clicks (overlay orb window or the in-scene orb): click = practice,
+    /// Ctrl+click = panel, Shift+click = word card.
+    fn orb_click(&mut self) {
+        use crate::speech::trace;
+        if self.ctrl() {
+            trace::line(format_args!("{}", trace::orb_pressed(None)));
+            self.want_menu = true;
+        } else if self.modifiers.state().shift_key() {
+            trace::line(format_args!("orb pressed: word card"));
+            self.want_card = true;
+        } else {
+            if let Some(scene) = &mut self.scene {
+                let played = scene.press_orb(); // only a show on the orb (#410)
+                trace::line(format_args!("{}", trace::orb_pressed(Some(played))));
+            }
+            self.input(Input::Primary);
+        }
+    }
+
+    fn toggle_pause(&mut self) {
+        self.menu.paused = !self.menu.paused;
+        if let Some(scene) = &mut self.scene {
+            for job in self.lesson.set_paused(self.menu.paused, scene) {
+                self.speech.send(job);
+            }
+            scene.set_paused(self.menu.paused);
+            let msg = if self.menu.paused { T::PauseOn } else { T::PauseOff };
+            scene.hud.toast(msg.get(self.settings.native), 3.0);
+        }
+    }
+
+    /// Ambient listening on or off (#462), from the hotkey, the command or the panel.
+    fn toggle_ambient(&mut self) {
+        if self.ambient.take().is_some() {
+            self.ambient_run += 1;
+            self.menu.ambient = false;
+            if let Some(scene) = &mut self.scene {
+                scene.hud.ambient = None;
+                scene.hud.toast(T::AmbientStopped.get(self.settings.native), 3.0);
+            }
+        } else {
+            self.start_ambient();
+        }
+    }
+
+    /// Starts listening with the settings as they are now, ending an earlier run.
+    fn start_ambient(&mut self) {
+        self.ambient = None;
+        self.ambient_run += 1;
+        let cfg = AmbientSettings::from(&self.settings, &self.paths);
+        let server = cfg.remote.as_ref().map(|r| menu::engine_label(r.engine, self.settings.native).to_string());
+        self.ambient_state.start(server);
+        let (run, proxy) = (self.ambient_run, self.proxy.clone());
+        let held = self.speech.busy() || !self.lesson.is_idle();
+        self.ambient = Some(Ambient::start(cfg, held, move |ev| {
+            let _ = proxy.send_event(UserEvent::Ambient(run, ev));
+        }));
+        self.menu.ambient = true;
+        self.show_ambient();
+    }
+
+    fn ambient_event(&mut self, ev: AmbientEvent) {
+        if let Some(text) = self.ambient_state.event(ev) {
+            self.lesson.hear(&text);
+        }
+        self.show_ambient();
+    }
+
+    /// Measures the outputs exactly while a list of them is on screen (#517).
+    #[cfg(feature = "audio")]
+    fn watch_outputs(&mut self) {
+        let wanted = self.menu_win.is_some() && self.menu.picks_output();
+        if self.output_levels.as_ref().is_some_and(|l| !wanted || l.names() != self.menu.speakers) {
+            self.output_levels = None;
+        }
+        if wanted && self.output_levels.is_none() {
+            self.menu.output_levels.clear();
+            let proxy = self.proxy.clone();
+            self.output_levels = Some(crate::speech::outputs::OutputLevels::start(&self.menu.speakers, move |now| {
+                let _ = proxy.send_event(UserEvent::OutputLevels(now));
+            }));
+        }
+    }
+
+    fn show_ambient(&mut self) {
+        if let Some(scene) = &mut self.scene {
+            scene.hud.ambient = Some(self.ambient_state.sign(self.settings.native));
+        }
+    }
+
+    /// A setting changed in the panel (or by a key): persist and apply live.
+    fn apply(&mut self, item: Item) {
+        if let Err(e) = self.settings.save(&self.paths.config_file()) {
+            eprintln!("could not save settings: {e:#}");
+        }
+        if matches!(item, Item::Language | Item::Native) {
+            self.refresh_audio_lists(); // the voices follow the languages
+        }
+        if let Some(combo) = menu::combo(&self.settings, item) {
+            self.rebind_hotkeys(&combo);
+        }
+        let n = self.settings.native;
+        let Some(scene) = &mut self.scene else { return };
+        match item {
+            Item::Language | Item::Native => {
+                // Your own language changes every text, the cue voice and the deck's meanings.
+                scene.set_native(n);
+                self.lesson.set_options(|o| o.native = n, scene);
+                match self.settings.deck(&self.paths.decks_dir()) {
+                    Ok(deck) => {
+                        self.menu.topics = deck.topic_counts(&self.settings.max_level);
+                        self.menu.levels = deck.topic_levels();
+                        self.settings.topics.clear();
+                        self.lesson.set_options(|o| o.topics.clear(), scene);
+                        self.lesson.set_deck(deck, scene);
+                        if item == Item::Native {
+                            let learning = crate::lang::text::language_name(n, &self.settings.learning);
+                            scene.hud.toast(T::NativeToast.fill(n, &[&learning]), 3.0);
+                        }
+                    }
+                    Err(e) => scene.hud.toast(T::DeckUnavailable.fill(n, &[&format!("{e:#}")]), 5.0),
+                }
+                self.speech.send(Job::Configure(Box::new(VoiceSettings::from(&self.settings, &self.paths))));
+            }
+            // The interview now calls you by it, or leaves out what needs it (#340).
+            Item::Name => match self.settings.deck(&self.paths.decks_dir()) {
+                Ok(deck) => {
+                    self.menu.topics = deck.topic_counts(&self.settings.max_level);
+                    self.menu.levels = deck.topic_levels();
+                    self.lesson.set_deck(deck, scene);
+                    // A skip (Esc on the first start) says nothing; the panel already closed the field.
+                    if !self.settings.learner_name.is_empty() {
+                        scene.hud.toast(T::NameSaved.get(n), 3.0);
+                    }
+                }
+                Err(e) => scene.hud.toast(T::DeckUnavailable.fill(n, &[&format!("{e:#}")]), 5.0),
+            },
+            Item::Commitment => {
+                self.commitment = self.settings.commitment;
+                let pace = self.commitment.pace();
+                scene.set_pace(pace);
+                self.lesson.set_options(|o| o.ask_every = pace.ask_every, scene);
+                scene.hud.toast(T::CommitmentToast.fill(n, &[&self.commitment.label(n)]), 2.5);
+            }
+            Item::Topic => {
+                let topics = self.settings.topics.clone();
+                self.lesson.set_options(|o| o.topics = topics, scene);
+            }
+            Item::Level => {
+                let lvl = self.settings.max_level.clone();
+                self.lesson.set_options(|o| o.max_level = lvl, scene);
+            }
+            Item::Practice => {
+                let p = self.settings.practice;
+                self.lesson.set_options(|o| o.practice = p, scene);
+            }
+            Item::Exercise => {
+                let e = self.settings.exercise;
+                self.lesson.set_options(|o| o.exercise = e, scene);
+            }
+            Item::Answer => {
+                let a = self.settings.answer;
+                self.lesson.set_options(|o| o.answer = a, scene);
+            }
+            Item::Goal => {
+                let g = self.settings.daily_goal;
+                self.lesson.set_options(|o| o.daily_goal = g, scene);
+            }
+            Item::Mode => scene.hud.toast(T::ModeRestart.get(n), 3.0),
+            // Kept for the next right answer: the lesson asks, the worker holds the audio (#273).
+            Item::ReplayVoice => {
+                let on = self.settings.replay_voice;
+                self.lesson.set_options(|o| o.replay_voice = on, scene);
+                self.speech.send(Job::Configure(Box::new(VoiceSettings::from(&self.settings, &self.paths))));
+            }
+            Item::Mic
+            | Item::Speaker
+            | Item::Engine
+            | Item::Endpoint
+            | Item::VoiceNative
+            | Item::VoiceLearning
+            | Item::SttEngine
+            | Item::SttEndpoint
+            | Item::SttKey => {
+                self.speech.send(Job::Configure(Box::new(VoiceSettings::from(&self.settings, &self.paths))));
+                // A key, or Groq picked with one, is checked at once: before a lesson depends on it.
+                let groq = self.settings.stt_engine == crate::speech::remote::SttEngine::Groq;
+                let keyed = !self.settings.stt_key.trim().is_empty();
+                if keyed && (item == Item::SttKey || (item == Item::SttEngine && groq)) {
+                    self.test_id += 1;
+                    self.menu.test_result = T::KeyChecking.get(n).into();
+                    self.speech.send(Job::CheckKey { id: self.test_id });
+                }
+                if matches!(item, Item::Engine | Item::Endpoint) {
+                    let desc = self.settings.voice().describe();
+                    scene.hud.toast(T::VoiceToast.fill(n, &[&desc]), 3.0);
+                    self.refresh_audio_lists();
+                }
+            }
+            _ => {}
+        }
+        if matches!(item, Item::Language | Item::Native | Item::Level) {
+            self.fit_topic();
+        }
+        // What is heard, by whom and in which language: listening starts over with it.
+        let ambient = [Item::AmbientDevice, Item::AmbientEngine, Item::Language, Item::Native];
+        if self.ambient.is_some() && ambient.contains(&item) {
+            self.start_ambient();
+        }
+    }
+
+    /// A hotkey was changed to `combo` in the panel: the new set is registered
+    /// at once (no restart), a combination another program has is said and
+    /// marked, and every hint that names a hotkey shows the new keys — the
+    /// warrior's tips, the lesson footers, the shortcut sheet.
+    fn rebind_hotkeys(&mut self, combo: &str) {
+        let n = self.settings.native;
+        let mut note = T::KeySetToast.fill(n, &[&combo]);
+        if let Some(hotkeys) = &mut self.hotkeys {
+            hotkeys.rebind(&bindings(&self.settings));
+            for (_, why) in &hotkeys.taken {
+                eprintln!("Hotkey unavailable: {why}");
+            }
+            self.menu.keys_taken = taken_keys(hotkeys, &self.settings);
+            if self.menu.keys_taken.iter().any(|k| k == combo) {
+                note = T::KeyTakenToast.fill(n, &[&combo]);
+            }
+        } else {
+            // No global hotkeys here (Wayland): the desktop's own shortcuts call us.
+            let exe = std::env::current_exe().ok().and_then(|p| p.canonicalize().ok());
+            let list = crate::cli::commands::shortcut_list(&self.settings);
+            let updated = crate::control::gnome::installed()
+                && exe.is_some_and(|e| crate::control::gnome::install(&e.display().to_string(), &list).is_ok());
+            if !updated {
+                note = T::KeyDesktopToast.get(n).into();
+            }
+        }
+        let (practice, recap) = (self.settings.hotkey_challenge.clone(), self.settings.hotkey_summary.clone());
+        let works = key_works(self.hotkeys.as_ref(), &self.settings, &practice, "say");
+        let assist = assist_key(self.hotkeys.as_ref(), &self.settings, self.resolved.overlay);
+        let Some(scene) = &mut self.scene else { return };
+        let keys = |o: &mut lesson::Options| {
+            (o.hotkey, o.hotkey_works, o.summary_hotkey, o.assist_hotkey) = (practice, works, recap, assist);
+        };
+        self.lesson.set_options(keys, scene);
+        scene.hud.cheats = None; // rebuilt with the new keys when next shown
+        scene.hud.toast(note, 4.0);
+    }
+
+    /// Keeps topics and level compatible: the panel lists only topics with
+    /// something at this level (and how much), and ticked topics left with
+    /// nothing are unticked (saved, and said) instead of every lesson failing
+    /// to find a phrase. Topics the deck doesn't have are dropped quietly.
+    fn fit_topic(&mut self) {
+        self.menu.topics = self.lesson.topics();
+        self.menu.levels = self.lesson.topic_levels();
+        let Some(scene) = &mut self.scene else { return };
+        let dropped = self.lesson.drop_empty_topics(scene);
+        let kept = &self.lesson.options().topics;
+        if *kept != self.settings.topics {
+            self.settings.topics = kept.clone();
+            if let Err(e) = self.settings.save(&self.paths.config_file()) {
+                eprintln!("could not save settings: {e:#}");
+            }
+        }
+        if !dropped.is_empty() {
+            scene.hud.toast(crate::app::lesson::topic_dropped(self.settings.native, &dropped), 6.0);
+        }
+    }
+
+    fn menu_action(&mut self, action: Action, el: &ActiveEventLoop) {
+        match action {
+            Action::None => {}
+            Action::Changed(item) => {
+                self.apply(item);
+                self.refresh_level_offer();
+            }
+            Action::LevelStay => {
+                self.lesson.decline_level_up();
+                let days = crate::app::lesson::LEVEL_UP_PAUSE_DAYS;
+                if let Some(scene) = &mut self.scene {
+                    scene.hud.toast(T::LevelUpLater.fill(self.settings.native, &[&days]), 4.0);
+                }
+            }
+            Action::PracticeNow => {
+                self.menu_win = None;
+                self.input(Input::Primary);
+            }
+            Action::Flashcard => self.want_card = true,
+            Action::Summary => {
+                self.menu_win = None;
+                self.input(Input::Summary);
+            }
+            Action::TogglePause => self.toggle_pause(),
+            Action::ToggleAmbient => self.toggle_ambient(),
+            Action::TestMic => {
+                self.test_id += 1;
+                self.menu.meter = Some(0.0);
+                self.menu.test_result = T::TestListening.get(self.settings.native).into();
+                self.speech.send(Job::MicTest { id: self.test_id, lang: self.settings.learning.clone() });
+            }
+            Action::TestVoices => {
+                self.test_id += 1;
+                self.menu.test_result = T::TestPlaying.get(self.settings.native).into();
+                let native = self.settings.native.code();
+                let parts = vec![
+                    Utterance { text: sample_text(native).into(), lang: native.into(), speed: Speed::Normal },
+                    Utterance {
+                        text: sample_text(&self.settings.learning).into(),
+                        lang: self.settings.learning.clone(),
+                        speed: target_speed(&self.settings.max_level),
+                    },
+                ];
+                self.speech.send(Job::Speak { id: self.test_id, parts });
+            }
+            Action::Quit => el.exit(),
+            Action::Close => self.menu_win = None,
+        }
+    }
+
+    /// Reloads the ÁUDIO tab lists (voices depend on the engine and language)
+    /// in the background; the panel shows what it had until they arrive.
+    fn refresh_audio_lists(&mut self) {
+        self.lists_gen += 1;
+        let (id, settings, proxy) = (self.lists_gen, self.settings.clone(), self.proxy.clone());
+        let spawned = std::thread::Builder::new().name("audio-lists".into()).spawn(move || {
+            let started = Instant::now();
+            let lists = AudioLists::load(&settings);
+            crate::speech::trace::line(format_args!("panel lists in {:.1} s", started.elapsed().as_secs_f32()));
+            let _ = proxy.send_event(UserEvent::AudioLists(id, Box::new(lists)));
+        });
+        if let Err(e) = spawned {
+            eprintln!("could not load the panel lists: {e}");
+        }
+    }
+
+    /// Ctrl+V in the panel's open field: the clipboard's text goes in as if typed.
+    fn paste_into_panel(&mut self) {
+        match arboard::Clipboard::new().and_then(|mut c| c.get_text()) {
+            Ok(text) => self.menu.paste(&text, &mut self.settings),
+            Err(e) => self.menu.test_result = T::PasteFailed.fill(self.settings.native, &[&e]),
+        }
+    }
+
+    /// Results of the panel's mic/voice tests (not lesson events).
+    fn test_event(&mut self, ev: SpeechEvent) {
+        if self.card_job == Some(ev.id()) {
+            if matches!(ev, SpeechEvent::Failed { .. }) {
+                self.card.voice_failed();
+            }
+            return;
+        }
+        if ev.id() != self.test_id {
+            return;
+        }
+        let n = self.settings.native;
+        let failed = T::TestError.fill(n, &[&""]);
+        match ev {
+            SpeechEvent::Level { level, .. } => self.menu.meter = Some(level),
+            SpeechEvent::Thinking { .. } => self.menu.test_result = T::TestThinking.get(n).into(),
+            SpeechEvent::Heard { text, .. } => {
+                self.menu.meter = None;
+                self.menu.test_result = T::TestHeard.fill(n, &[&text]);
+            }
+            SpeechEvent::NoSpeech { .. } => {
+                self.menu.meter = None;
+                self.menu.test_result = T::TestNothing.get(n).into();
+            }
+            SpeechEvent::Failed { error, .. } => {
+                self.menu.meter = None;
+                self.menu.test_result = T::TestError.fill(n, &[&error]);
+            }
+            SpeechEvent::Refused { refusal, .. } => {
+                self.menu.meter = None;
+                self.menu.test_result = crate::lang::text::refusal(n, refusal).into();
+            }
+            SpeechEvent::KeyWorks { .. } => self.menu.test_result = T::KeyWorks.get(n).into(),
+            // The worker reports Spoken even after a part failed: keep the error.
+            SpeechEvent::Spoken { .. } if !self.menu.test_result.starts_with(&failed) => {
+                self.menu.test_result = T::TestVoicesDone.get(n).into()
+            }
+            SpeechEvent::Spoken { .. } => {}
+            SpeechEvent::Part { .. } => {}
+        }
+    }
+
+    /// Magic hand: on while Ctrl+Alt is held, for 15 s after `grab`, or while
+    /// someone is being carried. The overlay only takes clicks while it's on.
+    fn update_hand(&mut self) {
+        if self.hand_until.is_some_and(|t| Instant::now() >= t) {
+            self.hand_until = None;
+        }
+        let holding = self.scene.as_ref().is_some_and(|s| s.holding().is_some());
+        let want = self.mods_held || self.hand_until.is_some() || holding;
+        if want == self.hand_on {
+            return;
+        }
+        self.hand_on = want;
+        if let Some(main) = &self.main {
+            if self.resolved.overlay {
+                let _ = main.window.set_cursor_hittest(want);
+            }
+            main.window.set_cursor_visible(!want);
+        }
+        let (x, y) = self.to_scene_xy(self.cursor);
+        if let Some(scene) = &mut self.scene {
+            scene.set_hand(want);
+            if want {
+                scene.hand_move(x, y);
+            }
+        }
+    }
+
+    /// Shows or hides the shortcut sheet next to the orb.
+    fn update_cheats(&mut self) {
+        let want = self.orb_hover || self.mods_held;
+        let Some(scene) = &mut self.scene else { return };
+        if !want {
+            scene.hud.cheats = None;
+            return;
+        }
+        if scene.hud.cheats.is_some() {
+            return;
+        }
+        let n = self.settings.native;
+        let keys = [
+            (self.settings.hotkey_challenge.as_str(), T::CheatPractice.get(n)),
+            (self.settings.hotkey_assist.as_str(), T::CheatAssist.get(n)),
+            (self.settings.hotkey_menu.as_str(), T::CheatPanel.get(n)),
+            (self.settings.hotkey_summary.as_str(), T::CheatRecap.get(n)),
+            (self.settings.hotkey_grab.as_str(), T::CheatHand.get(n)),
+            (self.settings.hotkey_progress.as_str(), T::CheatProgress.get(n)),
+            (self.settings.hotkey_ambient.as_str(), T::CheatAmbient.get(n)),
+            (self.settings.hotkey_flashcard.as_str(), T::CheatFlashcard.get(n)),
+        ];
+        // The HUD is drawn over the stage only (#423): the orb from its left.
+        let anchor = (scene.hole.0 - scene.stage_span().0, scene.hole.1);
+        scene.hud.cheats = Some(Cheats::from_hotkeys(anchor, &keys, T::CheatFooter.get(n)));
+    }
+
+    /// Whether the panel offers moving up a level (#224), as the lesson says.
+    fn refresh_level_offer(&mut self) {
+        let offer = self.lesson.level_offer().map(str::to_string);
+        if offer.is_some() && self.menu.level_offer.is_none() {
+            self.menu.level_yes = true;
+        }
+        self.menu.level_offer = offer;
+    }
+
+    fn open_menu(&mut self, el: &ActiveEventLoop) {
+        if let Some(m) = &self.menu_win {
+            m.window.focus_window();
+            return;
+        }
+        self.card_win = None;
+        self.refresh_audio_lists();
+        self.menu.close_list(); // a fresh panel opens on its rows
+        self.refresh_level_offer();
+        let scale = menu_scale(self.screen.h);
+        let size = PhysicalSize::new(menu::WIDTH as u32 * scale, menu::HEIGHT as u32 * scale);
+        let attrs = Window::default_attributes()
+            .with_title(T::PanelWindow.get(self.settings.native))
+            .with_window_icon(Self::icon())
+            .with_inner_size(size)
+            .with_resizable(false)
+            .with_window_level(WindowLevel::AlwaysOnTop);
+        let window = match el.create_window(attrs) {
+            Ok(w) => Arc::new(w),
+            Err(e) => {
+                eprintln!("could not open the panel: {e}");
+                return;
+            }
+        };
+        match Screen::new(window.clone(), false) {
+            Ok(screen) => {
+                self.menu_win = Some(Surface { window, screen, canvas: Canvas::new(menu::WIDTH, menu::HEIGHT), scale })
+            }
+            Err(e) => eprintln!("could not draw the panel: {e:#}"),
+        }
+    }
+
+    /// Opens the word card beside the orb, or closes it (#464). Never over a
+    /// lesson: that one comes first.
+    fn toggle_card(&mut self, el: &ActiveEventLoop) {
+        if self.card_win.take().is_some() {
+            return;
+        }
+        if !self.lesson.is_idle() {
+            if let Some(scene) = &mut self.scene {
+                scene.hud.toast(T::CardAfterLesson.get(self.settings.native), 4.0);
+            }
+            return;
+        }
+        self.menu_win = None;
+        self.card.open(self.lesson.flashcards(), &self.settings, chrono::Local::now().date_naive());
+        let (orb, screen) = self.orb_on_screen();
+        let scale = menu_scale(screen.h).max(self.settings.scale_for(screen.h));
+        let size = PhysicalSize::new(flashcard::WIDTH as u32 * scale, flashcard::HEIGHT as u32 * scale);
+        let (x, y) = platform::beside_orb(orb, (size.width, size.height), screen);
+        let title = T::CardWindow.get(self.settings.native);
+        let attrs = Self::floating_attributes(title, PhysicalPosition::new(x, y), size).with_window_icon(Self::icon());
+        let window = match el.create_window(attrs) {
+            Ok(w) => Arc::new(w),
+            Err(e) => {
+                eprintln!("could not open the word card: {e}");
+                return;
+            }
+        };
+        match Screen::new(window.clone(), true) {
+            Ok(screen) => {
+                window.focus_window(); // opened by a key: the next one goes to it
+                let canvas = Canvas::new(flashcard::WIDTH, flashcard::HEIGHT);
+                let surface = Surface { window, screen, canvas, scale };
+                self.card_win = Some(CardWindow { surface, cursor: None, press: None });
+            }
+            Err(e) => eprintln!("could not draw the word card: {e:#}"),
+        }
+    }
+
+    /// Where the orb is and the monitor it is on, in screen pixels: its own
+    /// window, or its corner of the main one in window mode. Where the desktop
+    /// does not say (Wayland), the corner of the screen.
+    fn orb_on_screen(&self) -> (Rect, Rect) {
+        let side = |scale: u32| ORB_ART as u32 * scale;
+        let found = match (&self.orb, &self.main) {
+            (Some(o), _) => o.window.outer_position().ok().map(|p| (&o.window, (p.x, p.y), side(o.scale))),
+            (None, Some(m)) => m.window.inner_position().ok().map(|p| (&m.window, (p.x, p.y), side(m.scale))),
+            (None, None) => None,
+        };
+        let Some((window, (x, y), side)) = found else {
+            return (Rect { x: self.screen.x, y: self.screen.y, w: 0, h: 0 }, self.screen);
+        };
+        let screen = window.current_monitor().map_or(self.screen, |m| {
+            let (pos, size) = (m.position(), m.size());
+            Rect { x: pos.x, y: pos.y, w: size.width, h: size.height }
+        });
+        (Rect { x, y, w: side, h: side }, screen)
+    }
+
+    /// A button of the card, pressed or by its key.
+    fn card_press(&mut self, button: Button) {
+        match self.card.press(button, chrono::Local::now().date_naive()) {
+            flashcard::Action::None => {}
+            flashcard::Action::Answered { word, knew } => self.lesson.record_flashcard(&word, knew),
+            // One at a time: an impatient second click does not queue the word again.
+            flashcard::Action::Hear(_) if self.speech.busy() => {}
+            flashcard::Action::Hear(text) => {
+                self.test_id += 1;
+                self.card_job = Some(self.test_id);
+                let speed = target_speed(&self.settings.max_level);
+                let parts = vec![Utterance { text, lang: self.settings.learning.clone(), speed }];
+                self.speech.send(Job::Speak { id: self.test_id, parts });
+            }
+            flashcard::Action::Close => self.card_win = None,
+        }
+    }
+
+    fn card_event(&mut self, event: WindowEvent) {
+        let Some(w) = &mut self.card_win else { return };
+        match event {
+            WindowEvent::CloseRequested => self.card_win = None,
+            WindowEvent::RedrawRequested => {
+                let cursor = w.art_cursor();
+                self.card.draw(&mut w.surface.canvas, cursor);
+                w.surface.screen.present(&w.surface.canvas, w.surface.scale);
+            }
+            WindowEvent::CursorLeft { .. } => w.cursor = None,
+            WindowEvent::CursorMoved { position, .. } => {
+                w.cursor = Some((position.x, position.y));
+                // Moving while pressed = drag the card around, as the orb.
+                if let Some((px, py)) = w.press
+                    && (position.x - px).abs() + (position.y - py).abs() > 4.0
+                {
+                    w.press = None;
+                    let _ = w.surface.window.drag_window();
+                }
+            }
+            WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. } => {
+                w.press = w.cursor;
+            }
+            WindowEvent::MouseInput { state: ElementState::Released, button: MouseButton::Left, .. } => {
+                let at = w.press.take().and(w.art_cursor());
+                if let Some(button) = at.and_then(|(x, y)| self.card.button_at(x, y)) {
+                    self.card_press(button);
+                }
+            }
+            WindowEvent::KeyboardInput {
+                event: KeyEvent { logical_key, state: ElementState::Pressed, repeat: false, .. },
+                is_synthetic: false,
+                ..
+            } => {
+                if let Some(button) = card_key(&logical_key) {
+                    self.card_press(button);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// A sound the scene asked for (#163): at the lesson voice's level, on its
+    /// own stream so it overlaps the replay instead of waiting behind it.
+    fn play_sound(&self, sound: Sound) {
+        #[cfg(feature = "audio")]
+        {
+            use crate::speech::{audio, effects};
+            let samples = effects::at_level(sound, self.speech.level.get());
+            audio::play_detached(samples, effects::RATE, self.settings.speaker.clone(), sound.name());
+        }
+        #[cfg(not(feature = "audio"))]
+        let _ = sound;
+    }
+
+    fn frame(&mut self) {
+        let now = Instant::now();
+        let dt = (now - self.last).as_secs_f32().min(0.1);
+        self.last = now;
+        let sounds = match &mut self.scene {
+            Some(scene) => {
+                scene.set_away(self.away.seconds());
+                scene.step(dt);
+                scene.take_sounds()
+            }
+            None => Vec::new(),
+        };
+        if self.settings.sound_effects {
+            for sound in sounds {
+                self.play_sound(sound);
+            }
+        }
+        self.input(Input::Tick { dt, now: chrono::Local::now() });
+        self.card.tick(dt);
+        // The lesson and the app's own voice are not what the learner listens to.
+        if let Some(ambient) = &self.ambient {
+            ambient.hold(self.speech.busy() || !self.lesson.is_idle());
+        }
+        // The overlay stacks above the panel on X11: leave its spot clear.
+        let panel = self.panel_rect();
+        if let (Some(scene), Some(main)) = (&mut self.scene, &self.main) {
+            scene.keep_clear = panel.map(|win| platform::to_scene(win, self.overlay_origin, main.scale));
+        }
+        let (Some(scene), Some(main)) = (&self.scene, &mut self.main) else { return };
+        match &mut self.strip {
+            None => scene.draw(&mut main.canvas),
+            Some((strip, p)) => {
+                // One scene, each monitor its slice, its floor at its bottom (#423).
+                scene.draw(strip);
+                let (sy, dy, rows) = p.rows(strip.h);
+                main.canvas.copy_from(strip, p.x0, sy, dy, rows);
+                for b in &mut self.beside {
+                    let (sy, dy, rows) = b.slice.rows(strip.h);
+                    b.surface.canvas.clear(crate::render::canvas::CLEAR);
+                    b.surface.canvas.copy_from(strip, b.slice.x0, sy, dy, rows);
+                    b.surface.screen.present(&b.surface.canvas, b.surface.scale);
+                }
+            }
+        }
+        main.screen.present(&main.canvas, main.scale);
+    }
+
+    fn draw_menu(&mut self) {
+        let time = self.scene.as_ref().map(|s| s.time).unwrap_or(0.0);
+        // Progress reads the history: refresh on open and every few seconds, not every frame.
+        if self.menu_win.is_some()
+            && self.menu.tab == menu::Tab::Progress
+            && (self.menu.progress.is_none() || self.progress_at.elapsed() > Duration::from_secs(3))
+        {
+            self.menu.progress = Some(self.lesson.progress());
+            self.progress_at = Instant::now();
+        }
+        self.menu.status = T::Today
+            .fill(self.settings.native, &[&self.lesson.done_today(), &self.settings.daily_goal, &self.lesson.combo()]);
+        if let Some(m) = &mut self.menu_win {
+            self.menu.draw(&mut m.canvas, &self.settings, time);
+            m.screen.present(&m.canvas, m.scale);
+        }
+    }
+
+    fn main_key(&mut self, key: Key) {
+        match key {
+            Key::Named(NamedKey::Space | NamedKey::Enter) => self.input(Input::Primary),
+            Key::Named(NamedKey::Escape) => self.input(Input::Dismiss),
+            Key::Named(NamedKey::Tab) => self.want_menu = true,
+            Key::Character(c) => match c.to_lowercase().as_str() {
+                "s" => self.input(Input::Summary),
+                "a" => self.input(Input::Assist),
+                "m" => self.want_menu = true,
+                "p" => self.toggle_pause(),
+                "f" => self.want_card = true,
+                "h" => {
+                    if let Some(scene) = &mut self.scene {
+                        scene.hud.help = match scene.hud.help {
+                            Some(_) => None,
+                            None => Some(Lines::Help.get(self.settings.native).iter().map(|s| s.to_string()).collect()),
+                        };
+                    }
+                }
+                "l" => {
+                    let mut s = self.settings.clone();
+                    self.menu.sel = menu::GAME.iter().position(|i| *i == Item::Language).unwrap_or(0);
+                    if let Action::Changed(item) = self.menu.key(menu::Key::Right, &mut s) {
+                        self.settings = s;
+                        self.apply(item);
+                    }
+                }
+                d @ ("1" | "2" | "3" | "4") => {
+                    self.settings.commitment = match d {
+                        "1" => Commitment::Chill,
+                        "2" => Commitment::Steady,
+                        "3" => Commitment::Committed,
+                        _ => Commitment::Relentless,
+                    };
+                    self.apply(Item::Commitment);
+                }
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+}
+
+/// `editing`: the panel's address field is open, so typed text goes to it.
+fn menu_key(key: &Key, editing: bool, ctrl: bool) -> Option<menu::Key> {
+    if editing {
+        match key {
+            Key::Named(NamedKey::Backspace) => return Some(menu::Key::Backspace),
+            Key::Named(NamedKey::Space) => return Some(menu::Key::Char(' ')),
+            Key::Character(text) if !ctrl => return text.chars().next().map(menu::Key::Char),
+            _ => {}
+        }
+    }
+    Some(match key {
+        Key::Named(NamedKey::ArrowUp) => menu::Key::Up,
+        Key::Named(NamedKey::ArrowDown) => menu::Key::Down,
+        Key::Named(NamedKey::ArrowLeft) => menu::Key::Left,
+        Key::Named(NamedKey::ArrowRight) => menu::Key::Right,
+        Key::Named(NamedKey::Enter | NamedKey::Space) => menu::Key::Enter,
+        Key::Named(NamedKey::Escape) => menu::Key::Esc,
+        Key::Named(NamedKey::Tab) => menu::Key::Tab,
+        _ => return None,
+    })
+}
+
+/// The word card's keys; `F` closes it where `F` opened it (window mode).
+fn card_key(key: &Key) -> Option<Button> {
+    Some(match key {
+        Key::Named(NamedKey::Space | NamedKey::Enter) => Button::Flip,
+        Key::Named(NamedKey::Escape) => Button::Close,
+        Key::Character(c) => match c.to_lowercase().as_str() {
+            "1" => Button::Missed,
+            "2" => Button::Knew,
+            "o" => Button::Hear,
+            "f" => Button::Close,
+            _ => return None,
+        },
+        _ => return None,
+    })
+}
+
+impl ApplicationHandler<UserEvent> for App {
+    fn resumed(&mut self, el: &ActiveEventLoop) {
+        if self.main.is_some() {
+            return;
+        }
+        let layout = platform::overlay_layout(&monitors(el));
+        self.screen = layout.primary;
+        self.layout = layout.clone();
+        let attrs =
+            if self.resolved.overlay { Self::overlay_attributes(layout.primary) } else { self.window_attributes() };
+        let window = match el.create_window(attrs) {
+            Ok(w) => Arc::new(w),
+            Err(e) => {
+                eprintln!("could not create window: {e}");
+                el.exit();
+                return;
+            }
+        };
+        if self.resolved.overlay && window.set_cursor_hittest(false).is_err() {
+            eprintln!("This desktop cannot make the overlay click-through.");
+        }
+        let screen = match Screen::new(window.clone(), self.resolved.overlay) {
+            Ok(g) => g,
+            Err(e) => {
+                eprintln!("could not draw the window: {e:#}");
+                el.exit();
+                return;
+            }
+        };
+        let transparent = screen.transparent();
+        if self.resolved.overlay && !transparent {
+            eprintln!("This compositor has no transparent windows; drawing the full winter scene instead.");
+        }
+        let size = window.inner_size();
+        self.main = Some(Surface { window, screen, canvas: Canvas::new(1, 1), scale: 1 });
+        self.fit(size.width, size.height);
+        let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(1);
+        self.seed = seed;
+        let (w, h) = self.main.as_ref().map(|m| (m.canvas.w, m.canvas.h)).unwrap_or((320, 180));
+        let mut scene = Scene::new(w, h, seed, self.commitment.pace(), transparent);
+        scene.set_native(self.settings.native);
+        self.lesson.attach(&mut scene);
+        if self.resolved.overlay {
+            self.overlay_origin =
+                self.main.as_ref().and_then(|m| m.window.outer_position().ok()).map(|p| (p.x, p.y)).unwrap_or((0, 0));
+        } else {
+            scene.show_orb = true;
+            scene.hole = (10.0, 10.0);
+        }
+        let hint = if self.resolved.overlay { self.settings.hotkey_menu.clone() } else { "H".into() };
+        let n = self.settings.native;
+        scene.hud.toast(T::Welcome.fill(n, &[&self.commitment.label(n), &hint]), 5.0);
+        // A hotkey another program holds does nothing: say so instead of the welcome.
+        if let Some(taken) = self.menu.keys_taken.first() {
+            scene.hud.toast(T::KeyTakenToast.fill(n, &[taken]), 8.0);
+        }
+        // A new learner is asked their first name, once (#340).
+        if self.menu.ask_for_name(&self.settings) {
+            self.want_menu = true;
+        }
+        self.scene = Some(scene);
+        self.fit_topic();
+        if self.resolved.overlay {
+            self.open_beside(el);
+            let size = self.main.as_ref().map(|m| m.window.inner_size());
+            if let Some(size) = size {
+                self.fit(size.width, size.height);
+            }
+            self.open_orb(el);
+            self.open_weather(el, &layout.weather, seed);
+        }
+        self.last = Instant::now();
+    }
+
+    fn window_event(&mut self, el: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        if let WindowEvent::ModifiersChanged(m) = &event {
+            self.modifiers = *m;
+        }
+        // Shown again or refocused: what the window system kept may be stale.
+        if matches!(
+            event,
+            WindowEvent::Focused(_) | WindowEvent::Occluded(false) | WindowEvent::ScaleFactorChanged { .. }
+        ) {
+            let card = self.card_win.as_mut().map(|w| &mut w.surface);
+            for s in [self.main.as_mut(), self.menu_win.as_mut(), self.orb.as_mut(), card].into_iter().flatten() {
+                if s.window.id() == id {
+                    s.screen.invalidate();
+                }
+            }
+            for wx in &mut self.weather {
+                if wx.surface.window.id() == id {
+                    wx.surface.screen.invalidate();
+                }
+            }
+        }
+        if let Some(b) = self.beside.iter_mut().find(|b| b.surface.window.id() == id) {
+            match event {
+                WindowEvent::RedrawRequested => b.surface.screen.present(&b.surface.canvas, b.surface.scale),
+                WindowEvent::Resized(size) => b.surface.screen.resize(size.width, size.height),
+                WindowEvent::Focused(_) | WindowEvent::Occluded(false) | WindowEvent::ScaleFactorChanged { .. } => {
+                    b.surface.screen.invalidate()
+                }
+                _ => {}
+            }
+            return;
+        }
+        if let Some(i) = self.weather.iter().position(|wx| wx.surface.window.id() == id) {
+            match event {
+                WindowEvent::RedrawRequested => self.draw_weather(i),
+                WindowEvent::Resized(size) => {
+                    let wx = &mut self.weather[i];
+                    let s = wx.surface.scale;
+                    let (w, h) = (size.width.div_ceil(s) as i32, size.height.div_ceil(s) as i32);
+                    wx.surface.screen.resize(size.width, size.height);
+                    wx.surface.canvas = Canvas::new(w, h);
+                    wx.scene.resize(w, h);
+                }
+                _ => {}
+            }
+            return;
+        }
+        let is_orb = self.orb.as_ref().is_some_and(|o| o.window.id() == id);
+        if is_orb {
+            match event {
+                WindowEvent::RedrawRequested => self.draw_orb(),
+                WindowEvent::CursorEntered { .. } => self.orb_hover = true,
+                WindowEvent::CursorLeft { .. } => self.orb_hover = false,
+                WindowEvent::CursorMoved { position, .. } => {
+                    self.orb_cursor = (position.x, position.y);
+                    if let Some((px, py)) = self.orb_press {
+                        // Moving while pressed = drag the orb around.
+                        if (position.x - px).abs() + (position.y - py).abs() > 4.0 {
+                            self.orb_press = None;
+                            if let Some(o) = &self.orb {
+                                let _ = o.window.drag_window();
+                            }
+                        }
+                    }
+                }
+                WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => match state {
+                    ElementState::Pressed if self.ctrl() => self.want_menu = true,
+                    ElementState::Pressed => self.orb_press = Some(self.orb_cursor),
+                    ElementState::Released => {
+                        if self.orb_press.take().is_some() {
+                            self.orb_click();
+                        }
+                    }
+                },
+                WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Right, .. } => {
+                    self.toggle_pause()
+                }
+                WindowEvent::Moved(pos) => {
+                    self.sync_hole(pos.x, pos.y);
+                    self.settings.orb_x = pos.x;
+                    self.settings.orb_y = pos.y;
+                    self.save_orb_at = Some(Instant::now() + Duration::from_secs(1));
+                }
+                _ => {}
+            }
+            return;
+        }
+        if self.card_win.as_ref().is_some_and(|w| w.surface.window.id() == id) {
+            self.card_event(event);
+            return;
+        }
+        let is_menu = self.menu_win.as_ref().is_some_and(|m| m.window.id() == id);
+        if is_menu {
+            match event {
+                WindowEvent::CloseRequested => self.menu_win = None,
+                WindowEvent::RedrawRequested => self.draw_menu(),
+                WindowEvent::CursorMoved { position, .. } => self.cursor = (position.x, position.y),
+                WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. } => {
+                    let scale = self.menu_win.as_ref().map_or(MENU_SCALE, |m| m.scale) as f64;
+                    let (x, y) = ((self.cursor.0 / scale) as i32, (self.cursor.1 / scale) as i32);
+                    let action = self.menu.click(x, y, &mut self.settings);
+                    self.menu_action(action, el);
+                }
+                WindowEvent::KeyboardInput {
+                    event: KeyEvent { logical_key, state: ElementState::Pressed, .. },
+                    ..
+                } => {
+                    let (editing, ctrl) = (self.menu.editing().is_some(), self.modifiers.state().control_key());
+                    if editing && ctrl && matches!(&logical_key, Key::Character(c) if c.eq_ignore_ascii_case("v")) {
+                        self.paste_into_panel();
+                    } else if let Some(k) = menu_key(&logical_key, editing, ctrl) {
+                        let action = self.menu.key(k, &mut self.settings);
+                        self.menu_action(action, el);
+                    }
+                }
+                _ => {}
+            }
+            return;
+        }
+        match event {
+            WindowEvent::CloseRequested => el.exit(),
+            WindowEvent::Resized(size) => {
+                if let Some(main) = &mut self.main {
+                    main.screen.resize(size.width, size.height);
+                }
+                self.fit(size.width, size.height);
+            }
+            WindowEvent::RedrawRequested => self.frame(),
+            WindowEvent::CursorMoved { position, .. } => {
+                self.cursor = (position.x, position.y);
+                let (x, y) = self.to_scene_xy(self.cursor);
+                self.orb_hover = self.scene.as_ref().is_some_and(|sc| sc.orb_at(x, y));
+                if self.hand_on
+                    && let Some(scene) = &mut self.scene
+                {
+                    scene.hand_move(x, y);
+                }
+            }
+            WindowEvent::ModifiersChanged(m) => {
+                let st = m.state();
+                self.mods_held = st.control_key() && st.alt_key();
+            }
+            WindowEvent::MouseInput { state: ElementState::Released, button: MouseButton::Left, .. } => {
+                if let Some(scene) = &mut self.scene {
+                    scene.release();
+                }
+            }
+            WindowEvent::MouseInput { state: ElementState::Pressed, button, .. } => {
+                let (x, y) = self.to_scene_xy(self.cursor);
+                // The orb wins over the hand and the snow: always reachable.
+                let on_orb = self.scene.as_ref().is_some_and(|s| s.orb_at(x, y));
+                match (button, on_orb) {
+                    (MouseButton::Left, true) => self.orb_click(),
+                    (MouseButton::Right, true) => self.toggle_pause(),
+                    (MouseButton::Left, false) if self.hand_on => {
+                        if let Some(scene) = &mut self.scene {
+                            scene.grab_at(x, y);
+                        }
+                    }
+                    (MouseButton::Left, false) => {
+                        if let Some(scene) = &mut self.scene {
+                            scene.poke(x, y);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            WindowEvent::KeyboardInput {
+                event: KeyEvent { logical_key, state: ElementState::Pressed, repeat: false, .. },
+                // Still held from the window that closed over this one: not pressed here.
+                is_synthetic: false,
+                ..
+            } => self.main_key(logical_key),
+            _ => {}
+        }
+    }
+
+    fn user_event(&mut self, el: &ActiveEventLoop, event: UserEvent) {
+        match event {
+            UserEvent::Ipc(cmd) => self.command(cmd, el),
+            UserEvent::Speech(ev) if ev.id() >= TEST_IDS => self.test_event(ev),
+            UserEvent::Speech(ev) => self.input(Input::Speech(ev)),
+            UserEvent::AudioLists(id, lists) if id == self.lists_gen => {
+                let AudioLists { mics, speakers, voices_native, voices_learning } = *lists;
+                (self.menu.mics, self.menu.speakers) = (mics, speakers);
+                (self.menu.voices_native, self.menu.voices_learning) = (voices_native, voices_learning);
+                if let Some(m) = &mut self.menu_win {
+                    m.screen.invalidate();
+                    m.window.request_redraw();
+                }
+            }
+            UserEvent::AudioLists(..) => {}
+            #[cfg(feature = "audio")]
+            UserEvent::OutputLevels(now) => self.menu.hear_outputs(now),
+            UserEvent::Ambient(run, ev) if run == self.ambient_run && self.ambient.is_some() => self.ambient_event(ev),
+            UserEvent::Ambient(..) => {}
+        }
+    }
+
+    fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        let pressed = self.hotkeys.as_ref().map(Hotkeys::poll).unwrap_or_default();
+        for cmd in pressed {
+            self.command(cmd, el);
+        }
+        if std::mem::take(&mut self.want_menu) {
+            self.open_menu(el);
+        }
+        if std::mem::take(&mut self.want_card) {
+            self.toggle_card(el);
+        }
+        // A lesson comes first: the card goes, and keeps its word for later.
+        if !self.lesson.is_idle() {
+            self.card_win = None;
+        }
+        if self.resolved.overlay
+            && let Some(held) = crate::control::modkeys::ctrl_alt_held()
+        {
+            self.mods_held = held;
+        }
+        self.update_cheats();
+        self.update_hand();
+        #[cfg(feature = "audio")]
+        self.watch_outputs();
+        if self.save_orb_at.is_some_and(|t| Instant::now() >= t) {
+            self.save_orb_at = None;
+            if let Err(e) = self.settings.save(&self.paths.config_file()) {
+                eprintln!("could not save the orb position: {e:#}");
+            }
+        }
+        let now = Instant::now();
+        if self.resolved.overlay && now >= self.next_monitor_check {
+            self.next_monitor_check = now + MONITOR_CHECK;
+            if let Some(new) = platform::replan(&self.layout, &monitors(el)) {
+                self.relayout(el, new);
+            }
+        }
+        if now >= self.next_frame {
+            self.next_frame = now + Duration::from_secs_f32(1.0 / FPS);
+            if let Some(m) = &self.main {
+                m.window.request_redraw();
+            }
+            if let Some(m) = &self.menu_win {
+                m.window.request_redraw();
+            }
+            if let Some(w) = &self.card_win {
+                w.surface.window.request_redraw();
+            }
+            if let Some(o) = &self.orb {
+                o.window.request_redraw();
+            }
+            self.frames += 1;
+            if self.frames % WEATHER_EVERY == 0 {
+                for wx in &self.weather {
+                    wx.surface.window.request_redraw();
+                }
+            }
+        }
+        el.set_control_flow(ControlFlow::WaitUntil(self.next_frame));
+    }
+}

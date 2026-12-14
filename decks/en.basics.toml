@@ -1,0 +1,1190 @@
+# Hand-curated beginner deck: first words, then short chunks. Real situations only.
+language = "en"
+native = "pt-BR"
+language_name = "inglês"
+title = "Primeiros passos"
+
+# ---------------------------------------------------------------- first words
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Você entra numa loja e o atendente olha pra você."
+say = "Hello."
+polished = "Hello, how are you?"
+meaning = "Olá."
+accept = ["Hi"]
+tip = "'Hello' soa como 'helôu'. O 'h' é só um sopro leve, como o 'r' de 'rato'."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Você sai da padaria e acena para o caixa."
+say = "Bye."
+polished = "Bye, have a nice day!"
+meaning = "Tchau."
+accept = ["Goodbye", "Bye-bye"]
+tip = "'Bye' soa como 'bái'."
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "Na recepção do hotel, o recepcionista pergunta se você tem reserva, e você tem."
+say = "Yes."
+family = "travel-hotel"
+ask = "Do you have a reservation?"
+polished = "Yes, I have a reservation."
+meaning = "Sim."
+accept = ["Yeah", "Yep"]
+tip = "'Yes' soa como 'iés', com o 's' bem sibilado."
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "O vendedor pergunta se você quer mais alguma coisa, e você não quer."
+say = "No."
+polished = "No, thanks, that's all."
+meaning = "Não."
+accept = ["Nope"]
+tip = "'No' soa como 'nôu', não como 'nó'."
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "O garçom oferece mais café e você aceita com educação."
+say = "Please."
+polished = "Yes, please. Thank you."
+meaning = "Por favor."
+tip = "'Please' soa como 'plíiz', com o 'i' longo."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Um desconhecido segura a porta pra você passar."
+say = "Thanks."
+polished = "Thank you so much."
+meaning = "Obrigado."
+accept = ["Thanks a lot", "Thank you very much"]
+tip = "Prefira 'thanks' ou 'thank you so much'. O 'th' é com a língua entre os dentes: 'thanks', não 'fenks'."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Você esbarra em alguém sem querer na fila."
+say = "Sorry."
+polished = "Oh, sorry, I didn't see you."
+meaning = "Desculpa."
+accept = ["I'm sorry", "Sorry about that"]
+tip = "'Sorry' soa como 'sóri'."
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "No restaurante, o garçom pergunta o que você quer beber."
+say = "Water."
+family = "restaurant-drink"
+ask = "Anything to drink?"
+polished = "Water, please."
+meaning = "Água."
+accept = ["Water, please"]
+tip = "'Water' soa como 'uóter' (nos EUA, quase 'uórer')."
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "No café da manhã do hotel, perguntam se você quer café ou chá."
+say = "Coffee."
+polished = "A coffee, please."
+meaning = "Café."
+accept = ["Coffee, please"]
+tip = "'Coffee' soa como 'kófi', com a força no começo."
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "Depois do almoço, perguntam se você quer café ou chá, e você quer chá."
+say = "Tea."
+polished = "Tea for me, please."
+meaning = "Chá."
+accept = ["Tea, please"]
+tip = "'Tea' soa como 'tíi', com o 'i' longo e o 't' de 'tatu': não 'tchi'."
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "No bar, o atendente pergunta o que você vai tomar."
+say = "Beer."
+polished = "A beer, please."
+meaning = "Cerveja."
+accept = ["A beer", "Beer, please"]
+tip = "'Beer' soa como 'bír'. Cuidado para não falar 'bear' (urso)."
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "Você está apertado no aeroporto e só consegue perguntar o essencial."
+say = "Bathroom?"
+respelling = "béthrum?"
+polished = "Sorry, is there a bathroom?"
+meaning = "Banheiro?"
+accept = ["Restroom?", "Toilet?"]
+tip = "Nos EUA se diz 'bathroom' ou 'restroom'; no Reino Unido, 'toilet'."
+
+[[phrase]]
+topic = "emergência"
+level = "PRE-A1"
+situation = "Você caiu na rua e não consegue levantar sozinho."
+say = "Help!"
+polished = "Help, please! I fell."
+meaning = "Socorro!"
+accept = ["Help me!"]
+tip = "'Help' soa como 'hélp'. O 'h' é um sopro, como o 'r' de 'rato', e o 'l' é bem curtinho."
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "PRE-A1"
+situation = "O táxi está passando do seu destino e você precisa que ele pare."
+say = "Stop!"
+polished = "Stop here, please!"
+meaning = "Pare!"
+accept = ["Stop here!"]
+tip = "Não coloque 'i' no começo: é 'stóp', não 'istópi'."
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "PRE-A1"
+situation = "Seu amigo vai entrar no ônibus e você ainda está pegando a mochila."
+say = "Wait!"
+polished = "Wait for me!"
+meaning = "Espera!"
+accept = ["Wait for me!"]
+tip = "'Wait' soa como 'uêit'."
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "PRE-A1"
+situation = "O motorista do aplicativo pergunta pra que lado virar na esquina."
+say = "Left."
+polished = "Turn left, please."
+meaning = "Esquerda."
+tip = "'Left' soa como 'léft', com o 't' curtinho no fim."
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "PRE-A1"
+situation = "O motorista pergunta de novo, e agora é para o outro lado."
+say = "Right."
+polished = "Now turn right, please."
+meaning = "Direita."
+tip = "'Right' soa como 'ráit', com o 'r' do interior, não o de 'rato'. Também quer dizer 'certo'."
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "PRE-A1"
+situation = "O mecânico pergunta quando você precisa do carro, e é pra hoje mesmo."
+say = "Today."
+polished = "I need it today."
+meaning = "Hoje."
+tip = "'Today' soa como 'tudêi', com a força no final."
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "PRE-A1"
+situation = "Perguntam quando você vai voltar pra buscar o conserto."
+say = "Tomorrow."
+polished = "I'll come back tomorrow."
+meaning = "Amanhã."
+tip = "'Tomorrow' soa como 'tumórou'."
+
+[[phrase]]
+topic = "saúde e social"
+level = "A1"
+situation = "Um colega pergunta quando é a festa, e é hoje à noite."
+say = "Tonight."
+polished = "It's tonight, at nine."
+meaning = "Hoje à noite."
+tip = "'Tonight' soa como 'tunáit'."
+
+[[phrase]]
+topic = "saúde e social"
+level = "A1"
+situation = "O médico pergunta quando a dor começou."
+say = "Yesterday."
+polished = "It started yesterday."
+meaning = "Ontem."
+tip = "'Yesterday' soa como 'iésterdei'."
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "PRE-A1"
+situation = "Na bilheteria do metrô, perguntam quantos bilhetes você quer, e é só pra você."
+say = "One."
+polished = "Just one, please."
+meaning = "Um."
+accept = ["Just one", "One, please"]
+tip = "'One' soa como 'uân'."
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "Você está com um amigo e o garçom pergunta quantos cafés."
+say = "Two."
+polished = "Two, please."
+meaning = "Dois."
+accept = ["Two, please"]
+tip = "'Two' soa como 'túu', com o 'u' longo. Igual a 'to' e 'too'."
+
+[[phrase]]
+topic = "comida e compras"
+level = "PRE-A1"
+situation = "Na feira, o vendedor pergunta quantas maçãs você quer."
+say = "Three."
+polished = "Three, please."
+meaning = "Três."
+accept = ["Three, please"]
+tip = "'Three' tem 'th': língua entre os dentes, 'thríi'. Não é 'tri' nem 'fri'."
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "No elevador do hotel, alguém pergunta pra qual andar você vai."
+say = "Four."
+polished = "Four, please."
+meaning = "Quatro."
+accept = ["Four, please"]
+tip = "'Four' soa como 'fór'."
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "Na banca, você pergunta o preço e precisa confirmar que é cinco dólares."
+say = "Five?"
+polished = "Is it five dollars?"
+meaning = "Cinco?"
+accept = ["Five dollars?"]
+tip = "'Five' soa como 'fáiv', com o 'v' vibrando no lábio."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "A atendente falou rápido demais e você não pegou o nome da rua."
+say = "Again?"
+polished = "Can you say that again?"
+meaning = "De novo?"
+accept = ["Again, please?", "Sorry, again?"]
+tip = "'Again' soa como 'aguén'."
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "Alguém diz que o ponto de ônibus fica perto, mas você não vê nada."
+say = "Where?"
+polished = "Sorry, where is it?"
+meaning = "Onde?"
+tip = "'Where' soa como 'uér'. O 'h' não se pronuncia."
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "O garçom chega com o prato e não sabe onde colocar."
+say = "Here."
+polished = "Right here, thanks."
+meaning = "Aqui."
+accept = ["Right here", "Over here"]
+tip = "'Here' soa como 'hír'. O 'h' é um sopro, como o 'r' de 'rato'."
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "PRE-A1"
+situation = "O porteiro pergunta quando você quer o táxi, e é pra já."
+say = "Now."
+polished = "Right now, please."
+meaning = "Agora."
+accept = ["Right now"]
+tip = "'Now' soa como 'náu'."
+
+[[phrase]]
+topic = "saúde e social"
+level = "A1"
+situation = "Seu amigo liga querendo conversar, mas você está no mercado."
+say = "Later."
+polished = "I'll call you later."
+meaning = "Mais tarde."
+accept = ["Later, okay?"]
+tip = "'Later' soa como 'lêiter' (nos EUA, quase 'lêirer')."
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "O caixa pergunta se vai ser no cartão ou em dinheiro, e você tem dinheiro."
+say = "Cash."
+polished = "I'll pay in cash."
+meaning = "Dinheiro."
+accept = ["In cash", "Cash, please"]
+tip = "'Cash' soa como 'késh', com o 'a' bem aberto."
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "No caixa, a atendente pergunta se vai ser em dinheiro ou no cartão. Você vai pagar no cartão."
+say = "Card."
+family = "shopping-pay"
+ask = "Cash or card?"
+polished = "By card, please."
+meaning = "Cartão."
+accept = ["By card", "Credit card", "Debit card"]
+tip = "'Card' soa como 'kárd'."
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "Na cafeteria, perguntam se o seu chá é quente ou gelado."
+say = "Hot."
+polished = "Hot, please."
+meaning = "Quente."
+tip = "'Hot' soa como 'hót'. O 'h' é um sopro, como o 'r' de 'rato'."
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "Perguntam se você quer a água gelada ou natural, e você quer gelada."
+say = "Cold."
+polished = "Cold, please."
+meaning = "Gelada."
+accept = ["Cold, please"]
+tip = "'Cold' soa como 'kôuld'. Não confunda com 'called'."
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "Na cafeteria, perguntam o tamanho do copo e você quer o menor."
+say = "Small."
+polished = "A small one, please."
+meaning = "Pequeno."
+accept = ["Small, please"]
+tip = "'Small' soa como 'smól'. Não coloque 'i' antes do 's'."
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "Agora você está com muito sono e quer o maior café possível."
+say = "Large."
+polished = "A large one, please."
+meaning = "Grande."
+accept = ["Large, please"]
+tip = "'Large' soa como 'lárdj'. Não é 'larga'!"
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+family = "restaurant-table"
+ask = "Inside or outside?"
+situation = "Na porta de um restaurante com mesas na calçada, a hostess pergunta se você quer sentar dentro ou fora. O dia está lindo."
+say = "Outside."
+polished = "Outside, please."
+meaning = "Lá fora."
+tip = "'Outside' soa como 'áut-sáid', sem 'i' no final: não diga 'autsáidi'. Dentro é 'inside'."
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+family = "restaurant-order"
+ask = "Fries or salad?"
+situation = "Na lanchonete, você pede um hambúrguer e o garçom pergunta se o acompanhamento é batata frita ou salada."
+say = "Fries."
+polished = "Fries, please."
+meaning = "Batata frita."
+accept = ["French fries"]
+tip = "'Fries' soa como 'fráiz', com o 's' final vibrando como 'z'. No Reino Unido são 'chips', que não é a batata chips daqui."
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+family = "restaurant-meal-end"
+ask = "Is everything okay?"
+situation = "No meio do jantar, o garçom passa pela mesa e pergunta se está tudo bem. A comida está ótima."
+say = "Delicious!"
+polished = "Delicious, thank you!"
+meaning = "Delicioso!"
+accept = ["It's delicious", "Very good"]
+tip = "'Delicious' soa como 'delíshas': o 'ci' vira 'sh', e a força cai no 'li'."
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "Você entra no táxi e o motorista pergunta pra onde vai."
+say = "Airport."
+polished = "To the airport, please."
+meaning = "Aeroporto."
+accept = ["The airport", "Airport, please"]
+tip = "'Airport' soa como 'érport'."
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "Você entra no táxi na porta do hotel e o motorista pergunta se vai pro aeroporto ou pro centro. Você vai pro centro."
+say = "Downtown."
+family = "travel-taxi"
+ask = "Airport or downtown?"
+polished = "Downtown, please."
+meaning = "Centro."
+accept = ["Downtown, please", "City center"]
+tip = "'Downtown' soa como 'dáuntáun'."
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "Todo mundo levanta o copo pra brindar no jantar."
+say = "Cheers!"
+polished = "Cheers, everyone!"
+meaning = "Saúde!"
+tip = "'Cheers' soa como 'tchírz'. No Reino Unido também quer dizer 'valeu'."
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "Um amigo pergunta se pode sentar do seu lado."
+say = "Sure."
+polished = "Sure, go ahead."
+meaning = "Claro."
+accept = ["Sure thing", "Of course"]
+tip = "'Sure' soa como 'shúr'."
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "Te convidam pra uma festa, mas você ainda não sabe se vai."
+say = "Maybe."
+polished = "Maybe, I'm not sure yet."
+meaning = "Talvez."
+tip = "'Maybe' soa como 'mêibi'."
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "No avião, a comissária pergunta se você quer frango ou massa."
+say = "Chicken."
+polished = "Chicken, please."
+meaning = "Frango."
+accept = ["Chicken, please"]
+tip = "'Chicken' soa como 'tchíken'. Não confunda com 'kitchen' (cozinha)."
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "No check-in, a atendente pergunta se você prefere janela ou corredor. Você quer o corredor."
+say = "Aisle."
+family = "travel-seat"
+ask = "Window or aisle?"
+polished = "An aisle seat, please."
+meaning = "Corredor."
+accept = ["Aisle, please", "An aisle seat"]
+tip = "'Aisle' soa como 'áil'. O 's' é mudo!"
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "Numa loja de roupas, o vendedor pergunta se pode ajudar. Você não precisa de nada."
+say = "No, thanks."
+respelling = "nôu, thénks."
+family = "shopping-help"
+ask = "Can I help you?"
+polished = "No, thanks, I'm okay."
+meaning = "Não, obrigado."
+accept = ["No, thank you", "No thanks"]
+tip = "Na loja, 'No, thanks' é o normal; só 'No' soa seco."
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "No caixa do mercado, a moça pergunta se você precisa de sacola. Você está com as mãos cheias."
+say = "Yes, please."
+respelling = "iés, plíiz."
+family = "shopping-bag"
+ask = "Need a bag?"
+polished = "Yes, one bag, please."
+meaning = "Sim, por favor."
+accept = ["Yes, one, please", "Yeah, please"]
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "Você sai do provador e o vendedor pergunta se a calça serviu. Ficou ótima."
+say = "Perfect!"
+family = "shopping-fit"
+ask = "Does it fit?"
+polished = "Perfect, thank you!"
+meaning = "Perfeita!"
+accept = ["It's perfect", "Perfect, thanks"]
+tip = "'Perfect' soa 'pérfect', com força no começo e o 't' final curtinho: não 'perféctchi'."
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "Na imigração, o agente pergunta se a viagem é a trabalho ou a passeio. Você está de férias."
+say = "Pleasure."
+family = "travel-immigration"
+ask = "Business or pleasure?"
+polished = "Pleasure, I'm on vacation."
+meaning = "A passeio."
+accept = ["For pleasure", "Vacation", "Tourism"]
+tip = "'Pleasure' soa 'pléjer': o 's' tem som de 'j'. Aqui quer dizer 'a passeio', não 'prazer'."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "No corredor do prédio, um vizinho pergunta se você é novo ali. Você acabou de se mudar."
+say = "Yes, I am."
+respelling = "iés, ai ém."
+family = "first-home"
+ask = "Are you new here?"
+polished = "Yes, I just moved in."
+meaning = "Sou, sim."
+accept = ["Yeah, I am", "Yes, I'm new"]
+tip = "A resposta curta repete o verbo da pergunta: 'Are you...?' → 'Yes, I am.' Só 'Yes, I'm.' está errado."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Na saída de uma festa, a pessoa que você conheceu hoje diz que foi um prazer te conhecer."
+say = "You too!"
+family = "first-goodbye"
+ask = "Nice meeting you!"
+polished = "You too! Take care."
+meaning = "Pra mim também!"
+accept = ["You too, bye", "Same here"]
+tip = "Responda 'You too!' (iu túu). Não diga 'Me too': isso é 'eu também' e soa como se você tivesse gostado de conhecer a si mesmo."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Numa festa, um convidado se apresenta e pergunta como você está. Você está bem."
+say = "Good, thanks."
+respelling = "gúd, thénks."
+family = "first-meet"
+ask = "How are you?"
+polished = "Good, thanks. And you?"
+meaning = "Bem, obrigado."
+accept = ["Fine, thanks", "I'm good, thanks", "Good, thank you"]
+tip = "Na conversa, 'Good, thanks' é o mais comum; o 'I'm fine, thank you, and you?' da escola soa de livro."
+
+# ---------------------------------------------------------------- short chunks
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Você chega no trabalho às oito e cumprimenta o porteiro."
+say = "Good morning."
+respelling = "gud mórnin."
+polished = "Good morning, how are you?"
+meaning = "Bom dia."
+accept = ["Morning"]
+tip = "Vale até o meio-dia. Depois disso é 'good afternoon'."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Você entra numa loja às três da tarde e cumprimenta a vendedora."
+say = "Good afternoon."
+respelling = "gud efternúun."
+polished = "Good afternoon, how are you?"
+meaning = "Boa tarde."
+accept = ["Afternoon"]
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Você chega no restaurante às oito da noite e cumprimenta a hostess."
+say = "Good evening."
+respelling = "gud íivnin."
+polished = "Good evening, table for two, please."
+meaning = "Boa noite."
+accept = ["Evening"]
+tip = "'Good evening' é para chegar. 'Good night' é só para se despedir."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Você vai dormir e se despede das pessoas na sala do hostel."
+say = "Good night."
+respelling = "gud náit."
+polished = "Good night, everyone. Sleep well."
+meaning = "Boa noite."
+accept = ["Night", "Night night"]
+tip = "Só se usa 'good night' na despedida, nunca para cumprimentar."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Você precisa passar por uma pessoa parada no corredor do mercado."
+say = "Excuse me."
+polished = "Excuse me, can I get by?"
+meaning = "Com licença."
+accept = ["Excuse me, please"]
+tip = "'Excuse me' soa como 'ekskiúz mi'."
+
+[[phrase]]
+topic = "restaurante"
+level = "A1"
+situation = "Vocês terminaram de jantar e o garçom pergunta se querem mais alguma coisa, mas vocês só querem pagar."
+say = "The check, please."
+family = "restaurant-meal-end"
+ask = "Can I get you anything else?"
+polished = "Could we have the check, please?"
+meaning = "A conta, por favor."
+accept = ["Check, please", "The bill, please", "Bill, please"]
+tip = "Nos EUA se diz 'check'; no Reino Unido, 'bill'."
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "Na feira, você aponta para um pote de mel sem preço."
+say = "How much?"
+polished = "How much is this, please?"
+meaning = "Quanto?"
+accept = ["How much is this?"]
+tip = "'How much' soa como 'hau mâtch'. O 'h' é um sopro, como o 'r' de 'rato'."
+
+[[phrase]]
+topic = "restaurante"
+level = "A1"
+situation = "Você acabou de sentar no restaurante e precisa lavar as mãos."
+say = "Where's the bathroom?"
+polished = "Excuse me, where's the bathroom?"
+meaning = "Onde fica o banheiro?"
+accept = ["Where is the bathroom?", "Where's the restroom?", "Where is the restroom?"]
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "Você sai do curso e se despede dos colegas que vai ver no dia seguinte."
+say = "See you tomorrow!"
+respelling = "síi iu tumórou!"
+polished = "See you all tomorrow!"
+meaning = "Até amanhã!"
+accept = ["See ya tomorrow"]
+
+[[phrase]]
+topic = "restaurante"
+level = "A1"
+situation = "O garçom oferece suco ou refrigerante, mas você só quer água."
+say = "Just water, please."
+family = "restaurant-drink"
+ask = "Would you like juice or soda?"
+former_asks = ["Would you like juice, soda, or wine?"]
+polished = "Just water for me, please."
+meaning = "Só água, por favor."
+accept = ["Just water", "Only water, please"]
+
+[[phrase]]
+topic = "restaurante"
+level = "A1"
+situation = "Você chega no balcão da cafeteria com um amigo."
+say = "Two coffees, please."
+polished = "Hi, two coffees, please."
+meaning = "Dois cafés, por favor."
+accept = ["Two coffees"]
+tip = "Plural: 'coffees', com o 's' no fim."
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "Um colega diz que adora pizza, e você também."
+say = "Me too."
+respelling = "mi túu."
+polished = "Me too! I love pizza."
+meaning = "Eu também."
+accept = ["Same here"]
+
+[[phrase]]
+topic = "viagem"
+level = "A1"
+situation = "Você está no meio de uma cidade desconhecida e para alguém na rua."
+say = "I'm lost."
+polished = "Excuse me, I'm lost. Can you help?"
+meaning = "Estou perdido."
+accept = ["I am lost", "I'm a bit lost"]
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "O atendente explica o caminho rápido demais pra você."
+say = "Slowly, please."
+polished = "Can you speak slowly, please?"
+meaning = "Devagar, por favor."
+accept = ["More slowly, please", "Slower, please"]
+tip = "'Slowly' soa como 'slôuli'."
+
+[[phrase]]
+topic = "restaurante"
+level = "A1"
+situation = "A cerveja acabou e você chama o garçom pra pedir outra."
+say = "One more, please."
+polished = "One more beer, please."
+meaning = "Mais uma, por favor."
+accept = ["Another one, please", "One more"]
+
+[[phrase]]
+topic = "compras"
+level = "A1"
+situation = "O caixa pergunta se você quer uma sacola pras suas duas coisinhas. Você não precisa."
+say = "No bag, thanks."
+family = "shopping-bag"
+ask = "Would you like a bag?"
+polished = "I don't need a bag, thanks."
+meaning = "Sem sacola, obrigado."
+accept = ["No bag, thank you", "I don't need a bag"]
+
+[[phrase]]
+topic = "emergência"
+level = "A1"
+situation = "Alguém acabou de roubar a bolsa de uma senhora na sua frente."
+say = "Call the police!"
+polished = "Someone call the police, now!"
+meaning = "Chama a polícia!"
+tip = "'Police' soa como 'palíis', com a força no 'líi', de 'i' longo."
+
+[[phrase]]
+topic = "comida e compras"
+level = "A1"
+situation = "Seu amigo pergunta se você quer parar pra comer."
+say = "I'm hungry."
+polished = "Yes, I'm really hungry."
+meaning = "Estou com fome."
+accept = ["I am hungry", "I'm so hungry"]
+tip = "'Hungry' (fome) soa como 'hângri', com o 'h' soprado, como o 'r' de 'rato'. Não confunda com 'angry' (bravo)."
+
+[[phrase]]
+topic = "saúde e social"
+level = "A1"
+situation = "Depois de um dia inteiro andando, seu amigo quer sair de novo."
+say = "I'm tired."
+polished = "Not tonight, I'm really tired."
+meaning = "Estou cansado."
+accept = ["I am tired", "I'm so tired"]
+tip = "'Tired' soa como 'táierd'."
+
+[[phrase]]
+topic = "viagem"
+level = "A1"
+situation = "O show acabou e você não acha por onde sair do estádio."
+say = "Where's the exit?"
+polished = "Excuse me, where's the exit?"
+meaning = "Onde fica a saída?"
+accept = ["Where is the exit?"]
+tip = "'Exit' soa como 'éksit' ou 'égzit'."
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "A1"
+situation = "Um turista pergunta o caminho do museu, que fica em frente."
+say = "Straight ahead."
+polished = "Go straight ahead, it's there."
+meaning = "Sempre reto."
+accept = ["Go straight ahead", "Straight on"]
+tip = "'Straight' soa como 'strêit'."
+
+[[phrase]]
+topic = "comida e compras"
+level = "A1"
+situation = "Na padaria, você não sabe o nome do pão e aponta pra ele."
+say = "This one, please."
+polished = "This one here, please."
+meaning = "Esse aqui, por favor."
+accept = ["This one", "That one, please"]
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "Você entrega o dinheiro para o caixa."
+say = "Here you go."
+polished = "Here you go, thanks."
+meaning = "Aqui está."
+accept = ["Here you are", "There you go"]
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "O atendente pede seu passaporte e você precisa procurar na mochila."
+say = "One moment, please."
+respelling = "uân môument, plíiz."
+polished = "Just one moment, please."
+meaning = "Um momento, por favor."
+accept = ["Just a moment", "One moment", "Just a second"]
+
+[[phrase]]
+topic = "restaurante"
+level = "A1"
+situation = "Você pede um refrigerante, mas está com dor de garganta."
+say = "No ice, please."
+polished = "No ice for me, please."
+meaning = "Sem gelo, por favor."
+accept = ["No ice", "Without ice, please"]
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "Sua amiga vai fazer uma entrevista de emprego amanhã."
+say = "Good luck!"
+respelling = "gud lâk!"
+polished = "Good luck tomorrow!"
+meaning = "Boa sorte!"
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "É aniversário de um colega e ele chega no escritório."
+say = "Happy birthday!"
+polished = "Happy birthday! Have a great day!"
+meaning = "Feliz aniversário!"
+
+[[phrase]]
+topic = "saúde e social"
+level = "A2"
+situation = "Um vizinho pergunta se pode deixar um pacote com você."
+say = "Of course."
+polished = "Of course, no problem."
+meaning = "Claro."
+accept = ["Sure, of course"]
+
+[[phrase]]
+topic = "saúde e social"
+level = "A2"
+situation = "Você se despede de um amigo que vai viajar."
+say = "Take care!"
+polished = "Take care, have a good trip!"
+meaning = "Se cuida!"
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "O Uber chegou e seus amigos ainda estão enrolando na porta."
+say = "Let's go!"
+respelling = "léts gôu!"
+polished = "Come on, let's go!"
+meaning = "Vamos!"
+accept = ["Come on, let's go"]
+
+[[phrase]]
+topic = "restaurante"
+level = "A2"
+situation = "Na lanchonete, perguntam se é pra comer aqui ou pra viagem."
+say = "To go, please."
+polished = "Can I get it to go?"
+meaning = "Pra viagem, por favor."
+accept = ["To go", "Takeaway, please"]
+tip = "Nos EUA se diz 'to go'; no Reino Unido, 'takeaway'."
+
+# ---------------------------------------------------------------- pre-A1: numbers, days, okay
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "PRE-A1"
+situation = "No elevador, alguém pergunta pra que andar você vai: o sexto."
+say = "Six."
+polished = "Six, please."
+meaning = "Seis."
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "A recepção do hotel pergunta a que horas você quer o café da manhã: às sete."
+say = "Seven."
+polished = "At seven, please."
+meaning = "Sete."
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "Na padaria, a atendente pergunta quantos pães você quer: oito."
+say = "Eight."
+polished = "Eight, please."
+meaning = "Oito."
+tip = "'Eight' acaba no 't', sem 'i' depois, senão vira 'eighty' (80). Pausa antes do 'please'."
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "O médico pergunta, de zero a dez, quanto está doendo: nove."
+say = "Nine."
+polished = "A nine. It really hurts."
+meaning = "Nove."
+tip = "'Hurts' é 'hârts', com o 'h' soprado, como o 'r' de 'rato', e sem 'i' antes do 's'. Fale tudo junto, sem pausa após 'nine'."
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "Na feira, o vendedor pergunta quantas maçãs você quer: dez."
+say = "Ten."
+polished = "Ten, please."
+meaning = "Dez."
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "O dentista pergunta que dia você pode voltar: segunda-feira."
+say = "Monday."
+polished = "Monday, if that works."
+meaning = "Segunda-feira."
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "Um colega pergunta quando é a festa: sexta-feira."
+say = "Friday."
+polished = "It's on Friday night."
+meaning = "Sexta-feira."
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "PRE-A1"
+situation = "O taxista confirma o endereço que você mostrou e você concorda."
+say = "Okay."
+polished = "Okay, that's right. Thanks."
+meaning = "Tá bom."
+accept = ["OK", "Alright", "All right"]
+
+# ---------------------------------------------------------------- pre-A1: at work
+
+[[phrase]]
+topic = "trabalho"
+level = "PRE-A1"
+situation = "Um colega vê você saindo com o notebook e pergunta aonde você vai: pra reunião."
+ask = "Where are you going?"
+say = "Meeting."
+polished = "I'm going to a meeting."
+meaning = "Reunião."
+accept = ["A meeting"]
+
+[[phrase]]
+topic = "trabalho"
+level = "PRE-A1"
+situation = "O cliente pergunta como pode te mandar o contrato: por e-mail."
+ask = "How should I send it?"
+say = "Email."
+respelling = "íimeil."
+polished = "By email, please."
+meaning = "E-mail."
+accept = ["By email", "E-mail", "Email, please.", "Please send it by email."]
+
+[[phrase]]
+topic = "trabalho"
+level = "PRE-A1"
+situation = "Meio-dia, um colega pergunta aonde todo mundo foi: almoçar."
+ask = "Where is everyone?"
+say = "Lunch."
+respelling = "lântch."
+polished = "They're all at lunch."
+meaning = "Almoço."
+accept = ["At lunch", "They're at lunch."]
+
+[[phrase]]
+topic = "trabalho"
+level = "PRE-A1"
+situation = "O chefe pergunta se o relatório já ficou pronto, e ficou."
+ask = "Is the report done?"
+say = "Done."
+respelling = "dân."
+polished = "Yes, it's all done."
+meaning = "Pronto, feito."
+accept = ["It's done", "Finished", "Yes, done.", "Yes, it's done."]
+
+[[phrase]]
+topic = "trabalho"
+level = "PRE-A1"
+situation = "Antes de começar a call, perguntam se você está pronto."
+ask = "Are you ready?"
+say = "Ready."
+polished = "Yes, I'm ready."
+meaning = "Pronto."
+accept = ["I'm ready", "Yes, ready."]
+
+[[phrase]]
+topic = "trabalho"
+level = "PRE-A1"
+situation = "Você entra na call das nove com o time todo."
+say = "Good morning, everyone."
+respelling = "gud mórnin, évriuan."
+polished = "Good morning, everyone. How are you?"
+meaning = "Bom dia, pessoal."
+accept = ["Morning, everyone", "Good morning, all"]
+
+[[phrase]]
+topic = "trabalho"
+level = "PRE-A1"
+situation = "Primeiro dia no escritório, e o notebook está sem internet."
+say = "Wi-Fi password?"
+respelling = "uái-fai péssuerd?"
+polished = "What's the Wi-Fi password, please?"
+meaning = "A senha do Wi-Fi?"
+accept = ["WiFi password?", "Wifi password"]
+
+[[phrase]]
+topic = "trabalho"
+level = "PRE-A1"
+situation = "Na chamada, você ficou em silêncio e o gerente pergunta se você ainda está aí."
+ask = "Are you there?"
+say = "I'm here."
+polished = "Yes, sorry, I'm here."
+meaning = "Estou aqui."
+accept = ["Here", "Yes, I'm here."]
+
+[[phrase]]
+topic = "trabalho"
+level = "PRE-A1"
+family = "work-deadline"
+situation = "Perguntam se você consegue terminar a tarefa hoje."
+ask = "Can you finish it today?"
+say = "Yes, I can."
+respelling = "iés, ai kén."
+polished = "Yes, I'll finish it today."
+meaning = "Sim, consigo."
+accept = ["Yes, I can do it"]
+
+[[phrase]]
+topic = "trabalho"
+level = "PRE-A1"
+situation = "Um colega pergunta como falar com você mais tarde."
+ask = "How can I contact you?"
+say = "Call me."
+respelling = "kól mi."
+polished = "Call me anytime."
+meaning = "Me liga."
+accept = ["Just call me"]
+
+# ---------------------------------------------------------------- pre-A1: tech
+
+[[phrase]]
+topic = "tecnologia"
+level = "PRE-A1"
+family = "tech-rollback"
+situation = "Seu deploy de agora quebrou o login. Um colega pergunta o que fazer, e você quer voltar pra versão anterior."
+ask = "Login is broken. What now?"
+say = "Roll back!"
+polished = "We should roll back now."
+meaning = "Faz o rollback!"
+accept = ["Rollback!", "Roll it back!"]
+tip = "'Roll' termina com 'l' de verdade: 'rôul', não 'rôu'. O 'r' é o do interior, não o de 'rato'."
+
+[[phrase]]
+topic = "tecnologia"
+level = "PRE-A1"
+situation = "O líder do time pergunta quem está de plantão hoje à noite, e é você."
+ask = "Who's on call tonight?"
+say = "I'm on call."
+respelling = "aim on kól."
+polished = "I'm on call this week."
+meaning = "Estou de plantão."
+accept = ["I'm on call tonight", "Me, I'm on call"]
+
+[[phrase]]
+topic = "tecnologia"
+level = "PRE-A1"
+situation = "Na daily, o líder pergunta como está sua tarefa. Você não consegue avançar porque depende de outra pessoa."
+ask = "How's the task going?"
+say = "Blocked."
+polished = "I'm blocked, waiting on review."
+meaning = "Travado."
+accept = ["I'm blocked", "I'm stuck"]
+tip = "'Blocked' tem uma sílaba só: 'blókt'. O '-ed' não vira 'éd'."
+
+[[phrase]]
+topic = "tecnologia"
+level = "PRE-A1"
+family = "tech-task"
+situation = "Na daily, chega a sua vez e o líder pergunta o que você vai fazer hoje. Você vai corrigir um bug."
+ask = "What are you doing today?"
+say = "Fixing a bug."
+polished = "I'm fixing a bug today."
+meaning = "Corrigindo um bug."
+accept = ["I'm fixing a bug", "Fixing bugs", "A bug fix"]
+tip = "'Fixing' soa 'FÍK-sin': o 'x' é 'ks', como em 'táxi', e o '-ing' termina no nariz, sem 'gui' no fim."
+
+[[phrase]]
+topic = "tecnologia"
+level = "PRE-A1"
+family = "tech-blockers"
+situation = "Na daily, depois de você contar sua tarefa, o líder pergunta se tem alguma coisa te travando. Não tem nada."
+ask = "Any blockers?"
+say = "No blockers."
+polished = "No blockers, all good."
+meaning = "Nenhum impedimento."
+accept = ["None", "Nope, no blockers", "No blockers for me"]
+tip = "Na daily, 'blocker' é o que o Scrum em português chama de 'impedimento'. 'Blockers' soa 'BLÓ-kerz', com 'ó' aberto."
+
+[[phrase]]
+topic = "tecnologia"
+level = "PRE-A1"
+family = "tech-review"
+situation = "Um colega pergunta se você já revisou o pull request dele. Você revisou e aprovou."
+ask = "Did you review my PR?"
+say = "Approved."
+polished = "I approved your pull request."
+meaning = "Aprovado."
+accept = ["It's approved", "I approved it", "Yes, approved."]
+tip = "'Approved' soa como 'aprúuvd'. O '-ed' não vira sílaba."
+
+[[phrase]]
+topic = "tecnologia"
+level = "PRE-A1"
+situation = "O líder pergunta se o bug que você estava corrigindo já foi resolvido. Já foi."
+ask = "Is the bug fixed?"
+say = "Fixed."
+polished = "Yes, it's fixed in production."
+meaning = "Corrigido."
+accept = ["It's fixed", "All fixed", "Yes, it's fixed."]
+tip = "'Fixed' soa como 'fíkst', uma sílaba só."
+
+[[phrase]]
+topic = "tecnologia"
+level = "PRE-A1"
+family = "tech-deploy"
+situation = "O gerente de produto pergunta no chat se a versão nova já está no ar. Você acabou de fazer o deploy."
+ask = "Is it live yet?"
+say = "Deployed."
+polished = "It's deployed to production now."
+meaning = "Deploy feito, já está no ar."
+accept = ["It's deployed", "It's live", "Yes, it's live."]
+tip = "'Deployed' soa como 'deplóid'. O '-ed' não vira sílaba."
+
+[[phrase]]
+topic = "tecnologia"
+level = "PRE-A1"
+situation = "Um colega mostra a mudança dele na tela e pergunta o que você achou. Está tudo certo."
+ask = "What do you think?"
+say = "Looks good."
+respelling = "luks gúd."
+polished = "Looks good to me, thanks."
+meaning = "Está bom."
+accept = ["Looks good to me", "Looks great"]
+
+[[phrase]]
+topic = "tecnologia"
+level = "PRE-A1"
+situation = "Um alerta disparou e o líder pergunta no chat quem pode olhar. Você vai cuidar disso."
+ask = "Can someone check this?"
+say = "On it!"
+respelling = "ón it!"
+polished = "I'm on it, checking now."
+meaning = "Deixa comigo!"
+accept = ["I'm on it", "I got it"]
+
+[[phrase]]
+topic = "tecnologia"
+level = "PRE-A1"
+situation = "Na revisão, um colega acha um erro no seu código antes de ir pra produção. Você agradece."
+say = "Good catch!"
+respelling = "gud kétch!"
+polished = "Good catch, thanks! I'll fix it."
+meaning = "Boa, bem visto!"
+accept = ["Nice catch!"]
+
+[[phrase]]
+topic = "tecnologia"
+level = "PRE-A1"
+situation = "Um colega diz que a aplicação travou e pergunta se você tem alguma ideia."
+ask = "The app froze. Any ideas?"
+say = "Restart it."
+polished = "Can you try restarting it?"
+meaning = "Reinicia."
+accept = ["Just restart it", "Try restarting it"]
