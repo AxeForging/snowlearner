@@ -25,6 +25,9 @@ const FADE_S: f32 = 0.02;
 /// A rock of the meteor rain under the last one, the spell's hit (dB, #559):
 /// heard on its own, and the final hit stays the loudest.
 const ROCK_HIT_DB: f32 = -4.0;
+/// A fire person landing (dB, #560): up to six in a second, so a soft tick
+/// well under the spell, the comet and the rocks.
+const EMBER_LAND_DB: f32 = -10.0;
 
 struct Recipe {
     secs: f32,
@@ -90,6 +93,20 @@ fn recipe(sound: Sound) -> Recipe {
         // A rock of the meteor rain before the last one (#559): the spark's
         // short hit, gone before the next rock strikes.
         Sound::RockHit => Recipe { seed: 16, ..recipe(Sound::Impact(Spell::Spark)) },
+        // A fire person landing (#560): a tiny high tick of fire, over before
+        // the next one a few frames later.
+        Sound::EmberLand => Recipe {
+            secs: 0.09,
+            from_hz: 700.0,
+            to_hz: 420.0,
+            thump_tau: 0.012,
+            crackle: 0.6,
+            crackle_tau: 0.025,
+            rumble: 0.0,
+            whoosh: STILL.0,
+            whoosh_hz: STILL.1,
+            seed: 17,
+        },
         // A summon bursts rather than hits (#276): a light, high whoosh and a
         // crackle of fire, no rumble; bigger summons last a little longer.
         Sound::Summon(spell) => {
@@ -248,6 +265,7 @@ pub fn offset_db(sound: Sound) -> f32 {
     match sound {
         Sound::Impact(_) | Sound::Comet | Sound::Summon(_) => 0.0,
         Sound::RockHit => ROCK_HIT_DB,
+        Sound::EmberLand => EMBER_LAND_DB,
         Sound::Swing => -6.0,
         Sound::ArrowHit => -8.0,
         Sound::ArrowLoose => -10.0,
@@ -276,7 +294,7 @@ mod tests {
 
     /// Every sound there is.
     fn every() -> impl Iterator<Item = Sound> {
-        ALL.into_iter().chain(SUMMONS).chain(SCENE).chain([Sound::RockHit])
+        ALL.into_iter().chain(SUMMONS).chain(SCENE).chain([Sound::RockHit, Sound::EmberLand])
     }
 
     /// Share of the energy under ~150 Hz.
@@ -332,6 +350,20 @@ mod tests {
         }
         let lens: Vec<usize> = SUMMONS.iter().map(|&s| render(s).len()).collect();
         assert!(lens.windows(2).all(|w| w[0] < w[1]), "a bigger summon lasts longer: {lens:?}");
+    }
+
+    #[test]
+    fn a_landing_fire_person_is_a_soft_tick_10_db_under_the_voice_and_never_clips() {
+        for reference in [loudness::SYSTEM_VOICE, -25.0] {
+            let v = at_level(Sound::EmberLand, reference);
+            let gap = reference - loudness::level(&v, RATE).unwrap();
+            assert!((gap - 10.0).abs() <= 1.0, "{gap} dB under the voice at {reference}");
+            let peak = v.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+            assert!(peak <= loudness::CEILING + 1e-6, "peaks at {peak}");
+        }
+        // Six land within a second: each tick is over well before the next frames.
+        assert!(render(Sound::EmberLand).len() <= RATE as usize / 8, "short");
+        assert!(offset_db(Sound::EmberLand) < offset_db(Sound::ArrowLoose) + 1e-3, "under the scene's own sounds");
     }
 
     #[test]

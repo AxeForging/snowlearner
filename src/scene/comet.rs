@@ -205,9 +205,11 @@ pub fn spawn_embers(
 }
 
 /// Moves fire people one step: in the air they melt nothing; on the snow they
-/// dash, dig and spend their budget; the faded ones are dropped.
-pub fn step_embers(embers: &mut Vec<Ember>, dt: f32, snow: &mut Snow, width: f32, rng: &mut Rng) {
+/// dash, dig and spend their budget; the faded ones are dropped. Returns how
+/// many touched the snow in this step (#560): the scene hears each one.
+pub fn step_embers(embers: &mut Vec<Ember>, dt: f32, snow: &mut Snow, width: f32, rng: &mut Rng) -> usize {
     let (lo, hi) = (2.0, width - 3.0);
+    let mut landings = 0;
     for e in embers.iter_mut() {
         e.run_t += dt;
         if let Some(f) = &mut e.flight {
@@ -216,6 +218,7 @@ pub fn step_embers(embers: &mut Vec<Ember>, dt: f32, snow: &mut Snow, width: f32
             e.x = f.x();
             if f.t >= f.dur {
                 e.flight = None;
+                landings += 1;
             }
             continue;
         }
@@ -251,6 +254,7 @@ pub fn step_embers(embers: &mut Vec<Ember>, dt: f32, snow: &mut Snow, width: f32
         e.budget -= snow.burn(e.x, EMBER_RADIUS, e.rate, dt, e.budget);
     }
     embers.retain(|e| e.life > 0.0);
+    landings
 }
 
 /// Draws fire people standing on the snow (`ground_y` = the bottom of the pile).
@@ -303,6 +307,8 @@ pub struct Comet {
     t: f32,
     landed: bool,
     pub embers: Vec<Ember>,
+    /// How many of its fire people landed in the last step (#560).
+    landings: usize,
 }
 
 /// The comet reached the pile at `x`.
@@ -314,7 +320,7 @@ impl Comet {
     /// A comet aimed at `to_x`, coming in from the side farther from it.
     pub fn new(to_x: f32, width: f32) -> Self {
         let from_x = if to_x < width / 2.0 { to_x + width * 0.45 } else { to_x - width * 0.45 };
-        Comet { from_x, to_x, t: 0.0, landed: false, embers: Vec::new() }
+        Comet { from_x, to_x, t: 0.0, landed: false, embers: Vec::new(), landings: 0 }
     }
 
     pub fn falling(&self) -> bool {
@@ -351,7 +357,13 @@ impl Comet {
         (self.from_x + (self.to_x - self.from_x) * k, -12.0 + (surface_y + 12.0) * k)
     }
 
+    /// Fire people that touched the snow in the last `step` (#560).
+    pub fn landings(&self) -> usize {
+        self.landings
+    }
+
     pub fn step(&mut self, dt: f32, snow: &mut Snow, width: f32, rng: &mut Rng) -> Option<Impact> {
+        self.landings = 0;
         if !self.landed {
             self.t += dt;
             if self.t < FALL_S {
@@ -367,7 +379,7 @@ impl Comet {
                 spawn_embers(self.to_x, area, self.travel(), n, budget, EMBER_SPEND_S, EMBER_LIFE, width, rng);
             return Some(Impact { x: self.to_x });
         }
-        step_embers(&mut self.embers, dt, snow, width, rng);
+        self.landings = step_embers(&mut self.embers, dt, snow, width, rng);
         None
     }
 

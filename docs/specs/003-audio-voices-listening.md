@@ -93,7 +93,7 @@ Status: approved in chat (2026-09-27).
   swings are never heard, and neither are his own shots (opening arrows, the owl): he only
   takes them outside a lesson (#385). Each plays under the voice
   (`effects::offset_db`): a rock of the meteor rain before the last −4 dB (#559), strike −6,
-  arrow hit −8, twang −10, slide and fall −12.
+  arrow hit −8, twang −10, a fire person landing −10 (#560), slide and fall −12.
 
 ## Voices & engines (`tts_engine`)
 | engine | how | voices listed from |
