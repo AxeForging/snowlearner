@@ -1,0 +1,65 @@
+13:39:04.308 snowlearner 0.1.117 started
+Voice engine unavailable (none found); captions will still show. Run `snowlearner doctor`.
+Speech recognition off (no model). Phrases are confirmed with the hotkey. `snowlearner model download` enables it.
+13:39:08.324 challenge: why=phrase box=- mode=repeat level=B2 item=PRE-A1 topic=entrevista tag="palavra · entrevista · repita" lines=[Entrevista por vídeo com uma empresa de fora. Para quebrar o gelo, o entrevistador pergunta de onde você é.] "Where are you from?" [Diga:] "I'm from Brazil." meaning="Do Brasil."
+13:39:08.324 speak [pt-BR] "Entrevista por vídeo com uma empresa de fora. Para quebrar o gelo, o entrevistador pergunta de onde você é."
+13:39:08.325 speak failed: no text-to-speech engine found (install speech-dispatcher or espeak-ng)
+13:39:08.325 spoken in 0.0 s
+13:39:11.066 playing the blaze impact (0.9 s)
+13:39:15.940 challenge: why=phrase box=- mode=repeat level=B2 item=PRE-A1 topic=entrevista tag="palavra · entrevista · repita" lines=[O entrevistador pergunta como você prefere trabalhar: de casa ou no escritório.] "Remote or in the office?" [Diga:] "Remote, if possible." meaning="Remoto."
+13:39:15.940 speak [pt-BR] "O entrevistador pergunta como você prefere trabalhar: de casa ou no escritório."
+13:39:15.940 speak failed: no text-to-speech engine found (install speech-dispatcher or espeak-ng)
+13:39:15.940 spoken in 0.0 s
+13:39:18.639 playing the blaze impact (0.9 s)
+13:39:23.553 challenge: why=phrase box=- mode=repeat level=B2 item=PRE-A1 topic=entrevista tag="palavra · entrevista · repita" lines=[O entrevistador quer saber o seu nível de inglês e oferece três opções.] "Basic, intermediate or advanced?" [Diga:] "My English is basic." meaning="Básico."
+13:39:23.553 speak [pt-BR] "O entrevistador quer saber o seu nível de inglês e oferece três opções."
+13:39:23.553 speak failed: no text-to-speech engine found (install speech-dispatcher or espeak-ng)
+13:39:23.553 spoken in 0.0 s
+13:39:26.260 playing the blaze impact (0.9 s)
+13:39:31.169 challenge: why=phrase box=- mode=repeat level=B2 item=PRE-A1 topic=entrevista tag="palavra · entrevista · repita" lines=[Entrevista técnica por vídeo. A conexão falha no meio da pergunta e você não pegou nada.] "So, tell me about your..." [Diga:] "Sorry, can you repeat that?" meaning="Como? Pode repetir?"
+13:39:31.169 speak [pt-BR] "Entrevista técnica por vídeo. A conexão falha no meio da pergunta e você não pegou nada."
+13:39:31.169 speak failed: no text-to-speech engine found (install speech-dispatcher or espeak-ng)
+13:39:31.169 spoken in 0.0 s
+13:39:33.823 playing the blaze impact (0.9 s)
+13:39:38.785 speak [pt-BR] "O entrevistador quer saber o seu nível de inglês e oferece três opções."
+13:39:38.785 challenge: why=phrase box=- mode=repeat level=B2 item=PRE-A1 topic=entrevista tag="palavra · entrevista · repita" lines=[O entrevistador quer saber o seu nível de inglês e oferece três opções.] "Basic, intermediate or advanced?" [Diga:] "My English is basic." meaning="Básico."
+13:39:38.785 speak failed: no text-to-speech engine found (install speech-dispatcher or espeak-ng)
+13:39:38.785 spoken in 0.0 s
+13:39:41.414 playing the meteor rock hit (0.3 s)
+13:39:41.615 playing the meteor rock hit (0.3 s)
+13:39:41.816 playing the meteor rock hit (0.3 s)
+13:39:42.016 playing the meteor rock hit (0.3 s)
+13:39:42.217 playing the meteor rock hit (0.3 s)
+13:39:42.419 playing the blaze impact (0.9 s)
+13:39:46.401 challenge: why=phrase box=- mode=repeat level=B2 item=PRE-A1 topic=entrevista tag="palavra · entrevista · repita" lines=[O entrevistador pergunta qual é a jornada que você procura: período integral ou meio período.] "Full-time or part-time?" [Diga:] "I'm looking for full-time work." meaning="Período integral."
+13:39:46.402 speak [pt-BR] "O entrevistador pergunta qual é a jornada que você procura: período integral ou meio período."
+13:39:46.402 speak failed: no text-to-speech engine found (install speech-dispatcher or espeak-ng)
+13:39:46.402 spoken in 0.0 s
+13:39:49.039 playing the blaze impact (0.9 s)
+13:39:49.210 playing the comet impact (1.8 s)
+13:39:49.906 playing the fire person landed (0.1 s)
+13:39:49.940 playing the fire person landed (0.1 s)
+13:39:49.974 playing the fire person landed (0.1 s)
+13:39:50.107 playing the fire person landed (0.1 s)
+13:39:50.108 playing the fire person landed (0.1 s)
+13:39:54.016 challenge: why=phrase box=- mode=repeat level=B2 item=PRE-A1 topic=entrevista tag="palavra · entrevista · repita" lines=[Entrevista por vídeo com uma empresa de fora. Para quebrar o gelo, o entrevistador pergunta de onde você é.] "Where are you from?" [Diga:] "I'm from Brazil." meaning="Do Brasil."
+13:39:54.016 speak [pt-BR] "Entrevista por vídeo com uma empresa de fora. Para quebrar o gelo, o entrevistador pergunta de onde você é."
+13:39:54.016 speak failed: no text-to-speech engine found (install speech-dispatcher or espeak-ng)
+13:39:54.016 spoken in 0.0 s
+13:39:56.605 playing the meteor rock hit (0.3 s)
+13:39:56.805 playing the meteor rock hit (0.3 s)
+13:39:57.013 playing the meteor rock hit (0.3 s)
+13:39:57.213 playing the meteor rock hit (0.3 s)
+13:39:57.414 playing the meteor rock hit (0.3 s)
+13:39:57.619 playing the blaze impact (0.9 s)
+13:40:01.630 challenge: why=phrase box=- mode=repeat level=B2 item=PRE-A1 topic=entrevista tag="palavra · entrevista · repita" lines=[Entrevista para uma vaga técnica. O entrevistador pergunta com qual sistema você prefere trabalhar.] "Linux or Windows?" [Diga:] "I prefer Linux." meaning="Linux."
+13:40:01.630 speak [pt-BR] "Entrevista para uma vaga técnica. O entrevistador pergunta com qual sistema você prefere trabalhar."
+13:40:01.630 speak failed: no text-to-speech engine found (install speech-dispatcher or espeak-ng)
+13:40:01.630 spoken in 0.0 s
+13:40:04.271 playing the blaze summon (0.7 s)
+13:40:04.972 playing the fire person landed (0.1 s)
+13:40:05.005 playing the fire person landed (0.1 s)
+13:40:05.072 playing the fire person landed (0.1 s)
+13:40:05.072 playing the fire person landed (0.1 s)
+13:40:05.206 playing the fire person landed (0.1 s)
+13:40:05.206 playing the fire person landed (0.1 s)
