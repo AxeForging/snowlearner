@@ -2647,6 +2647,15 @@ mod tests {
     }
 
     #[test]
+    fn the_panel_footer_fits_with_the_keys_that_close_it() {
+        for native in Native::ALL {
+            let footer = T::PanelFooter.get(native);
+            assert!(font::text_width(footer) <= WIDTH - 12, "{footer:?} {native:?} is wider than the panel");
+            assert!(footer.ends_with("Esc"), "{footer:?} {native:?} must end with the key that closes the panel");
+        }
+    }
+
+    #[test]
     fn the_panel_is_reopened_on_its_rows_not_a_stale_list() {
         let mut m = menu();
         let mut s = Settings::default();
