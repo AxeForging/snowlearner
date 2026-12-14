@@ -22,6 +22,9 @@ pub const RATE: u32 = 24_000;
 const ATTACK_S: f32 = 0.003;
 /// Fade at the very end so the last sample is silent (s).
 const FADE_S: f32 = 0.02;
+/// A rock of the meteor rain under the last one, the spell's hit (dB, #559):
+/// heard on its own, and the final hit stays the loudest.
+const ROCK_HIT_DB: f32 = -4.0;
 
 struct Recipe {
     secs: f32,
@@ -84,6 +87,9 @@ fn recipe(sound: Sound) -> Recipe {
             whoosh_hz: STILL.1,
             seed: 3,
         },
+        // A rock of the meteor rain before the last one (#559): the spark's
+        // short hit, gone before the next rock strikes.
+        Sound::RockHit => Recipe { seed: 16, ..recipe(Sound::Impact(Spell::Spark)) },
         // A summon bursts rather than hits (#276): a light, high whoosh and a
         // crackle of fire, no rumble; bigger summons last a little longer.
         Sound::Summon(spell) => {
@@ -241,6 +247,7 @@ pub fn render(sound: Sound) -> Vec<f32> {
 pub fn offset_db(sound: Sound) -> f32 {
     match sound {
         Sound::Impact(_) | Sound::Comet | Sound::Summon(_) => 0.0,
+        Sound::RockHit => ROCK_HIT_DB,
         Sound::Swing => -6.0,
         Sound::ArrowHit => -8.0,
         Sound::ArrowLoose => -10.0,
@@ -267,6 +274,11 @@ mod tests {
     /// The scene's own sounds (#387).
     const SCENE: [Sound; 5] = [Sound::Swing, Sound::ArrowLoose, Sound::ArrowHit, Sound::Slide, Sound::Tumble];
 
+    /// Every sound there is.
+    fn every() -> impl Iterator<Item = Sound> {
+        ALL.into_iter().chain(SUMMONS).chain(SCENE).chain([Sound::RockHit])
+    }
+
     /// Share of the energy under ~150 Hz.
     fn low_share(v: &[f32]) -> f32 {
         let p = pole(150.0);
@@ -292,7 +304,7 @@ mod tests {
     fn every_sound_plays_at_the_voice_level_without_clipping() {
         // SAPI's level and the learner's Kokoro voice, measured for #162.
         for reference in [loudness::SYSTEM_VOICE, -25.0] {
-            for s in ALL.into_iter().chain(SUMMONS).chain(SCENE) {
+            for s in every() {
                 let v = at_level(s, reference);
                 let l = loudness::level(&v, RATE).unwrap();
                 let want = reference + offset_db(s);
@@ -305,7 +317,7 @@ mod tests {
 
     #[test]
     fn a_sound_starts_and_ends_without_a_click() {
-        for s in ALL.into_iter().chain(SUMMONS).chain(SCENE) {
+        for s in every() {
             let v = render(s);
             assert!(v[0].abs() < 0.05 && v[v.len() - 1].abs() < 1e-3, "{s:?}: {} … {}", v[0], v[v.len() - 1]);
         }
@@ -320,6 +332,20 @@ mod tests {
         }
         let lens: Vec<usize> = SUMMONS.iter().map(|&s| render(s).len()).collect();
         assert!(lens.windows(2).all(|w| w[0] < w[1]), "a bigger summon lasts longer: {lens:?}");
+    }
+
+    #[test]
+    fn a_rock_of_the_rain_is_a_short_knock_4_db_under_the_last_one() {
+        let rock = at_level(Sound::RockHit, -25.0);
+        for spell in [Spell::Spark, Spell::Fireball, Spell::Blaze] {
+            let last = at_level(Sound::Impact(spell), -25.0);
+            let gap = loudness::level(&last, RATE).unwrap() - loudness::level(&rock, RATE).unwrap();
+            assert!((gap - 4.0).abs() <= 0.5, "{spell:?}: {gap} dB under the last rock");
+        }
+        // Six of them fall 0.2 s apart: the knock is over before the next one.
+        let energy = |v: &[f32]| v.iter().map(|x| x * x).sum::<f32>();
+        let next = (0.2 * RATE as f32) as usize;
+        assert!(energy(&rock[next..]) < 0.01 * energy(&rock), "still sounding when the next rock strikes");
     }
 
     #[test]
@@ -344,7 +370,7 @@ mod tests {
 
     #[test]
     fn every_sound_is_its_own_and_the_same_every_time() {
-        let all: Vec<Sound> = ALL.into_iter().chain(SUMMONS).chain(SCENE).collect();
+        let all: Vec<Sound> = every().collect();
         for (i, &a) in all.iter().enumerate() {
             assert_eq!(render(a), render(a), "{a:?} renders the same");
             for &b in &all[i + 1..] {
