@@ -27,7 +27,9 @@ The executable is not signed, and Defender may flag a new build by mistake (`…
 machine-learning verdicts). Every build of the release workflow therefore scans it, and a flagged
 one stops the release before it is published (`scripts/defender-scan.ps1`). The scan also fails when
 it proves nothing: old definitions, no answer from Defender's cloud, or a test file it should flag
-and did not; running the job again is then enough. When a build is flagged:
+and did not. Old definitions get the update again every 10 seconds for up to 3 minutes, and the log
+shows what each failed try answered (#538); if they are still old, running the job again is the
+way out, since another run may get a runner that updates. When a build is flagged:
 
 1. Read the name Defender gave in the log of the *build* job.
 2. Send the file to Microsoft as a false positive: <https://www.microsoft.com/wdsi/filesubmission>.
