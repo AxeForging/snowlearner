@@ -6,6 +6,8 @@ pub mod flashcard;
 pub mod lesson;
 pub mod menu;
 pub mod platform;
+pub mod release_notes;
+pub mod whats_new;
 
 use crate::app::lesson::target_speed;
 use crate::config::level::Commitment;
@@ -31,8 +33,10 @@ use flashcard::{Button, FlashcardView};
 use lesson::{Input, Lesson, Options};
 use menu::{Action, Item, Menu};
 use platform::{Rect, Resolved, Session};
+use release_notes::{Due, LAST_SEEN_KEY, ReleaseNotes, Version};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use whats_new::WhatsNew;
 use winit::application::ApplicationHandler;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::event::{ElementState, KeyEvent, Modifiers, MouseButton, WindowEvent};
@@ -120,6 +124,7 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Resul
 
     let deck = settings.deck(&paths.decks_dir())?;
     let history = History::open(&paths.db_file())?;
+    let news = whats_new(&history, &ReleaseNotes::built_in(), Version::running());
     let event_loop = build_event_loop(&resolved)?;
     let proxy = event_loop.create_proxy();
 
@@ -228,6 +233,8 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Resul
         card_win: None,
         want_card: false,
         card_job: None,
+        news,
+        news_win: None,
         progress_at: Instant::now(),
         modifiers: Modifiers::default(),
         orb: None,
@@ -246,6 +253,33 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Resul
     };
     event_loop.run_app(&mut app).context("event loop failed")?;
     Ok(())
+}
+
+/// The card of what changed, when this start has it to show (#570); when not,
+/// the running version is recorded here if it is the newest one seen.
+fn whats_new(history: &History, notes: &ReleaseNotes, running: Version) -> Option<WhatsNew> {
+    let read = || -> Result<_> { Ok((history.meta(LAST_SEEN_KEY)?, history.has_practice()?)) };
+    let (last_seen, practiced) = match read() {
+        Ok((last_seen, practiced)) => (last_seen.and_then(|v| v.parse().ok()), practiced),
+        Err(e) => {
+            eprintln!("could not read the last version seen: {e:#}");
+            return None;
+        }
+    };
+    match release_notes::due(notes, last_seen, running, practiced) {
+        Due::Show(notes) => Some(WhatsNew::new(notes, last_seen, running)),
+        Due::Record => {
+            record_seen(history, running);
+            None
+        }
+        Due::Nothing => None,
+    }
+}
+
+fn record_seen(history: &History, version: Version) {
+    if let Err(e) = history.set_meta(LAST_SEEN_KEY, &version.to_string()) {
+        eprintln!("could not keep the last version seen: {e:#}");
+    }
 }
 
 /// The panel's scale on a screen `screen_h` pixels tall: smaller where
@@ -335,7 +369,7 @@ struct Surface {
     scale: u32,
 }
 
-/// The word card's window (#464), with the mouse over it.
+/// A card's window (#464, #570), with the mouse over it.
 struct CardWindow {
     surface: Surface,
     /// In window pixels; None while the mouse is elsewhere.
@@ -349,6 +383,32 @@ impl CardWindow {
     fn art_cursor(&self) -> Option<(i32, i32)> {
         let scale = self.surface.scale as f64;
         self.cursor.map(|(x, y)| ((x / scale).floor() as i32, (y / scale).floor() as i32))
+    }
+
+    /// Follows the mouse: a drag moves the card, as the orb. The art pixel of
+    /// a click that just ended, if this event ends one.
+    fn mouse(&mut self, event: &WindowEvent) -> Option<(i32, i32)> {
+        match event {
+            WindowEvent::CursorLeft { .. } => self.cursor = None,
+            WindowEvent::CursorMoved { position, .. } => {
+                self.cursor = Some((position.x, position.y));
+                // Moving while pressed = drag the card around.
+                if let Some((px, py)) = self.press
+                    && (position.x - px).abs() + (position.y - py).abs() > 4.0
+                {
+                    self.press = None;
+                    let _ = self.surface.window.drag_window();
+                }
+            }
+            WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. } => {
+                self.press = self.cursor;
+            }
+            WindowEvent::MouseInput { state: ElementState::Released, button: MouseButton::Left, .. } => {
+                return self.press.take().and(self.art_cursor());
+            }
+            _ => {}
+        }
+        None
     }
 }
 
@@ -365,6 +425,29 @@ struct Weather {
     surface: Surface,
     scene: Scene,
     last: Instant,
+}
+
+/// Tells the X11 window manager that nobody asked for this window, so it does
+/// not get the keyboard when it shows: `_NET_WM_USER_TIME` 0 (EWMH). Nothing
+/// on Wayland, where the compositor decides.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn unfocused_on_x11(window: &Window) {
+    use winit::raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
+    use x11_dl::xlib;
+    let (Ok(display), Ok(handle)) = (window.display_handle(), window.window_handle()) else { return };
+    let (RawDisplayHandle::Xlib(display), RawWindowHandle::Xlib(handle)) = (display.as_raw(), handle.as_raw()) else {
+        return;
+    };
+    let (Some(display), Ok(lib)) = (display.display, xlib::Xlib::open()) else { return };
+    let display = display.as_ptr().cast::<xlib::Display>();
+    let never: std::os::raw::c_ulong = 0;
+    // SAFETY: winit's own connection, open while `window` is, used from its
+    // thread; one 32-bit item, which Xlib takes as a C long.
+    unsafe {
+        let name = (lib.XInternAtom)(display, c"_NET_WM_USER_TIME".as_ptr(), xlib::False);
+        let value = (&raw const never).cast::<std::os::raw::c_uchar>();
+        (lib.XChangeProperty)(display, handle.window, name, xlib::XA_CARDINAL, 32, xlib::PropModeReplace, value, 1);
+    }
 }
 
 /// A window's outer rect (title bar included) in physical screen pixels.
@@ -437,6 +520,10 @@ struct App {
     want_card: bool,
     /// The job saying the card's word, so its failure is told on the card.
     card_job: Option<u64>,
+    /// What changed since the version the learner had (#570), until they close
+    /// the card, and its window while nothing else is in its place.
+    news: Option<WhatsNew>,
+    news_win: Option<CardWindow>,
     /// When the PROGRESSO numbers were last read from the history.
     progress_at: Instant,
     cursor: (f64, f64),
@@ -700,10 +787,11 @@ impl App {
         }
     }
 
-    /// The panel or the word card on screen, while the overlay could cover it.
-    /// Only one of them is open at a time.
+    /// The panel or a card on screen, while the overlay could cover it. Only
+    /// one of them is open at a time.
     fn panel_rect(&self) -> Option<Rect> {
-        let open = self.menu_win.as_ref().or(self.card_win.as_ref().map(|w| &w.surface));
+        let card = self.card_win.as_ref().or(self.news_win.as_ref()).map(|w| &w.surface);
+        let open = self.menu_win.as_ref().or(card);
         open.filter(|_| self.resolved.overlay).and_then(|m| panel_rect(&m.window))
     }
 
@@ -1270,27 +1358,99 @@ impl App {
         }
         self.menu_win = None;
         self.card.open(self.lesson.flashcards(), &self.settings, chrono::Local::now().date_naive());
+        let title = T::CardWindow.get(self.settings.native);
+        self.card_win = self.open_card(el, title, (flashcard::WIDTH, flashcard::HEIGHT), true);
+        if let Some(w) = &self.card_win {
+            w.surface.window.focus_window(); // opened by a key: the next one goes to it
+        }
+    }
+
+    /// A card's window beside the orb, for `w` × `h` art pixels. `active` asks
+    /// for the keyboard; without it, what the learner types goes on where it was.
+    fn open_card(&self, el: &ActiveEventLoop, title: &str, (w, h): (i32, i32), active: bool) -> Option<CardWindow> {
         let (orb, screen) = self.orb_on_screen();
         let scale = menu_scale(screen.h).max(self.settings.scale_for(screen.h));
-        let size = PhysicalSize::new(flashcard::WIDTH as u32 * scale, flashcard::HEIGHT as u32 * scale);
+        let size = PhysicalSize::new(w as u32 * scale, h as u32 * scale);
         let (x, y) = platform::beside_orb(orb, (size.width, size.height), screen);
-        let title = T::CardWindow.get(self.settings.native);
-        let attrs = Self::floating_attributes(title, PhysicalPosition::new(x, y), size).with_window_icon(Self::icon());
+        // X11 has no `with_active`: there the window is marked before it shows.
+        let x11 = cfg!(all(unix, not(target_os = "macos")));
+        let attrs = Self::floating_attributes(title, PhysicalPosition::new(x, y), size)
+            .with_window_icon(Self::icon())
+            .with_active(active)
+            .with_visible(active || !x11);
         let window = match el.create_window(attrs) {
             Ok(w) => Arc::new(w),
             Err(e) => {
-                eprintln!("could not open the word card: {e}");
-                return;
+                eprintln!("could not open the card: {e}");
+                return None;
             }
         };
+        #[cfg(all(unix, not(target_os = "macos")))]
+        if !active {
+            unfocused_on_x11(&window);
+            window.set_visible(true);
+        }
         match Screen::new(window.clone(), true) {
             Ok(screen) => {
-                window.focus_window(); // opened by a key: the next one goes to it
-                let canvas = Canvas::new(flashcard::WIDTH, flashcard::HEIGHT);
-                let surface = Surface { window, screen, canvas, scale };
-                self.card_win = Some(CardWindow { surface, cursor: None, press: None });
+                let surface = Surface { window, screen, canvas: Canvas::new(w, h), scale };
+                Some(CardWindow { surface, cursor: None, press: None })
             }
-            Err(e) => eprintln!("could not draw the word card: {e:#}"),
+            Err(e) => {
+                eprintln!("could not draw the card: {e:#}");
+                None
+            }
+        }
+    }
+
+    /// Opens the card of what changed (#570) when nothing else is in its
+    /// place, and takes it away for a lesson, the panel or the word card: it
+    /// comes back after them, until it is closed.
+    fn update_news(&mut self, el: &ActiveEventLoop) {
+        if !self.lesson.is_idle() || self.menu_win.is_some() || self.card_win.is_some() {
+            self.news_win = None;
+            return;
+        }
+        let (None, Some(news), Some(_)) = (&self.news_win, &mut self.news, &self.scene) else { return };
+        let n = self.settings.native;
+        news.open(n);
+        let size = news.size();
+        self.news_win = self.open_card(el, T::NewsWindow.get(n), size, false);
+        if self.news_win.is_none() {
+            self.news = None; // no window here: the next start tries again
+        }
+    }
+
+    /// The learner closed the card: it does not come back for these versions.
+    fn close_news(&mut self) {
+        self.news_win = None;
+        let Some(news) = self.news.take() else { return };
+        // The lesson keeps the open history; this one is only for the mark.
+        match History::open(&self.paths.db_file()) {
+            Ok(history) => record_seen(&history, news.running()),
+            Err(e) => eprintln!("could not keep the last version seen: {e:#}"),
+        }
+    }
+
+    fn news_event(&mut self, event: WindowEvent) {
+        let (Some(w), Some(news)) = (&mut self.news_win, &self.news) else { return };
+        if w.mouse(&event).is_some_and(|at| news.closes_at(at)) {
+            self.close_news();
+            return;
+        }
+        match event {
+            WindowEvent::CloseRequested => self.close_news(),
+            WindowEvent::RedrawRequested => {
+                let cursor = w.art_cursor();
+                news.draw(&mut w.surface.canvas, cursor);
+                w.surface.screen.present(&w.surface.canvas, w.surface.scale);
+            }
+            // Only once a click gave it the keyboard.
+            WindowEvent::KeyboardInput {
+                event: KeyEvent { logical_key: Key::Named(NamedKey::Escape), state: ElementState::Pressed, .. },
+                is_synthetic: false,
+                ..
+            } => self.close_news(),
+            _ => {}
         }
     }
 
@@ -1334,32 +1494,18 @@ impl App {
 
     fn card_event(&mut self, event: WindowEvent) {
         let Some(w) = &mut self.card_win else { return };
+        if let Some((x, y)) = w.mouse(&event) {
+            if let Some(button) = self.card.button_at(x, y) {
+                self.card_press(button);
+            }
+            return;
+        }
         match event {
             WindowEvent::CloseRequested => self.card_win = None,
             WindowEvent::RedrawRequested => {
                 let cursor = w.art_cursor();
                 self.card.draw(&mut w.surface.canvas, cursor);
                 w.surface.screen.present(&w.surface.canvas, w.surface.scale);
-            }
-            WindowEvent::CursorLeft { .. } => w.cursor = None,
-            WindowEvent::CursorMoved { position, .. } => {
-                w.cursor = Some((position.x, position.y));
-                // Moving while pressed = drag the card around, as the orb.
-                if let Some((px, py)) = w.press
-                    && (position.x - px).abs() + (position.y - py).abs() > 4.0
-                {
-                    w.press = None;
-                    let _ = w.surface.window.drag_window();
-                }
-            }
-            WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. } => {
-                w.press = w.cursor;
-            }
-            WindowEvent::MouseInput { state: ElementState::Released, button: MouseButton::Left, .. } => {
-                let at = w.press.take().and(w.art_cursor());
-                if let Some(button) = at.and_then(|(x, y)| self.card.button_at(x, y)) {
-                    self.card_press(button);
-                }
             }
             WindowEvent::KeyboardInput {
                 event: KeyEvent { logical_key, state: ElementState::Pressed, repeat: false, .. },
@@ -1617,7 +1763,9 @@ impl ApplicationHandler<UserEvent> for App {
             WindowEvent::Focused(_) | WindowEvent::Occluded(false) | WindowEvent::ScaleFactorChanged { .. }
         ) {
             let card = self.card_win.as_mut().map(|w| &mut w.surface);
-            for s in [self.main.as_mut(), self.menu_win.as_mut(), self.orb.as_mut(), card].into_iter().flatten() {
+            let news = self.news_win.as_mut().map(|w| &mut w.surface);
+            let (main, menu, orb) = (self.main.as_mut(), self.menu_win.as_mut(), self.orb.as_mut());
+            for s in [main, menu, orb, card, news].into_iter().flatten() {
                 if s.window.id() == id {
                     s.screen.invalidate();
                 }
@@ -1696,6 +1844,10 @@ impl ApplicationHandler<UserEvent> for App {
         }
         if self.card_win.as_ref().is_some_and(|w| w.surface.window.id() == id) {
             self.card_event(event);
+            return;
+        }
+        if self.news_win.as_ref().is_some_and(|w| w.surface.window.id() == id) {
+            self.news_event(event);
             return;
         }
         let is_menu = self.menu_win.as_ref().is_some_and(|m| m.window.id() == id);
@@ -1821,6 +1973,7 @@ impl ApplicationHandler<UserEvent> for App {
         if !self.lesson.is_idle() {
             self.card_win = None;
         }
+        self.update_news(el);
         if self.resolved.overlay
             && let Some(held) = crate::control::modkeys::ctrl_alt_held()
         {
@@ -1851,7 +2004,7 @@ impl ApplicationHandler<UserEvent> for App {
             if let Some(m) = &self.menu_win {
                 m.window.request_redraw();
             }
-            if let Some(w) = &self.card_win {
+            for w in [&self.card_win, &self.news_win].into_iter().flatten() {
                 w.surface.window.request_redraw();
             }
             if let Some(o) = &self.orb {
@@ -1865,5 +2018,71 @@ impl ApplicationHandler<UserEvent> for App {
             }
         }
         el.set_control_flow(ControlFlow::WaitUntil(self.next_frame));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::history::Attempt;
+
+    fn v(s: &str) -> Version {
+        s.parse().unwrap()
+    }
+
+    fn notes() -> ReleaseNotes {
+        ReleaseNotes::parse(
+            "[\"0.2.1\"]\nfix = [{ pt-BR = \"c1\", en = \"f1\" }]\n\
+             [\"0.2.2\"]\nfix = [{ pt-BR = \"c2\", en = \"f2\" }]\n\
+             [\"0.2.3\"]\nquiet = true",
+        )
+        .unwrap()
+    }
+
+    fn practice(h: &History) {
+        let (language, say) = ("en".to_string(), "Hello.".to_string());
+        let (meaning, heard, at) = ("Olá.".to_string(), say.clone(), chrono::Local::now());
+        h.record(&Attempt { at, language, say, meaning, heard, score: 1.0, success: true }).unwrap();
+    }
+
+    /// One start of the app on `version`, with the history file of `dir`;
+    /// `close`: the learner closes the card if it is there. Says if it was.
+    fn start(dir: &std::path::Path, version: &str, close: bool) -> bool {
+        let history = History::open(&dir.join("h.sqlite3")).unwrap();
+        let card = whats_new(&history, &notes(), v(version));
+        if let Some(card) = card.as_ref().filter(|_| close) {
+            record_seen(&history, card.running());
+        }
+        card.is_some()
+    }
+
+    #[test]
+    fn the_card_comes_back_until_it_is_closed_and_then_never_again() {
+        let dir = tempfile::tempdir().unwrap();
+        practice(&History::open(&dir.path().join("h.sqlite3")).unwrap());
+        assert!(start(dir.path(), "0.2.1", false));
+        assert!(start(dir.path(), "0.2.1", true), "not closed: still there on the next start");
+        assert!(!start(dir.path(), "0.2.1", false));
+        assert!(start(dir.path(), "0.2.2", true), "a newer version has its own");
+        assert!(!start(dir.path(), "0.2.1", false), "back to the older one");
+        assert!(!start(dir.path(), "0.2.2", false), "which did not forget the newest seen");
+    }
+
+    #[test]
+    fn a_first_installation_gets_no_card_now_and_the_next_versions_later() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(!start(dir.path(), "0.2.1", false));
+        practice(&History::open(&dir.path().join("h.sqlite3")).unwrap());
+        assert!(!start(dir.path(), "0.2.1", false), "practice after the first start changes nothing");
+        assert!(start(dir.path(), "0.2.3", false), "the notes of 0.2.2, skipped, on a version with none");
+    }
+
+    #[test]
+    fn a_mark_that_is_not_a_version_counts_as_none() {
+        let dir = tempfile::tempdir().unwrap();
+        let history = History::open(&dir.path().join("h.sqlite3")).unwrap();
+        history.set_meta(LAST_SEEN_KEY, "banana").unwrap();
+        practice(&history);
+        assert!(start(dir.path(), "0.2.2", false));
     }
 }

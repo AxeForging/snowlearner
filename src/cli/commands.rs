@@ -3,6 +3,7 @@
 use super::{AudioAction, Cli, Cmd, ConfigAction, ModelAction, RunArgs, ShortcutAction, VoicesAction};
 use crate::app::flashcard;
 use crate::app::platform::{self, Session};
+use crate::app::release_notes::{ReleaseNotes, Version};
 use crate::config::level::Commitment;
 use crate::config::paths::Paths;
 use crate::config::settings::{MODELS, Settings};
@@ -74,6 +75,10 @@ pub fn dispatch(cli: Cli) -> Result<()> {
             Ok(())
         }
         Cmd::Model { action: ModelAction::Bench { wav } } => bench_model(&settings, &paths, wav.as_deref()),
+        Cmd::ReleaseNotes => {
+            print!("{}", ReleaseNotes::built_in().release_text(Version::running())?);
+            Ok(())
+        }
         Cmd::Doctor => doctor(&settings, &paths),
         Cmd::Audio { action } => audio(&settings, &paths, action),
         Cmd::Voices { action } => voices(&settings, action),
