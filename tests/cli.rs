@@ -721,6 +721,16 @@ fn ambient_switches_listening_in_the_running_instance() {
 }
 
 #[test]
+fn flashcard_reaches_the_running_instance() {
+    let home = Home::new();
+    let (tx, rx) = mpsc::channel();
+    let addr = ipc::serve(0, move |c| tx.send(c).unwrap()).unwrap();
+    home.config(&format!("ipc_port = {}\n", addr.port()));
+    assert!(home.run(&["flashcard"]).status.success());
+    assert_eq!(rx.recv_timeout(Duration::from_secs(3)).unwrap(), Command::Flashcard);
+}
+
+#[test]
 fn ambient_words_lists_what_was_heard_without_what_the_lessons_taught() {
     let home = Home::new();
     let out = stdout(&home.run(&["ambient", "--words"]));
