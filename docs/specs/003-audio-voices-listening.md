@@ -338,7 +338,7 @@ expression is a row whose `word` has spaces.
 the expressions in one piece as before, then looks, in the words left, for a verb, a short object and a
 particle (`taken_apart`).
 
-- **Only the expressions of `decks/glossary/en.separable.tsv`.** 62 verbs with a particle, chosen by hand: "give up" is
+- **Only the expressions of `decks/glossary/en.separable.tsv`.** 99 verbs with a particle (62 from #544, 37 from #563), chosen by hand: "give up" is
   there, "look after" is not (nobody says "look the kids after"). The source is judgment, with no dictionary;
   `language-teacher` read it once and took `work out`, `show off` and `screw up` out, because their meanings in the
   word list do not fit the separated use (the meanings are #545's and were not touched here). A test checks that
@@ -384,3 +384,28 @@ What is left is the idiom that uses the same words ("take the gloves off") and a
 adverb ("a strong back"), which only a parser could tell. Each wrong find is also a wrong word card (#464), but a list that was empty before, with about 1 in 30 wrong, is the price chosen here. Recall was not measured: sentences that carry an
 expression taken apart and are not found (a name as object, an adverb in the middle, "off" before "the") are left
 out on purpose.
+
+### 37 more expressions (2026-12-14, #563)
+
+`language-teacher` proposed 37 very common ones in #544: `try out`, `slow down`, `speed up`, `warm up`, `cool down`,
+`plug in`, `wrap up`, `narrow down`, `think over`, `think through`, `put together`, `tell apart`, `ask out`, `lay off`,
+`beat up`, `lock up`, `knock out`, `knock over`, `carry out`, `rule out`, `cover up`, `track down`, `turn around`,
+`turn over`, `mix up`, `blow out`, `pull off`, `set aside`, `shake off`, `run over`, `hold back`, `creep out`,
+`stress out`, `tire out`, `leave behind`, `put through`, `roll out`. All are in the word list with a meaning and are
+now in `en.separable.tsv` (99 in all). The rule is the same; `PARTICLES` gained "apart", "around", "aside", "behind",
+"through" and "together". The source is still judgment (no dictionary).
+
+Measured as in #544: the same TED2020 and Tatoeba sources, the real code with the list empty and with the list full,
+the difference being the separated finds: 2,816 in all, of them 593 of the new expressions (`lay off` was found
+nowhere). A separate agent (not the one that wrote the rule) saw only the sentence and the expression found. Each
+sample is new and random.
+
+| Round | Sample | Wrong | Share (95% interval) |
+|---|---|---|---|
+| 1 | 200 of the 593 new finds | 2 | 1.0% (0.3% to 3.6%) |
+| 1 | 200 of the 2,816 finds, the whole list | 4, and 1 undecided | 2.0% (0.8% to 5.0%); 2.5% with the undecided |
+
+The whole-list share is below the 3.5% of #544, so no expression was left out. The wrong ones: "put their hands
+together" and "put our hands together" (literal), "shake their waists off" (a dance idiom), "put it on an exponential
+curve", "put it on the market", "put his fingers through" (literal); undecided: "put my thumb out". The sample is of
+200, so the interval is wide; the grader is an AI agent with its own judgment.
