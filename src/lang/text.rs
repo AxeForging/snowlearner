@@ -161,7 +161,7 @@ texts! {
     SttAddressSaved => "Endereço salvo. Enter: testar o microfone.", "Address saved. Enter: test the microphone.";
     SttAddressInvalid => "Endereço inválido: use http://IP:porta", "Invalid address: use http://IP:port";
     SaySomething => "fale algo…", "say something…";
-    PanelFooter => "*ao reiniciar  ↑↓ ←→ Enter  Tab: aba  Esc", "*on restart  ↑↓ ←→ Enter  Tab: tab  Esc";
+    PanelFooter => "*ao reiniciar ↑↓←→ Enter Tab:aba Esc", "*on restart ↑↓←→ Enter Tab:tab Esc";
     ProgressFooter => "Tab: aba  Esc: fechar", "Tab: tab  Esc: close";
     Loading => "Carregando...", "Loading...";
     ProgressHead => "Sabe {0} de {1} ({2}%) · aprendendo {3}", "Know {0} of {1} ({2}%) · learning {3}";
