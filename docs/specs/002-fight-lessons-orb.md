@@ -75,12 +75,34 @@ screen, and there was no way to tweak it while running (hotkeys didn't work on W
    bird on a high arc, diving on him), a **flame wave** (a flame skimming the snow, rearing
    up at the end) or a **meteor rain** (#397, #431: small burning rocks, 3/4/6 by tier and
    3/5/7 px across, falling one after another from above the scene, slanting in from the fire
-   mage's side; each strikes the snow around him with a small burst, closer each time, and the
-   last one strikes him at the hit; many small rocks in turn, so it does not read as the
+   mage's side; many small rocks in turn, so it does not read as the
    comet's one great body) 15% each; overall the fireball 30%, fire people
    25%, each form 11.25%. Every
-   form flies the fireball's flight to the same point and lands the same hit (melt, flash,
-   `Sound::Impact`) at the same instant; what it leaves behind is gone within a second.
+   form but the rain flies the fireball's flight to the same point and lands the same hit (melt,
+   flash, `Sound::Impact`) at the same instant; what it leaves behind is gone within a second.
+   The rain strikes rock by rock (#559, `scene::meteor::Rain`). The first one lands when the
+   fireball would have, the others after it:
+
+   | Strength | Rocks | Gap | First to last | Crater (radius × depth) |
+   |---|---|---|---|---|
+   | Spark | 3 | 0.35 s | 0.70 s | 16 × 6 px |
+   | Fireball | 4 | 0.28 s | 0.84 s | 20 × 8 px |
+   | Blaze | 6 | 0.20 s | 1.00 s | 24 × 10 px |
+
+   Every rock but the last strikes a random column of its own slice of the scene's width, from
+   the fire mage's side to the other, picked as it enters (0.5 s before it strikes) at least
+   24 px from the frost mage and a crater's radius from the rock before, so two craters never add
+   up to a slope that starts a slide; where a slice has no such column (a small window), the
+   column farthest from him. The last one follows the frost mage until it
+   strikes him. The first strike fixes the melt, what the fireball would melt at that instant, and
+   each rock takes an equal share: its crater first, the rest evenly over the pile
+   (`Snow::strike`; on bare ground, all of it evenly). The rocks before the last sound as
+   `Sound::RockHit`, the Spark's short hit 4 dB under the last one, each with a small flash and a
+   little steam; the last one is the usual `Sound::Impact` of its strength, and only with it the
+   frost mage staggers and the warrior strikes. The form is drawn after the lesson decided when
+   its result closes, so the lesson asks the scene when the last rock is due (`rain_left`) and
+   keeps the result open until a second after it: at most 5.25 s with the answer played back
+   (4.25 s for the other forms).
    New snow sticks less the deeper the pile (#170): at the ice line a cube, icicle or
    flake leaves only 35% of what it would on bare ground (`DEEP_PILE_SLOWDOWN`), so at
    Steady (one cube every 6 s) a clear screen took about 48 min to reach it

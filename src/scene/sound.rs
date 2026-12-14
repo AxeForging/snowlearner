@@ -12,6 +12,9 @@ use super::pyro::Spell;
 pub enum Sound {
     /// The fire mage's spell hit the frost mage, by tier.
     Impact(Spell),
+    /// A rock of the meteor rain struck the snow before the last one, which is
+    /// the `Impact` (#559): a short knock under it.
+    RockHit,
     /// The comet landed (6 in a row): the heaviest hit.
     Comet,
     /// The fire mage's spell burst into fire people instead of hitting (#276), by tier.
@@ -35,6 +38,7 @@ impl Sound {
             Sound::Impact(Spell::Spark) => "spark impact",
             Sound::Impact(Spell::Fireball) => "fireball impact",
             Sound::Impact(Spell::Blaze) => "blaze impact",
+            Sound::RockHit => "meteor rock hit",
             Sound::Comet => "comet impact",
             Sound::Summon(Spell::Spark) => "spark summon",
             Sound::Summon(Spell::Fireball) => "fireball summon",

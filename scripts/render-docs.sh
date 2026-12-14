@@ -80,7 +80,7 @@ clip duel duel 0 165 steady
 clip snowstorm snowstorm 30 90 relentless
 clip comet comet 30 75 steady
 clip summon summon 30 75 steady
-clip forms forms 30 112 steady
+clip forms forms 30 135 steady
 clip blackhole blackhole 150 80 relentless
 clip question question 120 75 committed
 clip assist assist 120 135 committed
