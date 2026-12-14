@@ -7,6 +7,7 @@ pub mod lesson;
 pub mod menu;
 pub mod platform;
 pub mod release_notes;
+pub mod update_notice;
 pub mod whats_new;
 
 use crate::app::lesson::target_speed;
@@ -15,6 +16,7 @@ use crate::config::paths::Paths;
 use crate::config::settings::Settings;
 use crate::control::hotkeys::Hotkeys;
 use crate::control::ipc::{self, Command};
+use crate::control::update_check::{self, Route, Update};
 use crate::lang::{Lines, T};
 use crate::learn::deck::Deck;
 use crate::render::canvas::Canvas;
@@ -29,6 +31,7 @@ use crate::speech::worker::{Job, Speech, SpeechEvent, Utterance, VoiceSettings};
 use crate::store::history::History;
 use ambient::AmbientState;
 use anyhow::{Context, Result};
+use chrono::NaiveDate;
 use flashcard::{Button, FlashcardView};
 use lesson::{Input, Lesson, Options};
 use menu::{Action, Item, Menu};
@@ -36,6 +39,7 @@ use platform::{Rect, Resolved, Session};
 use release_notes::{Due, LAST_SEEN_KEY, ReleaseNotes, Version};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use update_notice::{DECLINED_KEY, NOT_NOW_DAYS, NOTICED_KEY, UpdateMarks, UpdateNotice};
 use whats_new::WhatsNew;
 use winit::application::ApplicationHandler;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
@@ -72,6 +76,8 @@ enum UserEvent {
     OutputLevels(Vec<(String, f32)>),
     /// Ambient listening (#462), with the run it belongs to.
     Ambient(u64, AmbientEvent),
+    /// A newer version is out (#571).
+    Update(Update),
 }
 
 /// What the ÁUDIO tab cycles through. Loading it can be slow (a TTS server
@@ -125,6 +131,7 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Resul
     let deck = settings.deck(&paths.decks_dir())?;
     let history = History::open(&paths.db_file())?;
     let news = whats_new(&history, &ReleaseNotes::built_in(), Version::running());
+    let update_marks = update_marks(&history);
     let event_loop = build_event_loop(&resolved)?;
     let proxy = event_loop.create_proxy();
 
@@ -235,6 +242,11 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Resul
         card_job: None,
         news,
         news_win: None,
+        update: None,
+        update_marks,
+        update_asked: None,
+        update_route: Route::here(),
+        clipboard: None,
         progress_at: Instant::now(),
         modifiers: Modifiers::default(),
         orb: None,
@@ -280,6 +292,25 @@ fn record_seen(history: &History, version: Version) {
     if let Err(e) = history.set_meta(LAST_SEEN_KEY, &version.to_string()) {
         eprintln!("could not keep the last version seen: {e:#}");
     }
+}
+
+/// The days kept about the notice of a newer version (#571).
+fn update_marks(history: &History) -> UpdateMarks {
+    let day = |key| history.meta(key).ok().flatten().and_then(|day| day.parse().ok());
+    UpdateMarks { noticed: day(NOTICED_KEY), declined: day(DECLINED_KEY) }
+}
+
+/// Whether to ask today if a newer version is out (#571): never with the
+/// setting off or on a build made while `developing`; once a day, and only on a
+/// day with a notice to give. `asked`: the last day this run of the app did.
+fn asks_for_update(
+    s: &Settings,
+    developing: bool,
+    asked: Option<NaiveDate>,
+    marks: &UpdateMarks,
+    today: NaiveDate,
+) -> bool {
+    s.update_check && !developing && asked != Some(today) && marks.due(today)
 }
 
 /// The panel's scale on a screen `screen_h` pixels tall: smaller where
@@ -521,9 +552,20 @@ struct App {
     /// The job saying the card's word, so its failure is told on the card.
     card_job: Option<u64>,
     /// What changed since the version the learner had (#570), until they close
-    /// the card, and its window while nothing else is in its place.
+    /// the card.
     news: Option<WhatsNew>,
+    /// Its window, or the one of `update`: the same place, one at a time.
     news_win: Option<CardWindow>,
+    /// The newer version that is out (#571), until the learner answers.
+    update: Option<UpdateNotice>,
+    update_marks: UpdateMarks,
+    /// The last day this run asked whether there is one.
+    update_asked: Option<NaiveDate>,
+    /// How this copy is updated, found at the start: an update replaces the
+    /// file this program runs from.
+    update_route: Route,
+    /// What the app copied. X11 has it only while its owner does.
+    clipboard: Option<arboard::Clipboard>,
     /// When the PROGRESSO numbers were last read from the history.
     progress_at: Instant,
     cursor: (f64, f64),
@@ -1402,21 +1444,136 @@ impl App {
         }
     }
 
-    /// Opens the card of what changed (#570) when nothing else is in its
-    /// place, and takes it away for a lesson, the panel or the word card: it
-    /// comes back after them, until it is closed.
+    /// Opens the card of what changed (#570), or the notice of a newer version
+    /// (#571) when there is no such card, if nothing else is in its place; and
+    /// takes it away for a lesson, the panel or the word card: it comes back
+    /// after them, until it is closed.
     fn update_news(&mut self, el: &ActiveEventLoop) {
         if !self.lesson.is_idle() || self.menu_win.is_some() || self.card_win.is_some() {
             self.news_win = None;
             return;
         }
-        let (None, Some(news), Some(_)) = (&self.news_win, &mut self.news, &self.scene) else { return };
+        if self.news_win.is_some() || self.scene.is_none() {
+            return;
+        }
         let n = self.settings.native;
-        news.open(n);
-        let size = news.size();
-        self.news_win = self.open_card(el, T::NewsWindow.get(n), size, false);
+        let (title, size) = if let Some(news) = &mut self.news {
+            news.open(n);
+            (T::NewsWindow, news.size())
+        } else if let Some(update) = &mut self.update {
+            update.open(n);
+            (T::UpdateWindow, update.size())
+        } else {
+            return;
+        };
+        self.news_win = self.open_card(el, title.get(n), size, false);
         if self.news_win.is_none() {
-            self.news = None; // no window here: the next start tries again
+            (self.news, self.update) = (None, None); // no window here: the next start tries again
+        } else if self.news.is_none() {
+            self.update_noticed();
+        }
+    }
+
+    /// Asks whether a newer version is out (#571), on its own thread: the
+    /// answer comes as an event, and none comes when there is nothing to say.
+    fn look_for_update(&mut self) {
+        let today = chrono::Local::now().date_naive();
+        let marks = &self.update_marks;
+        let asks = asks_for_update(&self.settings, update_check::DEVELOPMENT, self.update_asked, marks, today);
+        if !asks || self.update.is_some() {
+            return;
+        }
+        self.update_asked = Some(today);
+        let proxy = self.proxy.clone();
+        let spawned = std::thread::Builder::new().name("update-check".into()).spawn(move || {
+            let said = match update_check::look(Version::running()) {
+                Ok(Some(update)) => {
+                    let said = format!("{} is out", update.version);
+                    let _ = proxy.send_event(UserEvent::Update(update));
+                    said
+                }
+                Ok(None) => "nothing newer for this system".into(),
+                Err(e) => format!("no answer ({e})"),
+            };
+            crate::speech::trace::line(format_args!("update check: {said}"));
+        });
+        if let Err(e) = spawned {
+            eprintln!("could not look for a newer version: {e}");
+        }
+    }
+
+    fn keep_day(&self, key: &str, day: NaiveDate) {
+        // The lesson keeps the open history; this one is only for the mark.
+        let kept = History::open(&self.paths.db_file()).and_then(|history| history.set_meta(key, &day.to_string()));
+        if let Err(e) = kept {
+            eprintln!("could not keep {key}: {e:#}");
+        }
+    }
+
+    /// Closes the notice of a newer version for today: it may have been open
+    /// since an earlier day.
+    fn close_update(&mut self) {
+        (self.update, self.news_win) = (None, None);
+        self.update_noticed();
+    }
+
+    fn update_noticed(&mut self) {
+        let today = chrono::Local::now().date_naive();
+        if self.update_marks.noticed != Some(today) {
+            self.update_marks.noticed = Some(today);
+            self.keep_day(NOTICED_KEY, today);
+        }
+    }
+
+    fn update_press(&mut self, button: update_notice::Button) {
+        let Some(update) = &mut self.update else { return };
+        match button {
+            update_notice::Button::Copy => {
+                let text = update.clipboard();
+                let owner = self.clipboard.take().map_or_else(arboard::Clipboard::new, Ok);
+                let copied = owner.and_then(|mut owner| owner.set_text(text).map(|()| owner));
+                update.copied(copied.is_ok());
+                match copied {
+                    Ok(owner) => self.clipboard = Some(owner),
+                    Err(e) => {
+                        eprintln!("could not copy how to update: {e}");
+                        self.news_win = None; // opens again with the text for this
+                    }
+                }
+            }
+            update_notice::Button::NotNow => {
+                let today = chrono::Local::now().date_naive();
+                self.update_marks.declined = Some(today);
+                self.keep_day(DECLINED_KEY, today);
+                self.close_update();
+                if let Some(scene) = &mut self.scene {
+                    scene.hud.toast(T::LevelUpLater.fill(self.settings.native, &[&NOT_NOW_DAYS]), 4.0);
+                }
+            }
+            update_notice::Button::Close => self.close_update(),
+        }
+    }
+
+    fn update_event(&mut self, event: WindowEvent) {
+        let (Some(w), Some(update)) = (&mut self.news_win, &self.update) else { return };
+        if let Some(button) = w.mouse(&event).and_then(|at| update.button_at(at)) {
+            self.update_press(button);
+            return;
+        }
+        match event {
+            WindowEvent::CloseRequested => self.close_update(),
+            WindowEvent::RedrawRequested => {
+                let cursor = w.art_cursor();
+                update.draw(&mut w.surface.canvas, cursor);
+                w.surface.screen.present(&w.surface.canvas, w.surface.scale);
+            }
+            // Only once a click gave it the keyboard.
+            WindowEvent::KeyboardInput {
+                event: KeyEvent { logical_key: Key::Named(NamedKey::Escape), state: ElementState::Pressed, .. },
+                is_synthetic: false,
+                ..
+            } => self.close_update(),
+            _ => {}
         }
     }
 
@@ -1847,7 +2004,11 @@ impl ApplicationHandler<UserEvent> for App {
             return;
         }
         if self.news_win.as_ref().is_some_and(|w| w.surface.window.id() == id) {
-            self.news_event(event);
+            if self.news.is_some() {
+                self.news_event(event);
+            } else {
+                self.update_event(event);
+            }
             return;
         }
         let is_menu = self.menu_win.as_ref().is_some_and(|m| m.window.id() == id);
@@ -1955,6 +2116,9 @@ impl ApplicationHandler<UserEvent> for App {
             UserEvent::OutputLevels(now) => self.menu.hear_outputs(now),
             UserEvent::Ambient(run, ev) if run == self.ambient_run && self.ambient.is_some() => self.ambient_event(ev),
             UserEvent::Ambient(..) => {}
+            UserEvent::Update(update) => {
+                self.update = Some(UpdateNotice::new(update, Version::running(), self.update_route));
+            }
         }
     }
 
@@ -1974,6 +2138,7 @@ impl ApplicationHandler<UserEvent> for App {
             self.card_win = None;
         }
         self.update_news(el);
+        self.look_for_update();
         if self.resolved.overlay
             && let Some(held) = crate::control::modkeys::ctrl_alt_held()
         {
@@ -2075,6 +2240,42 @@ mod tests {
         practice(&History::open(&dir.path().join("h.sqlite3")).unwrap());
         assert!(!start(dir.path(), "0.2.1", false), "practice after the first start changes nothing");
         assert!(start(dir.path(), "0.2.3", false), "the notes of 0.2.2, skipped, on a version with none");
+    }
+
+    fn day(n: i64) -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, 12, 14).unwrap() + chrono::Duration::days(n)
+    }
+
+    #[test]
+    fn the_days_of_the_update_notice_survive_a_restart_and_decide_when_to_ask() {
+        let dir = tempfile::tempdir().unwrap();
+        let history = || History::open(&dir.path().join("h.sqlite3")).unwrap();
+        // Whether a start of the app on that day asks.
+        let asks = |n| asks_for_update(&Settings::default(), false, None, &update_marks(&history()), day(n));
+        assert!(asks(0), "nothing kept yet");
+        history().set_meta(NOTICED_KEY, &day(0).to_string()).unwrap();
+        assert!(!asks(0) && asks(1), "noticed today: no second request either");
+        history().set_meta(DECLINED_KEY, &day(1).to_string()).unwrap();
+        assert!((1..8).all(|n| !asks(n)) && asks(8), "not now, on day 1");
+        history().set_meta(NOTICED_KEY, "banana").unwrap();
+        history().set_meta(DECLINED_KEY, "").unwrap();
+        assert_eq!(update_marks(&history()), UpdateMarks::default(), "what is not a day counts as none");
+    }
+
+    #[test]
+    fn an_app_left_open_asks_once_a_day() {
+        let (s, marks) = (Settings::default(), UpdateMarks::default());
+        assert!(!asks_for_update(&s, false, Some(day(0)), &marks, day(0)));
+        assert!(asks_for_update(&s, false, Some(day(0)), &marks, day(1)));
+    }
+
+    #[test]
+    fn with_the_check_off_or_on_a_development_build_nothing_is_asked() {
+        let (on, marks) = (Settings::default(), UpdateMarks::default());
+        let off = Settings { update_check: false, ..Settings::default() };
+        assert!(asks_for_update(&on, false, None, &marks, day(0)));
+        assert!(!asks_for_update(&off, false, None, &marks, day(0)));
+        assert!(!asks_for_update(&on, true, None, &marks, day(0)));
     }
 
     #[test]

@@ -129,6 +129,9 @@ pub struct Settings {
     pub replay_voice: bool,
     /// The spell hitting the frost mage is heard (#163), at the lesson voice's level.
     pub sound_effects: bool,
+    /// Ask GitHub once a day whether a newer version is out (#571); the app
+    /// never updates by itself. Off = no request about versions.
+    pub update_check: bool,
     /// Your first name (#340): the interview greets you by it and asks you to
     /// say it. Empty = none, and the phrases that need it are left out.
     pub learner_name: String,
@@ -187,6 +190,7 @@ impl Default for Settings {
             keep_recordings: false,
             replay_voice: false,
             sound_effects: true,
+            update_check: true,
             learner_name: String::new(),
             learner_name_asked: false,
         }
@@ -256,6 +260,7 @@ const HEADER: &str = "# snowlearner config (also editable live: `snowlearner men
     # keep_recordings: true keeps your last 20 answers as WAV in the log's folder (diagnostics)\n\
     # replay_voice: true plays your answer back when you get it right (kept in memory only)\n\
     # sound_effects: false silences the effects: the spell's hit, the warrior's strike and arrows, slides (on by default)\n\
+    # update_check: false = never ask GitHub whether a newer version is out (asked once a day by default)\n\
     # learner_name: your first name; the interview greets you by it (\"\" = none)\n\
     # ipc_port: local port for `snowlearner say|menu|quit`; change it if another program holds it\n\
     # stt_engine: local (offline) | openai | asr = a Whisper server at stt_url hears your answers\n\
@@ -688,6 +693,23 @@ mod tests {
         assert!(!s.sound_effects);
         s.save(&p).unwrap();
         assert_eq!(Settings::load(&p).unwrap(), s);
+    }
+
+    #[test]
+    fn the_check_for_a_newer_version_is_on_until_turned_off_and_round_trips() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("config.toml");
+        Settings::write_default(&p, false).unwrap();
+        let written = std::fs::read_to_string(&p).unwrap();
+        assert!(written.contains("# update_check:"), "explained in the header");
+        assert!(written.contains("update_check = true"));
+        std::fs::write(&p, "learning = 'en'\n").unwrap();
+        assert!(Settings::load(&p).unwrap().update_check, "a config from before it has it on");
+        std::fs::write(&p, "update_check = false\n").unwrap();
+        let s = Settings::load(&p).unwrap();
+        assert!(!s.update_check);
+        s.save(&p).unwrap();
+        assert_eq!(Settings::load(&p).unwrap(), s, "the panel's saves keep it off");
     }
 
     #[test]

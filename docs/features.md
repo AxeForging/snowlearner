@@ -348,6 +348,30 @@ many were left out; every version's notes are also on its
   where the desktop decides which window gets it.
 - A first installation has no card, nor does a version with nothing to tell.
 
+## When a newer version is out
+
+When a version newer than yours is published, a small notice beside the orb says which one it is, how many
+improvements and fixes there are since yours and the first of them, in your own language. It does not
+update anything: *Copiar o comando* copies the command of the installer for your system, and the notice
+says where to paste it.
+
+- **Windows**: open PowerShell from the Start menu, paste the command in its window and press Enter
+  ([why there](development.md#windows-and-microsoft-defender)). The installer closes the app; open it again.
+- **Linux and macOS**: paste it in a terminal and press Enter. When it ends, close Snowlearner and open it
+  again. Paste before closing: on Linux the copied text may go away with the app.
+- A copy that is not where the installer puts it, such as one built from source, gets the address of the
+  release page instead.
+
+It shows at most once a day. *Agora não* keeps it away for 7 days, whatever comes out meanwhile; `Esc`,
+after a click on it, or *Fechar* closes it for the day. As the card above, it never opens over a lesson, the
+panel or a word card, comes back after them, and does not take the keyboard (the same exception for Wayland).
+The card of what changed comes first.
+
+The app looks for a version when it starts and once on each new day while it stays open, and only on days
+when the notice could show: [what that request says](#privacy-and-performance). Without internet, or with
+GitHub slow or down, nothing shows and the log gets one line. To turn it off, set
+[`update_check = false`](configuration.md#settings).
+
 ## End of the day
 
 At the end of the day it shows and **reads back** everything you practiced.
@@ -422,6 +446,13 @@ pick a server for it (`ambient_engine`), and is never saved as audio. The meanin
 come from a list inside the app; only with `translate_url` set do the words it does not have, and
 nothing else, go to that server. The panel's lists of outputs
 also read how loud each one is while they are open, and nothing else.
+
+**One request goes out by itself**: once a day the app asks GitHub for the notes of the newest
+[release](#when-a-newer-version-is-out), and, if there is a newer version, whether the file for your system is
+there. It is the same request from everyone: no identifier, no name, no language, not even the version you
+have. GitHub sees the address of your connection, as with any download. `update_check = false` turns it
+off, and then the app asks nobody about versions.
+
 **No GPU needed**: everything is drawn on the CPU and blitted to the window, redrawing only
 what changed. About 2–3% of one CPU core and ~30 MB RAM while running (release build; the
 speech model adds ~150 MB during a lesson and is freed 2 minutes after).

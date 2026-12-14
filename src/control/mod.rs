@@ -6,3 +6,4 @@ pub mod ipc;
 pub mod launcher;
 pub mod modkeys;
 pub mod notice;
+pub mod update_check;

@@ -38,6 +38,7 @@ ambient_model = ""       # model asked of an openai server
 ambient_key = ""         # API key for groq (or an openai server that needs one)
 translate_url = ""       # translation server for heard words with no meaning; "" = none (see [below](#meanings-of-heard-words))
 hotkey_flashcard = "Ctrl+Alt+F"  # opens and closes the word card (see [features](features.md#word-cards)); panel: TECLAS
+update_check = true      # false = never ask GitHub whether a newer version is out (see [features](features.md#when-a-newer-version-is-out)); config file only
 learner_name = ""        # your first name: the interviewer calls you by it ("" = none); panel: JOGO → Nome
 ```
 
