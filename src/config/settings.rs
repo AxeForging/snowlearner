@@ -54,6 +54,8 @@ pub struct Settings {
     pub hotkey_assist: String,
     /// Turns ambient listening on and off (#462).
     pub hotkey_ambient: String,
+    /// Opens and closes the word card (#464).
+    pub hotkey_flashcard: String,
     /// Where the magic orb sits on screen (overlay mode); negative = top-right corner.
     pub orb_x: i32,
     pub orb_y: i32,
@@ -150,6 +152,7 @@ impl Default for Settings {
             hotkey_progress: "Ctrl+Alt+P".into(),
             hotkey_assist: "Ctrl+Alt+H".into(),
             hotkey_ambient: "Ctrl+Alt+O".into(),
+            hotkey_flashcard: "Ctrl+Alt+F".into(),
             orb_x: -1,
             orb_y: -1,
             summary_time: "21:00".into(),

@@ -94,6 +94,8 @@ texts! {
     ItemKeyGrab => "Mão mágica", "Magic hand";
     ItemKeyProgress => "Progresso", "Progress";
     ItemKeyAmbient => "Escutar o PC", "Listen to the PC";
+    ItemKeyFlashcard => "Carta de palavra", "Word card";
+    ItemFlashcard => "> Carta de palavra", "> Word card";
     KeyTaken => "{0} (em uso)", "{0} (in use)";
     KeysHelp => "(em uso): outro programa já tem esse atalho. Enter lista as teclas livres pra trocar.",
         "(in use): another program already has that hotkey. Enter lists the free keys to switch to.";
@@ -328,8 +330,9 @@ texts! {
     CheatHand => "mão mágica", "magic hand";
     CheatProgress => "progresso", "progress";
     CheatAmbient => "escutar o computador", "listen to the computer";
-    CheatFooter => "Orbe: clique pratica · Ctrl+clique painel · direito pausa",
-        "Orb: click practices · Ctrl+click panel · right pauses";
+    CheatFlashcard => "carta de palavra", "word card";
+    CheatFooter => "Orbe: clique pratica · Ctrl+clique painel · Shift+clique carta · direito pausa",
+        "Orb: click practices · Ctrl+click panel · Shift+click card · right pauses";
     // The sign while ambient listening is on (#462).
     AmbientOpening => "Abrindo o som do computador...", "Opening the computer's sound...";
     AmbientHearing => "Escutando: {0}", "Listening to: {0}";
@@ -353,6 +356,29 @@ texts! {
         "The translation server did not help this time ({0}).";
     AmbientWordsKnown => "{0} que você já sabe das lições ficaram de fora.",
         "{0} you already know from the lessons were left out.";
+    // ---------------------------------------------------------------- word card (#464)
+    CardWindow => "Snowlearner · Carta", "Snowlearner · Card";
+    CardAsk => "Você conhece?", "Know this one?";
+    CardHeard => "ouvida {0}x", "heard {0}x";
+    CardForms => "Você ouviu: {0}", "You heard: {0}";
+    CardFlip => "Virar", "Flip";
+    CardFlipKey => "Espaço", "Space";
+    CardHear => "Ouvir", "Hear it";
+    CardKnew => "Eu sabia", "I knew it";
+    CardMissed => "Não sabia", "Didn't know";
+    CardClose => "Fechar", "Close";
+    CardDone => "Cartas de hoje: feitas!", "Today's cards: done!";
+    CardTomorrow => "amanhã", "tomorrow";
+    CardInDays => "em {0} dias", "in {0} days";
+    CardNext => "As próximas voltam {0}. Para derreter a neve, fale: {1} ou clique no orbe.",
+        "The next ones return {0}. To melt the snow, speak: {1} or click the orb.";
+    CardNoWords => "Nenhuma palavra ouvida ainda", "No word heard yet";
+    CardNoWordsHow => "Aperte {0} (ou use o painel, aba ÁUDIO) e toque um vídeo ou podcast em {1}. As palavras viram cartas.",
+        "Press {0} (or use the panel, AUDIO tab) and play a video or a podcast in {1}. Its words become cards.";
+    CardNoneLeft => "Nenhuma carta por enquanto", "No card for now";
+    CardNoneLeftHow => "As palavras ouvidas até agora você já aprendeu nas lições, ou elas não têm significado na lista. Escute mais: {0}.",
+        "The words heard so far are ones your lessons taught, or ones with no meaning in the list. Listen to more: {0}.";
+    CardAfterLesson => "Primeiro a lição. Abra a carta quando ela terminar.", "Lesson first. Open the card when it ends.";
     AlreadyRunning => "O Snowlearner já está aberto: o painel dele foi aberto.",
         "Snowlearner is already open: its panel is now showing.";
     StartFailed => "O Snowlearner não abriu", "Snowlearner did not start";
@@ -458,8 +484,9 @@ lines! {
         "M: painel           P: pausar o mago",
         "1-4: compromisso    L: trocar idioma",
         "H: esta ajuda       Esc: cancelar",
-        "A: ajuda na frase",
+        "A: ajuda na frase   F: carta de palavra",
         "Orbe: clique = praticar · Ctrl+clique = painel",
+        "      Shift+clique = carta de palavra",
         "      botão direito = pausar (buraco negro!)",
         "Clique no mago, no guerreiro, na fogueira...",
     ], [
@@ -468,8 +495,9 @@ lines! {
         "M: panel            P: pause the mage",
         "1-4: commitment     L: switch language",
         "H: this help        Esc: cancel",
-        "A: help with the phrase",
+        "A: help with the phrase    F: word card",
         "Orb: click = practice · Ctrl+click = panel",
+        "      Shift+click = word card",
         "     right click = pause (black hole!)",
         "Click the mage, the warrior, the campfire...",
     ];

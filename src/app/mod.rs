@@ -2,6 +2,7 @@
 //! hotkeys, IPC and speech — wired to the scene and the lesson controller.
 
 pub mod ambient;
+pub mod flashcard;
 pub mod lesson;
 pub mod menu;
 pub mod platform;
@@ -26,6 +27,7 @@ use crate::speech::worker::{Job, Speech, SpeechEvent, Utterance, VoiceSettings};
 use crate::store::history::History;
 use ambient::AmbientState;
 use anyhow::{Context, Result};
+use flashcard::{Button, FlashcardView};
 use lesson::{Input, Lesson, Options};
 use menu::{Action, Item, Menu};
 use platform::{Rect, Resolved, Session};
@@ -156,8 +158,7 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Resul
     } else if crate::control::gnome::installed() {
         let keys: Vec<&str> = bindings.iter().map(|(k, _)| *k).collect();
         eprintln!("Hotkeys: GNOME shortcuts active ({}).", keys.join(", "));
-        let missing =
-            crate::control::gnome::missing(&["say", "summary", "menu", "grab", "progress", "assist", "ambient"]);
+        let missing = crate::control::gnome::missing(&crate::cli::commands::shortcut_list(&settings).map(|s| s.id));
         if !missing.is_empty() {
             eprintln!("  not registered yet: {} — run `snowlearner setup` to add them.", missing.join(", "));
         }
@@ -223,6 +224,10 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Resul
         menu,
         menu_win: None,
         want_menu: false,
+        card: FlashcardView::new(),
+        card_win: None,
+        want_card: false,
+        card_job: None,
         progress_at: Instant::now(),
         modifiers: Modifiers::default(),
         orb: None,
@@ -250,7 +255,7 @@ fn menu_scale(screen_h: u32) -> u32 {
 }
 
 /// The hotkeys as the settings have them, each with what it does.
-fn bindings(s: &Settings) -> [(&str, Command); 7] {
+fn bindings(s: &Settings) -> [(&str, Command); 8] {
     [
         (s.hotkey_challenge.as_str(), Command::Challenge),
         (s.hotkey_summary.as_str(), Command::Summary),
@@ -259,6 +264,7 @@ fn bindings(s: &Settings) -> [(&str, Command); 7] {
         (s.hotkey_progress.as_str(), Command::Progress),
         (s.hotkey_assist.as_str(), Command::Assist),
         (s.hotkey_ambient.as_str(), Command::Ambient),
+        (s.hotkey_flashcard.as_str(), Command::Flashcard),
     ]
 }
 
@@ -327,6 +333,23 @@ struct Surface {
     screen: Screen,
     canvas: Canvas,
     scale: u32,
+}
+
+/// The word card's window (#464), with the mouse over it.
+struct CardWindow {
+    surface: Surface,
+    /// In window pixels; None while the mouse is elsewhere.
+    cursor: Option<(f64, f64)>,
+    /// Where the button went down: a drag if it moves, a click if not.
+    press: Option<(f64, f64)>,
+}
+
+impl CardWindow {
+    /// The art pixel under the mouse.
+    fn art_cursor(&self) -> Option<(i32, i32)> {
+        let scale = self.surface.scale as f64;
+        self.cursor.map(|(x, y)| ((x / scale).floor() as i32, (y / scale).floor() as i32))
+    }
 }
 
 /// An overlay window on a monitor beside the primary: its slice of the
@@ -407,6 +430,13 @@ struct App {
     menu_win: Option<Surface>,
     /// Open the panel on the next loop turn (needs the ActiveEventLoop).
     want_menu: bool,
+    /// The word card (#464): what it shows, and its window while it is open.
+    card: FlashcardView,
+    card_win: Option<CardWindow>,
+    /// Open the card, or close it, on the next loop turn (as `want_menu`).
+    want_card: bool,
+    /// The job saying the card's word, so its failure is told on the card.
+    card_job: Option<u64>,
     /// When the PROGRESSO numbers were last read from the history.
     progress_at: Instant,
     cursor: (f64, f64),
@@ -579,6 +609,7 @@ impl App {
             }
             Command::Pause => self.toggle_pause(),
             Command::Ambient => self.toggle_ambient(),
+            Command::Flashcard => self.want_card = true,
             Command::Grab => {
                 self.hand_until = match self.hand_until {
                     Some(_) => None,
@@ -593,24 +624,17 @@ impl App {
         self.modifiers.state().control_key() || self.modifiers.state().super_key()
     }
 
-    fn open_orb(&mut self, el: &ActiveEventLoop) {
-        let m = self.screen;
-        let scale = self.settings.scale_for(m.h).max(2);
-        let side = ORB_ART as u32 * scale;
-        let pos = if self.settings.orb_x >= 0 && self.settings.orb_y >= 0 {
-            PhysicalPosition::new(self.settings.orb_x, self.settings.orb_y)
-        } else {
-            PhysicalPosition::new(m.x + m.w as i32 - side as i32 - 24, m.y + 48)
-        };
+    /// A small window over the desktop that takes the mouse: the orb, the word card.
+    fn floating_attributes(title: &str, pos: PhysicalPosition<i32>, size: PhysicalSize<u32>) -> WindowAttributes {
         #[allow(unused_mut)]
         let mut attrs = Window::default_attributes()
-            .with_title("Snowlearner orb")
+            .with_title(title)
             .with_transparent(true)
             .with_decorations(false)
             .with_resizable(false)
             .with_window_level(WindowLevel::AlwaysOnTop)
             .with_position(pos)
-            .with_inner_size(PhysicalSize::new(side, side));
+            .with_inner_size(size);
         #[cfg(windows)]
         {
             use winit::platform::windows::WindowAttributesExtWindows;
@@ -621,6 +645,19 @@ impl App {
             use winit::platform::x11::{WindowAttributesExtX11, WindowType};
             attrs = attrs.with_x11_window_type(vec![WindowType::Utility]);
         }
+        attrs
+    }
+
+    fn open_orb(&mut self, el: &ActiveEventLoop) {
+        let m = self.screen;
+        let scale = self.settings.scale_for(m.h).max(2);
+        let side = ORB_ART as u32 * scale;
+        let pos = if self.settings.orb_x >= 0 && self.settings.orb_y >= 0 {
+            PhysicalPosition::new(self.settings.orb_x, self.settings.orb_y)
+        } else {
+            PhysicalPosition::new(m.x + m.w as i32 - side as i32 - 24, m.y + 48)
+        };
+        let attrs = Self::floating_attributes("Snowlearner orb", pos, PhysicalSize::new(side, side));
         let Ok(window) = el.create_window(attrs).map(Arc::new) else {
             eprintln!("could not create the orb; use the panel hotkey instead");
             return;
@@ -663,9 +700,11 @@ impl App {
         }
     }
 
-    /// The panel window on screen, while the overlay could cover it.
+    /// The panel or the word card on screen, while the overlay could cover it.
+    /// Only one of them is open at a time.
     fn panel_rect(&self) -> Option<Rect> {
-        self.menu_win.as_ref().filter(|_| self.resolved.overlay).and_then(|m| panel_rect(&m.window))
+        let open = self.menu_win.as_ref().or(self.card_win.as_ref().map(|w| &w.surface));
+        open.filter(|_| self.resolved.overlay).and_then(|m| panel_rect(&m.window))
     }
 
     /// Follows a monitor change: the main overlay moves/resizes onto the
@@ -737,12 +776,15 @@ impl App {
     }
 
     /// Orb clicks (overlay orb window or the in-scene orb): click = practice,
-    /// Ctrl+click = panel.
+    /// Ctrl+click = panel, Shift+click = word card.
     fn orb_click(&mut self) {
         use crate::speech::trace;
         if self.ctrl() {
             trace::line(format_args!("{}", trace::orb_pressed(None)));
             self.want_menu = true;
+        } else if self.modifiers.state().shift_key() {
+            trace::line(format_args!("orb pressed: word card"));
+            self.want_card = true;
         } else {
             if let Some(scene) = &mut self.scene {
                 let played = scene.press_orb(); // only a show on the orb (#410)
@@ -1021,6 +1063,7 @@ impl App {
                 self.menu_win = None;
                 self.input(Input::Primary);
             }
+            Action::Flashcard => self.want_card = true,
             Action::Summary => {
                 self.menu_win = None;
                 self.input(Input::Summary);
@@ -1078,6 +1121,12 @@ impl App {
 
     /// Results of the panel's mic/voice tests (not lesson events).
     fn test_event(&mut self, ev: SpeechEvent) {
+        if self.card_job == Some(ev.id()) {
+            if let SpeechEvent::Failed { error, .. } = &ev {
+                self.card.voice_failed(error);
+            }
+            return;
+        }
         if ev.id() != self.test_id {
             return;
         }
@@ -1159,6 +1208,7 @@ impl App {
             (self.settings.hotkey_grab.as_str(), T::CheatHand.get(n)),
             (self.settings.hotkey_progress.as_str(), T::CheatProgress.get(n)),
             (self.settings.hotkey_ambient.as_str(), T::CheatAmbient.get(n)),
+            (self.settings.hotkey_flashcard.as_str(), T::CheatFlashcard.get(n)),
         ];
         // The HUD is drawn over the stage only (#423): the orb from its left.
         let anchor = (scene.hole.0 - scene.stage_span().0, scene.hole.1);
@@ -1179,6 +1229,7 @@ impl App {
             m.window.focus_window();
             return;
         }
+        self.card_win = None;
         self.refresh_audio_lists();
         self.menu.close_list(); // a fresh panel opens on its rows
         self.refresh_level_offer();
@@ -1202,6 +1253,123 @@ impl App {
                 self.menu_win = Some(Surface { window, screen, canvas: Canvas::new(menu::WIDTH, menu::HEIGHT), scale })
             }
             Err(e) => eprintln!("could not draw the panel: {e:#}"),
+        }
+    }
+
+    /// Opens the word card beside the orb, or closes it (#464). Never over a
+    /// lesson: that one comes first.
+    fn toggle_card(&mut self, el: &ActiveEventLoop) {
+        if self.card_win.take().is_some() {
+            return;
+        }
+        if !self.lesson.is_idle() {
+            if let Some(scene) = &mut self.scene {
+                scene.hud.toast(T::CardAfterLesson.get(self.settings.native), 4.0);
+            }
+            return;
+        }
+        self.menu_win = None;
+        self.card.open(self.lesson.flashcards(), &self.settings, chrono::Local::now().date_naive());
+        let (orb, screen) = self.orb_on_screen();
+        let scale = menu_scale(screen.h).max(self.settings.scale_for(screen.h));
+        let size = PhysicalSize::new(flashcard::WIDTH as u32 * scale, flashcard::HEIGHT as u32 * scale);
+        let (x, y) = platform::beside_orb(orb, (size.width, size.height), screen);
+        let title = T::CardWindow.get(self.settings.native);
+        let attrs = Self::floating_attributes(title, PhysicalPosition::new(x, y), size).with_window_icon(Self::icon());
+        let window = match el.create_window(attrs) {
+            Ok(w) => Arc::new(w),
+            Err(e) => {
+                eprintln!("could not open the word card: {e}");
+                return;
+            }
+        };
+        match Screen::new(window.clone(), true) {
+            Ok(screen) => {
+                window.focus_window(); // opened by a key: the next one goes to it
+                let canvas = Canvas::new(flashcard::WIDTH, flashcard::HEIGHT);
+                let surface = Surface { window, screen, canvas, scale };
+                self.card_win = Some(CardWindow { surface, cursor: None, press: None });
+            }
+            Err(e) => eprintln!("could not draw the word card: {e:#}"),
+        }
+    }
+
+    /// Where the orb is and the monitor it is on, in screen pixels: its own
+    /// window, or its corner of the main one in window mode. Where the desktop
+    /// does not say (Wayland), the corner of the screen.
+    fn orb_on_screen(&self) -> (Rect, Rect) {
+        let side = |scale: u32| ORB_ART as u32 * scale;
+        let found = match (&self.orb, &self.main) {
+            (Some(o), _) => o.window.outer_position().ok().map(|p| (&o.window, (p.x, p.y), side(o.scale))),
+            (None, Some(m)) => m.window.inner_position().ok().map(|p| (&m.window, (p.x, p.y), side(m.scale))),
+            (None, None) => None,
+        };
+        let Some((window, (x, y), side)) = found else {
+            return (Rect { x: self.screen.x, y: self.screen.y, w: 0, h: 0 }, self.screen);
+        };
+        let screen = window.current_monitor().map_or(self.screen, |m| {
+            let (pos, size) = (m.position(), m.size());
+            Rect { x: pos.x, y: pos.y, w: size.width, h: size.height }
+        });
+        (Rect { x, y, w: side, h: side }, screen)
+    }
+
+    /// A button of the card, pressed or by its key.
+    fn card_press(&mut self, button: Button) {
+        match self.card.press(button, chrono::Local::now().date_naive()) {
+            flashcard::Action::None => {}
+            flashcard::Action::Answered { word, knew } => self.lesson.record_flashcard(&word, knew),
+            // One at a time: an impatient second click does not queue the word again.
+            flashcard::Action::Hear(_) if self.speech.busy() => {}
+            flashcard::Action::Hear(text) => {
+                self.test_id += 1;
+                self.card_job = Some(self.test_id);
+                let speed = target_speed(&self.settings.max_level);
+                let parts = vec![Utterance { text, lang: self.settings.learning.clone(), speed }];
+                self.speech.send(Job::Speak { id: self.test_id, parts });
+            }
+            flashcard::Action::Close => self.card_win = None,
+        }
+    }
+
+    fn card_event(&mut self, event: WindowEvent) {
+        let Some(w) = &mut self.card_win else { return };
+        match event {
+            WindowEvent::CloseRequested => self.card_win = None,
+            WindowEvent::RedrawRequested => {
+                let cursor = w.art_cursor();
+                self.card.draw(&mut w.surface.canvas, cursor);
+                w.surface.screen.present(&w.surface.canvas, w.surface.scale);
+            }
+            WindowEvent::CursorLeft { .. } => w.cursor = None,
+            WindowEvent::CursorMoved { position, .. } => {
+                w.cursor = Some((position.x, position.y));
+                // Moving while pressed = drag the card around, as the orb.
+                if let Some((px, py)) = w.press
+                    && (position.x - px).abs() + (position.y - py).abs() > 4.0
+                {
+                    w.press = None;
+                    let _ = w.surface.window.drag_window();
+                }
+            }
+            WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. } => {
+                w.press = w.cursor;
+            }
+            WindowEvent::MouseInput { state: ElementState::Released, button: MouseButton::Left, .. } => {
+                let at = w.press.take().and(w.art_cursor());
+                if let Some(button) = at.and_then(|(x, y)| self.card.button_at(x, y)) {
+                    self.card_press(button);
+                }
+            }
+            WindowEvent::KeyboardInput {
+                event: KeyEvent { logical_key, state: ElementState::Pressed, repeat: false, .. },
+                ..
+            } => {
+                if let Some(button) = card_key(&logical_key) {
+                    self.card_press(button);
+                }
+            }
+            _ => {}
         }
     }
 
@@ -1236,6 +1404,7 @@ impl App {
             }
         }
         self.input(Input::Tick { dt, now: chrono::Local::now() });
+        self.card.tick(dt);
         // The lesson and the app's own voice are not what the learner listens to.
         if let Some(ambient) = &self.ambient {
             ambient.hold(self.speech.busy() || !self.lesson.is_idle());
@@ -1292,6 +1461,7 @@ impl App {
                 "a" => self.input(Input::Assist),
                 "m" => self.want_menu = true,
                 "p" => self.toggle_pause(),
+                "f" => self.want_card = true,
                 "h" => {
                     if let Some(scene) = &mut self.scene {
                         scene.hud.help = match scene.hud.help {
@@ -1342,6 +1512,22 @@ fn menu_key(key: &Key, editing: bool, ctrl: bool) -> Option<menu::Key> {
         Key::Named(NamedKey::Enter | NamedKey::Space) => menu::Key::Enter,
         Key::Named(NamedKey::Escape) => menu::Key::Esc,
         Key::Named(NamedKey::Tab) => menu::Key::Tab,
+        _ => return None,
+    })
+}
+
+/// The word card's keys; `F` closes it where `F` opened it (window mode).
+fn card_key(key: &Key) -> Option<Button> {
+    Some(match key {
+        Key::Named(NamedKey::Space | NamedKey::Enter) => Button::Flip,
+        Key::Named(NamedKey::Escape) => Button::Close,
+        Key::Character(c) => match c.to_lowercase().as_str() {
+            "1" => Button::Missed,
+            "2" => Button::Knew,
+            "o" => Button::Hear,
+            "f" => Button::Close,
+            _ => return None,
+        },
         _ => return None,
     })
 }
@@ -1429,7 +1615,8 @@ impl ApplicationHandler<UserEvent> for App {
             event,
             WindowEvent::Focused(_) | WindowEvent::Occluded(false) | WindowEvent::ScaleFactorChanged { .. }
         ) {
-            for s in [&mut self.main, &mut self.menu_win, &mut self.orb].into_iter().flatten() {
+            let card = self.card_win.as_mut().map(|w| &mut w.surface);
+            for s in [self.main.as_mut(), self.menu_win.as_mut(), self.orb.as_mut(), card].into_iter().flatten() {
                 if s.window.id() == id {
                     s.screen.invalidate();
                 }
@@ -1504,6 +1691,10 @@ impl ApplicationHandler<UserEvent> for App {
                 }
                 _ => {}
             }
+            return;
+        }
+        if self.card_win.as_ref().is_some_and(|w| w.surface.window.id() == id) {
+            self.card_event(event);
             return;
         }
         let is_menu = self.menu_win.as_ref().is_some_and(|m| m.window.id() == id);
@@ -1620,6 +1811,13 @@ impl ApplicationHandler<UserEvent> for App {
         if std::mem::take(&mut self.want_menu) {
             self.open_menu(el);
         }
+        if std::mem::take(&mut self.want_card) {
+            self.toggle_card(el);
+        }
+        // A lesson comes first: the card goes, and keeps its word for later.
+        if !self.lesson.is_idle() {
+            self.card_win = None;
+        }
         if self.resolved.overlay
             && let Some(held) = crate::control::modkeys::ctrl_alt_held()
         {
@@ -1649,6 +1847,9 @@ impl ApplicationHandler<UserEvent> for App {
             }
             if let Some(m) = &self.menu_win {
                 m.window.request_redraw();
+            }
+            if let Some(w) = &self.card_win {
+                w.surface.window.request_redraw();
             }
             if let Some(o) = &self.orb {
                 o.window.request_redraw();

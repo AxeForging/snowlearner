@@ -46,6 +46,8 @@ pub enum Item {
     Goal,
     Mode,
     PracticeNow,
+    /// The word card (#464).
+    Flashcard,
     Summary,
     Pause,
     Quit,
@@ -85,6 +87,7 @@ pub enum Item {
     KeyGrab,
     KeyProgress,
     KeyAmbient,
+    KeyFlashcard,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,6 +114,7 @@ pub const GAME: &[Item] = &[
     Item::Goal,
     Item::Mode,
     Item::PracticeNow,
+    Item::Flashcard,
     Item::Summary,
     Item::Pause,
     Item::Quit,
@@ -131,6 +135,7 @@ pub const GAME_OFFER: &[Item] = &[
     Item::Goal,
     Item::Mode,
     Item::PracticeNow,
+    Item::Flashcard,
     Item::Summary,
     Item::Pause,
     Item::Quit,
@@ -164,6 +169,7 @@ pub const KEYS: &[Item] = &[
     Item::KeyGrab,
     Item::KeyProgress,
     Item::KeyAmbient,
+    Item::KeyFlashcard,
 ];
 
 /// The setting a hotkey row changes.
@@ -176,6 +182,7 @@ fn hotkey(s: &mut Settings, item: Item) -> Option<&mut String> {
         Item::KeyGrab => &mut s.hotkey_grab,
         Item::KeyProgress => &mut s.hotkey_progress,
         Item::KeyAmbient => &mut s.hotkey_ambient,
+        Item::KeyFlashcard => &mut s.hotkey_flashcard,
         _ => return None,
     })
 }
@@ -220,6 +227,7 @@ pub enum Action {
     /// A setting changed: save and apply.
     Changed(Item),
     PracticeNow,
+    Flashcard,
     Summary,
     TogglePause,
     ToggleAmbient,
@@ -755,6 +763,7 @@ impl Menu {
     fn activate(&mut self, item: Item, s: &mut Settings) -> Action {
         match item {
             Item::PracticeNow => Action::PracticeNow,
+            Item::Flashcard => Action::Flashcard,
             Item::Summary => Action::Summary,
             Item::Pause => Action::TogglePause,
             Item::Ambient => Action::ToggleAmbient,
@@ -1060,6 +1069,7 @@ impl Menu {
             Item::Goal => T::ItemGoal,
             Item::Mode => T::ItemMode,
             Item::PracticeNow => T::ItemPracticeNow,
+            Item::Flashcard => T::ItemFlashcard,
             Item::Summary => T::ItemSummary,
             Item::Pause => T::ItemPause,
             Item::Quit => T::ItemQuit,
@@ -1087,6 +1097,7 @@ impl Menu {
             Item::KeyGrab => T::ItemKeyGrab,
             Item::KeyProgress => T::ItemKeyProgress,
             Item::KeyAmbient => T::ItemKeyAmbient,
+            Item::KeyFlashcard => T::ItemKeyFlashcard,
         }
         .get(native)
     }
@@ -1574,10 +1585,10 @@ mod tests {
         m.key(Key::Enter, &mut s);
         let offered = list_texts(&m, &s);
         assert!(offered.contains(&"Ctrl+Alt+M".to_string()) && offered.contains(&"Ctrl+Alt+Y".to_string()));
-        for held in ["Ctrl+Alt+J", "Ctrl+Alt+K", "Ctrl+Alt+G", "Ctrl+Alt+P", "Ctrl+Alt+H", "Ctrl+Alt+O"] {
+        for held in ["Ctrl+Alt+J", "Ctrl+Alt+K", "Ctrl+Alt+G", "Ctrl+Alt+P", "Ctrl+Alt+H", "Ctrl+Alt+O", "Ctrl+Alt+F"] {
             assert!(!offered.contains(&held.to_string()), "{held} belongs to another action");
         }
-        assert_eq!(offered.len(), 26 + 10 - 6, "every free letter and digit");
+        assert_eq!(offered.len(), 26 + 10 - 7, "every free letter and digit");
         // Stepping right from I skips J and K (recap, panel) and lands on L.
         s.hotkey_challenge = "Ctrl+Alt+I".into();
         m.close_list();

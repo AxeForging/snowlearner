@@ -193,6 +193,21 @@ pub fn scene_origin(primary: &Slice, scale: u32) -> (i32, i32) {
     (primary.rect.x - primary.x0 * scale.max(1) as i32, primary.rect.y)
 }
 
+/// Screen pixels between the orb and the card, and from the card to the screen's edge.
+const CARD_GAP: i32 = 8;
+
+/// Where a small window of `size` opens beside the `orb` (#464): centered
+/// under it, or over it when the `screen` ends first, and always on screen.
+pub fn beside_orb(orb: Rect, size: (u32, u32), screen: Rect) -> (i32, i32) {
+    let (w, h) = (size.0 as i32, size.1 as i32);
+    let (right, bottom) = (screen.x + screen.w as i32 - CARD_GAP, screen.y + screen.h as i32 - CARD_GAP);
+    let under = orb.y + orb.h as i32 + CARD_GAP;
+    let y = if under + h <= bottom { under } else { orb.y - CARD_GAP - h };
+    let x = orb.x + orb.w as i32 / 2 - w / 2;
+    let on_screen = |at: i32, first: i32, last: i32| at.min(last).max(first);
+    (on_screen(x, screen.x + CARD_GAP, right - w), on_screen(y, screen.y + CARD_GAP, bottom - h))
+}
+
 /// How to get hotkeys on desktops where the app cannot grab them itself.
 pub fn shortcut_help(exe: &str, bindings: &[(&str, crate::control::ipc::Command)]) -> String {
     let mut out = String::from(
@@ -226,6 +241,22 @@ pub fn to_scene(win: Rect, origin: (i32, i32), scale: u32) -> (i32, i32, i32, i3
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_card_opens_beside_the_orb_wherever_it_sits_and_never_off_the_screen() {
+        let screen = Rect { x: 1920, y: 0, w: 1920, h: 1080 };
+        let size = (552, 336);
+        let orb = |x, y| Rect { x, y, w: 44, h: 44 };
+        let corner = beside_orb(orb(3772, 48), size, screen);
+        assert_eq!(corner, (3840 - 8 - 552, 100), "under the default corner, against the edge");
+        assert_eq!(beside_orb(orb(2800, 900), size, screen), (2800 + 22 - 276, 900 - 8 - 336), "over a low orb");
+        for (x, y) in [(1900, -30), (1920, 1040), (3830, 1070), (2500, 400)] {
+            let (cx, cy) = beside_orb(orb(x, y), size, screen);
+            assert!(cx >= 1920 && cx + 552 <= 3840 && cy >= 0 && cy + 336 <= 1080, "{x},{y} → {cx},{cy}");
+        }
+        let small = Rect { x: 0, y: 0, w: 300, h: 200 };
+        assert_eq!(beside_orb(orb(0, 0), size, small), (8, 8), "a screen too small still shows its corner");
+    }
 
     #[test]
     fn auto_mode_is_an_overlay_where_supported() {

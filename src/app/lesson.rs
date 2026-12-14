@@ -3,11 +3,13 @@
 //! retry) → record; plus combos, the daily goal, nudges and the end-of-day
 //! recap. It drives the scene and asks the app to run speech jobs.
 
+use crate::app::flashcard::Hand;
 use crate::lang::text;
 use crate::lang::{Lines, Native, T};
 use crate::learn::cue::{self, Segment};
 use crate::learn::deck::{Answer, Deck, LEVELS, PRE_A1, Phrase, TopicCount, TopicLevels};
 use crate::learn::dialogue;
+use crate::learn::flashcards::flashcards;
 use crate::learn::glossary::Glossary;
 use crate::learn::heard;
 use crate::learn::path;
@@ -419,12 +421,40 @@ impl Lesson {
     /// make (#533): kept, and nothing else. The words of an expression count
     /// too, so one recognized by mistake never costs a word.
     pub fn hear(&mut self, text: &str) {
-        let (deck, native) = (&self.deck, self.opts.native);
-        let glossary = self.glossary.get_or_insert_with(|| Glossary::new(&deck.phrases, &deck.language, native));
         let mut words = heard::words(text);
-        words.extend(heard::expressions(text, glossary));
+        words.extend(heard::expressions(text, self.glossary()));
         if let Err(e) = self.history.hear(&self.deck.language, &words, Local::now()) {
             eprintln!("could not keep the words heard: {e:#}");
+        }
+    }
+
+    fn glossary(&mut self) -> &Glossary {
+        let (deck, native) = (&self.deck, self.opts.native);
+        self.glossary.get_or_insert_with(|| Glossary::new(&deck.phrases, &deck.language, native))
+    }
+
+    /// What the word card works with (#464): the words heard that make a card,
+    /// without the ones the lessons taught, and the answers so far. A history
+    /// that cannot be read gives no cards.
+    pub fn flashcards(&mut self) -> Hand {
+        self.glossary();
+        let language = &self.deck.language;
+        let Some(glossary) = &self.glossary else { return Hand::default() };
+        let stats = self.history.stats(language, Local::now().date_naive()).unwrap_or_default();
+        let known = heard::known_words(&self.deck.phrases, &stats, glossary);
+        let heard = self.history.heard_words(language).unwrap_or_default();
+        Hand {
+            heard: !heard.is_empty(),
+            deck: flashcards(heard.into_iter().map(|w| (w.word, w.count)), &known, glossary),
+            log: self.history.flashcard_log(language).unwrap_or_default(),
+        }
+    }
+
+    /// Keeps one answer to a word card. It is no practice: nothing melts, and
+    /// no goal, streak or recap counts it.
+    pub fn record_flashcard(&self, word: &str, knew: bool) {
+        if let Err(e) = self.history.record_flashcard(&self.deck.language, word, knew, Local::now()) {
+            eprintln!("could not keep the word card's answer: {e:#}");
         }
     }
 
@@ -1763,6 +1793,22 @@ mod tests {
         assert_eq!((count("give up"), count("take care of")), (2, 1));
         assert_eq!((count("gave"), count("care")), (1, 1), "its words count too");
         assert!(heard.iter().all(|w| w.word.split(' ').count() <= 3), "{heard:?}");
+    }
+
+    #[test]
+    fn heard_words_become_word_cards_and_answering_one_is_never_practice() {
+        let mut f = fixture(true);
+        assert!(!f.lesson.flashcards().heard, "nothing heard yet");
+        f.lesson.hear("The old bridge. A new bridge over the river.");
+        let (snow, done) = (f.scene.freeze_level(), f.lesson.done_today());
+        f.lesson.record_flashcard("bridge", true);
+        let hand = f.lesson.flashcards();
+        assert!(hand.heard && hand.deck.iter().any(|c| c.word == "bridge" && c.heard == 2 && c.meaning == "ponte"));
+        assert!(hand.deck.iter().all(|c| c.word != "the"));
+        assert_eq!(hand.log.iter().map(|a| (a.word.as_str(), a.knew)).collect::<Vec<_>>(), [("bridge", true)]);
+        assert_eq!((f.scene.freeze_level(), f.lesson.done_today(), f.lesson.combo()), (snow, done, 0));
+        assert_eq!(f.lesson.streak().days, 0, "no streak either");
+        assert!(f.lesson.is_idle());
     }
 
     #[test]

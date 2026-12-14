@@ -26,6 +26,8 @@ pub enum Command {
     Progress,
     /// Ambient listening on or off (#462).
     Ambient,
+    /// The word card, open or closed (#464).
+    Flashcard,
 }
 
 impl Command {
@@ -41,6 +43,7 @@ impl Command {
             "quit" => Some(Command::Quit),
             "progress" => Some(Command::Progress),
             "ambient" => Some(Command::Ambient),
+            "flashcard" => Some(Command::Flashcard),
             _ => None,
         }
     }
@@ -57,6 +60,7 @@ impl Command {
             Command::Quit => "quit",
             Command::Progress => "progress",
             Command::Ambient => "ambient",
+            Command::Flashcard => "flashcard",
         }
     }
 }
@@ -146,6 +150,7 @@ mod tests {
             Command::Menu,
             Command::Pause,
             Command::Ambient,
+            Command::Flashcard,
             Command::Quit,
         ] {
             send(addr.port(), cmd).unwrap();

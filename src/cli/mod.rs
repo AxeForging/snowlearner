@@ -72,6 +72,8 @@ pub enum Cmd {
         #[arg(long)]
         words: bool,
     },
+    /// Open or close the word card: one word you heard, flip it to see what it means (Ctrl+Alt+F).
+    Flashcard,
     /// Your progress: words → expressions → phrases (opens the panel, or prints it
     /// when the app isn't running).
     Progress {
@@ -196,6 +198,8 @@ pub enum Scenario {
     Assist,
     /// Ambient listening on: the sign that names the output, then one that says the audio leaves (#462).
     Ambient,
+    /// The word card beside the orb: the word, its flip to the meaning, the two answers (#464).
+    Flashcard,
     /// The control panel on its PROGRESSO tab, at the panel's own size (one frame).
     Progress,
 }
