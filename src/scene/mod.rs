@@ -5236,7 +5236,8 @@ mod tests {
 
     #[test]
     fn the_rain_melts_what_the_fireball_would_on_any_snow() {
-        let piles: [(&str, fn(&mut Snow)); 4] = [
+        type Pile = fn(&mut Snow);
+        let piles: [(&str, Pile); 4] = [
             ("deep", |s| s.dust(60.0)),
             ("thin", |s| s.dust(2.0)),
             ("half bare", |s| (0..240).for_each(|x| s.add(x as f32, 12.0, 1.0))),
