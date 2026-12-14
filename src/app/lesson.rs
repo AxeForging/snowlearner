@@ -8,6 +8,8 @@ use crate::lang::{Lines, Native, T};
 use crate::learn::cue::{self, Segment};
 use crate::learn::deck::{Answer, Deck, LEVELS, PRE_A1, Phrase, TopicCount, TopicLevels};
 use crate::learn::dialogue;
+use crate::learn::glossary::Glossary;
+use crate::learn::heard;
 use crate::learn::path;
 use crate::learn::picker::{self, Exercise, Mode, Practice};
 use crate::learn::schedule::{self, CONQUERED, Card};
@@ -268,6 +270,9 @@ pub struct Lesson {
     dialogue: Option<DialogueRun>,
     /// A dialogue was already offered this session: at most one.
     dialogue_offered: bool,
+    /// Which expressions have a meaning, for what is heard on the computer
+    /// (#533). Read once, when the first words are heard with this deck.
+    glossary: Option<Glossary>,
 }
 
 impl Lesson {
@@ -326,6 +331,7 @@ impl Lesson {
             trace_note: None,
             dialogue: None,
             dialogue_offered: false,
+            glossary: None,
         }
     }
 
@@ -365,6 +371,7 @@ impl Lesson {
         let known = deck.topics();
         self.opts.topics.retain(|t| known.contains(t)); // another deck's (or a typo'd) topics mean nothing here
         self.deck = deck;
+        self.glossary = None;
         self.last_phrase = None;
         self.last_ask = None;
         self.outlook_shown = false;
@@ -408,9 +415,14 @@ impl Lesson {
         self.refresh_stats(scene);
     }
 
-    /// Words heard playing on the computer (#462): kept, and nothing else.
+    /// Words heard playing on the computer (#462), and the expressions they
+    /// make (#533): kept, and nothing else. The words of an expression count
+    /// too, so one recognized by mistake never costs a word.
     pub fn hear(&mut self, text: &str) {
-        let words = crate::learn::heard::words(text);
+        let (deck, native) = (&self.deck, self.opts.native);
+        let glossary = self.glossary.get_or_insert_with(|| Glossary::new(&deck.phrases, &deck.language, native));
+        let mut words = heard::words(text);
+        words.extend(heard::expressions(text, glossary));
         if let Err(e) = self.history.hear(&self.deck.language, &words, Local::now()) {
             eprintln!("could not keep the words heard: {e:#}");
         }
@@ -1739,6 +1751,28 @@ mod tests {
 
     fn fixture(can_listen: bool) -> Fixture {
         fixture_with(options(can_listen))
+    }
+
+    #[test]
+    fn what_the_computer_plays_is_kept_as_words_and_expressions_never_as_sentences() {
+        let mut f = fixture(true);
+        f.lesson.hear("They give up. She gave up, and zarch took care of it.");
+        f.lesson.hear("What did they give? Up there it snows.");
+        let heard = f.lesson.history.heard_words("en").unwrap();
+        let count = |word: &str| heard.iter().find(|w| w.word == word).map_or(0, |w| w.count);
+        assert_eq!((count("give up"), count("take care of")), (2, 1));
+        assert_eq!((count("gave"), count("care")), (1, 1), "its words count too");
+        assert!(heard.iter().all(|w| w.word.split(' ').count() <= 3), "{heard:?}");
+    }
+
+    #[test]
+    fn another_language_is_heard_without_the_expressions_of_the_last_one() {
+        let mut f = fixture(true);
+        f.lesson.hear("They give up.");
+        f.lesson.set_deck(Deck::builtin_for("es", Native::PtBr).unwrap(), &mut f.scene);
+        f.lesson.hear("give up");
+        let heard = f.lesson.history.heard_words("es").unwrap();
+        assert!(heard.iter().all(|w| w.word != "give up"), "{heard:?}");
     }
 
     fn fixture_deck(src: &str) -> Fixture {

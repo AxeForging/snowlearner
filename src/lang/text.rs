@@ -341,7 +341,7 @@ texts! {
     AmbientLimited => "O servidor chegou no limite. Sigo tentando.", "The server's limit is reached. I keep trying.";
     AmbientFailed => "A transcrição falhou. Sigo tentando.", "Transcription failed. I keep trying.";
     AmbientStopped => "Parei de escutar o computador.", "I stopped listening to the computer.";
-    AmbientWordsTitle => "Palavras ouvidas em {0}: {1}", "Words heard in {0}: {1}";
+    AmbientWordsTitle => "Palavras e expressões ouvidas em {0}: {1}", "Words and expressions heard in {0}: {1}";
     AmbientWordsNone => "Nenhuma palavra ouvida ainda. Ligue com {0} enquanto algo toca no computador.",
         "No word heard yet. Turn it on with {0} while something plays on the computer.";
     AmbientWordsOnce => "Ouvidas uma vez só (podem ser engano do reconhecimento):",

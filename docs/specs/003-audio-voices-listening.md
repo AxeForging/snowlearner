@@ -241,7 +241,8 @@ Zira voice), and the speech end-to-end tests pass with it.
 ## Ambient listening (2026-12-13, #462)
 
 The learner turns it on; the app transcribes what the computer plays and counts the words in
-`heard_words` (language, word, count, first and last time). Nothing else is kept.
+`heard_words` (language, word, count, first and last time), and since #533 its short expressions.
+Nothing else is kept.
 
 - **Where the sound comes from.** Windows: the output device itself, opened for recording (WASAPI
   loopback). Linux: the PulseAudio/PipeWire source `<sink>.monitor`. Never the microphone. Any other
@@ -291,7 +292,33 @@ the generated list, then the regular base forms. Pure, with no network.
   English deck were compared with the common meaning: 56 have no correction and show the deck's, 17 have one.
   A deck of your own also comes after the corrections. The lessons themselves keep their meanings.
 - **A question in the deck is not a meaning.** "Sorry?" is "Como? Pode repetir?"; the word is "desculpa".
-- **Set expressions are in the list** ("give up"), but only single words are stored today, so none
-  shows up in `ambient --words`.
+- **Set expressions are in the list** ("give up"); since #533 the ones heard are stored too (below).
 - **The server is asked once**, for all the words without a meaning together, so a slow one costs at
   most one timeout.
+
+## Expressions heard (2026-12-13, #533)
+
+`heard::expressions` finds the two and three word expressions of the word list in what was heard, and
+`Lesson::hear` stores them in `heard_words` beside the words. No new table and no migration: an
+expression is a row whose `word` has spaces.
+
+- **Only what is in the list**, so each one has a meaning. The deck is left out: its short phrases are
+  whole sentences ("Yes, please.").
+- **The words of an expression count too.** One recognized by mistake then never costs a word, and the
+  counts from before the change still mean the same.
+- **The longest wins**: "take care of", not "take care". The first word may be any form ("gave up",
+  "points of view"); the last one only a plural, and only when the expression has no small word in it,
+  because "in times" is not "in time".
+- **Nothing crosses punctuation**, a comma included. The limit is the recognizer, which may leave the mark out: in
+  8 synthetic clips heard by `base`, 46 of the 49 expressions found were right, and the other 3 were
+  "Look, after lunch" and "What did they give? Up there" written without it.
+- **Known from the lessons** means a learned phrase has the expression. Knowing "give" and "up" does not
+  hide "give up".
+- **The list was read for this.** Measured on 7.3 million words of talks (TED2020, OPUS) and 3.2 million of
+  everyday sentences (one in five of Tatoeba's), 1,200 expressions are 93% of those found. They were read
+  one by one, then the less common ones with a verb or a small word. 773 were corrected by hand, 103 of
+  them hidden: words that only happen to meet ("to go", "and that"). "Look at" was "observar" and
+  "used to" was "acostumado".
+- **What is left.** In a random sample of 200 less common ones, 24 were wrong. The verb ones among them,
+  about 1 in 3 wrong, were then read; the others, mostly names of things, keep about 7%.
+- **Cost**: 20 to 30 ms once, at the first words heard, then under 0.1 ms for each piece of audio.

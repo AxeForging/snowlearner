@@ -38,7 +38,7 @@ src/
                      audio.rs with `audio`; mic.rs + stt.rs (whisper.cpp) with `stt`
   learn/             deck.rs, cue.rs ({{target}} segments), picker.rs, path.rs (words → chunks →
                      phrases, unlock window), progress.rs (known/learning/next per stage & topic),
-                     heard.rs (a transcript → words; which ones the lessons taught),
+                     heard.rs (a transcript → words and expressions; which ones the lessons taught),
                      glossary.rs (what a heard word means, offline: deck → curated → list → base form),
                      schedule.rs (question boxes: spaced reinforcement for `exercise = "questions"`)
   control/           hotkeys.rs, ipc.rs (localhost commands + single instance), gnome.rs (shortcuts),

@@ -748,6 +748,20 @@ fn ambient_words_lists_what_was_heard_without_what_the_lessons_taught() {
     assert!(!out.contains("thanks") && out.contains("1 que você já sabe"), "known from the lessons: {out}");
 }
 
+#[test]
+fn an_expression_heard_is_listed_with_its_own_meaning() {
+    let home = Home::new();
+    let now = chrono::Local::now();
+    for said in ["give", "up", "give up", "gave", "up", "give up", "take care of"] {
+        home.history().hear("en", &[said.to_string()], now).unwrap();
+    }
+    let out = stdout(&home.run(&["ambient", "--words"]));
+    let line = |word: &str| out.lines().find(|l| l.contains(word)).unwrap_or_default();
+    assert!(line(" give up ").contains("2  give up") && line(" give up ").contains("desistir"), "{out}");
+    assert!(line("take care of").contains("cuidar de"), "{out}");
+    assert!(line(" gave ").contains("1  gave"), "its words count too: {out}");
+}
+
 /// A translation server for one request: `delay`, then `meanings` in order.
 fn translation_server(meanings: &'static str, delay: Duration) -> (String, mpsc::Receiver<String>) {
     use std::io::{Read, Write};
