@@ -1,6 +1,7 @@
 //! Subcommand implementations.
 
 use super::{AudioAction, Cli, Cmd, ConfigAction, ModelAction, RunArgs, ShortcutAction, VoicesAction};
+use crate::app::flashcard;
 use crate::app::platform::{self, Session};
 use crate::config::level::Commitment;
 use crate::config::paths::Paths;
@@ -45,6 +46,7 @@ pub fn dispatch(cli: Cli) -> Result<()> {
         Cmd::Assist => remote(&settings, Command::Assist),
         Cmd::Ambient { words: false } => remote(&settings, Command::Ambient),
         Cmd::Ambient { words: true } => heard_words(&settings, &paths),
+        Cmd::Flashcard => remote(&settings, Command::Flashcard),
         Cmd::Progress { print: false } if remote(&settings, Command::Progress).is_ok() => Ok(()),
         Cmd::Progress { .. } => progress(&settings, &paths),
         Cmd::Report { date, speak, answers } => report(&settings, &paths, date.as_deref(), speak, answers),
@@ -142,8 +144,8 @@ fn shortcuts(settings: &Settings, action: ShortcutAction) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn shortcut_list(settings: &Settings) -> Vec<gnome::Shortcut> {
-    vec![
+pub(crate) fn shortcut_list(settings: &Settings) -> [gnome::Shortcut; 8] {
+    [
         gnome::Shortcut { id: "say", name: "Snowlearner: praticar", keys: settings.hotkey_challenge.clone() },
         gnome::Shortcut { id: "summary", name: "Snowlearner: resumo", keys: settings.hotkey_summary.clone() },
         gnome::Shortcut { id: "menu", name: "Snowlearner: painel", keys: settings.hotkey_menu.clone() },
@@ -151,6 +153,7 @@ pub(crate) fn shortcut_list(settings: &Settings) -> Vec<gnome::Shortcut> {
         gnome::Shortcut { id: "assist", name: "Snowlearner: ajuda", keys: settings.hotkey_assist.clone() },
         gnome::Shortcut { id: "progress", name: "Snowlearner: progresso", keys: settings.hotkey_progress.clone() },
         gnome::Shortcut { id: "ambient", name: "Snowlearner: escutar", keys: settings.hotkey_ambient.clone() },
+        gnome::Shortcut { id: "flashcard", name: "Snowlearner: carta", keys: settings.hotkey_flashcard.clone() },
     ]
 }
 
@@ -836,6 +839,7 @@ fn doctor(settings: &Settings, paths: &Paths) -> Result<()> {
             (settings.hotkey_progress.as_str(), Command::Progress),
             (settings.hotkey_assist.as_str(), Command::Assist),
             (settings.hotkey_ambient.as_str(), Command::Ambient),
+            (settings.hotkey_flashcard.as_str(), Command::Flashcard),
             ("(any key)", Command::Pause),
         ];
         println!("\n{}", platform::shortcut_help(&exe, &bindings));
@@ -885,6 +889,24 @@ fn lesson_caption(p: &crate::learn::deck::Phrase, native: Native, status: Status
         },
         listen: None,
     }
+}
+
+/// When the learner of the word card's clip presses what (#464).
+const CARD_PRESSES: [(f32, flashcard::Button); 5] = {
+    use flashcard::Button::{Flip, Knew, Missed};
+    [(1.5, Flip), (3.3, Knew), (4.8, Flip), (6.6, Missed), (8.1, Flip)]
+};
+
+/// The word card as a learner who heard a few words finds it (#464): the real
+/// view with the real meanings, and no history behind it.
+fn staged_card(deck: &Deck, settings: &Settings) -> flashcard::FlashcardView {
+    let heard = [("bridge", 12), ("went", 7), ("give up", 4), ("go", 2)].map(|(w, n)| (w.to_string(), n));
+    let glossary = Glossary::new(&deck.phrases, &deck.language, settings.native);
+    let cards = crate::learn::flashcards::flashcards(heard, &Default::default(), &glossary);
+    let mut view = flashcard::FlashcardView::new();
+    let hand = flashcard::Hand { deck: cards, log: Vec::new(), heard: true };
+    view.open(hand, settings, Local::now().date_naive());
+    view
 }
 
 /// A help request as the real lesson answers it (#461): a phrase asked from
@@ -1025,6 +1047,7 @@ fn snapshot(
     let phrase = deck.phrases.iter().find(|p| p.situation.is_some()).unwrap_or(&deck.phrases[0]).clone();
     // Scripted events at a given frame time (seconds into the clip).
     let mut script: Vec<Cue> = Vec::new();
+    let mut card = None;
     match scenario {
         Scenario::Idle => {
             if caption {
@@ -1262,6 +1285,7 @@ fn snapshot(
             };
             script.push((2.0, Box::new(server)));
         }
+        Scenario::Flashcard => card = Some(staged_card(&deck, settings)),
         Scenario::Progress => unreachable!("drawn by snapshot_progress"),
     }
     // The tally says what the clip shows, not the warm-up before it (#429).
@@ -1277,6 +1301,17 @@ fn snapshot(
             }
         }
         scene.draw(&mut canvas);
+        if let Some(card) = &mut card {
+            for (at, button) in CARD_PRESSES {
+                if at >= t && at < t + frame_dt {
+                    card.press(button, Local::now().date_naive());
+                }
+            }
+            let mut art = Canvas::new(flashcard::WIDTH, flashcard::HEIGHT);
+            card.draw(&mut art, None);
+            card.tick(frame_dt);
+            canvas.blit(&art, 22, 14); // beside the orb
+        }
         let path = if frames == 1 {
             out.to_path_buf()
         } else {

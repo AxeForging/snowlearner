@@ -1,6 +1,7 @@
 pub mod cue;
 pub mod deck;
 pub mod dialogue;
+pub mod flashcards;
 pub mod glossary;
 pub mod heard;
 pub mod path;

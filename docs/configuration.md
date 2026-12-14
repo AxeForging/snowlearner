@@ -37,6 +37,7 @@ ambient_url = ""         # address of that openai or asr server
 ambient_model = ""       # model asked of an openai server
 ambient_key = ""         # API key for groq (or an openai server that needs one)
 translate_url = ""       # translation server for heard words with no meaning; "" = none (see [below](#meanings-of-heard-words))
+hotkey_flashcard = "Ctrl+Alt+F"  # opens and closes the word card (see [features](features.md#word-cards)); panel: TECLAS
 learner_name = ""        # your first name: the interviewer calls you by it ("" = none); panel: JOGO → Nome
 ```
 
@@ -146,6 +147,9 @@ without a meaning. To run one ([LibreTranslate](https://github.com/LibreTranslat
 ```sh
 docker run -p 127.0.0.1:5000:5000 -e LT_LOAD_ONLY=en,pt,pb libretranslate/libretranslate
 ```
+
+The [word cards](features.md#word-cards) use steps 1 to 3 only. A word whose meaning comes from your
+server is in the list, and makes no card.
 
 The word list is under its own licence, CC BY-SA 4.0: sources and credits in
 [`decks/glossary`](../decks/glossary/README.md).

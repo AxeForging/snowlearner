@@ -76,6 +76,7 @@ what works on your machine. Details and building from source: [docs/development.
 | Magic hand (15 s) | hold `Ctrl+Alt` · `Ctrl+Alt+G` | `snowlearner grab` |
 | Pause (black hole) / resume | right-click the orb · `P` | `snowlearner pause` |
 | Listen to what the computer plays and keep its words | `Ctrl+Alt+O` | `snowlearner ambient` (`--words` lists them) |
+| Word card: a word you heard, then its meaning | `Ctrl+Alt+F` · Shift+click the orb | `snowlearner flashcard` |
 | Today's recap | `Ctrl+Alt+J` · `S` | `snowlearner summary` |
 | What you practiced on a day | — | `snowlearner report` (`--answers` one line per answer, `--date YYYY-MM-DD`) |
 | Shortcut cheat sheet | hover the orb · hold `Ctrl+Alt` | — |

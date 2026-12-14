@@ -5,6 +5,7 @@
 //! defaults when it opens.
 
 use crate::learn::deck::Answer;
+use crate::learn::flashcards::FlashcardAnswer;
 use crate::learn::picker::{Exercise, Mode, PhraseStats};
 use crate::learn::schedule::QuestionAttempt;
 use anyhow::{Context, Result};
@@ -225,6 +226,14 @@ impl History {
                  first_at TEXT NOT NULL,
                  last_at TEXT NOT NULL,
                  PRIMARY KEY (language, word)
+             );
+             CREATE TABLE IF NOT EXISTS flashcards (
+                 id INTEGER PRIMARY KEY,
+                 at TEXT NOT NULL,
+                 day TEXT NOT NULL,
+                 language TEXT NOT NULL,
+                 word TEXT NOT NULL,
+                 knew INTEGER NOT NULL
              );",
         )?;
         let have: Vec<String> = conn
@@ -320,6 +329,29 @@ impl History {
             let when = |t: &str| DateTime::parse_from_rfc3339(t).map(|t| t.with_timezone(&Local));
             let (Ok(first_at), Ok(last_at)) = (when(&first), when(&last)) else { continue };
             out.push(HeardWord { word, count, first_at, last_at });
+        }
+        Ok(out)
+    }
+
+    /// One answered word card (#464), kept apart from the answers like a
+    /// dialogue: it is not practice, so no recap, goal or streak counts it.
+    pub fn record_flashcard(&self, language: &str, word: &str, knew: bool, at: DateTime<Local>) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO flashcards (at, day, language, word, knew) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![at.to_rfc3339(), at.date_naive().to_string(), language, word, knew],
+        )?;
+        Ok(())
+    }
+
+    /// Every answered word card in `language`, oldest first.
+    pub fn flashcard_log(&self, language: &str) -> Result<Vec<FlashcardAnswer>> {
+        let mut stmt = self.conn.prepare("SELECT word, day, knew FROM flashcards WHERE language = ?1 ORDER BY id")?;
+        let rows = stmt.query_map(params![language], |r| Ok((r.get(0)?, r.get::<_, String>(1)?, r.get(2)?)))?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (word, day, knew) = row?;
+            let Ok(day) = day.parse::<NaiveDate>() else { continue };
+            out.push(FlashcardAnswer { word, day, knew });
         }
         Ok(out)
     }
@@ -790,6 +822,62 @@ mod tests {
         let heard: Vec<_> = h.heard_words("en").unwrap().into_iter().map(|w| (w.word, w.count)).collect();
         assert_eq!(heard, [("give".into(), 2), ("up".into(), 2), ("give up".into(), 1)]);
         assert_eq!(h.answers("en").unwrap().len(), 1, "the practice is still there");
+    }
+
+    /// The tables of 0.1.116, as that version wrote them.
+    const BEFORE_FLASHCARDS: &str = "
+        CREATE TABLE attempts (id INTEGER PRIMARY KEY, at TEXT NOT NULL, day TEXT NOT NULL, language TEXT NOT NULL,
+            say TEXT NOT NULL, meaning TEXT NOT NULL, heard TEXT NOT NULL, score REAL NOT NULL, success INTEGER NOT NULL,
+            exercise TEXT NOT NULL DEFAULT 'phrases', ask TEXT, tier TEXT, try_number INTEGER NOT NULL DEFAULT 1,
+            mode TEXT, level TEXT, onset_ms INTEGER, dialogue TEXT, assisted INTEGER NOT NULL DEFAULT 0);
+        CREATE INDEX attempts_day ON attempts(language, day);
+        CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        CREATE TABLE dialogues (id INTEGER PRIMARY KEY, at TEXT NOT NULL, day TEXT NOT NULL, language TEXT NOT NULL,
+            key TEXT NOT NULL, success INTEGER NOT NULL, try_number INTEGER NOT NULL, mode TEXT NOT NULL);
+        CREATE TABLE heard_words (language TEXT NOT NULL, word TEXT NOT NULL, count INTEGER NOT NULL,
+            first_at TEXT NOT NULL, last_at TEXT NOT NULL, PRIMARY KEY (language, word));
+        INSERT INTO attempts (at, day, language, say, meaning, heard, score, success, exercise, ask, tier, mode, level)
+            VALUES ('2026-09-27T09:00:00-03:00', '2026-09-27', 'en', 'Water.', 'Água.', 'water', 1.0, 1,
+                    'questions', 'Anything to drink?', 'short', 'recall', 'PRE-A1');
+        INSERT INTO meta VALUES ('last_summary', '2026-09-26');
+        INSERT INTO dialogues (at, day, language, key, success, try_number, mode)
+            VALUES ('2026-09-27T10:00:00-03:00', '2026-09-27', 'en', 'dialogue:opening:PRE-A1', 1, 1, 'repeat');
+        INSERT INTO heard_words VALUES
+            ('en', 'bridge', 4, '2026-09-26T09:00:00-03:00', '2026-09-27T09:00:00-03:00');";
+
+    #[test]
+    fn a_history_of_the_previous_version_gains_the_word_cards_and_loses_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("h.sqlite3");
+        Connection::open(&path).unwrap().execute_batch(BEFORE_FLASHCARDS).unwrap();
+        for opening in 0..2 {
+            let h = History::open(&path).unwrap();
+            assert_eq!(h.flashcard_log("en").unwrap().len(), opening, "none at first, then the one answered");
+            h.record_flashcard("en", "bridge", true, at(28, 9)).unwrap();
+            let answers = h.answers("en").unwrap();
+            assert_eq!((answers.len(), answers[0].say.as_str()), (1, "Water."));
+            assert_eq!(answers[0].how.ask.as_deref(), Some("Anything to drink?"));
+            assert_eq!(h.meta("last_summary").unwrap().as_deref(), Some("2026-09-26"));
+            assert_eq!(h.dialogue_log("en").unwrap().len(), 1);
+            let heard = h.heard_words("en").unwrap();
+            assert_eq!((heard.len(), heard[0].word.as_str(), heard[0].count), (1, "bridge", 4));
+        }
+        assert!(!dir.path().join("h.sqlite3.corrupt").exists(), "opened, not set aside");
+    }
+
+    #[test]
+    fn an_answered_word_card_is_kept_apart_from_the_practice() {
+        let (_d, h) = db();
+        h.record_flashcard("en", "bridge", false, at(3, 9)).unwrap();
+        h.record_flashcard("en", "give up", true, at(4, 9)).unwrap();
+        h.record_flashcard("es", "nieve", true, at(4, 9)).unwrap();
+        let day = |d| at(d, 0).date_naive();
+        let answer = |word: &str, d, knew| FlashcardAnswer { word: word.into(), day: day(d), knew };
+        assert_eq!(h.flashcard_log("en").unwrap(), [answer("bridge", 3, false), answer("give up", 4, true)]);
+        assert!(h.day_summary("en", day(4)).unwrap().is_empty(), "never in the recap or the daily goal");
+        assert!(h.stats("en", day(4)).unwrap().is_empty(), "never in the path");
+        assert!(h.success_days("en").unwrap().is_empty(), "never in the streak");
+        assert!(h.question_log("en").unwrap().is_empty(), "never a question");
     }
 
     #[test]
