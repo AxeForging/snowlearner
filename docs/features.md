@@ -196,10 +196,10 @@ words it hears. Turn it on and off with `Ctrl+Alt+O`, `snowlearner ambient` or t
 microphone, and it is always off when the app starts.
 
 While it is on, a sign in the corner names the output being heard. It follows the system's
-default output, so plugging in headphones moves it along; *Qual saída* (`ambient_device`) fixes
+default output, so plugging in headphones moves it along; *Escuta a saída* (`ambient_device`) fixes
 it on one. If that one is unplugged, it goes back to the default until it returns.
 
-Not sure which one is playing? Open the list (Enter on *Qual saída*, or on *Alto-falante*): a small
+Not sure which one is playing? Open the list (Enter on *Escuta a saída*, or on *Voz sai em*): a small
 wave beside each output moves with the sound playing on it, and is flat where nothing plays. The
 *padrão do sistema* row shows the wave of the output that is the default now. Only the volume is
 read, and only while the list is open.

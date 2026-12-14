@@ -73,11 +73,11 @@ texts! {
     ItemVoiceNative => "Minha voz", "My voice";
     ItemVoiceLearning => "Voz do idioma", "Learning voice";
     ItemTestVoices => "> Testar vozes", "> Test voices";
-    ItemSpeaker => "Alto-falante", "Speaker";
+    ItemSpeaker => "Voz sai em", "Voice plays on";
     ItemReplayVoice => "Ouvir minha resposta", "Hear my answer";
     ItemSoundEffects => "Efeitos sonoros", "Sound effects";
     ItemAmbient => "Escutar o computador", "Listen to the computer";
-    ItemAmbientDevice => "Qual saída", "Output";
+    ItemAmbientDevice => "Escuta a saída", "Listens to";
     ItemAmbientEngine => "Quem transcreve", "Who transcribes";
     AmbientOn => "ligado", "on";
     AmbientOff => "desligado", "off";
