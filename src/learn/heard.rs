@@ -53,8 +53,34 @@ const AFTER_PARTICLE: &[&str] = &["and", "but", "or", "then", "again", "now", "s
 
 /// Words that are no name of a thing, so no part of an object.
 const NOT_A_NOUN: &[&str] = &[
-    "step", "guard", "hair", "way", "time", "there", "here", "never", "also", "very", "still", "only", "ever",
-    "always", "already", "really",
+    "step",
+    "guard",
+    "hair",
+    "way",
+    "time",
+    "foot",
+    "head",
+    "week",
+    "weekend",
+    "month",
+    "year",
+    "morning",
+    "afternoon",
+    "evening",
+    "night",
+    "summer",
+    "shift",
+    "there",
+    "here",
+    "never",
+    "also",
+    "very",
+    "still",
+    "only",
+    "ever",
+    "always",
+    "already",
+    "really",
 ];
 
 fn expressions_in(sentence: &str, glossary: &Glossary) -> Vec<String> {
@@ -239,6 +265,10 @@ mod tests {
         for said in ["I'll take a time-out.", "I thought I would take some time out and speak to it."] {
             assert!(!heard(said).contains(&"take out".to_string()), "{said}");
         }
+        assert!(heard("And she put her head back and she said it.").is_empty(), "a posture, not \"put back\"");
+        assert!(heard("Putting your head down and working.").is_empty());
+        assert!(heard("I'm taking the week off.").is_empty(), "time off is no \"take off\"");
+        assert!(heard("It is time to put your foot down.").is_empty(), "an idiom");
         assert!(heard("They helped me find the light out.").is_empty(), "\"find out\" is said in one piece");
     }
 
