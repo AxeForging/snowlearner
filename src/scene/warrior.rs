@@ -113,6 +113,11 @@ pub enum Act {
     Fight,
     /// Fell at the bottom of a ski run: rolls over, lies there, gets up (#117).
     Tumble,
+    /// Angry at the frost mage: shakes his sword at him (#495).
+    Anger,
+    /// Thrown by the last blow of a duel: turns over in the air, lies on his
+    /// back and gets up (`duel::turns`).
+    Knockback,
 }
 
 pub enum Event {
@@ -169,6 +174,13 @@ pub struct Warrior {
     /// it back once it is over (#425).
     draw_t: f32,
     sheathe_t: f32,
+    /// Time left on a thrust of the sword (#495).
+    thrust_t: f32,
+    /// How far the ice of a duel has closed around him: 0 none, 1 whole. He
+    /// is held, never `Act::Frozen`.
+    pub shell: f32,
+    /// Taking his place in a duel: his legs run.
+    running: bool,
 }
 
 const BUILD_TIME: f32 = 2.5;
@@ -249,15 +261,20 @@ const SWORD_FORWARD: Sword =
 /// How long the bow is out on a right answer (s), and the time left on it
 /// when the arrow leaves: a short draw, then the bow lingers after the shot.
 pub const BOW_SHOW: f32 = 0.6;
-const LOOSE_AT: f32 = 0.4;
+pub const LOOSE_AT: f32 = 0.4;
 /// The bow hand, in px above his feet: in front, or raised overhead (#385).
-const BOW_HAND: f32 = 7.0;
+pub const BOW_HAND: f32 = 7.0;
 const BOW_HAND_UP: f32 = 12.0;
 /// The bow's size (px): half its stave, how far the string is drawn back, and
 /// the nocked arrow's length (#401).
 const BOW_HALF: f32 = 6.0;
 const BOW_PULL: f32 = 4.0;
 const ARROW_LEN: f32 = 11.0;
+
+/// Warmth he loses a second, `freeze` 0..1 = how frozen the screen is.
+fn chill(freeze: f32) -> f32 {
+    0.004 + freeze * 0.03
+}
 
 impl Warrior {
     pub fn new(x: f32) -> Self {
@@ -279,16 +296,20 @@ impl Warrior {
             sliding: false,
             draw_t: 0.0,
             sheathe_t: 0.0,
+            thrust_t: 0.0,
+            shell: 0.0,
+            running: false,
         }
     }
 
     fn set(&mut self, act: Act) {
-        if act == Act::Fight && self.act != Act::Fight {
+        let armed = |act: Act| matches!(act, Act::Fight | Act::Anger);
+        if armed(act) && !armed(self.act) {
             // The sword comes off his back before the first swing.
             self.draw_t = DRAW_S;
             self.sheathe_t = 0.0;
             self.swing_cd = self.swing_cd.max(DRAW_S);
-        } else if self.act == Act::Fight && act != Act::Fight {
+        } else if armed(self.act) && !armed(act) {
             self.draw_t = 0.0;
             self.sheathe_t = DRAW_S;
         }
@@ -365,6 +386,56 @@ impl Warrior {
         self.finish_t = FINISH_SHOW;
     }
 
+    /// Strikes a pose of a duel (#495); the scene holds him in it (`hold`).
+    pub fn pose(&mut self, act: Act) {
+        self.running = false;
+        if self.act != act {
+            self.set(act);
+        }
+    }
+
+    /// A cut of the sword at the frost mage, and a thrust (#495).
+    pub fn swing(&mut self) {
+        self.swing_t = SWING_SHOW;
+    }
+
+    pub fn thrust(&mut self) {
+        self.thrust_t = SWING_SHOW;
+    }
+
+    /// Takes his place in a duel at `x`, on his feet.
+    pub fn shift(&mut self, x: f32, dt: f32) {
+        self.running = x != self.x;
+        self.walk_t += dt;
+        self.x = x;
+    }
+
+    /// One frame held by a duel, instead of `step`: he is as cold as ever,
+    /// but never below `duel::WARMTH_FLOOR` for it, so it never freezes him.
+    pub fn hold(&mut self, dt: f32, freeze: f32) {
+        self.t += dt;
+        for t in [
+            &mut self.finish_t,
+            &mut self.draw_t,
+            &mut self.sheathe_t,
+            &mut self.bow_t,
+            &mut self.swing_t,
+            &mut self.thrust_t,
+        ] {
+            *t = (*t - dt).max(0.0);
+        }
+        self.tick_bubble(dt);
+        let floor = self.warmth.min(super::duel::WARMTH_FLOOR);
+        self.warmth = (self.warmth - chill(freeze) * dt).max(floor);
+    }
+
+    /// The duel or the anger is over: weapons away, back to wandering.
+    pub fn walk_on(&mut self) {
+        (self.swing_t, self.thrust_t, self.finish_t, self.bow_t) = (0.0, 0.0, 0.0, 0.0);
+        (self.shell, self.running) = (0.0, false);
+        self.set(Act::Wander);
+    }
+
     /// He shoots at the mob at `mob_x` (#118, #385): he faces it and draws
     /// the bow, standing still; `Event::Shoot` follows when the arrow leaves.
     pub fn shoot(&mut self, mob_x: f32) {
@@ -410,9 +481,8 @@ impl Warrior {
         }
 
         if self.act != Act::Frozen {
-            let chill = 0.004 + freeze * 0.03;
             let heat = if near_fire { 0.08 } else { 0.0 };
-            self.warmth = (self.warmth - chill * dt + heat * dt).clamp(0.0, 1.0);
+            self.warmth = (self.warmth - chill(freeze) * dt + heat * dt).clamp(0.0, 1.0);
             if self.warmth <= 0.0 {
                 self.bubble = None;
                 self.set(Act::Frozen);
@@ -504,13 +574,17 @@ impl Warrior {
         let flip = self.dir < 0.0;
         let frozen = self.act == Act::Frozen;
         let pal = if frozen { ICE } else { PAL };
-        let shiver = if !frozen && self.warmth < 0.3 && ((time * 30.0) as i32 % 2 == 0) { 1 } else { 0 };
+        let cold = self.warmth < 0.3 || self.shell > 0.0;
+        let shiver = if !frozen && cold && ((time * 30.0) as i32 % 2 == 0) { 1 } else { 0 };
         let hop = self.hop(time);
         let x = self.x.round() as i32 + shiver;
         let legs = self.legs();
         let body_top = self.body_top(feet_y, time);
         if let Some(turns) = self.tumble_turns() {
             draw_turned(c, pal, x, feet_y.round() as i32, turns, flip);
+            if self.act == Act::Knockback {
+                return; // head over heels: no weapon in his hand, no meter over it
+            }
         } else {
             self.draw_back(c, pal, x, body_top, flip);
             c.sprite(UPPER, pal, x, body_top, flip);
@@ -532,7 +606,9 @@ impl Warrior {
                 let shoulder = if flip { x + WIDTH - 1 - BACK_LEFT } else { x + BACK_LEFT };
                 c.sprite(SWORD_UP.rows, SWORD_PAL, shoulder - 1, body_top - 6, flip);
             } else {
-                self.draw_sword(c, if flip { x + 1 } else { x + WIDTH - 2 }, body_top + 9, flip);
+                // In anger he shakes it over his head.
+                let shake = if self.act == Act::Anger && (self.t * 8.0) as i32 % 2 == 0 { -3 } else { 0 };
+                self.draw_sword(c, if flip { x + 1 } else { x + WIDTH - 2 }, body_top + 9 + shake, flip);
             }
         }
         if self.finish_t > 0.0 {
@@ -560,9 +636,14 @@ impl Warrior {
             c.set(sx, feet_y as i32 - 3, hex(0xffd64a));
             c.set(sx + 1, feet_y as i32 - 5, hex(0xfff4b0));
         }
-        if frozen {
-            // Ice block around the statue.
-            let (bx, by, bw, bh) = (x - 3, body_top - 3, WIDTH + 6, feet_y as i32 - body_top + 3);
+        if self.act == Act::Anger {
+            super::duel::draw_anger(c, if flip { x + WIDTH + 2 } else { x - 3 }, body_top - 1, self.t);
+        }
+        if frozen || self.shell > 0.0 {
+            // Ice block around the statue; the shell of a duel closes from the snow up.
+            let tall = feet_y as i32 - body_top + 3;
+            let bh = if frozen { tall } else { (tall as f32 * self.shell) as i32 };
+            let (bx, by, bw) = (x - 3, feet_y as i32 - bh, WIDTH + 6);
             for yy in by..by + bh {
                 for xx in bx..bx + bw {
                     let border = xx == bx || xx == bx + bw - 1 || yy == by;
@@ -574,7 +655,9 @@ impl Warrior {
                 }
             }
             for k in 0..5 {
-                c.set(bx + 2 + k, by + 7 - k, hex(0xffffff));
+                if by + 7 - k < by + bh {
+                    c.set(bx + 2 + k, by + 7 - k, hex(0xffffff));
+                }
             }
         }
         // Warmth meter above his head.
@@ -596,7 +679,7 @@ impl Warrior {
     /// The sword is out of its place on his back: in his hand, or on its way
     /// there or back.
     fn sword_in_hand(&self) -> bool {
-        (self.act == Act::Fight && self.bow_t <= 0.0) || self.sheathe_t > 0.0
+        (matches!(self.act, Act::Fight | Act::Anger) && self.bow_t <= 0.0) || self.sheathe_t > 0.0
     }
 
     /// What he carries on his back, behind him: whatever is in his hand is
@@ -634,7 +717,7 @@ impl Warrior {
             LEGS_SIT
         } else if self.sliding {
             LEGS_SKI
-        } else if self.act == Act::Wander && (self.walk_t * 5.0) as i32 % 2 == 1 {
+        } else if (self.act == Act::Wander || self.running) && (self.walk_t * 5.0) as i32 % 2 == 1 {
             LEGS_STEP
         } else {
             LEGS_STAND
@@ -651,7 +734,9 @@ impl Warrior {
     /// The sword in the hand at (`hand_x`, `hand_y`): raised between swings;
     /// on a swing it sweeps down to the front behind a fading trail (#386).
     fn draw_sword(&self, c: &mut Canvas, hand_x: i32, hand_y: i32, flip: bool) {
-        let (pose, reach) = if self.swing_t <= 0.0 {
+        let (pose, reach) = if self.thrust_t > 0.0 {
+            (&SWORD_FORWARD, None)
+        } else if self.swing_t <= 0.0 {
             (&SWORD_UP, None)
         } else if self.swing_t > SWING_SHOW - SLASH_FOR {
             (&SWORD_SLASH, Some(TRAIL_SLASH))
@@ -660,6 +745,15 @@ impl Warrior {
         };
         if let Some(to) = reach {
             self.draw_trail(c, hand_x, hand_y, flip, to);
+        }
+        if self.thrust_t > SWING_SHOW / 2.0 {
+            // The blade went straight ahead: streaks along it, over and under.
+            let dir = if flip { -1 } else { 1 };
+            for (dy, from, to) in [(-3, 3, 10), (3, 3, 10), (-4, 1, 6), (4, 1, 6)] {
+                for u in from..to {
+                    c.set(hand_x + dir * u, hand_y + dy, fire_at((u - from) as f32 / (to - from - 1) as f32));
+                }
+            }
         }
         let width = pose.rows.iter().map(|r| r.len()).max().unwrap_or(0) as i32;
         let left = if flip { hand_x - (width - 1 - pose.hand.0) } else { hand_x - pose.hand.0 };
@@ -754,6 +848,8 @@ impl Warrior {
         match self.act {
             Act::Tumble if self.t < TUMBLE_ROLL => Some(1 + (self.t / TUMBLE_ROLL * 6.0) as u8 % 4),
             Act::Tumble if self.t < TUMBLE_LIE => Some(1),
+            // Backward: `draw_turned` turns him forward.
+            Act::Knockback => super::duel::turns(self.t).map(|n| (4 - n) % 4),
             _ => None,
         }
     }

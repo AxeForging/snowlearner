@@ -460,6 +460,10 @@ lines! {
         "I'll freeze your whole screen!",
         "My hat! Mind the hat!",
     ];
+    MageRival => ["Grrr... você de novo!", "Isso não acabou!", "Sai da minha neve!"],
+        ["Grrr... you again!", "This isn't over!", "Get off my snow!"];
+    WarriorRival => ["Você de novo?", "Eu não tenho medo!", "Quer brigar?"],
+        ["You again?", "I'm not afraid!", "Want to fight?"];
     MageLanded => ["Hmpf!", "Você vai pagar por isso!", "Ai... minha dignidade."],
         ["Hmph!", "You'll pay for this!", "Ow... my dignity."];
     WarriorHeld => [

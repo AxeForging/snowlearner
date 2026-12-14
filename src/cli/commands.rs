@@ -1230,6 +1230,10 @@ fn snapshot(
             script.push((0.3, Box::new(|s: &mut Scene| s.mage.start_throw(false))));
             script.push((0.3, Box::new(|s: &mut Scene| s.warrior.warmth = 0.4)));
         }
+        Scenario::Duel | Scenario::Truce => {
+            scene.snow.dust(height as f32 * crate::scene::ICE_LINE * 0.3);
+            scene.stage_duel(scenario == Scenario::Truce);
+        }
         Scenario::FrozenWarrior => {
             // He is stuck on the right side of a peak; a wave comes in from the left, one from the right.
             use crate::scene::mobs::Kind::{Bat, Slime};

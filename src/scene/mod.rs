@@ -6,6 +6,7 @@ pub mod arrow;
 pub mod backdrop;
 pub mod blanket;
 pub mod comet;
+pub mod duel;
 pub mod fire;
 pub mod form;
 pub mod friends;
@@ -37,6 +38,7 @@ use arrow::{Aim, Arrow};
 use backdrop::{Backdrop, GROUND_BAND};
 use blanket::Blanket;
 use comet::Comet;
+use duel::Duel;
 use fire::{Fire, Flash};
 use form::Form;
 use friends::Friend;
@@ -223,14 +225,25 @@ pub struct Tally {
     pub answer_arrows: u32,
     /// Opening arrows of his own at a monster still coming.
     pub opening_arrows: u32,
+    /// Duels of the warrior and the frost mage (#495), and who won them: one
+    /// that a lesson or the magic hand ended has no winner.
+    pub duels: u32,
+    pub warrior_wins: u32,
+    pub mage_wins: u32,
 }
 
 impl std::fmt::Display for Tally {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(
             f,
-            "owl arrows {} (startled {}), right-answer arrows {}, opening arrows {}",
-            self.owl_arrows, self.owl_startled, self.answer_arrows, self.opening_arrows
+            "owl arrows {} (startled {}), right-answer arrows {}, opening arrows {}, duels {} (warrior {}, mage {})",
+            self.owl_arrows,
+            self.owl_startled,
+            self.answer_arrows,
+            self.opening_arrows,
+            self.duels,
+            self.warrior_wins,
+            self.mage_wins
         )
     }
 }
@@ -330,6 +343,8 @@ pub struct Scene {
     /// Their run down (and up) the snow while sliding or snowboarding (#384).
     mage_run: Option<slide::Run>,
     warrior_run: Option<slide::Run>,
+    /// The duel of the two, and the truce until the next one (#495).
+    duel: Duel,
     paused: bool,
     /// Pause black-hole animation state.
     vortex: vortex::Phase,
@@ -442,6 +457,7 @@ impl Scene {
             lift_warrior: None,
             mage_run: None,
             warrior_run: None,
+            duel: Duel::new(seed ^ 0x9u64.rotate_left(56)),
             paused: false,
             vortex: vortex::Phase::Open,
             hole: (w as f32 - 14.0, 14.0),
@@ -492,6 +508,7 @@ impl Scene {
         if (w, h) == (self.w, self.h) {
             return;
         }
+        self.end_duel();
         self.w = w;
         self.h = h;
         self.snow.resize(w, snow_cap(h, self.transparent));
@@ -507,7 +524,11 @@ impl Scene {
     /// The primary monitor's slice of a scene that spans several (#423), or
     /// None for one monitor. The mage and the fire mage are brought onto it.
     pub fn set_stage(&mut self, stage: Option<(i32, i32)>) {
-        self.stage = stage.filter(|&(x0, w)| x0 > 0 || w < self.w);
+        let stage = stage.filter(|&(x0, w)| x0 > 0 || w < self.w);
+        if stage != self.stage {
+            self.end_duel();
+        }
+        self.stage = stage;
         let (lo, hi) = self.stage_span();
         let room = (hi - mage::WIDTH as f32).max(lo);
         self.mage.x = self.mage.x.clamp(lo, room);
@@ -606,6 +627,8 @@ impl Scene {
     /// in on the other side, the warrior cheers you on.
     pub fn set_practicing(&mut self, on: bool) {
         if on && !self.practicing {
+            // First: the fire mage comes in across from the frost mage (#495).
+            self.end_duel();
             self.warrior.say(T::WarriorCheer.get(self.native), 3.0);
             let mx = self.mage.x + mage::WIDTH as f32 / 2.0;
             // On the stage, across from the frost mage (#423).
@@ -675,9 +698,9 @@ impl Scene {
         let inside = |ox: f32, feet: f32, w: i32, h: i32| {
             x >= ox - 2.0 && x <= ox + w as f32 + 2.0 && y >= feet - h as f32 - 3.0 && y <= feet + 2.0
         };
-        let mfeet = self.lift_mage.map(|l| l.y).unwrap_or_else(|| self.feet_y(self.mage.x + 8.0));
-        let wfeet = self.lift_warrior.map(|l| l.y).unwrap_or_else(|| self.feet_y(self.warrior.x + 6.0));
+        let (mfeet, wfeet) = (self.feet_of(hand::Who::Mage), self.feet_of(hand::Who::Warrior));
         if inside(self.mage.x, mfeet, mage::WIDTH, mage::HEIGHT) {
+            self.end_duel();
             self.grabbed = Some((hand::Who::Mage, x - self.mage.x, mfeet - y));
             self.lift_mage = Some(hand::Lift::new(mfeet));
             let line = *self.rng.pick(Lines::MageHeld.get(self.native));
@@ -685,6 +708,7 @@ impl Scene {
             return Some(hand::Who::Mage);
         }
         if inside(self.warrior.x, wfeet, warrior::WIDTH, warrior::HEIGHT) && self.warrior.act != warrior::Act::Frozen {
+            self.end_duel();
             self.grabbed = Some((hand::Who::Warrior, x - self.warrior.x, wfeet - y));
             self.lift_warrior = Some(hand::Lift::new(wfeet));
             let line = *self.rng.pick(Lines::WarriorHeld.get(self.native));
@@ -692,6 +716,92 @@ impl Scene {
             return Some(hand::Who::Warrior);
         }
         None
+    }
+
+    /// Where `who`'s feet are: held by the hand or falling from it, thrown by
+    /// a duel, or on the snow.
+    fn feet_of(&self, who: hand::Who) -> f32 {
+        let (lift, center) = match who {
+            hand::Who::Mage => (self.lift_mage, self.mage.x + mage::WIDTH as f32 / 2.0),
+            hand::Who::Warrior => (self.lift_warrior, self.warrior.x + warrior::WIDTH as f32 / 2.0),
+        };
+        lift.map(|l| l.y).or_else(|| self.duel.feet(who, |x| self.feet_y(x))).unwrap_or_else(|| self.feet_y(center))
+    }
+
+    /// Both are on their own, on the stage, with nothing else going on: only
+    /// then do they stop for each other (#495).
+    fn both_idle(&self) -> bool {
+        let (lo, hi) = self.stage_span();
+        let weather = self.sun_t > 0.0 || self.comet.is_some() || self.stun_t > 0.0;
+        let lesson = self.practicing || self.paused || self.pyro.visible() || !self.fireballs.is_empty();
+        let moving = self.mage_run.is_some()
+            || self.warrior_run.is_some()
+            || self.lift_mage.is_some()
+            || self.lift_warrior.is_some();
+        !lesson
+            && !weather
+            && !moving
+            && self.mobs.is_empty()
+            && self.mage.act == mage::Act::Walk
+            && self.warrior.act == warrior::Act::Wander
+            && !self.warrior.aiming()
+            && (lo..=hi - warrior::WIDTH as f32).contains(&self.warrior.x)
+    }
+
+    /// The duel and the truce (#495): starts what a meeting turns into, and
+    /// poses the two while it lasts.
+    fn step_duel(&mut self, dt: f32) {
+        self.duel.wait(dt, self.practicing);
+        let wc = self.warrior.x + warrior::WIDTH as f32 / 2.0;
+        let gap = (self.mage.x + mage::WIDTH as f32 / 2.0 - wc).abs();
+        let idle = self.both_idle();
+        let by_fire = self.fires.iter().any(|f| (f.x - wc).abs() < fire::WARM_RADIUS);
+        match self.duel.meet(gap, idle, self.warrior.warmth >= duel::MIN_WARMTH && !by_fire) {
+            Some(duel::Meeting::Duel) => self.tally.duels += 1,
+            Some(duel::Meeting::Anger) => {
+                let quiet = self.mage.bubble.is_none() && self.warrior.bubble.is_none();
+                let (mage, warrior) = (Lines::MageRival.get(self.native), Lines::WarriorRival.get(self.native));
+                if let Some((who, line)) = self.duel.line(mage, warrior)
+                    && quiet
+                    && self.may_say(line)
+                {
+                    self.duel.spoke();
+                    self.ambient_say(who, line, duel::LINE_S);
+                }
+            }
+            None => {}
+        }
+        let (span, ground, snow) = (self.stage_span(), self.ground_y(), &self.snow);
+        match self.duel.step(dt, &mut self.mage, &mut self.warrior, |x| ground - snow.height_at(x), span) {
+            Some(hand::Who::Mage) => self.tally.mage_wins += 1,
+            Some(hand::Who::Warrior) => self.tally.warrior_wins += 1,
+            None => {}
+        }
+    }
+
+    /// The two walk toward each other in the middle of the stage: to fight, or
+    /// in the `truce` after a fight. For staged clips.
+    pub fn stage_duel(&mut self, truce: bool) {
+        let (lo, hi) = self.stage_span();
+        let middle = (lo + hi) / 2.0;
+        self.mage.x = middle - 35.0 - mage::WIDTH as f32 / 2.0;
+        self.mage.dir = 1.0;
+        self.warrior.x = middle + 35.0 - warrior::WIDTH as f32 / 2.0;
+        self.warrior.walk_to(middle - 40.0);
+        self.duel.stage(truce);
+    }
+
+    /// A lesson, the magic hand or a new screen size ends the duel in this
+    /// frame, with no winner: whoever was flying is on the snow (#495).
+    fn end_duel(&mut self) {
+        let Some(who) = self.duel.stop(&mut self.mage, &mut self.warrior) else { return };
+        self.burst_snow(
+            match who {
+                hand::Who::Mage => self.mage.x + mage::WIDTH as f32 / 2.0,
+                hand::Who::Warrior => self.warrior.x + warrior::WIDTH as f32 / 2.0,
+            },
+            8,
+        );
     }
 
     /// Lets go: whoever was held falls into the snow.
@@ -1407,7 +1517,7 @@ impl Scene {
             self.next_icicles -= dt;
             self.next_mobs -= dt;
             self.next_owl -= dt;
-            if self.next_mobs <= 0.0 {
+            if self.next_mobs <= 0.0 && !self.duel.on() {
                 self.spawn_mobs();
                 self.next_mobs = self.pace.mobs_every * self.rng.range(0.8, 1.2);
             }
@@ -1428,11 +1538,12 @@ impl Scene {
         }
 
         self.step_lifts(dt);
+        self.step_duel(dt);
 
         // Mage.
         let roll = self.rng.f32();
         let mage_was_at = self.mage.x;
-        let mage_event = if self.lift_mage.is_some() {
+        let mage_event = if self.lift_mage.is_some() || self.duel.on() {
             self.mage.tick_bubble(dt);
             None
         } else {
@@ -1703,6 +1814,9 @@ impl Scene {
         let warrior_event = if self.lift_warrior.is_some() {
             self.warrior.tick_bubble(dt);
             None
+        } else if self.duel.on() {
+            self.warrior.hold(dt, freeze);
+            None
         } else {
             self.warrior.step(dt, freeze, near_fire, 4.0, w - warrior::WIDTH as f32 - 4.0, roll)
         };
@@ -1754,6 +1868,7 @@ impl Scene {
         self.next_tip -= dt;
         if self.next_tip <= 0.0
             && !self.practicing
+            && !self.duel.hushes()
             && self.warrior.bubble.is_none()
             && self.warrior.act != warrior::Act::Frozen
         {
@@ -2033,11 +2148,12 @@ impl Scene {
     /// coming, `BOW_RANGE` away, and with no mob to fight one arrow per pass
     /// at the ice owl. In a lesson only the owl (#424): an arrow at a mob is
     /// the right answer's, and while that one flies the bow waits. Never
-    /// frozen, held, tumbling, sliding or with the bow out.
+    /// frozen, held, tumbling, sliding, in a duel or with the bow out.
     fn open_fire(&mut self) {
         let free = matches!(self.warrior.act, warrior::Act::Wander | warrior::Act::Fight)
             && self.lift_warrior.is_none()
             && self.warrior_run.is_none()
+            && !self.duel.on()
             && !self.warrior.aiming();
         if !free {
             return;
@@ -2427,12 +2543,11 @@ impl Scene {
         for f in &self.friends {
             f.draw(c, self.feet_y(f.x + f.kind.width() as f32 / 2.0), self.time);
         }
-        let wx = self.warrior.x + warrior::WIDTH as f32 / 2.0;
         let dangle = |lift: &Option<hand::Lift>, t: f32| match lift {
             Some(l) if l.held => (t * 9.0).sin() * 1.2,
             _ => 0.0,
         };
-        let wfeet = self.lift_warrior.map(|l| l.y).unwrap_or_else(|| self.feet_y(wx));
+        let wfeet = self.feet_of(hand::Who::Warrior);
         let wdx = dangle(&self.lift_warrior, self.time);
         self.warrior.draw_at(c, self.warrior.x + wdx, wfeet, self.time);
         if self.lift_warrior.is_some_and(|l| l.held) && self.warrior.act != warrior::Act::Frozen {
@@ -2445,7 +2560,7 @@ impl Scene {
             a.draw(c);
         }
         let mx = self.mage.x + mage::WIDTH as f32 / 2.0;
-        let mfeet = self.lift_mage.map(|l| l.y).unwrap_or_else(|| self.feet_y(mx));
+        let mfeet = self.feet_of(hand::Who::Mage);
         let mdx = dangle(&self.lift_mage, self.time);
         self.mage.draw_at(c, self.mage.x + mdx, mfeet, self.time);
         let px = self.pyro.x + mage::WIDTH as f32 / 2.0;
@@ -2456,6 +2571,7 @@ impl Scene {
         for cube in &self.cubes {
             cube.draw(c);
         }
+        self.duel.draw(c);
         for ic in &self.icicles {
             ic.draw(c, self.time);
         }
