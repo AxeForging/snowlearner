@@ -380,6 +380,17 @@ texts! {
     CardNoneLeftHow => "As palavras ouvidas até agora você já aprendeu nas lições, ou elas não têm significado na lista. Escute mais: {0}.",
         "The words heard so far are ones your lessons taught, or ones with no meaning in the list. Listen to more: {0}.";
     CardAfterLesson => "Primeiro a lição. Abra a carta quando ela terminar.", "Lesson first. Open the card when it ends.";
+    // ---------------------------------------------------------------- what's new (#570)
+    NewsWindow => "Snowlearner · Novidades", "Snowlearner · What's new";
+    NewsHeading => "Novidades", "What's new";
+    NewsIn => "Novidades da versão {0}", "What's new in {0}";
+    NewsSince => "Novidades desde a versão {0}", "What's new since {0}";
+    NewsImprovements => "Melhorias", "Improvements";
+    NewsFixes => "Correções", "Fixes";
+    NewsMore => "Mais {0} no GitHub, em \"Releases\":", "{0} more on GitHub, in \"Releases\":";
+    // The end of every GitHub release, in the two languages.
+    ReleaseInstall => "Instale com um comando: veja o README. Linux x86_64, macOS (Apple Silicon) e Windows x86_64. O arquivo do macOS entra nesta release assim que o build dele termina.",
+        "Install with one command: see the README. Linux x86_64, macOS (Apple Silicon) and Windows x86_64. The macOS file joins this release as soon as its build ends.";
     AlreadyRunning => "O Snowlearner já está aberto: o painel dele foi aberto.",
         "Snowlearner is already open: its panel is now showing.";
     StartFailed => "O Snowlearner não abriu", "Snowlearner did not start";

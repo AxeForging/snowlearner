@@ -331,6 +331,23 @@ Monitors side by side share **one scene**: the warrior walks from one screen to 
 the monsters come over all of them; the mage and the lesson stay on the main one, and a monitor
 above or below gets its own snow.
 
+## What's new
+
+The first time you open a new version, a small card beside the orb says what got better and what was
+fixed since the version you had, in your own language. If you skipped versions, their notes come together
+in one card: the newest first, improvements apart from fixes. When they do not all fit, the card says how
+many were left out; every version's notes are also on its
+[GitHub release](https://github.com/AxeForging/snowlearner/releases).
+
+- It stays until you close it, with *Fechar* or with `Esc` after a click on it, and then does not come
+  back for those versions. Drag it to move it. If you close the app with the card still open, it is there
+  the next time.
+- It never opens over a lesson, the panel or a [word card](#word-cards): it waits for them, leaves when
+  one opens and comes back afterwards.
+- It does not take the keyboard from the program you are using. The exception is window mode on Wayland,
+  where the desktop decides which window gets it.
+- A first installation has no card, nor does a version with nothing to tell.
+
 ## End of the day
 
 At the end of the day it shows and **reads back** everything you practiced.

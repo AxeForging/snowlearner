@@ -75,13 +75,50 @@ release workflow on every `v*` tag (CI itself runs on Linux: `gh workflow run ci
 Linux and Windows are built; the macOS archive joins it when its runner frees up, and until then the
 installer on a Mac says to try again in a few minutes.
 
+## Release notes
+
+`release-notes.toml` has what changed in each version, in Portuguese and in English. It is inside the
+binary, and it feeds two places: the [card of a new version](features.md#whats-new) and the text of the
+GitHub release. There is nothing else to write when releasing.
+
+**When.** A change the learner notices adds its line in the same pull request, in the section of the next
+version, the one after `version` in `Cargo.toml`; create the section if it is not there. A change nobody
+notices (a refactor, a test, the build) adds nothing.
+
+```toml
+["0.1.200"]
+improvement = [
+  { pt-BR = "O cartão de palavra agora mostra um exemplo.", en = "The word card now shows an example." },
+]
+fix = [
+  { pt-BR = "O app não fecha mais ao trocar de microfone.", en = "The app no longer closes when you switch microphones." },
+]
+```
+
+**How.** One change, one short line (three rows of the card at most, a test checks), about what the
+learner sees or can do, in words they use:
+
+| | Line |
+|---|---|
+| Good | *The app no longer closes when you switch microphones.* |
+| Bad | *Fix panic in `audio.rs` when the cpal stream is rebuilt (#123).* |
+
+**When releasing.** The pull request that changes `version` in `Cargo.toml` checks that the section has
+that number (rename it if the version turned out to be another one) and the lines of every change that
+goes out. A version with nothing to tell says so with `quiet = true`, and opens no card. With neither, the
+tests fail, and so does the release workflow, before it publishes.
+
+`snowlearner release-notes` prints the text of the release of its own version; a manual run of the release
+workflow keeps it as the `release-text` artifact. `release-notes.toml` is published with the archives.
+
 ## Commands
 
 ```sh
 make test               # unit + binary tests
 make test-speech        # real speech recognition end-to-end (needs model + espeak-ng)
 make lint               # rustfmt --check + clippy -D warnings (all feature sets)
-gh workflow run release --ref <branch>  # build the three OS archives as artifacts, without publishing
+gh workflow run release --ref <branch>  # build the three OS archives and the release text as artifacts, without publishing
+cargo run -- release-notes  # the text of this version's GitHub release
 scripts/render-docs.sh  # re-render the README clips (animated WebP) from the real scene
 cargo test --release --lib -- --ignored --nocapture fill_times step_costs  # how fast the screen fills, what a frame costs
 scripts/evidence.sh owl-lesson /tmp/owl.gif  # a staged scenario as a GIF + what the arrows did (PR evidence)

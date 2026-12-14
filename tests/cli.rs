@@ -1,6 +1,7 @@
 //! Drives the real `snowlearner` binary with an isolated SNOWLEARNER_HOME.
 
 use chrono::Local;
+use snowlearner::app::release_notes::{LAST_SEEN_KEY, ReleaseNotes, Version};
 use snowlearner::config::settings::Settings;
 use snowlearner::control::ipc::{self, Command};
 use snowlearner::lang::T;
@@ -980,4 +981,42 @@ fn your_own_language_is_checked_before_anything_runs() {
     let o = home.setup(&["--lang", "pt-BR", "--no-model"]);
     assert!(!o.status.success(), "pt-BR speakers don't learn pt-BR");
     assert!(!home.dir.path().join("config/config.toml").exists());
+}
+
+/// Starts the app where no window can open: it reads its history, then ends.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn start_without_a_display(home: &Home) {
+    home.config(&format!("ipc_port = {}\n", free_port()));
+    let o = Proc::new(env!("CARGO_BIN_EXE_snowlearner"))
+        .arg("run")
+        .env("SNOWLEARNER_HOME", home.dir.path())
+        .env_remove("DISPLAY")
+        .env_remove("WAYLAND_DISPLAY")
+        .env_remove("WAYLAND_SOCKET")
+        .output()
+        .unwrap();
+    assert!(!o.status.success());
+    assert!(stderr(&o).contains("could not open a window"), "{}", stderr(&o));
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+#[test]
+fn a_first_installation_keeps_its_version_and_an_older_one_never_replaces_a_newer() {
+    let home = Home::new();
+    start_without_a_display(&home);
+    let seen = || home.history().meta(LAST_SEEN_KEY).unwrap();
+    assert_eq!(seen().as_deref(), Some(env!("CARGO_PKG_VERSION")), "nothing to show: recorded on the first start");
+    start_without_a_display(&home);
+    assert_eq!(seen().as_deref(), Some(env!("CARGO_PKG_VERSION")));
+    home.history().set_meta(LAST_SEEN_KEY, "999.0.0").unwrap();
+    start_without_a_display(&home);
+    assert_eq!(seen().as_deref(), Some("999.0.0"), "the running version is the older one");
+}
+
+#[test]
+fn release_notes_prints_the_text_of_this_versions_release() {
+    let o = Home::new().run(&["release-notes"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    assert_eq!(stdout(&o), ReleaseNotes::built_in().release_text(Version::running()).unwrap());
+    assert!(stdout(&o).contains("Instale com um comando: veja o README."), "{}", stdout(&o));
 }

@@ -489,6 +489,11 @@ impl History {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// Whether anything was ever practiced here, in any language (#570).
+    pub fn has_practice(&self) -> Result<bool> {
+        Ok(self.conn.query_row("SELECT EXISTS (SELECT 1 FROM attempts)", [], |r| r.get(0))?)
+    }
+
     pub fn meta(&self, key: &str) -> Result<Option<String>> {
         Ok(self.conn.query_row("SELECT value FROM meta WHERE key = ?1", [key], |r| r.get(0)).optional()?)
     }
@@ -599,6 +604,14 @@ mod tests {
         let days: Vec<String> = h.success_days("en").unwrap().iter().map(|d| d.to_string()).collect();
         assert_eq!(days, ["2026-09-25", "2026-09-27"], "a failed day and another language do not count");
         assert!(h.success_days("pt").unwrap().is_empty());
+    }
+
+    #[test]
+    fn there_is_practice_after_one_answer_in_any_language_right_or_not() {
+        let (_d, h) = db();
+        assert!(!h.has_practice().unwrap());
+        h.record(&attempt(27, 9, "es", "Hola", 0.1, false)).unwrap();
+        assert!(h.has_practice().unwrap());
     }
 
     #[test]

@@ -108,6 +108,9 @@ pub enum Cmd {
         #[command(subcommand)]
         action: ModelAction,
     },
+    /// Print the text of this version's GitHub release (the release workflow publishes it).
+    #[command(hide = true)]
+    ReleaseNotes,
     /// Check what works on this machine and how to fix what doesn't.
     Doctor,
     /// Microphones and speakers: list them, test the mic.
