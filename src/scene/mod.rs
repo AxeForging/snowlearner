@@ -1377,6 +1377,14 @@ impl Scene {
         self.comet.is_some()
     }
 
+    /// Each fire person that touched the snow is heard (#560), whatever threw
+    /// it. Like the spell's own sound, never while the mic is open.
+    fn ember_sounds(&mut self, landed: usize) {
+        for _ in 0..landed {
+            self.sound(Sound::EmberLand);
+        }
+    }
+
     fn comet_landed(&mut self, x: f32) {
         self.sound(Sound::Comet);
         let y = self.feet_y(x) - 2.0;
@@ -1586,14 +1594,17 @@ impl Scene {
         if let Some(comet) = &mut self.comet {
             comet.aim(mage_x);
             let landed = comet.step(dt, &mut self.snow, w, &mut self.rng);
+            let touched = comet.landings();
             if comet.done() {
                 self.comet = None;
             }
             if let Some(hit) = landed {
                 self.comet_landed(hit.x);
             }
+            self.ember_sounds(touched);
         }
-        comet::step_embers(&mut self.embers, dt, &mut self.snow, w, &mut self.rng);
+        let touched = comet::step_embers(&mut self.embers, dt, &mut self.snow, w, &mut self.rng);
+        self.ember_sounds(touched);
         if !self.practicing && !self.paused && self.stun_t <= 0.0 {
             self.next_throw -= dt;
             self.next_summon -= dt;
@@ -4907,14 +4918,18 @@ mod tests {
         let mut s = Scene::new(240, 135, 6, Commitment::Steady.pace(), true);
         s.comet();
         let mut heard = Vec::new();
-        for _ in 0..60 {
+        for _ in 0..150 {
             s.step(1.0 / 30.0);
             let falling = s.comet.as_ref().is_some_and(|c| c.falling());
             let now = s.take_sounds();
             assert!(now.is_empty() || !falling, "no sound while it falls");
             heard.extend(now);
         }
-        assert_eq!(heard, vec![Sound::Comet]);
+        // The comet's hit, then one soft tick for each fire person it threw (#560).
+        assert_eq!(heard.first(), Some(&Sound::Comet), "{heard:?}");
+        let ticks = heard.iter().skip(1).filter(|x| **x == Sound::EmberLand).count();
+        assert_eq!(heard.len(), 1 + ticks, "nothing else: {heard:?}");
+        assert!((4..=comet::MAX_EMBERS).contains(&ticks), "{ticks} fire people");
     }
 
     /// A practicing scene with a deep pile and an empty sky: nothing adds
@@ -4982,6 +4997,109 @@ mod tests {
         assert!(crowded.summon_due(Spell::Spark), "9 + 3 fit");
         crowded.summon_next();
         assert!(!crowded.summon_due(Spell::Fireball), "9 + 4 would pass {MAX_SUMMONED}: the fireball");
+    }
+
+    /// What the fire people melt, and where the random stream stands after
+    /// them, as the build before #560 measured them: hearing them land must
+    /// change neither (#560).
+    fn ember_fingerprint() -> Vec<(u32, u32)> {
+        let mut out = Vec::new();
+        for (seed, spell) in [(4, Spell::Spark), (4, Spell::Fireball), (7, Spell::Blaze), (11, Spell::Blaze)] {
+            let mut s = snowy(seed);
+            s.summon_next();
+            cast_and_land(&mut s, spell, 0.0);
+            run(&mut s, comet::SUMMON_LIFE + 2.0);
+            out.push((s.snow.total().to_bits(), s.rng.f32().to_bits()));
+        }
+        for seed in [6, 9] {
+            let mut s = Scene::new(240, 135, seed, Commitment::Steady.pace(), true);
+            s.set_practicing(true);
+            run(&mut s, 1.0);
+            s.comet();
+            run(&mut s, 20.0);
+            out.push((s.snow.total().to_bits(), s.rng.f32().to_bits()));
+        }
+        out
+    }
+
+    #[test]
+    fn hearing_the_fire_people_land_changes_neither_the_melt_nor_the_random_stream() {
+        let want: Vec<(u32, u32)> = vec![
+            (1169467518, 1062169683),
+            (1168511840, 1056289280),
+            (1167317251, 1046633560),
+            (1167318755, 1063105449),
+            (1105296921, 1064105746),
+            (1103336944, 1044663396),
+        ];
+        let got = ember_fingerprint();
+        assert_eq!(got, want, "{got:?}");
+    }
+
+    /// Fire people in the air: the spell's, or the comet's when one is falling.
+    fn flying_people(s: &Scene) -> usize {
+        let comet = s.comet.as_ref().map_or(0, |c| c.embers.iter().filter(|e| e.flying()).count());
+        comet + s.embers.iter().filter(|e| e.flying()).count()
+    }
+
+    /// Steps `secs` and returns, for every step, the fire people that touched
+    /// the snow in it and the landing sounds queued in it (#560).
+    fn landings_and_ticks(s: &mut Scene, secs: f32) -> Vec<(usize, usize)> {
+        let mut out = Vec::new();
+        for _ in 0..(secs * 60.0) as usize {
+            let before = flying_people(s);
+            s.step(1.0 / 60.0);
+            let after = flying_people(s);
+            let ticks = s.take_sounds().iter().filter(|x| **x == Sound::EmberLand).count();
+            out.push((before.saturating_sub(after), ticks));
+        }
+        out
+    }
+
+    #[test]
+    fn each_summoned_fire_person_is_heard_as_it_touches_the_snow() {
+        for (spell, people) in [(Spell::Spark, 3), (Spell::Fireball, 4), (Spell::Blaze, 6)] {
+            let mut s = snowy(4);
+            s.summon_next();
+            cast_and_land(&mut s, spell, 0.0);
+            assert_eq!(flying_people(&s), people, "{spell:?}: all in the air");
+            let steps = landings_and_ticks(&mut s, 3.0);
+            assert!(steps.iter().all(|(landed, ticks)| landed == ticks), "{spell:?}: {steps:?}");
+            assert_eq!(steps.iter().map(|x| x.1).sum::<usize>(), people, "{spell:?}: one for each");
+            assert_eq!(flying_people(&s), 0);
+        }
+    }
+
+    #[test]
+    fn each_fire_person_of_the_comet_is_heard_as_it_touches_the_snow() {
+        let mut s = Scene::new(240, 135, 6, Commitment::Steady.pace(), true);
+        s.comet();
+        let steps = landings_and_ticks(&mut s, 5.0);
+        let (heard, landed): (usize, usize) = steps.iter().fold((0, 0), |a, x| (a.0 + x.1, a.1 + x.0));
+        assert!((4..=comet::MAX_EMBERS).contains(&heard), "{heard} ticks");
+        assert_eq!(heard, landed);
+        assert!(steps.iter().all(|(landed, ticks)| landed == ticks), "{steps:?}");
+    }
+
+    #[test]
+    fn a_fire_person_landing_after_the_mic_opens_is_silent_and_one_before_it_is_kept() {
+        let mut s = snowy(4);
+        s.summon_next();
+        cast_and_land(&mut s, Spell::Blaze, 0.0);
+        while !s.sounds.contains(&Sound::EmberLand) {
+            s.step(1.0 / 60.0);
+        }
+        s.set_listening(true);
+        assert!(s.take_sounds().contains(&Sound::EmberLand), "queued before the mic opened: kept");
+        assert!(s.embers.iter().any(comet::Ember::flying), "some still in the air");
+        run(&mut s, 3.0);
+        assert!(s.embers.iter().all(|e| !e.flying()), "they landed");
+        assert!(s.take_sounds().is_empty(), "landing while listening: silent");
+        let mut c = Scene::new(240, 135, 6, Commitment::Steady.pace(), true);
+        c.set_listening(true);
+        c.comet();
+        run(&mut c, 5.0);
+        assert!(c.take_sounds().is_empty());
     }
 
     #[test]
@@ -5646,9 +5764,15 @@ mod tests {
         run(&mut s, 2.0);
         assert!(s.take_sounds().is_empty(), "the comet landed while listening: silent");
         s.set_listening(false);
+        // Fire people still in the air when the mic closes are heard landing (#560).
+        let in_the_air = flying_people(&s);
         s.celebrate(1.0, Spell::Fireball, 0.0);
         run(&mut s, 3.0);
-        assert_eq!(s.take_sounds(), vec![Sound::Impact(Spell::Fireball)]);
+        let mut want = vec![Sound::Impact(Spell::Fireball)];
+        want.extend(vec![Sound::EmberLand; in_the_air]);
+        let mut heard = s.take_sounds();
+        heard.sort_by_key(|x| *x != Sound::Impact(Spell::Fireball));
+        assert_eq!(heard, want);
     }
 
     /// Idle on the learner's screen (480×270), at `pace`: minutes from a clear

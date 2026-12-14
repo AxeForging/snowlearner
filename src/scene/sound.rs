@@ -15,6 +15,9 @@ pub enum Sound {
     /// A rock of the meteor rain struck the snow before the last one, which is
     /// the `Impact` (#559): a short knock under it.
     RockHit,
+    /// A fire person touched the snow (#560), thrown by the spell or the
+    /// comet: a soft tick, one for each.
+    EmberLand,
     /// The comet landed (6 in a row): the heaviest hit.
     Comet,
     /// The fire mage's spell burst into fire people instead of hitting (#276), by tier.
@@ -39,6 +42,7 @@ impl Sound {
             Sound::Impact(Spell::Fireball) => "fireball impact",
             Sound::Impact(Spell::Blaze) => "blaze impact",
             Sound::RockHit => "meteor rock hit",
+            Sound::EmberLand => "fire person landed",
             Sound::Comet => "comet impact",
             Sound::Summon(Spell::Spark) => "spark summon",
             Sound::Summon(Spell::Fireball) => "fireball summon",
