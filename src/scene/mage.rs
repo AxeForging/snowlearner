@@ -379,7 +379,7 @@ impl Mage {
     }
 
     pub fn draw(&self, c: &mut Canvas, feet_y: f32, time: f32) {
-        if let Some(turns) = Some(self.t).filter(|_| self.act == Act::Knockback).and_then(super::duel::turns) {
+        if let Some(turns) = (self.act == Act::Knockback).then_some(self.t).and_then(super::duel::turns) {
             self.draw_turned(c, feet_y, turns);
             return;
         }

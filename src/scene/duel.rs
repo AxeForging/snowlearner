@@ -21,8 +21,10 @@ use crate::render::canvas::{Canvas, Rgba, hex};
 pub const REACH: f32 = 60.0;
 /// Once this far apart (px), the next time they come close is a new meeting.
 const APART: f32 = 80.0;
-/// The truce after a duel (s), and the wait for the first one.
-const TRUCE_S: (f32, f32) = (6.0 * 60.0, 12.0 * 60.0);
+/// The truce after a duel (s), and the wait for the first one. The shortest
+/// was going to be 6 min: the two meet so often that an hour could hold 8
+/// duels, and 7 are the most that do not get in the way.
+const TRUCE_S: (f32, f32) = (8.0 * 60.0, 12.0 * 60.0);
 const FIRST_S: (f32, f32) = (2.0 * 60.0, 4.0 * 60.0);
 /// No duel for this long after a lesson (s).
 const LESSON_CALM_S: f32 = 60.0;
@@ -545,9 +547,9 @@ impl Fight {
             }
             // The ice comes up out of the snow around him.
             Blow::Shell if b < SHELL.0 && b >= SHELL.0 - SHELL_GROWS_S => {
-                for i in 0..2 {
+                for &color in &ICE[..2] {
                     let x = wc + rng.range(-10.0, 10.0);
-                    self.bits.push(shard(x, surface(x) - 1.0, rng, 30.0, ICE[i]));
+                    self.bits.push(shard(x, surface(x) - 1.0, rng, 30.0, color));
                 }
             }
             // It breaks and lets him go.
@@ -868,7 +870,7 @@ mod tests {
     }
 
     #[test]
-    fn a_minute_after_a_lesson_they_may_fight_again_and_the_truce_is_6_to_12_minutes() {
+    fn a_minute_after_a_lesson_they_may_fight_again_and_the_truce_is_8_to_12_minutes() {
         let mut s = ready(3);
         s.set_practicing(true);
         s.step(DT);
@@ -886,7 +888,7 @@ mod tests {
             assert!((120.0..=240.0).contains(&d.truce), "the first one in {} s", d.truce);
             d.state = State::Fight(Fight::new(&mut d.rng));
             d.stop(&mut Mage::new(100.0), &mut Warrior::new(150.0));
-            assert!((360.0..=720.0).contains(&d.truce), "a truce of {} s", d.truce);
+            assert!((480.0..=720.0).contains(&d.truce), "a truce of {} s", d.truce);
         }
     }
 
