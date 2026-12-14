@@ -2292,7 +2292,13 @@ mod tests {
         for item in [Item::Speaker, Item::AmbientDevice] {
             select(&mut m, item);
             let row = m.row_value(item, &Settings { speaker: long.into(), ambient_device: long.into(), ..s.clone() });
-            assert!(row.len() > 20 && row.ends_with('…'), "{item:?}: the row uses its room too: {row}");
+            // The row uses the room its label leaves: it ends in "…" and one more letter would not fit.
+            let (native, label) = (s.native, Menu::label(item, s.native));
+            let room = WIDTH - 10 - font::text_width(label) - font::ADVANCE - font::text_width("<  >") - 6;
+            let kept = row.chars().count() - 1;
+            let longer: String = long.chars().take(kept + 1).chain(['…']).collect();
+            assert!(row.ends_with('…') && font::text_width(&row) <= room, "{item:?} {native:?}: {row}");
+            assert!(font::text_width(&longer) > room, "{item:?} {native:?}: room left over after {row}");
             m.key(Key::Enter, &mut s.clone());
             let texts = list_texts(&m, &s);
             let room = WIDTH - 6 - 10 - 6 - 10; // as `draw_list` leaves it beside the ✓
