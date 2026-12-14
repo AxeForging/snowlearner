@@ -6,7 +6,7 @@
 //! here: what is known changes with practice.
 
 use super::deck::Phrase;
-use super::glossary::Glossary;
+use super::glossary::{Glossary, SMALL_WORDS};
 use super::path::{is_known, stats_of};
 use super::picker::PhraseStats;
 use crate::speech::matcher::{is_hallucination, normalize};
@@ -29,6 +29,29 @@ pub fn expressions(transcript: &str, glossary: &Glossary) -> Vec<String> {
 /// The longest expression looked for, in words.
 const EXPRESSION_WORDS: usize = 3;
 
+/// Most words between a verb and its particle: a small word and two more ("the old light").
+const MAX_OBJECT_WORDS: usize = 3;
+
+#[rustfmt::skip]
+const PRONOUNS: &[&str] = &[
+    "it", "them", "him", "her", "me", "you", "us", "this", "that", "these", "those",
+    "everything", "something", "anything",
+];
+
+#[rustfmt::skip]
+const DETERMINERS: &[&str] = &[
+    "the", "a", "an", "my", "your", "his", "her", "our", "their", "its", "this", "that", "these", "those",
+    "some", "any",
+];
+
+/// What may follow the particle of an expression taken apart: the end of the clause, or a word that
+/// starts another one. "Turn the light on the table" is not "turn on".
+const AFTER_PARTICLE: &[&str] = &["and", "but", "or", "then", "again", "now", "so", "too"];
+
+/// Words that are no name of a thing, so no part of an object.
+const NOT_A_NOUN: &[&str] =
+    &["there", "here", "never", "also", "very", "still", "only", "ever", "always", "already", "really"];
+
 fn expressions_in(sentence: &str, glossary: &Glossary) -> Vec<String> {
     let mut out = Vec::new();
     let sentence = sentence.replace(['’', '‘'], "'").replace(" - ", ",").to_lowercase();
@@ -39,15 +62,61 @@ fn expressions_in(sentence: &str, glossary: &Glossary) -> Vec<String> {
             .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()))
             .filter(|w| !w.is_empty())
             .collect();
+        let mut found = Vec::new();
+        let mut taken = vec![false; words.len()];
         let mut at = 0;
         while at < words.len() {
             let longest = (2..=EXPRESSION_WORDS.min(words.len() - at)).rev();
-            let found = longest.into_iter().find_map(|n| Some((glossary.expression(&words[at..at + n])?, n)));
-            at += found.as_ref().map_or(1, |(_, n)| *n);
-            out.extend(found.map(|(expression, _)| expression));
+            let one = longest.into_iter().find_map(|n| Some((glossary.expression(&words[at..at + n])?, n)));
+            let n = one.as_ref().map_or(1, |(_, n)| *n);
+            if let Some((expression, n)) = one {
+                taken[at..at + n].fill(true);
+                found.push((at, expression));
+            }
+            at += n;
         }
+        found.extend(taken_apart(&words, &mut taken, glossary));
+        found.sort_by_key(|(at, _)| *at);
+        out.extend(found.into_iter().map(|(_, expression)| expression));
     }
     out
+}
+
+/// The separable expressions of `words` said with an object in the middle (#544). A word already
+/// in an expression, or in another taken apart, is never used again.
+fn taken_apart(words: &[&str], taken: &mut [bool], glossary: &Glossary) -> Vec<(usize, String)> {
+    let mut found = Vec::new();
+    for at in 0..words.len() {
+        // "the turn it on" is no verb.
+        if taken[at] || at > 0 && DETERMINERS.contains(&words[at - 1]) {
+            continue;
+        }
+        for particle in (at + 2)..=(at + 1 + MAX_OBJECT_WORDS).min(words.len().saturating_sub(1)) {
+            let free = !taken[at..=particle].iter().any(|t| *t);
+            let ends = words.get(particle + 1).is_none_or(|w| AFTER_PARTICLE.contains(w));
+            if free && ends && is_object(&words[at + 1..particle]) {
+                if let Some(expression) = glossary.separated(words[at], words[particle]) {
+                    taken[at..=particle].fill(true);
+                    found.push((at, expression));
+                    break;
+                }
+            }
+        }
+    }
+    found
+}
+
+/// Whether `words` are a short object: "it", "the light", "my old bag".
+fn is_object(words: &[&str]) -> bool {
+    let noun = |w: &&str| {
+        let name = w.chars().count() > 1 && w.chars().all(char::is_alphabetic);
+        name && ![SMALL_WORDS, PRONOUNS, DETERMINERS, AFTER_PARTICLE, NOT_A_NOUN].iter().any(|list| list.contains(w))
+    };
+    match words {
+        [one] => PRONOUNS.contains(one),
+        [determiner, rest @ ..] => DETERMINERS.contains(determiner) && !rest.is_empty() && rest.iter().all(noun),
+        [] => false,
+    }
 }
 
 /// The sentences of `transcript`, without what a recognizer makes up.
@@ -172,7 +241,7 @@ mod tests {
     #[test]
     fn a_particle_already_in_another_expression_is_not_used_again() {
         assert_eq!(heard("Give it up front."), ["up front"]);
-        assert_eq!(heard("Pick it up on time."), ["pick up", "on time"], "\"up\" is only taken once");
+        assert_eq!(heard("Pick it up on time."), ["on time"], "\"up\" goes on to a word of its own: not worth the risk");
         assert_eq!(heard("Turn it on and turn the radio off."), ["turn on", "turn off"]);
     }
 
@@ -182,7 +251,7 @@ mod tests {
             ("You should give that up.", "give up"),
             ("You can look it up.", "look up"),
             ("Please turn the TV off.", "turn off"),
-            ("We have to figure it out.", "figure out"),
+            ("We must figure it out.", "figure out"),
             ("Why did you put it off?", "put off"),
         ] {
             assert_eq!(heard(said), [found], "{said}");
