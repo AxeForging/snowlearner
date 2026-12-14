@@ -1122,8 +1122,8 @@ impl App {
     /// Results of the panel's mic/voice tests (not lesson events).
     fn test_event(&mut self, ev: SpeechEvent) {
         if self.card_job == Some(ev.id()) {
-            if let SpeechEvent::Failed { error, .. } = &ev {
-                self.card.voice_failed(error);
+            if matches!(ev, SpeechEvent::Failed { .. }) {
+                self.card.voice_failed();
             }
             return;
         }
@@ -1363,6 +1363,7 @@ impl App {
             }
             WindowEvent::KeyboardInput {
                 event: KeyEvent { logical_key, state: ElementState::Pressed, repeat: false, .. },
+                is_synthetic: false,
                 ..
             } => {
                 if let Some(button) = card_key(&logical_key) {
@@ -1775,6 +1776,8 @@ impl ApplicationHandler<UserEvent> for App {
             }
             WindowEvent::KeyboardInput {
                 event: KeyEvent { logical_key, state: ElementState::Pressed, repeat: false, .. },
+                // Still held from the window that closed over this one: not pressed here.
+                is_synthetic: false,
                 ..
             } => self.main_key(logical_key),
             _ => {}

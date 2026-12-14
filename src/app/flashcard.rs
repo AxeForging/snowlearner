@@ -83,7 +83,7 @@ pub struct FlashcardView {
     /// The face being turned away from, and how far the flip is (0..1).
     turning: Option<(Face, f32)>,
     /// Why the word could not be said, under it.
-    note: Option<String>,
+    note: Option<&'static str>,
 }
 
 impl FlashcardView {
@@ -219,9 +219,9 @@ impl FlashcardView {
         font::text_width(label) + font::text_width(key) + 14
     }
 
-    /// The word could not be said: the reason goes under it.
-    pub fn voice_failed(&mut self, error: &str) {
-        self.note = Some(T::VoiceUnavailable.fill(self.native, &[&error]));
+    /// The word could not be said: the card names the command that says why.
+    pub fn voice_failed(&mut self) {
+        self.note = Some(T::CardNoVoice.get(self.native));
     }
 
     pub fn tick(&mut self, dt: f32) {
@@ -256,14 +256,14 @@ impl FlashcardView {
             Face::Front(card) => {
                 centered(c, T::CardAsk.get(n), 24, ACCENT);
                 title(c, &card.written(), (36, 76), 3, INK);
-                let heard = self.note.clone().unwrap_or_else(|| T::CardHeard.fill(n, &[&card.heard]));
+                let heard = self.note.map_or_else(|| T::CardHeard.fill(n, &[&card.heard]), str::to_string);
                 centered(c, &heard, 75, DIM);
             }
             Face::Back(card) => {
                 title(c, &card.written(), (20, 46), 2, INK);
                 c.rect(WIDTH / 2 - 24, 47, 48, 1, ICE);
                 title(c, &card.meaning, (49, 76), 2, GOLD);
-                if let Some(line) = self.note.clone().or_else(|| forms_line(n, &card.forms)) {
+                if let Some(line) = self.note.map(str::to_string).or_else(|| forms_line(n, &card.forms)) {
                     centered(c, &line, 76, DIM);
                 }
             }
@@ -311,7 +311,11 @@ impl FlashcardView {
             tx += icon;
         }
         font::draw(c, tx, y, label, INK);
-        font::draw(c, tx + font::text_width(label) + 6, y, key, if button == Button::Flip { ACCENT } else { DIM });
+        // A key cap, as on the shortcut sheet: "Virar" and "Espaço" are not one phrase.
+        let key_x = tx + font::text_width(label) + 6;
+        c.rect(key_x - 2, y + 2, font::text_width(key) + 4, BUTTON_H - 4, hex(0x2a1650));
+        c.rect(key_x - 2, y + BUTTON_H - 2, font::text_width(key) + 4, 1, hex(0xb46cff));
+        font::draw(c, key_x, y, key, INK);
     }
 }
 
@@ -535,8 +539,8 @@ mod tests {
         h.deck.insert(0, card("i'm", "eu sou, eu estou", &[]));
         let mut v = opened(h);
         assert_eq!(v.press(Button::Hear, day(0)), Action::Hear("I'm".into()));
-        v.voice_failed("no voice");
-        assert!(v.note.as_deref().is_some_and(|t| t.contains("no voice")));
+        v.voice_failed();
+        assert!(v.note.is_some_and(|t| t.contains("snowlearner doctor") && font::text_width(t) <= TEXT_W));
         v.press(Button::Hear, day(0));
         assert_eq!(v.note, None);
     }

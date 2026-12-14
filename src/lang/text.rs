@@ -359,11 +359,12 @@ texts! {
     // ---------------------------------------------------------------- word card (#464)
     CardWindow => "Snowlearner · Carta", "Snowlearner · Card";
     CardAsk => "Você conhece?", "Know this one?";
-    CardHeard => "ouvida {0}x", "heard {0}x";
+    CardHeard => "Você ouviu {0}x", "You heard it {0}x";
     CardForms => "Você ouviu: {0}", "You heard: {0}";
     CardFlip => "Virar", "Flip";
     CardFlipKey => "Espaço", "Space";
     CardHear => "Ouvir", "Hear it";
+    CardNoVoice => "Sem voz: snowlearner doctor", "No voice: snowlearner doctor";
     CardKnew => "Eu sabia", "I knew it";
     CardMissed => "Não sabia", "Didn't know";
     CardClose => "Fechar", "Close";
