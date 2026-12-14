@@ -40,14 +40,34 @@ pub struct Flashcard {
     /// The other forms heard, the most heard first; one that means something
     /// else says it: "tested: testar".
     pub forms: Vec<String>,
+    /// The word as the list of capitals writes it: "Monday" for "monday" (#551).
+    pub capital: Option<String>,
 }
 
 impl Flashcard {
     /// The word as it is written: heard words are kept in lowercase, and
-    /// "I'm" is the one a beginner must not read that way.
+    /// "I'm" and the words that take a capital ("English") are the ones a
+    /// beginner must not read that way. Only what is shown: [`Flashcard::word`]
+    /// is the key of the history.
     pub fn written(&self) -> String {
-        self.word.strip_prefix("i'").map_or_else(|| self.word.clone(), |rest| format!("I'{rest}"))
+        let i_rule = || self.word.strip_prefix("i'").map_or_else(|| self.word.clone(), |rest| format!("I'{rest}"));
+        self.capital.clone().unwrap_or_else(i_rule)
     }
+}
+
+/// `form`, an inflection heard of a word written `card`, with the capitals of the card: "Mondays"
+/// for "mondays", "DVDs" for "dvds". Only when both have as many words, or it would guess which
+/// one takes it.
+fn like_card(card: &str, form: &str) -> String {
+    let (card_words, form_words): (Vec<&str>, Vec<&str>) = (card.split(' ').collect(), form.split(' ').collect());
+    if card_words.len() != form_words.len() {
+        return form.to_string();
+    }
+    let like = |(c, f): (&&str, &&str)| match f.to_lowercase().strip_prefix(&c.to_lowercase()) {
+        Some(rest) if c.chars().any(char::is_uppercase) => format!("{c}{rest}"),
+        _ => f.to_string(),
+    };
+    card_words.iter().zip(&form_words).map(like).collect::<Vec<String>>().join(" ")
 }
 
 /// One answer to a card, as the history keeps it.
@@ -80,14 +100,16 @@ pub fn flashcards(
         }
         let i = *at.entry(word.clone()).or_insert_with(|| {
             let meaning = glossary.look_up(&word).map_or_else(|| found.text.clone(), |m| m.text);
-            out.push(Flashcard { word: word.clone(), meaning, ..Default::default() });
+            let capital = glossary.written(&word).map(str::to_string);
+            out.push(Flashcard { word: word.clone(), meaning, capital, ..Default::default() });
             out.len() - 1
         });
         let card = &mut out[i];
         card.heard += count;
         if form != word {
             let other = found.text != card.meaning;
-            card.forms.push(if other { format!("{form}: {}", found.text) } else { form });
+            let shown = card.capital.as_deref().map_or_else(|| form.clone(), |capital| like_card(capital, &form));
+            card.forms.push(if other { format!("{shown}: {}", found.text) } else { shown });
         }
     }
     out.sort_by_key(|c| std::cmp::Reverse(c.heard)); // stable: ties keep the order heard
@@ -222,6 +244,46 @@ mod tests {
         assert_eq!((cards[1].meaning.as_str(), cards[1].heard), ("jardim", 5));
         let test = &made_of(&[("tested", 2), ("test", 1)], &[])[0];
         assert_eq!((test.meaning.as_str(), test.forms[0].as_str()), ("teste", "tested: testar"));
+    }
+
+    #[test]
+    fn a_word_that_takes_a_capital_is_shown_with_it_and_kept_in_lowercase() {
+        let heard = [("english", 9), ("monday", 8), ("january", 7), ("brazil", 6), ("bridge", 5), ("i'm", 4)];
+        let cards = made_of(&heard, &[]);
+        let shown: Vec<String> = cards.iter().map(Flashcard::written).collect();
+        assert_eq!(shown, ["English", "Monday", "January", "Brazil", "bridge", "I'm"]);
+        assert_eq!(
+            words(&cards),
+            ["english", "monday", "january", "brazil", "bridge", "i'm"],
+            "the key of the history"
+        );
+    }
+
+    #[test]
+    fn a_word_with_two_senses_stays_in_lowercase() {
+        let cards = made_of(&[("march", 3), ("polish", 2), ("may", 1)], &[]);
+        assert_eq!(cards.iter().map(Flashcard::written).collect::<Vec<_>>(), ["march", "polish", "may"]);
+    }
+
+    #[test]
+    fn an_expression_is_shown_as_it_is_written() {
+        let cards = made_of(&[("merry christmas", 2), ("arctic ocean", 1), ("give up", 1)], &[]);
+        assert_eq!(
+            cards.iter().map(Flashcard::written).collect::<Vec<_>>(),
+            ["Merry Christmas", "Arctic Ocean", "give up"]
+        );
+        assert_eq!(cards[0].word, "merry christmas");
+    }
+
+    #[test]
+    fn the_forms_heard_are_written_like_the_card() {
+        let cards = made_of(&[("monday", 3), ("mondays", 2), ("went", 1), ("go", 1)], &[]);
+        assert_eq!((cards[0].written().as_str(), &cards[0].forms), ("Monday", &vec!["Mondays".to_string()]));
+        assert_eq!(cards[1].forms, ["went"], "a word in lowercase keeps its forms so");
+        let dvd = &made_of(&[("dvd", 3), ("dvds", 2)], &[]);
+        assert_eq!((dvd[0].written().as_str(), &dvd[0].forms), ("DVD", &vec!["DVDs".to_string()]));
+        let american = &made_of(&[("americans", 2)], &[])[0];
+        assert_eq!((american.written().as_str(), american.word.as_str()), ("American", "american"));
     }
 
     #[test]

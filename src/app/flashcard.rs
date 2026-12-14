@@ -399,6 +399,7 @@ mod tests {
             meaning: meaning.into(),
             heard: 3,
             forms: forms.iter().map(|f| f.to_string()).collect(),
+            ..Default::default()
         }
     }
 

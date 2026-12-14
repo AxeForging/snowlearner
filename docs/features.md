@@ -258,6 +258,12 @@ word your lessons already taught, nor for the small ones a card teaches wrong al
 "give up" has a card). The forms of a word share one card, with its base in front: after "went" you get
 *go*, and the back says *Você ouviu: went*.
 
+**Capitals.** A word that always takes one is shown with it, on both sides and in the forms line:
+*English*, *Monday*, *January*, *Brazil*, *Merry Christmas*, *DVD* (*Mondays*, *DVDs* for the forms heard).
+A word that is also an ordinary one in lowercase (*march*, *may*, *polish*, *turkey*) stays as it was
+heard. The list is closed and made by hand, in `decks/glossary/en.capitals.tsv`; what is heard and the
+answers in the history stay in lowercase, so nothing you practiced is lost.
+
 **Which one comes.** First the cards due for review, then new words, the most heard first. At most **10
 new words a day**. A word you knew comes back tomorrow, then after 3, 7 and 21 days. One you did not know
 comes back after three other cards, or right away when no other is left; then tomorrow. A card closed
