@@ -1,6 +1,7 @@
 # Words that take a capital letter, hand-made (#551): the card shows them as written here. The key is the
 # lowercase of the line, which is how heard words and the history keep them: only what is shown changes.
 # One per line, as it is written in English. Every entry must be in the word list with a meaning (a test checks).
+# A rare lowercase reading does not keep a word out when the card shows the name ("Basque": a bodice, "Argentine": a fish).
 # Closed on purpose: a word with a second reading in lowercase stays out ("march", "may", "august", "polish",
 # "turkey", "china", "chile", "god", "apple", "amazon", "java"), and so does a phrase that is a name only in
 # some uses ("white house", "cold war"). Expressions were decided one by one, with the written form below.
@@ -599,3 +600,5 @@ Argentinian
 New Zealand
 Netflix
 Valentine's Day
+Argentine
+Basque

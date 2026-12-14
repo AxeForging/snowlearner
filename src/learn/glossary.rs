@@ -438,12 +438,35 @@ mod tests {
             let expression = g.expression(&[verb, particle]).unwrap_or_else(|| panic!("{verb} {particle}"));
             assert_eq!(text(&g, &expression), meaning, "{expression}");
         }
-        // Not in the separable list (#563 owns it): the meaning is right for when it is added.
-        for (word, meaning) in
-            [("work out", "resolver, malhar"), ("show off", "exibir, exibir-se"), ("screw up", "estragar, errar")]
-        {
+        for (word, meaning) in [
+            ("work out", "resolver, dar certo, malhar"),
+            ("show off", "exibir, exibir-se"),
+            ("screw up", "estragar, errar"),
+        ] {
             assert_eq!(text(&g, word), meaning, "{word}");
         }
+    }
+
+    #[test]
+    fn a_word_read_wrong_in_the_list_has_a_brazilian_meaning_that_fits() {
+        let g = english();
+        for (word, meaning) in [
+            ("argentine", "argentino"),
+            ("basque", "basco"),
+            ("goal kick", "tiro de meta"),
+            ("valentine", "namorado ou namorada, cartão de Dia dos Namorados"),
+            ("pull off", "conseguir, tirar"),
+        ] {
+            assert_eq!(text(&g, word), meaning, "{word}");
+        }
+    }
+
+    #[test]
+    fn the_three_expressions_left_out_in_544_are_taken_apart() {
+        let g = english();
+        assert_eq!(g.separated("worked", "out").as_deref(), Some("work out"));
+        assert_eq!(g.separated("showed", "off").as_deref(), Some("show off"));
+        assert_eq!(g.separated("screwed", "up").as_deref(), Some("screw up"));
     }
 
     #[test]
