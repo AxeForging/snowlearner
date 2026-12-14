@@ -220,8 +220,9 @@ A [translation server of your own](configuration.md#meanings-of-heard-words) can
 Short expressions are listed too, because many do not mean the sum of their words: hearing "She gave
 up" lists `give up  desistir`. One has two or three words, all in the same stretch of a sentence, and is
 kept in its base form, however the verb was said. Its words count as well, so `give` and `up` are still
-in the list. An expression taken apart ("give it up") is not recognized, and a history from before
-this existed has only its words: the sentences were never saved. Like the meanings, this is for
+in the list. A few can be said with a short object in the middle ("give it up",
+"turn the light on") and count as the same one. A history from before this existed has only its words: the
+sentences were never saved. Like the meanings, this is for
 Portuguese speakers learning English.
 
 Your lessons come first: while one runs, or while the app itself is speaking, it does not listen.
