@@ -45,7 +45,10 @@ const DETERMINERS: &[&str] = &[
 ];
 
 /// The particles an expression taken apart ends with.
-const PARTICLES: &[&str] = &["up", "down", "on", "off", "out", "in", "back", "away", "over"];
+const PARTICLES: &[&str] = &[
+    "up", "down", "on", "off", "out", "in", "back", "away", "over", "apart", "around", "aside", "behind", "through",
+    "together",
+];
 
 /// What may follow the particle of an expression taken apart: the end of the clause, or a word that
 /// starts another one. "Turn the light on the table" is not "turn on".
@@ -270,6 +273,60 @@ mod tests {
         assert!(heard("I'm taking the week off.").is_empty(), "time off is no \"take off\"");
         assert!(heard("It is time to put your foot down.").is_empty(), "an idiom");
         assert!(heard("They helped me find the light out.").is_empty(), "\"find out\" is said in one piece");
+    }
+
+    #[test]
+    fn the_expressions_added_in_563_are_found_with_it_in_the_middle() {
+        for expression in [
+            "try out",
+            "slow down",
+            "speed up",
+            "warm up",
+            "cool down",
+            "plug in",
+            "wrap up",
+            "narrow down",
+            "think over",
+            "think through",
+            "put together",
+            "tell apart",
+            "ask out",
+            "lay off",
+            "beat up",
+            "lock up",
+            "knock out",
+            "knock over",
+            "carry out",
+            "rule out",
+            "cover up",
+            "track down",
+            "turn around",
+            "turn over",
+            "mix up",
+            "blow out",
+            "pull off",
+            "set aside",
+            "shake off",
+            "run over",
+            "hold back",
+            "creep out",
+            "stress out",
+            "tire out",
+            "leave behind",
+            "put through",
+            "roll out",
+        ] {
+            let (verb, particle) = expression.split_once(' ').unwrap();
+            let said = format!("Please {verb} it {particle}.");
+            assert_eq!(heard(&said), [expression], "{said}");
+        }
+        assert_eq!(heard("Slow it down."), ["slow down"]);
+        assert_eq!(heard("I tried this out."), ["try out"]);
+        assert_eq!(heard("We should think the plan through."), ["think through"]);
+        assert_eq!(heard("Put the team together."), ["put together"]);
+        assert!(heard("Turn the car around his house.").is_empty(), "\"around\" is a preposition here");
+        assert!(heard("He put the book behind the door.").is_empty());
+        assert!(heard("He ran through the door.").is_empty());
     }
 
     #[test]
