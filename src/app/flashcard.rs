@@ -173,8 +173,13 @@ impl FlashcardView {
         Action::None
     }
 
-    /// The button at art coordinates; anywhere else on a front flips it.
+    /// The button at art coordinates; anywhere else on a front flips it. None
+    /// while the card turns: a double click on one side must not press the
+    /// button that comes up on the other.
     pub fn button_at(&self, x: i32, y: i32) -> Option<Button> {
+        if self.turning.is_some() {
+            return None;
+        }
         let hit = self
             .buttons()
             .into_iter()
@@ -526,6 +531,8 @@ mod tests {
         }
         assert_eq!(v.button_at(WIDTH / 2, 50), Some(Button::Flip), "the card itself flips too");
         v.press(Button::Flip, day(0));
+        assert_eq!(v.button_at(100, BUTTON_Y + 3), None, "a double click on the flip answers nothing");
+        v.tick(FLIP_S);
         for b in [Button::Hear, Button::Close, Button::Missed, Button::Knew] {
             assert_eq!(at(&v, b), Some(b));
         }
