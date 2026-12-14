@@ -1529,6 +1529,13 @@ impl Lesson {
         {
             m.think_left = (m.think_left - dt).max(0.0);
         }
+        // A meteor rain strikes rock by rock and the scene draws it only as the
+        // spell is cast (#559): the result waits for its last rock to settle.
+        if let State::Challenge { stage: Stage::Result { until }, .. } = &mut self.state
+            && let Some(left) = scene.rain_left()
+        {
+            *until = until.max(self.clock + left + IMPACT_SETTLE);
+        }
         match self.state {
             State::Idle => {
                 self.idle_for += dt;
@@ -1731,6 +1738,7 @@ fn expect(deck: &Deck, i: usize, slack: usize, threshold: f32, question: bool) -
 mod tests {
     use super::*;
     use crate::config::level::Commitment;
+    use crate::scene::form::Form;
     use crate::scene::sound::Sound;
     use chrono::TimeZone;
 
@@ -1864,9 +1872,9 @@ mod tests {
             self.settle();
             say
         }
-        /// Lets fireballs fly and land.
+        /// Lets fireballs fly and land, a meteor rain to its last rock.
         fn settle(&mut self) {
-            for _ in 0..75 {
+            for _ in 0..105 {
                 self.scene.step(1.0 / 30.0);
             }
         }
@@ -2506,6 +2514,67 @@ mod tests {
         answer_replayed(&mut off, 3.0);
         off.tick(RESULT_SECONDS + 0.2);
         assert!(matches!(off.lesson.state, State::Idle), "without replay_voice nothing waits");
+    }
+
+    /// Answers the tiered phrase with `said`, the spell taking `form` and the
+    /// answer played back for `replay` s (0.0: not at all). The scene and the
+    /// lesson run as in the app; returns when each strike was heard and when
+    /// the result closed.
+    fn strikes_and_close(said: &str, form: Form, replay: f32) -> (Vec<f32>, f32) {
+        let mut f = tier_fixture(Answer::All);
+        f.lesson.set_options(|o| o.replay_voice = replay > 0.0, &mut f.scene);
+        let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        f.scene.form_next(form);
+        f.send(Input::Speech(SpeechEvent::Heard { id, text: said.into(), replay_seconds: replay }));
+        let (dt, mut t, mut heard) = (1.0 / 60.0, 0.0, Vec::new());
+        while showing_result(&f) {
+            f.scene.step(dt);
+            t += dt;
+            let strikes = f.scene.take_sounds().into_iter();
+            heard.extend(strikes.filter(|s| matches!(s, Sound::RockHit | Sound::Impact(_))).map(|_| t));
+            f.send(Input::Tick { dt, now: morning() });
+            assert!(t < 10.0, "{said:?} {form:?}: the result never closed");
+        }
+        (heard, t)
+    }
+
+    /// What to say for each strength, and how many rocks it rains.
+    const RAINS: [(&str, usize); 3] =
+        [("Share your screen?", 3), ("Can you share your screen?", 4), ("Could you please share your screen?", 6)];
+
+    #[test]
+    fn the_result_stays_a_second_after_the_last_rock_of_a_meteor_rain() {
+        for (said, rocks) in RAINS {
+            for replay in [0.0, 0.6, 1.5, 3.0] {
+                let (heard, closed) = strikes_and_close(said, Form::MeteorRain, replay);
+                assert_eq!(heard.len(), rocks, "{said:?}, {replay} s replayed: every rock before it closes");
+                let last = heard[rocks - 1];
+                assert!(closed >= last + IMPACT_SETTLE - 1e-3, "{said:?}, {replay} s: {closed}, last rock at {last}");
+                // No longer than that or the usual 3.5 s, whichever is later.
+                let want = RESULT_SECONDS.max(last + IMPACT_SETTLE);
+                assert!((closed - want).abs() < 0.05, "{said:?}, {replay} s: closed at {closed} for {want}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_fireball_s_result_closes_when_it_always_did() {
+        for (said, _) in RAINS {
+            let (heard, closed) = strikes_and_close(said, Form::Fireball, 0.0);
+            assert_eq!(heard.len(), 1);
+            assert!((closed - RESULT_SECONDS).abs() < 0.05, "{said:?}: {closed}");
+            let (_, closed) = strikes_and_close(said, Form::Fireball, 3.0);
+            assert!((closed - 3.0 - REPLAY_TAIL - IMPACT_SETTLE).abs() < 0.05, "{said:?}: {closed}");
+        }
+    }
+
+    #[test]
+    fn no_rock_strikes_while_the_answer_plays_back() {
+        for (said, _) in RAINS {
+            let (heard, _) = strikes_and_close(said, Form::MeteorRain, 3.0);
+            assert!(heard[0] >= 3.0, "{said:?}: a rock at {} s, during the 3 s replay", heard[0]);
+        }
     }
 
     #[test]
