@@ -44,13 +44,18 @@ const DETERMINERS: &[&str] = &[
     "some", "any",
 ];
 
+/// The particles an expression taken apart ends with.
+const PARTICLES: &[&str] = &["up", "down", "on", "off", "out", "in", "back", "away", "over"];
+
 /// What may follow the particle of an expression taken apart: the end of the clause, or a word that
 /// starts another one. "Turn the light on the table" is not "turn on".
 const AFTER_PARTICLE: &[&str] = &["and", "but", "or", "then", "again", "now", "so", "too"];
 
 /// Words that are no name of a thing, so no part of an object.
-const NOT_A_NOUN: &[&str] =
-    &["there", "here", "never", "also", "very", "still", "only", "ever", "always", "already", "really"];
+const NOT_A_NOUN: &[&str] = &[
+    "step", "guard", "hair", "way", "time", "there", "here", "never", "also", "very", "still", "only", "ever",
+    "always", "already", "really",
+];
 
 fn expressions_in(sentence: &str, glossary: &Glossary) -> Vec<String> {
     let mut out = Vec::new();
@@ -93,7 +98,12 @@ fn taken_apart(words: &[&str], taken: &mut [bool], glossary: &Glossary) -> Vec<(
         }
         for particle in (at + 2)..=(at + 1 + MAX_OBJECT_WORDS).min(words.len().saturating_sub(1)) {
             let free = !taken[at..=particle].iter().any(|t| *t);
-            let ends = words.get(particle + 1).is_none_or(|w| AFTER_PARTICLE.contains(w));
+            let ends = match words.get(particle + 1) {
+                None => true,
+                // "up and down" is one look, not "look up".
+                Some(&"and") => words.get(particle + 2).is_none_or(|w| !PARTICLES.contains(w)),
+                Some(next) => AFTER_PARTICLE.contains(next),
+            };
             if free && ends && is_object(&words[at + 1..particle]) {
                 if let Some(expression) = glossary.separated(words[at], words[particle]) {
                     taken[at..=particle].fill(true);
@@ -221,6 +231,15 @@ mod tests {
         assert!(heard("He gave the money to the people up there.").is_empty());
         assert!(heard("Turn the old light by the door on.").is_empty(), "too long to be an object");
         assert!(heard("Turn the key in the lock.").is_empty());
+        assert!(!heard("Let me take a step back and think.").contains(&"take back".to_string()), "an idiom");
+        for idiom in ["I let my guard down.", "Let your hair down!", "He took the easy way out."] {
+            assert!(heard(idiom).is_empty(), "{idiom}");
+        }
+        assert!(heard("She looked me up and down.").is_empty(), "\"up and down\" is one look");
+        for said in ["I'll take a time-out.", "I thought I would take some time out and speak to it."] {
+            assert!(!heard(said).contains(&"take out".to_string()), "{said}");
+        }
+        assert!(heard("They helped me find the light out.").is_empty(), "\"find out\" is said in one piece");
     }
 
     #[test]
@@ -241,7 +260,11 @@ mod tests {
     #[test]
     fn a_particle_already_in_another_expression_is_not_used_again() {
         assert_eq!(heard("Give it up front."), ["up front"]);
-        assert_eq!(heard("Pick it up on time."), ["on time"], "\"up\" goes on to a word of its own: not worth the risk");
+        assert_eq!(
+            heard("Pick it up on time."),
+            ["on time"],
+            "\"up\" goes on to a word of its own: not worth the risk"
+        );
         assert_eq!(heard("Turn it on and turn the radio off."), ["turn on", "turn off"]);
     }
 
@@ -253,6 +276,10 @@ mod tests {
             ("Please turn the TV off.", "turn off"),
             ("We must figure it out.", "figure out"),
             ("Why did you put it off?", "put off"),
+            ("Tom took his clothes off.", "take off"),
+            ("Since it's cold outside, you'd better put your overcoat on.", "put on"),
+            ("What time did Tom and Mary say they'd pick us up?", "pick up"),
+            ("I want you to check it out.", "check out"),
         ] {
             assert_eq!(heard(said), [found], "{said}");
         }
