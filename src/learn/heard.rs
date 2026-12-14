@@ -134,6 +134,62 @@ mod tests {
     }
 
     #[test]
+    fn an_expression_said_with_its_object_in_the_middle_counts_for_it() {
+        assert_eq!(heard("She gave it up."), ["give up"]);
+        assert_eq!(heard("Turn the light on."), ["turn on"]);
+        for said in ["Pick it up.", "Pick the book up!", "She picked up her bag", "Pick my red bag up."] {
+            assert_eq!(heard(said), ["pick up"], "{said}");
+        }
+        assert_eq!(heard("He is turning them off and putting it away."), ["turn off", "put away"]);
+        assert_eq!(heard("I gave it up and she gave up."), ["give up", "give up"], "apart or not, the same row");
+    }
+
+    #[test]
+    fn a_verb_and_a_particle_that_do_not_belong_together_are_not_joined() {
+        assert!(heard("They give it to the man up there.").is_empty());
+        assert!(heard("I put the book on the table.").is_empty(), "\"on\" is a preposition here");
+        assert!(heard("She took the kids out to dinner.").is_empty());
+        assert!(heard("He gave the money to the people up there.").is_empty());
+        assert!(heard("Turn the old light by the door on.").is_empty(), "too long to be an object");
+        assert!(heard("Turn the key in the lock.").is_empty());
+    }
+
+    #[test]
+    fn an_expression_that_cannot_be_taken_apart_is_never_found_apart() {
+        assert_eq!(heard("She looked after the kids."), ["look after"], "in one piece it is found");
+        assert!(heard("She looked the kids after.").is_empty());
+        assert!(heard("Look it after.").is_empty());
+        assert!(heard("He got the kids by.").is_empty());
+    }
+
+    #[test]
+    fn nothing_is_joined_over_punctuation_when_taken_apart() {
+        for said in ["Give it, up", "Turn the light. On", "Turn the light, on", "Turn (the light) on", "Give it - up"] {
+            assert!(heard(said).is_empty(), "{said}");
+        }
+    }
+
+    #[test]
+    fn a_particle_already_in_another_expression_is_not_used_again() {
+        assert_eq!(heard("Give it up front."), ["up front"]);
+        assert_eq!(heard("Pick it up on time."), ["pick up", "on time"], "\"up\" is only taken once");
+        assert_eq!(heard("Turn it on and turn the radio off."), ["turn on", "turn off"]);
+    }
+
+    #[test]
+    fn what_a_real_transcript_says_with_the_object_in_the_middle() {
+        for (said, found) in [
+            ("You should give that up.", "give up"),
+            ("You can look it up.", "look up"),
+            ("Please turn the TV off.", "turn off"),
+            ("We have to figure it out.", "figure out"),
+            ("Why did you put it off?", "put off"),
+        ] {
+            assert_eq!(heard(said), [found], "{said}");
+        }
+    }
+
+    #[test]
     fn what_is_not_an_expression_or_was_made_up_is_left_out() {
         assert!(heard("The bridge over the river is old.").is_empty());
         assert!(heard("Thank you for watching.").is_empty(), "the recognizer made it up");
