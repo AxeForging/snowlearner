@@ -102,6 +102,10 @@ fn expressions_in(sentence: &str, glossary: &Glossary) -> Vec<String> {
         while at < words.len() {
             let longest = (2..=EXPRESSION_WORDS.min(words.len() - at)).rev();
             let one = longest.into_iter().find_map(|n| Some((glossary.expression(&words[at..at + n])?, n)));
+            // "Screw it up" is "screw up", not "screw it" (#572): a verb and its object, when a separable
+            // expression runs past them. Longer ones stay: "take a look back" is not "take back".
+            let one = one
+                .filter(|(_, n)| *n > 2 || apart_at(&words, &taken, at, glossary).is_none_or(|(end, _)| end < at + n));
             let n = one.as_ref().map_or(1, |(_, n)| *n);
             if let Some((expression, n)) = one {
                 taken[at..at + n].fill(true);
@@ -121,28 +125,35 @@ fn expressions_in(sentence: &str, glossary: &Glossary) -> Vec<String> {
 fn taken_apart(words: &[&str], taken: &mut [bool], glossary: &Glossary) -> Vec<(usize, String)> {
     let mut found = Vec::new();
     for at in 0..words.len() {
-        // "the turn it on" is no verb.
-        if taken[at] || at > 0 && DETERMINERS.contains(&words[at - 1]) {
-            continue;
-        }
-        for particle in (at + 2)..=(at + 1 + MAX_OBJECT_WORDS).min(words.len().saturating_sub(1)) {
-            let free = !taken[at..=particle].iter().any(|t| *t);
-            let ends = match words.get(particle + 1) {
-                None => true,
-                // "up and down" is one look, not "look up".
-                Some(&"and") => words.get(particle + 2).is_none_or(|w| !PARTICLES.contains(w)),
-                Some(next) => AFTER_PARTICLE.contains(next),
-            };
-            if free && ends && is_object(&words[at + 1..particle]) {
-                if let Some(expression) = glossary.separated(words[at], words[particle]) {
-                    taken[at..=particle].fill(true);
-                    found.push((at, expression));
-                    break;
-                }
-            }
+        if let Some((particle, expression)) = apart_at(words, taken, at, glossary) {
+            taken[at..=particle].fill(true);
+            found.push((at, expression));
         }
     }
     found
+}
+
+/// The separable expression that starts at `at`, with the index of its particle.
+fn apart_at(words: &[&str], taken: &[bool], at: usize, glossary: &Glossary) -> Option<(usize, String)> {
+    // "the turn it on" is no verb.
+    if taken[at] || at > 0 && DETERMINERS.contains(&words[at - 1]) {
+        return None;
+    }
+    for particle in (at + 2)..=(at + 1 + MAX_OBJECT_WORDS).min(words.len().saturating_sub(1)) {
+        let free = !taken[at..=particle].iter().any(|t| *t);
+        let ends = match words.get(particle + 1) {
+            None => true,
+            // "up and down" is one look, not "look up".
+            Some(&"and") => words.get(particle + 2).is_none_or(|w| !PARTICLES.contains(w)),
+            Some(next) => AFTER_PARTICLE.contains(next),
+        };
+        if free && ends && is_object(&words[at + 1..particle]) {
+            if let Some(expression) = glossary.separated(words[at], words[particle]) {
+                return Some((particle, expression));
+            }
+        }
+    }
+    None
 }
 
 /// Whether `words` are a short object: "it", "the light", "my old bag".
@@ -250,6 +261,24 @@ mod tests {
         }
         assert_eq!(heard("He is turning them off and putting it away."), ["turn off", "put away"]);
         assert_eq!(heard("I gave it up and she gave up."), ["give up", "give up"], "apart or not, the same row");
+    }
+
+    #[test]
+    fn work_show_and_screw_count_when_an_object_is_in_the_middle() {
+        assert_eq!(heard("Work it out."), ["work out"]);
+        assert_eq!(heard("She showed it off."), ["show off"]);
+        assert_eq!(heard("I screwed it up."), ["screw up"]);
+    }
+
+    #[test]
+    fn a_one_piece_expression_is_kept_unless_a_separable_one_runs_past_it() {
+        assert_eq!(heard("I screwed it up."), ["screw up"], "not \"screw it\"");
+        assert_eq!(heard("Screw it, let's go."), ["screw it"]);
+        assert_eq!(heard("Screw it."), ["screw it"]);
+        assert_eq!(heard("Screw it up there."), ["screw it"], "\"up there\" is no particle here");
+        assert_eq!(heard("Take care of it."), ["take care of"]);
+        assert_eq!(heard("Take a look back."), ["take a look"], "not \"take back\"");
+        assert_eq!(heard("My look gave me away."), ["give away"]);
     }
 
     #[test]

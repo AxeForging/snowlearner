@@ -338,10 +338,10 @@ expression is a row whose `word` has spaces.
 the expressions in one piece as before, then looks, in the words left, for a verb, a short object and a
 particle (`taken_apart`).
 
-- **Only the expressions of `decks/glossary/en.separable.tsv`.** 99 verbs with a particle (62 from #544, 37 from #563), chosen by hand: "give up" is
+- **Only the expressions of `decks/glossary/en.separable.tsv`.** 102 verbs with a particle (62 from #544, 37 from #563, 3 from #572), chosen by hand: "give up" is
   there, "look after" is not (nobody says "look the kids after"). The source is judgment, with no dictionary;
   `language-teacher` read it once and took `work out`, `show off` and `screw up` out, because their meanings in the
-  word list do not fit the separated use (the meanings are #545's and were not touched here). A test checks that
+  word list did not fit the separated use; #572 put them back (below). A test checks that
   every entry exists in the word list with a meaning (`Glossary::separated`).
 - **The object is short**: one pronoun ("it", "them", "that"), or a small word ("the", "my", "an") with one or two words
   that name a thing ("the light", "my red bag"). Never a verb, a number, a contraction or another small word.
@@ -409,3 +409,35 @@ The whole-list share is below the 3.5% of #544, so no expression was left out. T
 together" and "put our hands together" (literal), "shake their waists off" (a dance idiom), "put it on an exponential
 curve", "put it on the market", "put his fingers through" (literal); undecided: "put my thumb out". The sample is of
 200, so the interval is wide; the grader is an AI agent with its own judgment.
+
+### Meanings fixed and 3 expressions back (2026-12-14, #572)
+
+`work out`, `show off` and `screw up` are in `en.separable.tsv` again (102 in all), after the meanings that kept them out
+were fixed (#562): `work out` is now `resolver, dar certo, malhar`, chosen by `language-teacher` (the deck teaches
+"I work out twice a week", and "it worked out" needs `dar certo`). `pull off` is `conseguir, tirar`, which fits "we pulled it
+off" and "he pulled his shirt off", the finding that #563 made visible. Also corrected in `en.pt-BR.curated.tsv`:
+`argentine` (`argentino`), `basque` (`basco`), `goal kick` (`tiro de meta`) and `valentine`
+(`namorado ou namorada, cartão de Dia dos Namorados`). "Argentine" and "Basque" take a capital on their cards; their rare
+lowercase readings (a fish, a bodice) are not what the card shows.
+
+A rule had to go with them: "I screwed it up" found `screw it` ("dane-se", one piece, found first) and never `screw up`.
+In `expressions_in`, a one-piece expression of two words (a verb and its object) is now skipped when a separable
+expression runs past it (`apart_at`, the same conditions as `taken_apart`: short object, clause ends after the particle).
+"Screw it, let's go." and "Screw it." still give `screw it`. The maintainer approved this rule on 2026-12-14 although #572
+listed "a new rule for finding expressions" as out of scope. Longer one-piece expressions are kept: a first version
+without the two-word limit turned "take a look back" into `take back`, which is wrong.
+
+Measured as in #563: TED2020 (452,574 lines) and every fifth sentence of Tatoeba (408,622 lines), downloaded again, the
+real code with the list empty, with the 99 old entries and with 102 and the rule. Comparing the finds of 102 entries
+without the rule and with it, over all the text, only 2 expressions changed, both in the right direction: `screw it`
+5 fewer and `screw up` 5 more (the 5 sentences "screw it up" / "screwed it up" / "screwing it up"), and `give me` 1 fewer,
+`give away` 1 more ("my appearance always gave me away"). Nothing else was affected: no other listed expression is a
+verb and a pronoun followed by a particle that is also a separable one in the texts. Separated finds: 2,859 in all
+(2,816 with 99 entries, the same number as #563); 43 differ from the 99-entry list: `work out` 21, `screw up` 19,
+`show off` 2, `give away` 1. A separate agent (not the one that wrote the rule) saw only the sentence and the expression:
+none of the 43 is wrong (`screw me up` and `screwing him up` are the sense "harm, upset"). For 200 random finds of the
+2,859 (seed 5722) it found 4 wrong ("put their heads down", "mash-up" read as `call up`, "a strong back", "put this on" at
+the end of a question) and 2 undecided ("throw it out", "knock the books out"): 2.0% (95% interval 0.8% to 5.0%), 3.0% with
+the undecided (1.4% to 6.4%). That is under 3.5% as a point value, so none of the three was left out; the interval is wide.
+An earlier sample of 200 of the 2,853 finds before the rule gave 1 wrong and 3 undecided; the two samples differ and
+the grader is an AI agent with its own judgment, so the two points (0.5% and 2.0%) are what was measured, not a range. Recall was not measured.

@@ -276,6 +276,12 @@ mod tests {
     }
 
     #[test]
+    fn a_nationality_made_of_a_common_word_is_shown_with_its_capital() {
+        let cards = made_of(&[("argentine", 2), ("basque", 1)], &[]);
+        assert_eq!(cards.iter().map(Flashcard::written).collect::<Vec<_>>(), ["Argentine", "Basque"]);
+    }
+
+    #[test]
     fn a_word_with_two_senses_stays_in_lowercase() {
         let cards = made_of(&[("march", 3), ("polish", 2), ("may", 1)], &[]);
         assert_eq!(cards.iter().map(Flashcard::written).collect::<Vec<_>>(), ["march", "polish", "may"]);
