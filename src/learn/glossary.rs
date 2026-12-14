@@ -19,6 +19,7 @@ const LISTS: &[(&str, Native, Lists)] = &[(
         listed: include_str!("../../decks/glossary/en.pt-BR.tsv"),
         forms: include_str!("../../decks/glossary/en.forms.tsv"),
         separable: include_str!("../../decks/glossary/en.separable.tsv"),
+        capitals: include_str!("../../decks/glossary/en.capitals.tsv"),
     },
 )];
 
@@ -41,6 +42,8 @@ struct Lists {
     forms: &'static str,
     /// One expression a line, by hand: the ones that take an object in the middle.
     separable: &'static str,
+    /// One word or expression a line, as it is written, by hand: the ones that take a capital (#551).
+    capitals: &'static str,
 }
 
 /// A meaning, and the base word it belongs to when that is another one.
@@ -73,6 +76,8 @@ pub struct Glossary {
     irregular: HashMap<&'static str, &'static str>,
     /// The expressions that can be said with a short object in the middle (#544).
     separable: HashSet<&'static str>,
+    /// Lowercase → as written: "monday" is "Monday" (#551).
+    capitals: HashMap<String, &'static str>,
 }
 
 impl Glossary {
@@ -90,6 +95,8 @@ impl Glossary {
             glossary.irregular =
                 rows(lists.forms).flat_map(|(base, forms)| forms.split(' ').map(move |form| (form, base))).collect();
             glossary.separable = lists.separable.lines().filter(|l| !l.starts_with('#') && !l.is_empty()).collect();
+            let written = lists.capitals.lines().filter(|l| !l.starts_with('#') && !l.is_empty());
+            glossary.capitals = written.map(|w| (w.to_lowercase(), w)).collect();
         }
         glossary
     }
@@ -97,6 +104,12 @@ impl Glossary {
     /// Whether there is a word list for this pair, whose sources must be credited.
     pub fn has_list(&self) -> bool {
         !self.listed.is_empty()
+    }
+
+    /// How `word` is written when that takes a capital: "Monday" for "monday". None for the
+    /// ones written in lowercase, which are most of them (#551).
+    pub fn written(&self, word: &str) -> Option<&'static str> {
+        self.capitals.get(word.trim().to_lowercase().as_str()).copied()
     }
 
     /// What `word` (or a short set expression, "give up") means, or None.
@@ -350,6 +363,33 @@ mod tests {
             assert_eq!(g.expression(&words).as_deref(), Some(*entry), "{entry} is not an expression of the list");
             assert!(g.look_up(entry).is_some(), "{entry} has no meaning");
         }
+    }
+
+    #[test]
+    fn every_word_that_takes_a_capital_is_in_the_list_with_a_meaning() {
+        let g = english();
+        let src = LISTS[0].2.capitals;
+        let lines: Vec<&str> = src.lines().filter(|l| !l.starts_with('#') && !l.is_empty()).collect();
+        assert!(lines.len() > 300);
+        assert_eq!(g.capitals.len(), lines.len(), "an entry twice");
+        for written in lines {
+            let key = written.to_lowercase();
+            assert_eq!(written.trim(), written, "{written:?}: spaces around it");
+            assert_ne!(written, key, "{written}: it takes no capital");
+            assert!(written.is_ascii(), "{written}");
+            assert!(g.look_up(&key).is_some(), "{written} has no meaning");
+            assert_eq!(g.written(&key), Some(written));
+        }
+    }
+
+    #[test]
+    fn a_word_with_a_second_reading_in_lowercase_is_never_given_a_capital() {
+        let g = english();
+        for w in ["bridge", "march", "may", "august", "polish", "turkey", "china", "chile", "god", "apple", "amazon"] {
+            assert_eq!(g.written(w), None, "{w}");
+        }
+        assert_eq!((g.written("monday"), g.written(" Monday ")), (Some("Monday"), Some("Monday")));
+        assert_eq!(Glossary::default().written("monday"), None, "no list, no capital");
     }
 
     #[test]

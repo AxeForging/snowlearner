@@ -1,0 +1,596 @@
+# Words that take a capital letter, hand-made (#551): the card shows them as written here. The key is the
+# lowercase of the line, which is how heard words and the history keep them: only what is shown changes.
+# One per line, as it is written in English. Every entry must be in the word list with a meaning (a test checks).
+# Closed on purpose: a word with a second reading in lowercase stays out ("march", "may", "august", "polish",
+# "turkey", "china", "chile", "god", "apple", "amazon", "java"), and so does a phrase that is a name only in
+# some uses ("white house", "cold war"). Expressions were decided one by one, with the written form below.
+# Judgment, with the Portuguese meanings used to find candidates only; read once by `language-teacher`, who checked the lowercase readings on Wiktionary.
+Monday
+Tuesday
+Wednesday
+Thursday
+Friday
+Saturday
+Sunday
+January
+February
+April
+June
+July
+September
+October
+November
+December
+English
+Spanish
+French
+German
+Italian
+Portuguese
+Chinese
+Japanese
+Korean
+Russian
+Arabic
+Hebrew
+Latin
+Greek
+Dutch
+Swedish
+Danish
+Norwegian
+Finnish
+Irish
+Scottish
+Swiss
+Turkish
+Thai
+Vietnamese
+Hindi
+Indian
+Brazilian
+American
+British
+Canadian
+Mexican
+Australian
+European
+African
+Asian
+Egyptian
+Cuban
+Colombian
+Chilean
+Peruvian
+Venezuelan
+Jewish
+Muslim
+Hindu
+Buddhist
+Christianity
+Islam
+Judaism
+Hinduism
+Buddhism
+Christmas
+Easter
+Halloween
+Thanksgiving
+Ramadan
+Hanukkah
+Diwali
+Jesus
+Buddha
+Allah
+Satan
+Zeus
+Shakespeare
+Brazil
+Argentina
+Peru
+Colombia
+Venezuela
+Bolivia
+Ecuador
+Uruguay
+Paraguay
+Mexico
+Cuba
+Canada
+America
+Europe
+Africa
+Asia
+Australia
+Antarctica
+England
+Scotland
+Wales
+Ireland
+Britain
+France
+Germany
+Italy
+Spain
+Portugal
+Greece
+Poland
+Russia
+Ukraine
+Sweden
+Norway
+Denmark
+Finland
+Iceland
+Austria
+Switzerland
+Belgium
+Netherlands
+Hungary
+Romania
+Bulgaria
+Croatia
+Serbia
+Egypt
+Israel
+Palestine
+Iran
+Iraq
+Syria
+Lebanon
+Saudi
+Pakistan
+Afghanistan
+India
+Bangladesh
+Nepal
+Japan
+Korea
+Taiwan
+Vietnam
+Thailand
+Indonesia
+Malaysia
+Singapore
+Philippines
+Cambodia
+Mongolia
+Kenya
+Nigeria
+Ghana
+Ethiopia
+Somalia
+Sudan
+Uganda
+Morocco
+Algeria
+Tunisia
+Libya
+Senegal
+Angola
+Mozambique
+Zimbabwe
+Congo
+Haiti
+Jamaica
+Honduras
+Guatemala
+Nicaragua
+Panama
+Greenland
+Hawaii
+Alaska
+Texas
+California
+Florida
+Ohio
+Nevada
+Arizona
+Colorado
+Utah
+Oregon
+Washington
+Georgia
+Alabama
+Kansas
+Montana
+Tennessee
+Kentucky
+Michigan
+Illinois
+Indiana
+Minnesota
+Wisconsin
+Iowa
+Maine
+Vermont
+Massachusetts
+Connecticut
+Pennsylvania
+Maryland
+Delaware
+Nebraska
+Oklahoma
+Arkansas
+Louisiana
+Mississippi
+Missouri
+Idaho
+Wyoming
+Carolina
+Paris
+London
+Rome
+Berlin
+Madrid
+Lisbon
+Moscow
+Vienna
+Prague
+Warsaw
+Athens
+Amsterdam
+Brussels
+Dublin
+Oslo
+Stockholm
+Helsinki
+Copenhagen
+Budapest
+Istanbul
+Jerusalem
+Cairo
+Baghdad
+Tehran
+Dubai
+Delhi
+Mumbai
+Tokyo
+Beijing
+Seoul
+Bangkok
+Sydney
+Melbourne
+Toronto
+Montreal
+Vancouver
+Chicago
+Boston
+Seattle
+Miami
+Houston
+Dallas
+Denver
+Atlanta
+Detroit
+Philadelphia
+Brooklyn
+Hollywood
+Havana
+Santiago
+Caracas
+Quito
+Montevideo
+Nairobi
+Johannesburg
+Manchester
+Liverpool
+Edinburgh
+Glasgow
+Venice
+Milan
+Naples
+Barcelona
+Seville
+Munich
+Hamburg
+Geneva
+Zurich
+Himalayas
+Alps
+Andes
+Sahara
+Nile
+Thames
+Caribbean
+Vatican
+Facebook
+Instagram
+YouTube
+Microsoft
+WhatsApp
+Linux
+Nintendo
+PlayStation
+Xbox
+Sony
+Ferrari
+Mercedes
+Boeing
+Volvo
+Audi
+Wikipedia
+Minecraft
+Pepsi
+Coca-Cola
+Nutella
+Wi-Fi
+Bluetooth
+iPhone
+TV
+UK
+USA
+FBI
+CIA
+NASA
+NATO
+DNA
+RNA
+HIV
+GPS
+IMF
+CEO
+DJ
+DVD
+CD
+IQ
+BBC
+VIP
+ICU
+GDP
+NGO
+AI
+Merry Christmas
+Happy Easter
+Easter Sunday
+Good Friday
+Black Friday
+Palm Sunday
+Holy Week
+Santa Claus
+Star Wars
+Romeo and Juliet
+Donald Duck
+Wonder Woman
+Sleeping Beauty
+Uncle Sam
+Mother Teresa
+Alexander the Great
+Adam and Eve
+Jesus Christ
+Virgin Mary
+Holy Spirit
+Son of God
+Lamb of God
+Mother of God
+God the Father
+Holy Father
+Garden of Eden
+God bless you
+God forbid
+God knows
+United States
+United Kingdom
+United Nations
+European Union
+Great Britain
+Northern Ireland
+New York
+Los Angeles
+San Francisco
+Hong Kong
+Mexico City
+Cape Town
+New Delhi
+Vatican City
+Puerto Rico
+New England
+New Jersey
+New Mexico
+New Orleans
+North America
+South America
+Central America
+Latin America
+South Africa
+West Africa
+North Korea
+South Korea
+Middle East
+Far East
+East Germany
+West Germany
+North Carolina
+South Carolina
+West Virginia
+Rocky Mountains
+Grand Canyon
+Great Barrier Reef
+Hudson Bay
+Lake Michigan
+Lake Superior
+Lake Victoria
+Gulf of Mexico
+Gulf Stream
+Arctic Ocean
+Atlantic Ocean
+Pacific Ocean
+Indian Ocean
+Southern Ocean
+Arctic Circle
+Black Sea
+Red Sea
+Dead Sea
+North Sea
+Caribbean Sea
+Mediterranean Sea
+South China Sea
+Statue of Liberty
+Wall Street
+Silk Road
+Berlin Wall
+Tower of London
+Tour de France
+Great Depression
+World War I
+World War II
+Industrial Revolution
+French Revolution
+American Civil War
+Roman Empire
+British Empire
+Holy Roman Empire
+Soviet Union
+Russian Federation
+Stone Age
+Iron Age
+Middle Ages
+Your Majesty
+Your Honor
+Your Highness
+Her Majesty
+His Majesty
+House of Lords
+Royal Navy
+Labour Party
+European Parliament
+European Commission
+European Central Bank
+World Health Organization
+World Trade Organization
+International Space Station
+Formula One
+Peace Corps
+Generation X
+Earth Day
+Pride Month
+Mother Nature
+Happy New Year
+oh my God
+thank God
+Austrian
+Belgian
+Ukrainian
+Romanian
+Hungarian
+Bulgarian
+Serbian
+Croatian
+Albanian
+Czech
+Slovak
+Lithuanian
+Latvian
+Estonian
+Armenian
+Icelandic
+Catalan
+Iranian
+Iraqi
+Israeli
+Palestinian
+Pakistani
+Syrian
+Lebanese
+Persian
+Bolivian
+Jamaican
+Haitian
+Indonesian
+Malaysian
+Filipino
+Taiwanese
+Mongolian
+Tibetan
+Nigerian
+Kenyan
+Ethiopian
+Moroccan
+Algerian
+Somali
+Hawaiian
+Texan
+Californian
+Latino
+Hispanic
+Cantonese
+Swahili
+Urdu
+Bengali
+Punjabi
+Tamil
+Englishman
+Frenchman
+Irishman
+Dutchman
+South African
+North Korean
+South Korean
+North American
+South American
+Central American
+Latin American
+British English
+American English
+Brazilian Portuguese
+Christmas Eve
+Christmas Day
+Christmas tree
+Christmas present
+Christmas card
+Christmas carol
+Easter egg
+Easter Bunny
+Easter Monday
+Ash Wednesday
+Chinese New Year
+Catholic
+Protestant
+Nazi
+Korean War
+Vietnam War
+ATM
+PC
+UFO
+T-shirt
+Slovakia
+Slovenia
+Lithuania
+Latvia
+Estonia
+Albania
+Cyprus
+Luxembourg
+Kuwait
+Qatar
+Yemen
+Oman
+Bahrain
+Scandinavia
+Siberia
+Sicily
+Crete
+Tibet
+Crimea
+Bronx
+Cleveland
+Baltimore
+Kyoto
+Osaka
+Bombay
+Karachi
+Kabul
+Disneyland
+Santa
+Cinderella
+Dracula
+Batman
+Jupiter
+Saturn
+Uranus
+Neptune
+Pluto
+Venus
+German shepherd
+Swiss cheese
+American football
