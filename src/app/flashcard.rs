@@ -17,17 +17,17 @@ pub const HEIGHT: i32 = 112;
 /// Room for text between the borders.
 const TEXT_W: i32 = WIDTH - 16;
 const BUTTON_Y: i32 = HEIGHT - 20;
-const BUTTON_H: i32 = 14;
+pub(super) const BUTTON_H: i32 = 14;
 /// Seconds a flip takes.
 const FLIP_S: f32 = 0.24;
 
 const PAPER: Rgba = hex(0x0e0c2c);
 const OUTLINE: Rgba = hex(0x05040f);
 const ICE: Rgba = hex(0x4ea2d8);
-const INK: Rgba = hex(0xffffff);
-const DIM: Rgba = hex(0x8f96d8);
-const ACCENT: Rgba = hex(0x9be8ff);
-const GOLD: Rgba = hex(0xffd64a);
+pub(super) const INK: Rgba = hex(0xffffff);
+pub(super) const DIM: Rgba = hex(0x8f96d8);
+pub(super) const ACCENT: Rgba = hex(0x9be8ff);
+pub(super) const GOLD: Rgba = hex(0xffd64a);
 
 /// What the history has for the cards: `Lesson::flashcards` reads it.
 #[derive(Debug, Clone, Default)]
@@ -295,15 +295,7 @@ impl FlashcardView {
     ) {
         let on = cursor.is_some_and(|(cx, cy)| (x..x + w).contains(&cx) && (y..y + h).contains(&cy));
         // The flip is the one thing to do on a front; two answers weigh the same.
-        let (fill, edge) = match (button, on) {
-            (Button::Flip, false) => (hex(0x2a5a9a), ICE),
-            (Button::Flip, true) => (hex(0x3a74c0), ACCENT),
-            (_, false) => (hex(0x1d1a4a), hex(0x4c4f96)),
-            (_, true) => (hex(0x2f2b70), ACCENT),
-        };
-        c.rect(x + 1, y, w - 2, h, edge);
-        c.rect(x, y + 1, w, h - 2, edge);
-        c.rect(x + 1, y + 1, w - 2, h - 2, fill);
+        button_box(c, (x, y, w, h), button == Button::Flip, on);
         if button == Button::Close && w < 20 {
             font::draw(c, x + 5, y, "x", INK);
             return;
@@ -330,19 +322,34 @@ impl Default for FlashcardView {
     }
 }
 
-/// The card itself: an ice border with its corners cut, so the desktop shows round them.
-fn frame(c: &mut Canvas) {
+/// A button without its label: `main` is the one thing to do on the card, `on`
+/// has the mouse over it.
+pub(super) fn button_box(c: &mut Canvas, (x, y, w, h): (i32, i32, i32, i32), main: bool, on: bool) {
+    let (fill, edge) = match (main, on) {
+        (true, false) => (hex(0x2a5a9a), ICE),
+        (true, true) => (hex(0x3a74c0), ACCENT),
+        (false, false) => (hex(0x1d1a4a), hex(0x4c4f96)),
+        (false, true) => (hex(0x2f2b70), ACCENT),
+    };
+    c.rect(x + 1, y, w - 2, h, edge);
+    c.rect(x, y + 1, w, h - 2, edge);
+    c.rect(x + 1, y + 1, w - 2, h - 2, fill);
+}
+
+/// The card itself, as big as its canvas: an ice border with its corners cut,
+/// so the desktop shows round them.
+pub(super) fn frame(c: &mut Canvas) {
     for (inset, color) in [(0, OUTLINE), (1, ICE), (2, PAPER)] {
-        let (w, h) = (WIDTH - inset * 2, HEIGHT - inset * 2);
+        let (w, h) = (c.w - inset * 2, c.h - inset * 2);
         c.rect(inset + 2, inset, w - 4, h, color);
         c.rect(inset + 1, inset + 1, w - 2, h - 2, color);
         c.rect(inset, inset + 2, w, h - 4, color);
     }
 }
 
-fn centered(c: &mut Canvas, text: &str, y: i32, color: Rgba) {
-    let text = cut(text, TEXT_W);
-    font::draw(c, (WIDTH - font::text_width(&text)) / 2, y, &text, color);
+pub(super) fn centered(c: &mut Canvas, text: &str, y: i32, color: Rgba) {
+    let text = cut(text, c.w - 16);
+    font::draw(c, (c.w - font::text_width(&text)) / 2, y, &text, color);
 }
 
 /// `text` cut with "…" to `max` pixels.

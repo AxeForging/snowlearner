@@ -1,0 +1,25 @@
+# What changed in each version, told to the learner (#570). The card of the first run of a
+# version and the text of its GitHub release both come from here.
+#
+# A change the learner notices adds its line in the same pull request, in the section of the
+# NEXT version (the one after `version` in Cargo.toml):
+#
+#   ["0.1.200"]
+#   improvement = [
+#     { pt-BR = "O cartão de palavra agora mostra um exemplo.", en = "The word card now shows an example." },
+#   ]
+#   fix = [
+#     { pt-BR = "O app não fecha mais ao trocar de microfone.", en = "The app no longer closes when you switch microphones." },
+#   ]
+#
+# One short line per change, about what the learner sees, never about the code. Both languages
+# are mandatory. A version with nothing to tell says so instead: `quiet = true`.
+# How to write one, with a bad example: docs/development.md#release-notes
+
+["0.1.119"]
+improvement = [
+  { pt-BR = "Ao abrir uma versão nova pela primeira vez, um cartão conta o que mudou.", en = "The first time you open a new version, a card tells you what changed." },
+]
+
+["0.1.118"]
+quiet = true

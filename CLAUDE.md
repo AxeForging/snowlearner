@@ -12,6 +12,8 @@ src/
   app/               mod.rs = winit loop + windows (main, orb, panel), lesson.rs = lesson state
                      machine (pure), menu.rs = control panel (pure), ambient.rs = the ambient listening
                      sign (pure), flashcard.rs = the word card: its faces, buttons and drawing (pure),
+                     whats_new.rs = the card of what changed in a new version (pure),
+                     release_notes.rs = release-notes.toml: which notes are due, the GitHub text (pure),
                      platform.rs = session decisions
   scene/             pure seeded simulation; one file per actor/element
                      (mage, pyro = fire mage, warrior, mobs, friends, fire, ice, snow,
@@ -68,6 +70,8 @@ decks/pt.basics.toml first Brazilian Portuguese words + chunks, written for Engl
 decks/i18n/<deck>.<native>  translation overlay keyed by `say` (meaning, situation, tip, cue)
                      bringing a deck to another native: es.en/ mirrors decks/es/ theme by theme,
                      es.basics.en.toml is one file
+release-notes.toml   what changed in each version, told to the learner (pt-BR and en): the card of
+                     a new version and the text of its GitHub release
 tests/docs.rs        README size, first screen, links and clips (#442)
 tests/cli.rs         drives the built binary (CARGO_BIN_EXE_snowlearner) with SNOWLEARNER_HOME
 tests/install.rs     install.sh end to end against a local fake release (real script, real binary)
@@ -112,6 +116,10 @@ New actors go in `scene/<actor>.rs`; new platform integrations in the matching d
   A spec alone is not enough. The README is the short front door (#442): touch it only when the
   first screen, the feature bullets or a clip changes; `tests/docs.rs` caps it at 150 lines and
   1,200 words, checks every link and that every image in `docs/img` is shown.
+- A change the learner notices adds its line to `release-notes.toml` in the same PR, in the section
+  of the next version, in both languages and in the learner's words (how: `docs/development.md`,
+  "Release notes"). The PR that bumps `Cargo.toml` needs that section: its lines, or `quiet = true`
+  when there is nothing to tell. A test fails with neither.
 - README clips are generated (`scripts/render-docs.sh`); don't hand-edit images. The overlay clip
   uses `scripts/docs-backdrop.html` (fictional editor) — never a real screen capture.
 
