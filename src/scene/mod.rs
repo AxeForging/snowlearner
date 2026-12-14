@@ -87,7 +87,8 @@ struct Fireball {
     /// Bursts into fire people where it lands instead of hitting (#276).
     summon: bool,
     /// The shape it takes on the way (#388), from the fire mage's hands to
-    /// the frost mage: every form lands there, the same hit, at `flight`.
+    /// the frost mage: every form but the rain lands there, the same hit, at
+    /// `flight`.
     form: Form,
     from: (f32, f32),
     to: (f32, f32),
