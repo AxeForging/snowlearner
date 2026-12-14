@@ -7,6 +7,9 @@ project:
   number: 6
 fields:
   status: Status
+  priority: Priority
+  size: Size
+  estimate: Estimate
 defaults:
   status: Backlog
 columns:
