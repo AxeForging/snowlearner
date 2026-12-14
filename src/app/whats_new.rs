@@ -246,7 +246,8 @@ mod tests {
 
     #[test]
     fn notes_that_fill_the_card_exactly_need_no_count_of_what_was_left_out() {
-        let full = (1..40).map(|n| many(1, n, Native::PtBr)).filter(|c| !texts(c).join("|").contains("GitHub")).last();
+        let fits = |c: &WhatsNew| !texts(c).join("|").contains("GitHub");
+        let full = (1..40).map(|n| many(1, n, Native::PtBr)).take_while(fits).last();
         let full = full.unwrap();
         assert!(full.size().1 + 2 * ROW_H > MAX_HEIGHT, "{:?}: room left for another of each", full.size());
         assert_eq!(full.page.rows.iter().filter(|(_, r)| matches!(r, Row::Note { .. })).count(), full.notes.len());
