@@ -206,8 +206,8 @@ read, and only while the list is open.
 
 `snowlearner ambient --words` lists what was heard, the most frequent first, with the first and
 last time. Words you already know from the lessons are left out, and those heard only once are
-apart, because the recognizer may have made them up. Only the words are kept, with the practice
-history: no audio and no sentences are saved, and the log says how long each piece was, never what it said.
+apart, because the recognizer may have made them up. Only the words and the short expressions below are
+kept, with the practice history: no audio and no sentences are saved, and the log says how long each piece was, never what it said.
 
 Each word comes with its meaning, offline, when you learn English and speak Portuguese. The app looks
 in this order: about 1,000 common meanings checked by hand, the lessons' own meanings, then a list of
@@ -216,6 +216,13 @@ about 18,000 common words that ships with it. So "right" is *certo, direita*, an
 most common, so it may not be the one you heard. A word found nowhere says *(sem significado)*: often
 it is a name, or a mistake of the recognizer. Other language pairs only have the lessons' meanings.
 A [translation server of your own](configuration.md#meanings-of-heard-words) can fill in the rest.
+
+Short expressions are listed too, because many do not mean the sum of their words: hearing "She gave
+up" lists `give up  desistir`. One has two or three words, all in the same stretch of a sentence, and is
+kept in its base form, however the verb was said. Its words count as well, so `give` and `up` are still
+in the list. An expression taken apart ("give it up") is not recognized, and a history from before
+this existed has only its words: the sentences were never saved. Like the meanings, this is for
+Portuguese speakers learning English.
 
 Your lessons come first: while one runs, or while the app itself is speaking, it does not listen.
 

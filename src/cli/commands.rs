@@ -454,7 +454,8 @@ fn heard_words(settings: &Settings, paths: &Paths) -> Result<()> {
     let n = settings.native;
     let deck = settings.deck(&paths.decks_dir())?;
     let history = History::open(&paths.db_file())?;
-    let known = known_words(&deck.phrases, &history.stats(&deck.language, Local::now().date_naive())?);
+    let glossary = Glossary::new(&deck.phrases, &deck.language, n);
+    let known = known_words(&deck.phrases, &history.stats(&deck.language, Local::now().date_naive())?, &glossary);
     let heard = history.heard_words(&deck.language)?;
     if heard.is_empty() {
         println!("{}", T::AmbientWordsNone.fill(n, &[&settings.hotkey_ambient]));
@@ -465,7 +466,6 @@ fn heard_words(settings: &Settings, paths: &Paths) -> Result<()> {
     let language = crate::lang::text::language_name(n, &deck.language);
     println!("{}", T::AmbientWordsTitle.fill(n, &[&language, &(once.len() + often.len())]));
     let words: Vec<&str> = often.iter().chain(&once).map(|w| w.word.as_str()).collect();
-    let glossary = Glossary::new(&deck.phrases, &deck.language, n);
     let (meanings, failure) = meanings_of(&words, &glossary, &deck.language, settings);
     let meaning = |word: &str| meanings.get(word).cloned().unwrap_or_else(|| T::AmbientWordsNoMeaning.get(n).into());
     let when = |t: &chrono::DateTime<Local>| t.format("%Y-%m-%d %H:%M").to_string();

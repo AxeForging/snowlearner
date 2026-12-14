@@ -148,7 +148,7 @@ pub struct DayPhrase {
     pub best_score: f32,
 }
 
-/// A word heard playing on the computer (#462).
+/// A word or a short expression (#533) heard playing on the computer (#462).
 #[derive(Debug, Clone, PartialEq)]
 pub struct HeardWord {
     pub word: String,
@@ -774,6 +774,21 @@ mod tests {
         assert!(h.heard_words("en").unwrap().is_empty());
         h.hear("en", &["ship".to_string()], Local::now()).unwrap();
         assert_eq!(h.heard_words("en").unwrap().len(), 1);
+        assert_eq!(h.answers("en").unwrap().len(), 1, "the practice is still there");
+    }
+
+    #[test]
+    fn expressions_join_the_words_of_a_history_from_before_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("h.sqlite3");
+        let h = History::open(&path).unwrap();
+        h.record(&attempt(1, 9, "en", "Thank you.", 1.0, true)).unwrap();
+        h.hear("en", &["give".to_string(), "up".to_string()], Local::now()).unwrap();
+        drop(h);
+        let h = History::open(&path).unwrap();
+        h.hear("en", &["give".to_string(), "up".to_string(), "give up".to_string()], Local::now()).unwrap();
+        let heard: Vec<_> = h.heard_words("en").unwrap().into_iter().map(|w| (w.word, w.count)).collect();
+        assert_eq!(heard, [("give".into(), 2), ("up".into(), 2), ("give up".into(), 1)]);
         assert_eq!(h.answers("en").unwrap().len(), 1, "the practice is still there");
     }
 

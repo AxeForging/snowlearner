@@ -21,6 +21,15 @@ const LISTS: &[(&str, Native, Lists)] = &[(
     },
 )];
 
+/// An expression with one of these is fixed: its last word takes no plural.
+#[rustfmt::skip]
+const SMALL_WORDS: &[&str] = &[
+    "a", "an", "the", "this", "that", "these", "those", "my", "your", "his", "her", "its", "our", "their",
+    "in", "on", "at", "of", "by", "for", "from", "to", "with", "up", "out", "off", "over", "as", "and", "or",
+    "i", "you", "he", "she", "it", "we", "they", "be", "is", "are", "was", "not", "no", "all", "so", "just",
+    "if", "what", "how", "who", "like", "last", "next",
+];
+
 struct Lists {
     /// `word <tab> meaning`, by hand; an empty meaning hides the listed one.
     curated: &'static str,
@@ -102,7 +111,35 @@ impl Glossary {
         }
         let asked = || self.asked.get(&key(&word)).map(|text| Meaning { text: text.clone(), base: None });
         let verb = word.ends_with("ed") || word.ends_with("ing");
-        bases(&word).iter().find_map(|base| self.of_base(base, verb)).or_else(asked)
+        let long = |base: &&String| base.chars().count() > 2;
+        bases(&word).iter().filter(long).find_map(|base| self.of_base(base, verb)).or_else(asked)
+    }
+
+    /// The expression of the lists that `words` say, as listed: "give up" for
+    /// "gave up", "credit card" for "credit cards". The deck is left out: its
+    /// short phrases are whole sentences.
+    pub fn expression(&self, words: &[&str]) -> Option<String> {
+        let (first, last) = (words.first()?, words.last()?);
+        let listed = |e: &String| match self.curated.get(e.as_str()) {
+            Some(text) => !text.is_empty(),
+            None => self.listed.contains_key(e.as_str()),
+        };
+        let exact = Some(words.join(" ")).filter(listed);
+        let of_first = || {
+            let rest = words[1..].join(" ");
+            let irregular = self.irregular.get(first).map(|base| base.to_string());
+            // A verb takes the form ("gave up"), or a noun: "points of view".
+            // "That's" is not the plural of "that".
+            let regular = if first.contains('\'') { Vec::new() } else { bases(first) };
+            irregular.into_iter().chain(regular).map(|base| format!("{base} {rest}")).find(listed)
+        };
+        let of_last = || {
+            // Only a plural, and only of a name of things: "in times" is not "in time".
+            let plural = last.ends_with('s') && !words.iter().any(|w| SMALL_WORDS.contains(w));
+            let rest = words[..words.len() - 1].join(" ");
+            bases(last).into_iter().filter(|_| plural).map(|base| format!("{rest} {base}")).find(listed)
+        };
+        exact.or_else(of_first).or_else(of_last)
     }
 
     /// The meaning a form takes from `base`, as a `verb` when the form is one:
@@ -166,7 +203,7 @@ fn bases(word: &str) -> Vec<String> {
             out.push(stem[..stem.len() - last.len_utf8()].into());
         }
     }
-    out.retain(|base| base.chars().count() > 2);
+    out.retain(|base| base.chars().count() > 1);
     out
 }
 
