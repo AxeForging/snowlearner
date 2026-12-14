@@ -11,7 +11,8 @@ src/
   cli/               mod.rs = clap definitions, commands.rs = subcommand bodies
   app/               mod.rs = winit loop + windows (main, orb, panel), lesson.rs = lesson state
                      machine (pure), menu.rs = control panel (pure), ambient.rs = the ambient listening
-                     sign (pure), platform.rs = session decisions
+                     sign (pure), flashcard.rs = the word card: its faces, buttons and drawing (pure),
+                     platform.rs = session decisions
   scene/             pure seeded simulation; one file per actor/element
                      (mage, pyro = fire mage, warrior, mobs, friends, fire, ice, snow,
                      blanket = the pile as drawn, glass = frost crystals on the glass,
@@ -40,6 +41,7 @@ src/
                      phrases, unlock window), progress.rs (known/learning/next per stage & topic),
                      heard.rs (a transcript → words and expressions; which ones the lessons taught),
                      glossary.rs (what a heard word means, offline: deck → curated → list → base form),
+                     flashcards.rs (heard words → word cards; which one comes next),
                      schedule.rs (question boxes: spaced reinforcement for `exercise = "questions"`)
   control/           hotkeys.rs, ipc.rs (localhost commands + single instance), gnome.rs (shortcuts),
                      console.rs (Windows: frees the console, logs to snowlearner.log),

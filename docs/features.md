@@ -234,6 +234,42 @@ See [configuration](configuration.md#listen-to-the-computer).
 It works on Windows and on Linux with PulseAudio or PipeWire. It does not on macOS, nor on a Linux
 with bare ALSA: there the sign says it can't hear the computer.
 
+## Word cards
+
+Between lessons, one word over the desktop: a card with a word you heard while [listening to the
+computer](#listen-to-the-computer). Say what it means in your head, flip it and check.
+
+![a word card beside the orb: the word, then its meaning, then the next word](img/flashcard.webp)
+
+| | Mouse | Key |
+|---|---|---|
+| Open, or close | Shift+click the orb, *Carta de palavra* in the panel's **JOGO** tab | `Ctrl+Alt+F`, or `snowlearner flashcard` |
+| Flip | *Virar* | `Space` or `Enter` |
+| *Não sabia* / *Eu sabia*, once the meaning shows | the two buttons | `1` / `2` |
+| Hear the word | *Ouvir* | `O` |
+| Close | `x` | `Esc` |
+
+Drag the card to move it. `Ctrl+Alt+F` can be changed in the panel's **TECLAS** tab, like the others.
+
+**Which words.** The ones you heard that have a meaning inside the app, so for now this is for
+Portuguese speakers learning English: the other pairs only have the lessons' meanings. No card for a
+word your lessons already taught, nor for the small ones a card teaches wrong alone (*the*, *to*, *up*;
+"give up" has a card). The forms of a word share one card, with its base in front: after "went" you get
+*go*, and the back says *Você ouviu: went*.
+
+**Which one comes.** First the cards due for review, then new words, the most heard first. At most **10
+new words a day**. A word you knew comes back tomorrow, then after 3, 7 and 21 days. One you did not know
+comes back after three other cards, or right away when no other is left; then tomorrow. A card closed
+without an answer is the first one next time.
+
+**What it does not do.** The card is separate from the lessons: it melts no snow and does not count for
+the daily goal, the streak or the progress. It says whether you know a word, not whether you can say it,
+and speaking is what clears the screen. It never opens by itself nor over a lesson, and it closes when a
+lesson starts. Its answers stay on your computer, in the practice history.
+
+With no words heard yet, the card says how to start: turn on *listen to the computer* (`Ctrl+Alt+O`) and
+play something in the language you learn.
+
 ## Voices
 
 Voices: your OS's own, or **Kokoro** / any OpenAI-compatible TTS server, or any command
@@ -241,7 +277,7 @@ Voices: your OS's own, or **Kokoro** / any OpenAI-compatible TTS server, or any 
 
 ## The magic orb
 
-A **magic orb** sits in a corner: click to practice, Ctrl+click for the panel, right-click to
+A **magic orb** sits in a corner: click to practice, Ctrl+click for the panel, Shift+click for a [word card](#word-cards), right-click to
 **pause** — everything gets sucked into a black hole until you're back. A click bursts into
 a ring of fire that opens well past it, so you see it beside the cursor; once the glass frosts over, the orb grows a shell of ice that cracks and
 flies off in a ring of shards when you click it, and grows back while the cold lasts (only a show:
@@ -270,7 +306,7 @@ A hotkey another program already uses (NVIDIA's overlay takes `Ctrl+Alt+M`, for 
 the app says so at startup and marks it `(in use)` in the panel's **keys** tab, where each hotkey
 can be moved to a free key. The change applies at once, and every on-screen hint follows it.
 
-Window mode extras: `H` help with the keys, `A` help with the phrase, `1`–`4` commitment, `L` switch language, click characters to poke them.
+Window mode extras: `H` help with the keys, `A` help with the phrase, `F` word card, `1`–`4` commitment, `L` switch language, click characters to poke them.
 
 **Commitment level (*compromisso*)**: `chill | steady | committed | relentless` — how often the
 mage attacks, summons and nudges you, and how much each answer melts (12–25%).
