@@ -71,7 +71,7 @@ air**. He lies in the snow for a moment and gets up.
 
 Then they are **angry at each other**. Each time they come near they stop, and one shakes his sword
 and the other his staff; now and then one of them has something to say, under the same rule as their
-other lines. The next duel comes 6 to 12 minutes later, when both are free and near each other: about
+other lines. The next duel comes 8 to 12 minutes later, when both are free and near each other: about
 five an hour.
 
 It is only a show. It adds no snow and melts none, the mage's ice still comes, losing costs the
