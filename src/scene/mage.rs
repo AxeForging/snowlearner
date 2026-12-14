@@ -60,6 +60,13 @@ pub enum Act {
     Stagger,
     /// Riding a snowboard down a deep pile, taunting the learner who left (#117).
     Board,
+    /// In a duel with the warrior (#495): standing up to him between blows.
+    Duel,
+    /// Angry at the warrior: shakes his staff at him.
+    Anger,
+    /// Thrown by the last blow of a duel: turns over in the air, lies on his
+    /// back and gets up (`duel::turns`).
+    Knockback,
 }
 
 pub enum Event {
@@ -84,13 +91,15 @@ pub struct Mage {
     pub bubble: Option<super::warrior::Bubble>,
     /// Sliding down a steep pile (set by the scene): no steps, no bob.
     pub sliding: bool,
+    /// Taking his place in a duel: his feet walk (#495).
+    moving: bool,
     /// What he says once the current bubble ends (the taunt's second bubble).
     next_line: Option<super::warrior::Bubble>,
 }
 
-const CHARGE: f32 = 0.7;
-const THROW: f32 = 0.16;
-const RECOVER: f32 = 0.3;
+pub const CHARGE: f32 = 0.7;
+pub const THROW: f32 = 0.16;
+pub const RECOVER: f32 = 0.3;
 const SUMMON: f32 = 1.4;
 const STAGGER: f32 = 1.0;
 /// About how long a snowboard ride lasts (s), to time its taunt. The ride
@@ -119,6 +128,7 @@ impl Mage {
             watching: false,
             bubble: None,
             sliding: false,
+            moving: false,
             next_line: None,
         }
     }
@@ -151,7 +161,7 @@ impl Mage {
         match self.act {
             Act::Walk | Act::Board => true,
             Act::Charge | Act::Throw | Act::Recover | Act::Summon => riding && !self.watching,
-            Act::Watch | Act::Stagger => false,
+            Act::Watch | Act::Stagger | Act::Duel | Act::Anger | Act::Knockback => false,
         }
     }
 
@@ -234,6 +244,25 @@ impl Mage {
         self.set(Act::Stagger);
     }
 
+    /// Strikes a pose of a duel, `t` seconds into it (#495). The scene does
+    /// not step him meanwhile.
+    pub fn pose(&mut self, act: Act, t: f32) {
+        (self.act, self.t, self.moving) = (act, t, false);
+    }
+
+    /// Takes his place in a duel at `x`, on his feet.
+    pub fn shift(&mut self, x: f32, dt: f32) {
+        self.moving = x != self.x;
+        self.walk_t += dt;
+        self.x = x;
+    }
+
+    /// The duel or the anger is over: back to his patrol, or to watching.
+    pub fn walk_on(&mut self) {
+        self.moving = false;
+        self.set(self.rest());
+    }
+
     /// Advances animation and walking. `min_x..max_x` is the patrol range.
     pub fn step(&mut self, dt: f32, speed: f32, min_x: f32, max_x: f32, blink_roll: f32) -> Option<Event> {
         self.t += dt;
@@ -312,8 +341,14 @@ impl Mage {
             Act::Recover => lerp2(fwd, idle, self.t / RECOVER),
             Act::Summon => (13.0, 9.0),
             Act::Stagger => (14.0, 12.0),
+            Act::Anger => (15.0, 10.0 + self.shake()),
             _ => idle,
         }
+    }
+
+    /// The staff, and his fist, up and down while he is angry (px).
+    fn shake(&self) -> f32 {
+        if (self.t * 8.0) as i32 % 2 == 0 { 0.0 } else { 2.0 }
     }
 
     fn origin(&self, feet_y: f32) -> (f32, f32) {
@@ -344,6 +379,10 @@ impl Mage {
     }
 
     pub fn draw(&self, c: &mut Canvas, feet_y: f32, time: f32) {
+        if let Some(turns) = (self.act == Act::Knockback).then_some(self.t).and_then(super::duel::turns) {
+            self.draw_turned(c, feet_y, turns);
+            return;
+        }
         let (ox, oy) = self.origin(feet_y);
         let flip = self.dir < 0.0;
         let charge = self.charge_level();
@@ -351,7 +390,11 @@ impl Mage {
 
         // Staff (behind the body), raised during a summon.
         let staff_lx = 1.0;
-        let lift = if self.act == Act::Summon { -4.0 * (self.t / 0.3).min(1.0) } else { 0.0 };
+        let lift = match self.act {
+            Act::Summon => -4.0 * (self.t / 0.3).min(1.0),
+            Act::Anger => self.shake() - 5.0,
+            _ => 0.0,
+        };
         let sx = self.world(ox, staff_lx);
         let crystal_y = oy - 5.0 + lift;
         c.glow(sx, crystal_y, 4.0 + charge * 6.0, 0.35 + (time * 4.0).sin() * 0.1 + charge * 0.5, glow_c);
@@ -371,7 +414,7 @@ impl Mage {
         c.sprite(BODY, PAL, bx, oy as i32, flip);
         let feet = if self.sliding || self.act == Act::Board {
             FEET_SLIDE
-        } else if self.act == Act::Walk {
+        } else if self.act == Act::Walk || self.moving {
             FEET[1 + ((self.walk_t * 6.0) as usize % 2)]
         } else {
             FEET[0]
@@ -399,6 +442,10 @@ impl Mage {
         c.dot(hx, hy, hex(0xffd64a));
         c.rect(hx.round() as i32, hy.round() as i32 - 1, 2, 2, hex(0xf4c49a));
 
+        if self.act == Act::Anger {
+            super::duel::draw_anger(c, self.world(ox, 15.0) as i32, oy as i32 + 2, self.t);
+        }
+
         // Ice cube forming in the hand.
         if matches!(self.act, Act::Charge | Act::Throw) {
             let size = if self.act == Act::Throw { 6 } else { 1 + (charge.min(0.8) / 0.8 * 5.0) as i32 };
@@ -411,6 +458,37 @@ impl Mage {
                 if size >= 3 {
                     c.rect(bx, by + size - 1, size, 1, hex(0x4ea2d8));
                 }
+            }
+        }
+    }
+}
+
+impl Mage {
+    /// Himself, staff and all, turned `turns` quarter turns backward (#495):
+    /// 1 is flat on his back, his head away from where he faces. He rests on
+    /// the snow at `feet_y`.
+    fn draw_turned(&self, c: &mut Canvas, feet_y: f32, turns: u8) {
+        const SIDE: i32 = 36;
+        let mut art = Canvas::new(SIDE, SIDE);
+        let mut m = self.clone();
+        (m.act, m.dir, m.x) = (Act::Duel, 1.0, ((SIDE - WIDTH) / 2) as f32);
+        m.draw(&mut art, SIDE as f32, 0.0);
+        let dir = if self.dir < 0.0 { -1 } else { 1 };
+        let (cx, feet) = (self.x.round() as i32 + WIDTH / 2, feet_y.round() as i32);
+        let (half, tall) = (WIDTH / 2, HEIGHT);
+        for y in 0..SIDE {
+            for x in 0..SIDE {
+                let Some(color) = art.get(x, y).filter(|p| p[3] != 0) else { continue };
+                // Ahead of his middle, and above the soles of his boots.
+                let (ahead, up) = (x - SIDE / 2, SIDE - 1 - y);
+                let (ahead, up) = match turns % 4 {
+                    0 => (ahead, up),
+                    1 => (half - 1 - up, ahead + half),
+                    2 => (-1 - ahead, tall - 1 - up),
+                    _ => (up - half, half - 1 - ahead),
+                };
+                let px = if dir > 0 { cx + ahead } else { cx - 1 - ahead };
+                c.set(px, feet - 1 - up, color);
             }
         }
     }

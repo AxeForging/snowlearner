@@ -189,6 +189,11 @@ pub enum Scenario {
     /// Two snow peaks: the frost mage throws ice on his way down one, and the
     /// warrior, cold, skis down the other before he lights his campfire (#477).
     Ski,
+    /// The warrior and the frost mage meet and fight, until one is thrown far
+    /// away; then they walk on (#495). `--seed` picks the blows and the winner.
+    Duel,
+    /// The truce after a duel: they come close again and show their anger (#495).
+    Truce,
     /// The warrior frozen on the side of a snow peak: monsters go past him and slimes roll down (#489).
     FrozenWarrior,
     /// Hours without practicing: the screen nearly full of snow, then

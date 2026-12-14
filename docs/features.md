@@ -57,6 +57,29 @@ waits until you leave mouse and keyboard alone: half a minute for a one-line bub
 minutes for a longer one, and it goes as soon as you're back. Replies to you always show
 (Windows, GNOME, X11 and macOS; `snowlearner doctor` shows which one as `away`).
 
+## The duel
+
+The warrior is on your side and the frost mage is not, so now and then, when the two meet, they **fight**:
+
+![the warrior and the frost mage fight until one of them is thrown far away](img/duel.webp)
+
+They turn to each other and trade three to five blows, each one drawn at random. The mage throws an
+ice cube, blows a gust of frost or closes a shell of ice around the warrior for a second; the warrior
+shoots an arrow from a few steps away, or comes close for a cut or a thrust of his sword. Who wins is
+an even draw, and nothing shows it before the **last blow, which throws the loser far through the
+air**. He lies in the snow for a moment and gets up.
+
+Then they are **angry at each other**. Each time they come near they stop, and one shakes his sword
+and the other his staff; now and then one of them has something to say, under the same rule as their
+other lines. The next duel comes 8 to 12 minutes later, when both are free and near each other: about
+five an hour.
+
+It is only a show. It adds no snow and melts none, the mage's ice still comes, losing costs the
+warrior a little warmth but never freezes him, and your answers have no part in who wins. No duel
+starts during a lesson or in the minute after it, with a monster out, under the sun or the comet, or
+while the warrior is cold, frozen or at his campfire. **Starting a lesson ends a duel at once**, and
+so does picking either of them up with the magic hand.
+
 ## Your language and the one you learn
 
 Speak **Portuguese or English**: pick *My language* in the panel and everything — texts,
