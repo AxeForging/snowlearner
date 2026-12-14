@@ -30,7 +30,9 @@ rising under the frost mage, a **phoenix** diving on him, a **flame wave** runni
 the snow or a **meteor rain**, drawn at random, each melting exactly what the fireball would.
 The rain is 3, 4 or 6 rocks, by how full your answer was: they fall one after another from one
 side of the screen to the other, each with its own knock and its own hole in the snow, and the
-last and loudest lands on the frost mage. Every phrase comes **short, complete and polished**: the fuller
+last and loudest lands on the frost mage. The flame wave opens a shallow path in the snow
+behind it as it runs (at most 4 px deep, at most 40% of the melt) and its hit melts the rest.
+Every phrase comes **short, complete and polished**: the fuller
 your answer, the bigger the spell and the more it melts. About one right answer in four the
 fireball **bursts into fire people** where it lands instead (3, 4 or 6, by how full your
 answer was), flung all over the screen: each thaws its own patch, melting together the same

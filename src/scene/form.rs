@@ -2,8 +2,9 @@
 //! (#388). Every form flies the fireball's own flight, from the fire mage's
 //! hands to the same point on the frost mage, and lands the same hit there
 //! (melt, flash, sound): only the path and the look change. The meteor rain
-//! alone shares that melt among its rocks, the first one at the fireball's
-//! instant and the last one the hit on him (#559). The form is drawn at
+//! shares that melt among its rocks, the first one at the fireball's
+//! instant and the last one the hit on him (#559); the flame wave melts a share of it as a path while it
+//! runs (#561). The form is drawn at
 //! random for every cast, on its own seeded stream, and the fireball stays the
 //! most common.
 

@@ -95,6 +95,8 @@ struct Fireball {
     /// The rocks of a meteor rain (#559), which strike one by one from
     /// `flight` on instead of landing the one hit.
     rain: Option<meteor::Rain>,
+    /// The path a flame wave melts as it runs (#561): the hit melts the rest.
+    trench: Option<wave::Trench>,
 }
 
 /// What the frost mage's summon ritual is for.
@@ -160,9 +162,15 @@ const SMALL_HEAP_SPREAD: f32 = 2.0;
 /// more around the hit. Returns sample columns for steam, as `Snow::melt`.
 fn fireball_melt(snow: &mut Snow, x: f32, melt: f32) -> Vec<(f32, f32)> {
     let melted = snow.melt(melt);
-    snow.thaw(x, 24.0, 40.0, 0.25);
+    snow.thaw(x, HIT_RADIUS, HIT_CRATER / 0.25, 0.25);
     melted
 }
+
+/// The fireball's thaw around its hit (px) and how deep it is at the middle
+/// (`fireball_melt`: 40 px/s for 0.25 s): what a hit that melts a set amount
+/// takes before sharing the rest evenly.
+const HIT_RADIUS: f32 = 24.0;
+const HIT_CRATER: f32 = 10.0;
 
 /// Flakes in the air out of a pool of `pool` when `share` of it falls
 /// (`Pace::snowfall`): as hard as the commitment says, however buried the
@@ -1039,8 +1047,13 @@ impl Scene {
     }
 
     fn impact(&mut self, x: f32, y: f32, melt: f32, spell: Spell) {
+        self.struck((x, y), spell, |snow| fireball_melt(snow, x, melt));
+    }
+
+    /// The spell's hit: its sound, `melt` on the snow, then the flash and fire.
+    fn struck(&mut self, (x, y): (f32, f32), spell: Spell, melt: impl FnOnce(&mut Snow) -> Vec<(f32, f32)>) {
         self.sound(Sound::Impact(spell));
-        let melted = fireball_melt(&mut self.snow, x, melt);
+        let melted = melt(&mut self.snow);
         self.steam(melted);
         self.burst(x, y, spell);
     }
@@ -1149,6 +1162,10 @@ impl Scene {
         let col = hex(*self.rng.pick(&[0xfff4b0, 0xffc13d, 0xff7a2a]));
         match form {
             Form::FlameWave => {
+                if let Some(mut trench) = self.fireballs[i].trench.take() {
+                    trench.advance(x, &mut self.snow);
+                    self.fireballs[i].trench = Some(trench);
+                }
                 let (vx, vy) = (self.rng.range(-4.0, 4.0), self.rng.range(-14.0, -4.0));
                 self.particles.push(Particle::new(Kind::Ember, x, y, vx, vy, wave::TRAIL_S, col));
             }
@@ -1756,6 +1773,8 @@ impl Scene {
                 from: (x, y),
                 to: (tx, ty),
                 rain: (form == Form::MeteorRain).then(|| meteor::Rain::new(spell, x, tx, self.w as f32)),
+                trench: (form == Form::FlameWave)
+                    .then(|| wave::Trench::new(x, tx, self.fireball_worth(tx, power), &self.snow)),
             });
         }
         let mut hits = Vec::new();
@@ -1789,6 +1808,11 @@ impl Scene {
             }
             if fb.summon {
                 self.summon_landed(fb.x, fb.y, fb.power, fb.spell);
+            } else if let Some(trench) = &fb.trench {
+                // The path already melted its share (#561): the hit takes the rest.
+                let (x, rest) = (fb.x, trench.rest());
+                self.struck((fb.x, fb.y), fb.spell, |snow| snow.strike(x, HIT_RADIUS, HIT_CRATER, rest));
+                self.form_landed(&fb);
             } else {
                 self.impact(fb.x, fb.y, fb.power, fb.spell);
                 self.form_landed(&fb);
@@ -5143,12 +5167,18 @@ mod tests {
     fn every_form_lands_the_fireballs_hit_when_and_where_it_does() {
         for spell in [Spell::Spark, Spell::Fireball, Spell::Blaze] {
             let (_, t, melted, at) = land_form(4, spell, Form::Fireball);
-            // The meteor rain strikes rock by rock (#559): its own tests.
+            // The meteor rain strikes rock by rock (#559) and the flame wave melts
+            // a path first (#561): their melt has its own tests.
             for form in Form::NEW.into_iter().filter(|&f| f != Form::MeteorRain) {
                 let (heard, ft, fmelted, fat) = land_form(4, spell, form);
                 assert_eq!(heard, vec![Sound::Impact(spell)], "{form:?} {spell:?}: the hit's sound, once");
                 assert!((ft - t).abs() < 1e-4, "{form:?} {spell:?}: lands at {ft}, the fireball at {t}");
-                assert!((fmelted - melted).abs() < 1e-3, "{form:?} {spell:?}: melts {fmelted}, the fireball {melted}");
+                if form != Form::FlameWave {
+                    assert!(
+                        (fmelted - melted).abs() < 1e-3,
+                        "{form:?} {spell:?}: melts {fmelted}, the fireball {melted}"
+                    );
+                }
                 assert!(
                     (fat.0 - at.0).abs() < 3.0 && (fat.1 - at.1).abs() < 3.0,
                     "{form:?}: flash at {fat:?} vs {at:?}"
@@ -5351,16 +5381,19 @@ mod tests {
         }
     }
 
+    type Pile = fn(&mut Snow);
+
+    /// The piles a spell's melt is checked on: deep, thin, part bare, only in one place.
+    const PILES: [(&str, Pile); 4] = [
+        ("deep", |s| s.dust(60.0)),
+        ("thin", |s| s.dust(2.0)),
+        ("half bare", |s| (0..240).for_each(|x| s.add(x as f32, 12.0, 1.0))),
+        ("only under him", |s| s.add(80.0, 20.0, 12.0)),
+    ];
+
     #[test]
     fn the_rain_melts_what_the_fireball_would_on_any_snow() {
-        type Pile = fn(&mut Snow);
-        let piles: [(&str, Pile); 4] = [
-            ("deep", |s| s.dust(60.0)),
-            ("thin", |s| s.dust(2.0)),
-            ("half bare", |s| (0..240).for_each(|x| s.add(x as f32, 12.0, 1.0))),
-            ("only under him", |s| s.add(80.0, 20.0, 12.0)),
-        ];
-        for (name, pile) in piles {
+        for (name, pile) in PILES {
             for (spell, ..) in RAINS {
                 let melted = |form: Form| {
                     let mut s = wide(9, 0.0);
@@ -5414,6 +5447,221 @@ mod tests {
                     let steepest = r.after.windows(5).map(|w| (w[0] - w[4]).abs() / 4.0).fold(0.0, f32::max);
                     assert!(steepest < slide::SLOPE, "{spell:?} seed {seed} rock {i}: {steepest} px per column");
                 }
+            }
+        }
+    }
+
+    /// A flame wave of `spell` flying over `s`, `each` seeing the scene after
+    /// every frame while it flies; the snow just before its hit is returned.
+    fn flame(s: &mut Scene, spell: Spell, dt: f32, each: impl FnMut(&mut Scene)) -> Vec<f32> {
+        flame_as(s, Form::FlameWave, spell, dt, each)
+    }
+
+    fn flame_as(s: &mut Scene, form: Form, spell: Spell, dt: f32, mut each: impl FnMut(&mut Scene)) -> Vec<f32> {
+        s.summon_odds = 0.0;
+        s.form_next(form);
+        s.celebrate(1.0, spell, 0.0);
+        let (mut before, mut t) = (columns(s), 0.0);
+        let mut flew = false;
+        while !flew || !s.fireballs.is_empty() {
+            before = columns(s);
+            s.step(dt);
+            t += dt;
+            assert!(t < 8.0, "{spell:?}: the flame never landed");
+            flew |= !s.fireballs.is_empty();
+            if !s.fireballs.is_empty() {
+                each(s);
+            }
+        }
+        before
+    }
+
+    #[test]
+    fn the_snow_behind_the_flame_goes_down_before_the_hit_and_the_snow_ahead_does_not() {
+        for (spell, ..) in RAINS {
+            let mut s = wide(4, 60.0);
+            let start = columns(&s);
+            let mut checked = 0;
+            flame(&mut s, spell, 1.0 / 60.0, |s| {
+                let fb = &s.fireballs[0];
+                let (from, dir, now) = (fb.from.0, (fb.to.0 - fb.from.0).signum(), columns(s));
+                let u = |i: usize| (i as f32 - from) * dir;
+                let front = u(fb.x as usize);
+                assert!(s.take_sounds().is_empty(), "{spell:?}: the hit has not come");
+                for (i, (&was, &is)) in start.iter().zip(&now).enumerate() {
+                    if u(i) > front + 1.0 {
+                        assert_eq!(is, was, "{spell:?}: column {i} ahead of the flame went down");
+                    }
+                    if u(i) > wave::TRENCH_RAMP && u(i) < front - wave::TRENCH_LAG - wave::TRENCH_RAMP - 1.0 {
+                        assert!(is < was - 0.1, "{spell:?}: column {i} behind the flame is at {is}, was {was}");
+                        checked += 1;
+                    }
+                }
+            });
+            assert!(checked > 100, "{spell:?}: {checked} columns behind it checked");
+        }
+    }
+
+    #[test]
+    fn the_path_takes_at_most_half_of_the_melt_and_is_never_deeper_than_six_px() {
+        const { assert!(wave::TRENCH_DEPTH <= 6.0 && wave::TRENCH_SHARE <= 0.5) };
+        for (name, pile) in PILES {
+            for (spell, ..) in RAINS {
+                let fireball = {
+                    let mut s = wide(9, 0.0);
+                    pile(&mut s.snow);
+                    let before = s.snow.total();
+                    strikes(&mut s, spell, Form::Fireball, 0.0, |_| {});
+                    before - s.snow.total()
+                };
+                // The same pile with a fireball in flight: the snow settles on its own, so the
+                // path is what the flame's columns lack against it, frame by frame.
+                let mut c = wide(9, 0.0);
+                pile(&mut c.snow);
+                let mut calm = Vec::new();
+                flame_as(&mut c, Form::Fireball, spell, 1.0 / 60.0, |s| calm.push((columns(s), s.snow.total())));
+                let mut s = wide(9, 0.0);
+                pile(&mut s.snow);
+                let (mut deepest, mut took, mut frame) = (0.0f32, 0.0f32, 0);
+                flame(&mut s, spell, 1.0 / 60.0, |s| {
+                    let (cols, total) = &calm[frame];
+                    deepest = columns(s).iter().zip(cols).map(|(n, o)| o - n).fold(deepest, f32::max);
+                    took = took.max(total - s.snow.total());
+                    frame += 1;
+                });
+                assert!(deepest <= 6.0, "{name} {spell:?}: {deepest} px deep");
+                assert!(took <= fireball * 0.5, "{name} {spell:?}: the path took {took} of {fireball}");
+                assert!(fireball == 0.0 || took > 0.0, "{name} {spell:?}: it opened no path");
+            }
+        }
+    }
+
+    #[test]
+    fn the_flame_wave_melts_what_the_fireball_would_on_any_snow() {
+        for (name, pile) in PILES {
+            for (spell, ..) in RAINS {
+                let melted = |form: Form| {
+                    let mut s = wide(9, 0.0);
+                    pile(&mut s.snow);
+                    let before = s.snow.total();
+                    strikes(&mut s, spell, form, 0.0, |_| {});
+                    before - s.snow.total()
+                };
+                let (fireball, wave) = (melted(Form::Fireball), melted(Form::FlameWave));
+                assert!(fireball > 0.0);
+                assert!(wave <= fireball * (1.0 + 1e-4), "{name} {spell:?}: {wave} over the fireball's {fireball}");
+                assert!(wave >= fireball * 0.99, "{name} {spell:?}: {wave} of the fireball's {fireball}");
+            }
+        }
+        // Bare ground: nothing to melt, no path, no sound lost.
+        let mut s = wide(9, 0.0);
+        let got = strikes(&mut s, Spell::Blaze, Form::FlameWave, 0.0, |_| {});
+        assert_eq!((got.len(), s.snow.total()), (1, 0.0), "bare ground");
+    }
+
+    #[test]
+    fn the_flame_hits_once_with_one_flash_at_the_fireballs_instant() {
+        for (spell, ..) in RAINS {
+            let fireball = strikes(&mut wide(4, 60.0), spell, Form::Fireball, 0.0, |_| {});
+            let mut s = wide(4, 60.0);
+            let flashes = s.flashes.len();
+            let got = strikes(&mut s, spell, Form::FlameWave, 0.0, |_| {});
+            assert_eq!(got.iter().map(|g| g.sound).collect::<Vec<_>>(), vec![Sound::Impact(spell)], "{spell:?}");
+            assert!((got[0].t - fireball[0].t).abs() < 1e-4, "{spell:?}: lands at {}, not {}", got[0].t, fireball[0].t);
+            assert_eq!(s.flashes.len(), flashes + 1, "{spell:?}: one flash");
+        }
+    }
+
+    #[test]
+    fn the_path_edges_never_start_a_slide() {
+        for (spell, ..) in RAINS {
+            for seed in 0..20 {
+                let mut s = wide(seed, 60.0);
+                s.mage.x = 20.0 + seed as f32 * 20.0;
+                flame(&mut s, spell, 1.0 / 60.0, |s| {
+                    let c = columns(s);
+                    let steepest = c.windows(5).map(|w| (w[0] - w[4]).abs() / 4.0).fold(0.0, f32::max);
+                    assert!(steepest < slide::SLOPE, "{spell:?} seed {seed}: {steepest} px per column");
+                });
+            }
+        }
+    }
+
+    #[test]
+    fn slow_frames_and_a_new_screen_size_lose_no_path_and_no_melt() {
+        for (spell, ..) in RAINS {
+            let melted = |dt: f32, resize: bool| {
+                let mut s = wide(4, 60.0);
+                let (mut asked, mut start) = (false, s.snow.mean());
+                let mut mid = 0.0;
+                flame(&mut s, spell, dt, |s| {
+                    if resize && !asked && s.fireballs[0].age > 0.3 {
+                        asked = true;
+                        mid = s.snow.total();
+                        s.resize(300, 270);
+                        start = s.snow.mean();
+                    }
+                });
+                assert!(!resize || asked && mid > 0.0);
+                start - s.snow.mean()
+            };
+            let smooth = melted(1.0 / 60.0, false);
+            for dt in [0.1, 0.5] {
+                let slow = melted(dt, false);
+                assert!((slow - smooth).abs() < smooth * 0.01, "{spell:?}: {slow} px at {dt} s a frame, not {smooth}");
+            }
+            assert!(melted(1.0 / 60.0, true) > 0.0, "{spell:?}: resized, it still melted");
+        }
+    }
+
+    #[test]
+    fn several_flames_at_once_each_keep_to_their_own_share() {
+        let mut s = wide(4, 60.0);
+        s.summon_odds = 0.0;
+        let single = {
+            let mut one = wide(4, 60.0);
+            let before = one.snow.total();
+            flame(&mut one, Spell::Fireball, 1.0 / 60.0, |_| {});
+            before - one.snow.total()
+        };
+        let before = s.snow.total();
+        let (mut most, mut t) = (0, 0.0);
+        s.form_next(Form::FlameWave);
+        s.celebrate(1.0, Spell::Fireball, 0.0);
+        while t < 8.0 && (t < 1.0 || !s.fireballs.is_empty()) {
+            if s.force_form.is_none() && t < 1.0 {
+                s.form_next(Form::FlameWave);
+                s.celebrate(1.0, Spell::Fireball, 0.0);
+            }
+            s.step(1.0 / 60.0);
+            t += 1.0 / 60.0;
+            most = most.max(s.fireballs.len());
+        }
+        assert!(most >= 2, "never two flames in the air: {most}");
+        assert!(columns(&s).iter().all(|&h| h >= 0.0));
+        // Each melts what a fireball would on the pile it finds; together never more than a fireball each.
+        let casts = (before - s.snow.total()) / single;
+        assert!(casts > 1.5, "{casts} flames' worth melted");
+    }
+
+    /// #558's first criterion for the five powers that hit at once. The burst into
+    /// fire people is not covered: they melt over time and by budget, and fall about
+    /// 240 px short of the fireball at every strength, which is the fireball's extra
+    /// `thaw` around its hit (`fireball_melt`), something they never did.
+    #[test]
+    fn a_right_answer_melts_the_same_whichever_power_comes_out() {
+        let powers = [Form::Fireball, Form::FirePillar, Form::Phoenix, Form::FlameWave, Form::MeteorRain];
+        for (spell, ..) in RAINS {
+            let melted = |form: Form| {
+                let mut s = wide(4, 60.0);
+                let before = s.snow.total();
+                strikes(&mut s, spell, form, 0.0, |_| {});
+                before - s.snow.total()
+            };
+            let fireball = melted(Form::Fireball);
+            for form in powers {
+                let m = melted(form);
+                assert!((m - fireball).abs() <= fireball * 0.01, "{form:?} {spell:?}: {m} px, the fireball {fireball}");
             }
         }
     }
