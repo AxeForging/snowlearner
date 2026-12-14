@@ -91,6 +91,9 @@ struct Fireball {
     form: Form,
     from: (f32, f32),
     to: (f32, f32),
+    /// The rocks of a meteor rain (#559), which strike one by one from
+    /// `flight` on instead of landing the one hit.
+    rain: Option<meteor::Rain>,
 }
 
 /// What the frost mage's summon ritual is for.
@@ -151,6 +154,14 @@ const CUBE_SPREAD: f32 = 9.0;
 const HEAP_SPREAD: f32 = 3.0;
 /// Spread of the heap an icicle or a snowball leaves.
 const SMALL_HEAP_SPREAD: f32 = 2.0;
+
+/// The fireball's hit on the snow at `x`: `melt` of all of it and a little
+/// more around the hit. Returns sample columns for steam, as `Snow::melt`.
+fn fireball_melt(snow: &mut Snow, x: f32, melt: f32) -> Vec<(f32, f32)> {
+    let melted = snow.melt(melt);
+    snow.thaw(x, 24.0, 40.0, 0.25);
+    melted
+}
 
 /// Flakes in the air out of a pool of `pool` when `share` of it falls
 /// (`Pace::snowfall`): as hard as the commitment says, however buried the
@@ -328,6 +339,8 @@ pub struct Scene {
     form_odds: f32,
     form_rng: Rng,
     force_form: Option<Form>,
+    /// Where the rocks of a meteor rain fall (#559), on a stream of its own.
+    rain_rng: Rng,
     /// The next cast summons if nothing is in the way (`summon_next`).
     force_summon: bool,
     /// Sounds queued for the app to play (#163).
@@ -447,6 +460,7 @@ impl Scene {
             form_odds: FORM_ODDS,
             form_rng: Rng::new(seed ^ 0x6u64.rotate_left(60)),
             force_form: None,
+            rain_rng: Rng::new(seed ^ 0x8u64.rotate_left(56)),
             force_summon: false,
             sounds: Vec::new(),
             listening: false,
@@ -1025,8 +1039,15 @@ impl Scene {
 
     fn impact(&mut self, x: f32, y: f32, melt: f32, spell: Spell) {
         self.sound(Sound::Impact(spell));
+        let melted = fireball_melt(&mut self.snow, x, melt);
+        self.steam(melted);
+        self.burst(x, y, spell);
+    }
+
+    /// Steam over the columns `Snow::melt` or `Snow::strike` sampled.
+    fn steam(&mut self, columns: Vec<(f32, f32)>) {
         let gy = self.ground_y();
-        for (px, hgt) in self.snow.melt(melt) {
+        for (px, hgt) in columns {
             let py = gy - hgt;
             for _ in 0..2 {
                 let (vx, vy, life) =
@@ -1034,7 +1055,11 @@ impl Scene {
                 self.particles.push(Particle::new(Kind::Steam, px, py, vx, vy, life, hex(0xc9d3e8)));
             }
         }
-        self.snow.thaw(x, 24.0, 40.0, 0.25);
+    }
+
+    /// The spell's hit as it shows: the flash, the fire thrown out and what
+    /// the frost mage and the warrior make of it. The snow is not touched.
+    fn burst(&mut self, x: f32, y: f32, spell: Spell) {
         self.flashes.push(Flash::new(x, y, spell.flash_radius()));
         for i in 0..20 * spell.radius() as usize {
             let a = self.rng.range(0.0, std::f32::consts::TAU);
@@ -1046,13 +1071,77 @@ impl Scene {
         self.spell_landed(x);
     }
 
+    /// What the fireball would melt (px of snow) if it hit `x` now with
+    /// `melt` of the pile: what a spell of several strikes has to share.
+    fn fireball_worth(&self, x: f32, melt: f32) -> f32 {
+        let mut after = self.snow.clone();
+        fireball_melt(&mut after, x, melt);
+        self.snow.total() - after.total()
+    }
+
+    /// One frame of a meteor rain (#559). The first rock strikes when and
+    /// where the fireball would be due, which fixes what they all share; from
+    /// then on the last one, still to come, follows the frost mage.
+    fn step_rain(&mut self, i: usize) {
+        let him = self.mage.x + mage::WIDTH as f32 / 2.0;
+        let chest = self.feet_of(hand::Who::Mage) - 12.0;
+        let fb = &mut self.fireballs[i];
+        let (t, spell, power, aimed) = (fb.age - fb.flight, fb.spell, fb.power, fb.to.0);
+        let Some(mut rain) = fb.rain.take() else { return };
+        rain.enter(t, him, self.pace.walk_speed, &mut self.rain_rng);
+        while let Some((rock, last)) = rain.strike(t) {
+            let share = match rain.share {
+                Some(share) => share,
+                None => self.fireball_worth(aimed, power) / rain.rocks() as f32,
+            };
+            rain.share = Some(share);
+            if let Some(at) = rain.landing(rock, (him, chest), |x| self.feet_y(x)) {
+                self.rock_struck(at, spell, share, last);
+            }
+        }
+        let fb = &mut self.fireballs[i];
+        if t >= 0.0 {
+            fb.to = (him, chest);
+        }
+        fb.rain = Some(rain);
+    }
+
+    /// A rock of the meteor rain strikes: its crater and its `share` of the
+    /// melt (px). The last one is the spell's hit on the frost mage; the others
+    /// are a short knock, a small flash and a little steam and fire.
+    fn rock_struck(&mut self, (x, y): (f32, f32), spell: Spell, share: f32, last: bool) {
+        let (radius, depth) = meteor::crater(spell);
+        self.sound(if last { Sound::Impact(spell) } else { Sound::RockHit });
+        let mut melted = self.snow.strike(x, radius, depth, share);
+        if last {
+            self.steam(melted);
+            self.burst(x, y, spell);
+            return;
+        }
+        melted.retain(|(px, _)| (px - x).abs() <= radius);
+        self.steam(melted);
+        self.flashes.push(Flash::new(x, y, spell.flash_radius() * 0.5));
+        for j in 0..5 + 2 * spell.radius() as usize {
+            let col = hex([0xfff4b0, 0xffc13d, 0xff7a2a][j % 3]);
+            let (vx, vy) = (self.rng.range(-22.0, 22.0), self.rng.range(-30.0, -8.0));
+            self.particles.push(Particle::new(Kind::Ember, x, y, vx, vy, self.rng.range(0.2, 0.4), col));
+        }
+    }
+
+    /// Seconds until the last rock of a meteor rain strikes (#559), 0 in the
+    /// frame it does, or None when none is falling: the lesson keeps its
+    /// result open by it.
+    pub fn rain_left(&self) -> Option<f32> {
+        let left = |fb: &Fireball| Some(fb.rain.as_ref()?.left(fb.age - fb.flight));
+        self.fireballs.iter().filter_map(left).reduce(f32::max)
+    }
+
     /// One frame of a spell flying in one of the new forms (#388): where it
     /// is, and the little fire it leaves on the way (drawn only).
-    fn fly_form(&mut self, i: usize, dt: f32) {
+    fn fly_form(&mut self, i: usize) {
         let fb = &self.fireballs[i];
         let (form, spell, from, to) = (fb.form, fb.spell, fb.from, fb.to);
         let k = (fb.age / fb.flight).min(1.0);
-        let k0 = ((fb.age - dt) / fb.flight).min(1.0);
         let (x, y) = form.at(spell, from, to, k, |x| self.feet_y(x));
         self.fireballs[i].x = x;
         self.fireballs[i].y = y;
@@ -1065,17 +1154,6 @@ impl Scene {
             Form::Phoenix if self.rng.chance(0.7) => {
                 let (vx, vy) = (self.rng.range(-8.0, 8.0), self.rng.range(-6.0, 8.0));
                 self.particles.push(Particle::new(Kind::Ember, x, y, vx, vy, 0.35, col));
-            }
-            Form::MeteorRain => {
-                // A small burst on the snow where each rock strikes, before the
-                // last one strikes him (#431).
-                for (x, y) in meteor::struck(spell, (from, to), k0, k, |x| self.feet_y(x)) {
-                    for j in 0..5 + 2 * spell.radius() as usize {
-                        let col = hex([0xfff4b0, 0xffc13d, 0xff7a2a][j % 3]);
-                        let (vx, vy) = (self.rng.range(-22.0, 22.0), self.rng.range(-30.0, -8.0));
-                        self.particles.push(Particle::new(Kind::Ember, x, y, vx, vy, self.rng.range(0.2, 0.4), col));
-                    }
-                }
             }
             Form::FirePillar if k < pillar::CRACK && self.rng.chance(0.3) => {
                 let gx = to.0 + self.rng.range(-6.0, 6.0) * k;
@@ -1128,7 +1206,11 @@ impl Scene {
                 phoenix::draw(c, fb.spell, (fb.x, fb.y), dir, (bx / len, by / len), self.time);
             }
             Form::FlameWave => wave::draw(c, fb.spell, (fb.x, fb.y), dir, self.time),
-            Form::MeteorRain => meteor::draw(c, fb.spell, (fb.from, fb.to), k, |x| self.feet_y(x)),
+            Form::MeteorRain => {
+                if let Some(rain) = &fb.rain {
+                    rain.draw(c, fb.age - fb.flight, fb.to, |x| self.feet_y(x));
+                }
+            }
         }
     }
 
@@ -1661,12 +1743,15 @@ impl Scene {
                 form,
                 from: (x, y),
                 to: (tx, ty),
+                rain: (form == Form::MeteorRain).then(|| meteor::Rain::new(spell, x, tx, self.w as f32)),
             });
         }
         let mut hits = Vec::new();
         for i in 0..self.fireballs.len() {
             let fb = &mut self.fireballs[i];
             fb.age += dt;
+            // A rain stays a frame after its last rock, for `rain_left` to say 0.
+            let over = fb.rain.as_ref().map_or(fb.age >= fb.flight, meteor::Rain::over);
             if fb.form == Form::Fireball {
                 fb.x += fb.vx * dt;
                 fb.vy += 60.0 * dt;
@@ -1676,15 +1761,20 @@ impl Scene {
                     let (vx, vy) = (self.rng.range(-10.0, 10.0), self.rng.range(-20.0, 5.0));
                     self.particles.push(Particle::new(Kind::Ember, fb.x, fb.y, vx, vy, 0.4, col));
                 }
+            } else if fb.rain.is_some() {
+                self.step_rain(i);
             } else {
-                self.fly_form(i, dt);
+                self.fly_form(i);
             }
-            if self.fireballs[i].age >= self.fireballs[i].flight {
+            if over {
                 hits.push(i);
             }
         }
         for i in hits.into_iter().rev() {
             let fb = self.fireballs.remove(i);
+            if fb.rain.is_some() {
+                continue; // every rock already struck
+            }
             if fb.summon {
                 self.summon_landed(fb.x, fb.y, fb.power, fb.spell);
             } else {
@@ -4936,7 +5026,8 @@ mod tests {
     fn every_form_lands_the_fireballs_hit_when_and_where_it_does() {
         for spell in [Spell::Spark, Spell::Fireball, Spell::Blaze] {
             let (_, t, melted, at) = land_form(4, spell, Form::Fireball);
-            for form in Form::NEW {
+            // The meteor rain strikes rock by rock (#559): its own tests.
+            for form in Form::NEW.into_iter().filter(|&f| f != Form::MeteorRain) {
                 let (heard, ft, fmelted, fat) = land_form(4, spell, form);
                 assert_eq!(heard, vec![Sound::Impact(spell)], "{form:?} {spell:?}: the hit's sound, once");
                 assert!((ft - t).abs() < 1e-4, "{form:?} {spell:?}: lands at {ft}, the fireball at {t}");
@@ -4999,7 +5090,7 @@ mod tests {
                         assert!(c.bytes().chunks(4).all(|p| p[3] == 0 || p[3] == 255), "{form:?} {spell:?}: 1-bit");
                         most = most.max(c.bytes().chunks(4).filter(|p| p[3] == 255).count());
                     }
-                    if !s.take_sounds().is_empty() {
+                    if most > 0 && s.fireballs.is_empty() {
                         landed = true;
                         break;
                     }
@@ -5012,29 +5103,277 @@ mod tests {
         }
     }
 
+    /// The rain by strength, as the issue fixes it (#559): rocks, seconds
+    /// between two of them, and the crater's radius and depth (px).
+    const RAINS: [(Spell, usize, f32, f32, f32); 3] = [
+        (Spell::Spark, 3, 0.35, 16.0, 6.0),
+        (Spell::Fireball, 4, 0.28, 20.0, 8.0),
+        (Spell::Blaze, 6, 0.20, 24.0, 10.0),
+    ];
+
+    /// One rock of a rain striking: when, its sound, where it flashed, where
+    /// the frost mage was, and every column of snow just before and after.
+    struct Strike {
+        t: f32,
+        sound: Sound,
+        x: f32,
+        him: f32,
+        before: Vec<f32>,
+        after: Vec<f32>,
+    }
+
+    fn columns(s: &Scene) -> Vec<f32> {
+        (0..s.w).map(|x| s.snow.height_at(x as f32)).collect()
+    }
+
+    fn mage_at(s: &Scene) -> f32 {
+        s.mage.x + mage::WIDTH as f32 / 2.0
+    }
+
+    /// `snowy` on the learner's screen (480x270), a pile of `depth` px all over.
+    fn wide(seed: u64, depth: f32) -> Scene {
+        let mut s = Scene::new(480, 270, seed, Commitment::Relentless.pace(), true);
+        s.set_practicing(true);
+        run(&mut s, 1.0);
+        s.flakes.iter_mut().for_each(|f| f.falling = false);
+        s.snow = Snow::new(480, snow_cap(270, true));
+        s.snow.dust(depth);
+        s.take_sounds();
+        s
+    }
+
+    /// Casts `spell` as `form` and steps until it is over, `each` seeing the
+    /// scene before every frame: its strikes, told by their sounds.
+    fn strikes(s: &mut Scene, spell: Spell, form: Form, land_in: f32, mut each: impl FnMut(&mut Scene)) -> Vec<Strike> {
+        s.summon_odds = 0.0;
+        s.form_next(form);
+        s.celebrate(1.0, spell, land_in);
+        let (mut all, mut t, mut flew) = (Vec::new(), 0.0, false);
+        while !flew || !(s.fireballs.is_empty() || s.rain_left() == Some(0.0)) {
+            each(s);
+            let before = columns(s);
+            s.step(1.0 / 60.0);
+            t += 1.0 / 60.0;
+            assert!(t < 8.0, "{form:?} {spell:?}: it never ended");
+            flew |= !s.fireballs.is_empty();
+            for sound in s.take_sounds().into_iter().filter(|x| matches!(x, Sound::Impact(_) | Sound::RockHit)) {
+                let x = s.flashes.last().expect("a strike flashes").x;
+                all.push(Strike { t, sound, x, him: mage_at(s), before: before.clone(), after: columns(s) });
+            }
+        }
+        all
+    }
+
+    /// A meteor rain of `spell` from start to end.
+    fn rain(s: &mut Scene, spell: Spell) -> Vec<Strike> {
+        strikes(s, spell, Form::MeteorRain, 0.0, |_| {})
+    }
+
+    #[test]
+    fn every_rock_is_heard_as_it_strikes_and_the_last_one_is_the_spells_hit() {
+        for (spell, rocks, gap, ..) in RAINS {
+            let fireball = strikes(&mut wide(4, 60.0), spell, Form::Fireball, 0.0, |_| {});
+            let got = rain(&mut wide(4, 60.0), spell);
+            let sounds: Vec<Sound> = got.iter().map(|r| r.sound).collect();
+            let mut want = vec![Sound::RockHit; rocks - 1];
+            want.push(Sound::Impact(spell));
+            assert_eq!(sounds, want, "{spell:?}: one sound per rock, the last the usual impact");
+            assert!((got[0].t - fireball[0].t).abs() < 1e-4, "{spell:?}: the first strikes when the fireball would");
+            for (i, r) in got.iter().enumerate() {
+                let due = got[0].t + gap * i as f32;
+                assert!((r.t - due).abs() <= 1.0 / 60.0 + 1e-3, "{spell:?} rock {i}: at {} for {due}", r.t);
+            }
+        }
+    }
+
+    #[test]
+    fn the_rocks_spread_over_the_screen_and_the_last_one_strikes_him_even_walking() {
+        for (spell, rocks, ..) in RAINS {
+            for seed in 0..40 {
+                let mut s = wide(seed, 60.0);
+                s.mage.x = 10.0 + seed as f32 * 11.0;
+                let mut released = None;
+                let got = strikes(&mut s, spell, Form::MeteorRain, 0.0, |s| {
+                    if released.is_none() && !s.fireballs.is_empty() {
+                        released = Some(mage_at(s));
+                        s.mage.watch(false); // the lesson over, he walks on at once
+                    }
+                });
+                let slice = 480.0 / (rocks - 1) as f32;
+                let mut slices: Vec<i32> = got[..rocks - 1].iter().map(|r| (r.x / slice) as i32).collect();
+                slices.sort();
+                assert_eq!(slices, (0..rocks as i32 - 1).collect::<Vec<_>>(), "{spell:?} seed {seed}: one per slice");
+                for r in &got[..rocks - 1] {
+                    assert!((r.x - r.him).abs() >= 24.0, "{spell:?} seed {seed}: {} beside him at {}", r.x, r.him);
+                }
+                let last = got.last().unwrap();
+                assert!((last.him - released.unwrap()).abs() > 8.0, "{spell:?} seed {seed}: he walked");
+                assert!((last.x - last.him).abs() < 1.0, "{spell:?} seed {seed}: {} on him at {}", last.x, last.him);
+            }
+        }
+    }
+
+    #[test]
+    fn the_snow_under_a_rock_goes_down_when_it_strikes_and_not_before() {
+        for (spell, _, _, radius, depth) in RAINS {
+            let mut s = wide(7, 60.0);
+            let start = columns(&s);
+            let got = rain(&mut s, spell);
+            let mut was = start;
+            for (i, r) in got.iter().enumerate() {
+                assert_eq!(r.before, was, "{spell:?} rock {i}: no column moves before it strikes");
+                let fell = |x: f32| r.before[x as usize] - r.after[x as usize];
+                assert!(fell(r.x) >= depth * 0.9, "{spell:?} rock {i}: {} px under it", fell(r.x));
+                // Its crater: deeper than all around it, `depth` at its middle.
+                let far = if r.x > 240.0 { r.x - radius - 2.0 } else { r.x + radius + 2.0 };
+                let crater = fell(r.x) - fell(far);
+                assert!((crater - depth).abs() < 1.0, "{spell:?} rock {i}: a crater of {crater} px");
+                was = r.after.clone();
+            }
+            assert_eq!(columns(&s), was, "{spell:?}: nothing after the last one");
+        }
+    }
+
+    #[test]
+    fn the_rain_melts_what_the_fireball_would_on_any_snow() {
+        let piles: [(&str, fn(&mut Snow)); 4] = [
+            ("deep", |s| s.dust(60.0)),
+            ("thin", |s| s.dust(2.0)),
+            ("half bare", |s| (0..240).for_each(|x| s.add(x as f32, 12.0, 1.0))),
+            ("only under him", |s| s.add(80.0, 20.0, 12.0)),
+        ];
+        for (name, pile) in piles {
+            for (spell, ..) in RAINS {
+                let melted = |form: Form| {
+                    let mut s = wide(9, 0.0);
+                    pile(&mut s.snow);
+                    let before = s.snow.total();
+                    strikes(&mut s, spell, form, 0.0, |_| {});
+                    before - s.snow.total()
+                };
+                let (fireball, rain) = (melted(Form::Fireball), melted(Form::MeteorRain));
+                assert!(fireball > 0.0);
+                // 1e-4 of it: the fireball lands within a step of where it was aimed.
+                assert!(rain <= fireball * (1.0 + 1e-4), "{name} {spell:?}: {rain} over the fireball's {fireball}");
+                assert!(rain >= fireball * 0.99, "{name} {spell:?}: {rain} of the fireball's {fireball}");
+            }
+        }
+    }
+
+    #[test]
+    fn no_rock_strikes_before_the_replayed_answer_ends() {
+        for (spell, ..) in RAINS {
+            for land_in in [1.8, 3.25] {
+                let got = strikes(&mut wide(4, 60.0), spell, Form::MeteorRain, land_in, |_| {});
+                assert!(got[0].t >= land_in - 1e-3, "{spell:?}: {} during the {land_in} s replay", got[0].t);
+                assert!(got[0].t <= land_in + 3.0 / 60.0, "{spell:?}: {} s, late for {land_in}", got[0].t);
+            }
+        }
+    }
+
+    #[test]
+    fn only_the_last_rock_staggers_him_and_wakes_the_warrior() {
+        for (spell, ..) in RAINS {
+            let (mut s, mut early) = (wide(4, 60.0), 0);
+            strikes(&mut s, spell, Form::MeteorRain, 0.0, |s| {
+                let him = s.mage.act == mage::Act::Stagger;
+                let line = s.warrior.bubble.as_ref().is_some_and(|b| b.text == T::WarriorWarm.get(s.native));
+                early += usize::from(him || line);
+            });
+            assert_eq!(early, 0, "{spell:?}: nobody reacts before the last rock");
+            assert_eq!(s.mage.act, mage::Act::Stagger, "{spell:?}: the last one is on him");
+            assert_eq!(s.warrior.bubble.as_ref().unwrap().text, T::WarriorWarm.get(s.native), "{spell:?}");
+        }
+    }
+
+    #[test]
+    fn a_crater_is_never_steep_enough_to_start_a_slide() {
+        for (spell, ..) in RAINS {
+            for seed in 0..60 {
+                let mut s = wide(seed, 60.0);
+                s.mage.x = 4.0 + seed as f32 * 7.5;
+                for (i, r) in rain(&mut s, spell).iter().enumerate() {
+                    let steepest = r.after.windows(5).map(|w| (w[0] - w[4]).abs() / 4.0).fold(0.0, f32::max);
+                    assert!(steepest < slide::SLOPE, "{spell:?} seed {seed} rock {i}: {steepest} px per column");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_rain_with_the_mic_open_is_silent_and_still_melts() {
+        let mut s = wide(4, 60.0);
+        s.summon_odds = 0.0;
+        s.form_next(Form::MeteorRain);
+        let before = s.snow.total();
+        s.celebrate(1.0, Spell::Blaze, 0.0);
+        s.set_listening(true);
+        run(&mut s, 4.0);
+        assert!(s.take_sounds().is_empty(), "nothing while listening");
+        assert!(s.fireballs.is_empty() && s.snow.total() < before, "but it fell");
+    }
+
+    #[test]
+    fn slow_frames_and_a_new_screen_size_lose_no_rock_and_no_melt() {
+        for (spell, rocks, ..) in RAINS {
+            let melted = |dt: f32, resize: bool| {
+                let mut s = wide(4, 60.0);
+                s.summon_odds = 0.0;
+                s.form_next(Form::MeteorRain);
+                s.celebrate(1.0, spell, 0.0);
+                let (mut heard, mut melted) = (0, 0.0);
+                for _ in 0..(4.0 / dt) as i32 {
+                    if resize && heard == 1 && s.w == 480 {
+                        s.resize(300, 270);
+                    }
+                    let before = s.snow.mean();
+                    s.step(dt);
+                    melted += before - s.snow.mean();
+                    heard += s.take_sounds().len();
+                }
+                assert_eq!(heard, rocks, "{spell:?} at {dt} s a frame, resized {resize}");
+                assert!(s.fireballs.is_empty());
+                melted
+            };
+            let smooth = melted(1.0 / 60.0, false);
+            for dt in [0.1, 0.5] {
+                let slow = melted(dt, false);
+                assert!((slow - smooth).abs() < smooth * 0.01, "{spell:?}: {slow} px at {dt} s a frame, not {smooth}");
+            }
+            assert!(melted(1.0 / 60.0, true) > 0.0);
+        }
+    }
+
+    #[test]
+    fn a_rain_on_a_tiny_scene_still_ends_on_him() {
+        for (spell, rocks, ..) in RAINS {
+            let mut s = Scene::new(80, 60, 3, Commitment::Steady.pace(), true);
+            s.set_practicing(true);
+            run(&mut s, 1.0);
+            s.snow.dust(10.0);
+            let got = rain(&mut s, spell);
+            assert_eq!(got.len(), rocks, "{spell:?}");
+            assert!((got[rocks - 1].x - got[rocks - 1].him).abs() < 1.0, "{spell:?}");
+        }
+    }
+
     #[test]
     fn meteor_rain_falls_from_the_top_of_the_scene_and_bursts_on_the_snow() {
-        for spell in [Spell::Spark, Spell::Fireball, Spell::Blaze] {
-            let mut s = snowy(6);
-            s.summon_odds = 0.0;
-            s.form_next(Form::MeteorRain);
-            s.celebrate(1.0, spell, 0.0);
-            let (mut high, mut bursts, mut flying) = (0, 0, 0);
-            for _ in 0..(3.0 * 60.0) as i32 {
-                let embers = s.particles.iter().filter(|p| p.kind == Kind::Ember).count();
-                s.step(1.0 / 60.0);
-                let Some(fb) = s.fireballs.first() else { continue };
-                assert_eq!(fb.form, Form::MeteorRain);
-                flying += 1;
-                let mut c = Canvas::new(s.w, s.h);
-                s.draw_spell(&mut c, fb);
-                high += (c.opaque_in(0, 0, s.w, s.h / 3) > 0) as i32;
+        for (spell, rocks, ..) in RAINS {
+            let mut s = wide(6, 60.0);
+            let (mut high, mut bursts, mut embers) = (0, 0, 0);
+            strikes(&mut s, spell, Form::MeteorRain, 0.0, |s| {
                 let now = s.particles.iter().filter(|p| p.kind == Kind::Ember).count();
-                bursts += (now >= embers + 5) as i32;
-            }
-            assert!(flying > 20, "{spell:?}: it flew ({flying} frames)");
+                bursts += usize::from(now >= embers + 5);
+                embers = now;
+                if let Some(fb) = s.fireballs.first() {
+                    let mut c = Canvas::new(s.w, s.h);
+                    s.draw_spell(&mut c, fb);
+                    high += usize::from(c.opaque_in(0, 0, s.w, s.h / 3) > 0);
+                }
+            });
             assert!(high > 5, "{spell:?}: rocks in the top third of the scene ({high} frames)");
-            assert_eq!(bursts, spell.embers() as i32 - 1, "{spell:?}: a burst where each rock but the last strikes");
+            assert_eq!(bursts, rocks - 1, "{spell:?}: a burst where each rock but the last strikes");
         }
     }
 

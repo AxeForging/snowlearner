@@ -19,6 +19,7 @@ pub fn shade(depth: i32, x: i32, y: i32) -> Rgba {
     body[(i + usize::from(s - i as f32 > bayer(x, y))).min(3)]
 }
 
+#[derive(Clone)]
 pub struct Snow {
     heights: Vec<f32>,
     cap: f32,
@@ -157,6 +158,16 @@ impl Snow {
         wanted * scale
     }
 
+    /// One of several strikes sharing a melt (a rock of the meteor rain,
+    /// #559): takes `amount` px of snow, or all there is. A crater around `x`
+    /// first, `depth` px at its middle fading to `radius`; the rest evenly.
+    /// Returns sample columns for steam, as `melt`.
+    pub fn strike(&mut self, x: f32, radius: f32, depth: f32, amount: f32) -> Vec<(f32, f32)> {
+        let rest = amount - self.burn(x, radius, depth, 1.0, amount);
+        let total = self.total();
+        self.melt(if total > 0.0 { rest / total } else { 0.0 })
+    }
+
     /// All the snow on screen, in px (the sum of every column's height).
     pub fn total(&self) -> f32 {
         self.heights.iter().sum()
@@ -230,6 +241,35 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_strike_digs_its_crater_first_and_melts_the_rest_evenly() {
+        let flat = || {
+            let mut s = Snow::new(100, 40.0);
+            s.dust(20.0);
+            s
+        };
+        let mut s = flat();
+        s.strike(50.0, 10.0, 8.0, 300.0);
+        assert!((2000.0 - s.total() - 300.0).abs() < 0.01, "exactly its amount: {}", 2000.0 - s.total());
+        assert!((s.height_at(10.0) - s.height_at(90.0)).abs() < 1e-4, "the rest evenly");
+        assert!((s.height_at(10.0) - s.height_at(50.0) - 8.0).abs() < 1.0, "a crater in the middle");
+        // Less than the crater holds: only the crater, and shallower.
+        let mut s = flat();
+        s.strike(50.0, 10.0, 8.0, 40.0);
+        assert!((2000.0 - s.total() - 40.0).abs() < 0.01);
+        assert_eq!(s.height_at(10.0), 20.0);
+        // Bare ground under it: all of it evenly elsewhere.
+        let mut s = Snow::new(100, 40.0);
+        (0..40).for_each(|x| (0..10).for_each(|_| assert!(s.add_grain(x as f32))));
+        s.strike(80.0, 10.0, 8.0, 100.0);
+        assert!((s.height_at(5.0) - 7.5).abs() < 1e-3, "{}", s.height_at(5.0));
+        // More than there is: bare ground, never below it.
+        s.strike(5.0, 10.0, 8.0, 5000.0);
+        assert!((0..100).all(|x| s.height_at(x as f32) >= 0.0) && s.total() < 1e-3);
+        s.strike(5.0, 10.0, 8.0, 10.0);
+        assert!(s.total() < 1e-3, "nothing left to melt");
+    }
 
     #[test]
     fn a_grain_adds_exactly_one_pixel_to_its_column_up_to_the_cap() {

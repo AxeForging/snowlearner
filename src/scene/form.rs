@@ -1,9 +1,11 @@
 //! The shape a right answer's spell takes on its way to the frost mage
 //! (#388). Every form flies the fireball's own flight, from the fire mage's
 //! hands to the same point on the frost mage, and lands the same hit there
-//! (melt, flash, sound): only the path and the look change. The form is
-//! drawn at random for every cast, on its own seeded stream, and the
-//! fireball stays the most common.
+//! (melt, flash, sound): only the path and the look change. The meteor rain
+//! alone shares that melt among its rocks, the first one at the fireball's
+//! instant and the last one the hit on him (#559). The form is drawn at
+//! random for every cast, on its own seeded stream, and the fireball stays the
+//! most common.
 
 use super::pyro::Spell;
 use super::rng::Rng;
@@ -19,8 +21,8 @@ pub enum Form {
     Phoenix,
     /// A flame runs along the snow to him and rears up to hit (`wave`).
     FlameWave,
-    /// Small meteors falling from the sky one after another, around him and
-    /// the last one on him (`meteor`, #397, #431).
+    /// Small meteors falling from the sky one after another, all over the
+    /// screen and the last one on him (`meteor`, #397, #431, #559).
     MeteorRain,
 }
 
@@ -41,8 +43,8 @@ impl Form {
 
     /// Where the spell is at `k` (0 = leaving his hands, 1 = landing) on its
     /// way from `from` to `to`; `ground(x)` is the snow's surface at `x`.
-    /// The fireball flies on its own (the scene's ballistic arc), so it is
-    /// not asked; every form ends exactly on `to`.
+    /// The fireball flies on its own (the scene's ballistic arc) and the rain
+    /// as its rocks, so they are not asked; every form ends exactly on `to`.
     pub fn at(self, spell: Spell, from: (f32, f32), to: (f32, f32), k: f32, ground: impl Fn(f32) -> f32) -> (f32, f32) {
         let k = k.clamp(0.0, 1.0);
         let x = from.0 + (to.0 - from.0) * k;
