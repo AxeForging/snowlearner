@@ -7,7 +7,7 @@
 
 use super::deck::Phrase;
 use crate::lang::Native;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Word lists by deck language and the learner's own. A pair without one only
 /// has its deck's meanings.
@@ -18,12 +18,13 @@ const LISTS: &[(&str, Native, Lists)] = &[(
         curated: include_str!("../../decks/glossary/en.pt-BR.curated.tsv"),
         listed: include_str!("../../decks/glossary/en.pt-BR.tsv"),
         forms: include_str!("../../decks/glossary/en.forms.tsv"),
+        separable: include_str!("../../decks/glossary/en.separable.tsv"),
     },
 )];
 
 /// An expression with one of these is fixed: its last word takes no plural.
 #[rustfmt::skip]
-const SMALL_WORDS: &[&str] = &[
+pub(super) const SMALL_WORDS: &[&str] = &[
     "a", "an", "the", "this", "that", "these", "those", "my", "your", "his", "her", "its", "our", "their",
     "in", "on", "at", "of", "by", "for", "from", "to", "with", "up", "out", "off", "over", "as", "and", "or",
     "i", "you", "he", "she", "it", "we", "they", "be", "is", "are", "was", "not", "no", "all", "so", "just",
@@ -38,6 +39,8 @@ struct Lists {
     listed: &'static str,
     /// `base <tab> its irregular forms`, by hand.
     forms: &'static str,
+    /// One expression a line, by hand: the ones that take an object in the middle.
+    separable: &'static str,
 }
 
 /// A meaning, and the base word it belongs to when that is another one.
@@ -68,6 +71,8 @@ pub struct Glossary {
     verbs: HashMap<&'static str, &'static str>,
     /// Irregular form → base.
     irregular: HashMap<&'static str, &'static str>,
+    /// The expressions that can be said with a short object in the middle (#544).
+    separable: HashSet<&'static str>,
 }
 
 impl Glossary {
@@ -84,6 +89,7 @@ impl Glossary {
             }
             glossary.irregular =
                 rows(lists.forms).flat_map(|(base, forms)| forms.split(' ').map(move |form| (form, base))).collect();
+            glossary.separable = lists.separable.lines().filter(|l| !l.starts_with('#') && !l.is_empty()).collect();
         }
         glossary
     }
@@ -140,6 +146,13 @@ impl Glossary {
             bases(last).into_iter().filter(|_| plural).map(|base| format!("{rest} {base}")).find(listed)
         };
         exact.or_else(of_first).or_else(of_last)
+    }
+
+    /// The expression that `verb` and `particle` make when a short object stands between them, as
+    /// listed: "give up" for "gave" and "up". Only the ones in the separable list: "look after" is
+    /// never said "look the kids after".
+    pub fn separated(&self, verb: &str, particle: &str) -> Option<String> {
+        self.expression(&[verb, particle]).filter(|e| self.separable.contains(e.as_str()))
     }
 
     /// The meaning a form takes from `base`, as a `verb` when the form is one:
@@ -325,6 +338,28 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn every_separable_expression_is_in_the_list_with_a_meaning() {
+        let g = english();
+        assert!(g.separable.len() > 50);
+        for entry in &g.separable {
+            let words: Vec<&str> = entry.split(' ').collect();
+            assert_eq!(words.len(), 2, "{entry}: a verb and its particle");
+            assert_eq!(g.expression(&words).as_deref(), Some(*entry), "{entry} is not an expression of the list");
+            assert!(g.look_up(entry).is_some(), "{entry} has no meaning");
+        }
+    }
+
+    #[test]
+    fn only_a_separable_expression_is_taken_apart() {
+        let g = english();
+        assert_eq!(g.separated("gave", "up").as_deref(), Some("give up"));
+        assert_eq!(g.separated("turned", "off").as_deref(), Some("turn off"));
+        assert_eq!(g.separated("looked", "after"), None, "listed, but it cannot be taken apart");
+        assert!(g.expression(&["looked", "after"]).is_some());
+        assert_eq!(Glossary::default().separated("gave", "up"), None);
     }
 
     #[test]

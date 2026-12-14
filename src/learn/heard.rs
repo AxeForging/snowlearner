@@ -6,7 +6,7 @@
 //! here: what is known changes with practice.
 
 use super::deck::Phrase;
-use super::glossary::Glossary;
+use super::glossary::{Glossary, SMALL_WORDS};
 use super::path::{is_known, stats_of};
 use super::picker::PhraseStats;
 use crate::speech::matcher::{is_hallucination, normalize};
@@ -29,6 +29,60 @@ pub fn expressions(transcript: &str, glossary: &Glossary) -> Vec<String> {
 /// The longest expression looked for, in words.
 const EXPRESSION_WORDS: usize = 3;
 
+/// Most words between a verb and its particle: a small word and two more ("the old light").
+const MAX_OBJECT_WORDS: usize = 3;
+
+#[rustfmt::skip]
+const PRONOUNS: &[&str] = &[
+    "it", "them", "him", "her", "me", "you", "us", "this", "that", "these", "those",
+    "everything", "something", "anything",
+];
+
+#[rustfmt::skip]
+const DETERMINERS: &[&str] = &[
+    "the", "a", "an", "my", "your", "his", "her", "our", "their", "its", "this", "that", "these", "those",
+    "some", "any",
+];
+
+/// The particles an expression taken apart ends with.
+const PARTICLES: &[&str] = &["up", "down", "on", "off", "out", "in", "back", "away", "over"];
+
+/// What may follow the particle of an expression taken apart: the end of the clause, or a word that
+/// starts another one. "Turn the light on the table" is not "turn on".
+const AFTER_PARTICLE: &[&str] = &["and", "but", "or", "then", "again", "now", "so", "too"];
+
+/// Words that are no name of a thing, so no part of an object.
+const NOT_A_NOUN: &[&str] = &[
+    "step",
+    "guard",
+    "hair",
+    "way",
+    "time",
+    "foot",
+    "head",
+    "week",
+    "weekend",
+    "month",
+    "year",
+    "morning",
+    "afternoon",
+    "evening",
+    "night",
+    "summer",
+    "shift",
+    "there",
+    "here",
+    "never",
+    "also",
+    "very",
+    "still",
+    "only",
+    "ever",
+    "always",
+    "already",
+    "really",
+];
+
 fn expressions_in(sentence: &str, glossary: &Glossary) -> Vec<String> {
     let mut out = Vec::new();
     let sentence = sentence.replace(['’', '‘'], "'").replace(" - ", ",").to_lowercase();
@@ -39,15 +93,66 @@ fn expressions_in(sentence: &str, glossary: &Glossary) -> Vec<String> {
             .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()))
             .filter(|w| !w.is_empty())
             .collect();
+        let mut found = Vec::new();
+        let mut taken = vec![false; words.len()];
         let mut at = 0;
         while at < words.len() {
             let longest = (2..=EXPRESSION_WORDS.min(words.len() - at)).rev();
-            let found = longest.into_iter().find_map(|n| Some((glossary.expression(&words[at..at + n])?, n)));
-            at += found.as_ref().map_or(1, |(_, n)| *n);
-            out.extend(found.map(|(expression, _)| expression));
+            let one = longest.into_iter().find_map(|n| Some((glossary.expression(&words[at..at + n])?, n)));
+            let n = one.as_ref().map_or(1, |(_, n)| *n);
+            if let Some((expression, n)) = one {
+                taken[at..at + n].fill(true);
+                found.push((at, expression));
+            }
+            at += n;
         }
+        found.extend(taken_apart(&words, &mut taken, glossary));
+        found.sort_by_key(|(at, _)| *at);
+        out.extend(found.into_iter().map(|(_, expression)| expression));
     }
     out
+}
+
+/// The separable expressions of `words` said with an object in the middle (#544). A word already
+/// in an expression, or in another taken apart, is never used again.
+fn taken_apart(words: &[&str], taken: &mut [bool], glossary: &Glossary) -> Vec<(usize, String)> {
+    let mut found = Vec::new();
+    for at in 0..words.len() {
+        // "the turn it on" is no verb.
+        if taken[at] || at > 0 && DETERMINERS.contains(&words[at - 1]) {
+            continue;
+        }
+        for particle in (at + 2)..=(at + 1 + MAX_OBJECT_WORDS).min(words.len().saturating_sub(1)) {
+            let free = !taken[at..=particle].iter().any(|t| *t);
+            let ends = match words.get(particle + 1) {
+                None => true,
+                // "up and down" is one look, not "look up".
+                Some(&"and") => words.get(particle + 2).is_none_or(|w| !PARTICLES.contains(w)),
+                Some(next) => AFTER_PARTICLE.contains(next),
+            };
+            if free && ends && is_object(&words[at + 1..particle]) {
+                if let Some(expression) = glossary.separated(words[at], words[particle]) {
+                    taken[at..=particle].fill(true);
+                    found.push((at, expression));
+                    break;
+                }
+            }
+        }
+    }
+    found
+}
+
+/// Whether `words` are a short object: "it", "the light", "my old bag".
+fn is_object(words: &[&str]) -> bool {
+    let noun = |w: &&str| {
+        let name = w.chars().count() > 1 && w.chars().all(char::is_alphabetic);
+        name && ![SMALL_WORDS, PRONOUNS, DETERMINERS, AFTER_PARTICLE, NOT_A_NOUN].iter().any(|list| list.contains(w))
+    };
+    match words {
+        [one] => PRONOUNS.contains(one),
+        [determiner, rest @ ..] => DETERMINERS.contains(determiner) && !rest.is_empty() && rest.iter().all(noun),
+        [] => false,
+    }
 }
 
 /// The sentences of `transcript`, without what a recognizer makes up.
@@ -131,6 +236,83 @@ mod tests {
         assert!(heard("They give, up there, some water").is_empty(), "two clauses");
         assert!(heard("Things they give — up there").is_empty() && heard("Things they give - up there").is_empty());
         assert!(heard("They give 3 up").is_empty(), "a number between them");
+    }
+
+    #[test]
+    fn an_expression_said_with_its_object_in_the_middle_counts_for_it() {
+        assert_eq!(heard("She gave it up."), ["give up"]);
+        assert_eq!(heard("Turn the light on."), ["turn on"]);
+        for said in ["Pick it up.", "Pick the book up!", "She picked up her bag", "Pick my red bag up."] {
+            assert_eq!(heard(said), ["pick up"], "{said}");
+        }
+        assert_eq!(heard("He is turning them off and putting it away."), ["turn off", "put away"]);
+        assert_eq!(heard("I gave it up and she gave up."), ["give up", "give up"], "apart or not, the same row");
+    }
+
+    #[test]
+    fn a_verb_and_a_particle_that_do_not_belong_together_are_not_joined() {
+        assert!(heard("They give it to the man up there.").is_empty());
+        assert!(heard("I put the book on the table.").is_empty(), "\"on\" is a preposition here");
+        assert!(heard("She took the kids out to dinner.").is_empty());
+        assert!(heard("He gave the money to the people up there.").is_empty());
+        assert!(heard("Turn the old light by the door on.").is_empty(), "too long to be an object");
+        assert!(heard("Turn the key in the lock.").is_empty());
+        assert!(!heard("Let me take a step back and think.").contains(&"take back".to_string()), "an idiom");
+        for idiom in ["I let my guard down.", "Let your hair down!", "He took the easy way out."] {
+            assert!(heard(idiom).is_empty(), "{idiom}");
+        }
+        assert!(heard("She looked me up and down.").is_empty(), "\"up and down\" is one look");
+        for said in ["I'll take a time-out.", "I thought I would take some time out and speak to it."] {
+            assert!(!heard(said).contains(&"take out".to_string()), "{said}");
+        }
+        assert!(heard("And she put her head back and she said it.").is_empty(), "a posture, not \"put back\"");
+        assert!(heard("Putting your head down and working.").is_empty());
+        assert!(heard("I'm taking the week off.").is_empty(), "time off is no \"take off\"");
+        assert!(heard("It is time to put your foot down.").is_empty(), "an idiom");
+        assert!(heard("They helped me find the light out.").is_empty(), "\"find out\" is said in one piece");
+    }
+
+    #[test]
+    fn an_expression_that_cannot_be_taken_apart_is_never_found_apart() {
+        assert_eq!(heard("She looked after the kids."), ["look after"], "in one piece it is found");
+        assert!(heard("She looked the kids after.").is_empty());
+        assert!(heard("Look it after.").is_empty());
+        assert!(heard("He got the kids by.").is_empty());
+    }
+
+    #[test]
+    fn nothing_is_joined_over_punctuation_when_taken_apart() {
+        for said in ["Give it, up", "Turn the light. On", "Turn the light, on", "Turn (the light) on", "Give it - up"] {
+            assert!(heard(said).is_empty(), "{said}");
+        }
+    }
+
+    #[test]
+    fn a_particle_already_in_another_expression_is_not_used_again() {
+        assert_eq!(heard("Give it up front."), ["up front"]);
+        assert_eq!(
+            heard("Pick it up on time."),
+            ["on time"],
+            "\"up\" goes on to a word of its own: not worth the risk"
+        );
+        assert_eq!(heard("Turn it on and turn the radio off."), ["turn on", "turn off"]);
+    }
+
+    #[test]
+    fn what_a_real_transcript_says_with_the_object_in_the_middle() {
+        for (said, found) in [
+            ("You should give that up.", "give up"),
+            ("You can look it up.", "look up"),
+            ("Please turn the TV off.", "turn off"),
+            ("We must figure it out.", "figure out"),
+            ("Why did you put it off?", "put off"),
+            ("Tom took his clothes off.", "take off"),
+            ("Since it's cold outside, you'd better put your overcoat on.", "put on"),
+            ("What time did Tom and Mary say they'd pick us up?", "pick up"),
+            ("I want you to check it out.", "check out"),
+        ] {
+            assert_eq!(heard(said), [found], "{said}");
+        }
     }
 
     #[test]

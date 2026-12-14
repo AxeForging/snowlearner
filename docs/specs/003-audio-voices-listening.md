@@ -330,3 +330,56 @@ expression is a row whose `word` has spaces.
 - **What is left.** 1,689 expressions of the list were not read: they did not appear once in those
   10.4 million words.
 - **Cost**: 20 to 30 ms once, at the first words heard, then under 0.1 ms for each piece of audio.
+
+## Expressions said with a word in the middle (2026-12-14, #544)
+
+"She gave it up" counts for "give up", "Turn the light on" for "turn on". `heard::expressions` first finds
+the expressions in one piece as before, then looks, in the words left, for a verb, a short object and a
+particle (`taken_apart`).
+
+- **Only the expressions of `decks/glossary/en.separable.tsv`.** 62 verbs with a particle, chosen by hand: "give up" is
+  there, "look after" is not (nobody says "look the kids after"). The source is judgment, with no dictionary;
+  `language-teacher` read it once and took `work out`, `show off` and `screw up` out, because their meanings in the
+  word list do not fit the separated use (the meanings are #545's and were not touched here). A test checks that
+  every entry exists in the word list with a meaning (`Glossary::separated`).
+- **The object is short**: one pronoun ("it", "them", "that"), or a small word ("the", "my", "an") with one or two words
+  that name a thing ("the light", "my red bag"). Never a verb, a number, a contraction or another small word.
+- **The clause ends right after the particle**, or the next word is "and", "but", "or", "then", "again", "now", "so" or
+  "too": "Turn the light on the table" is not "turn on". "Up and down" (one look) is not "look up" either.
+- **Nothing is used twice**: a word already in an expression found in one piece, or in another taken apart, is not
+  joined again ("Give it up front" is "up front"). Nothing crosses punctuation.
+- **Counts as the same row** ("give up"), and its words count as today.
+- **Some objects never count**: "step", "guard", "hair", "head", "foot", "way", "time" and the names of periods ("week",
+  "night"): "take a step back", "let your guard down", "put your head down", "take the week off" are not "take back",
+  "let down", "put down", "take off".
+
+### Measured (real transcripts, the real code)
+
+The same two sources as #533 and #545: 7.3 million words of talks (TED2020, OPUS) and 3.2 million of everyday
+sentences (one in five of Tatoeba's). They were no longer on the machine and were downloaded again. A separate agent
+saw only the sentence and the expression found, and decided whether the verb and the particle really make it. Every
+round was a new sample of 200, not seen before.
+
+| Round | Rule | Separated finds | Wrong in 200 |
+|---|---|---|---|
+| 1 | first rule, 66 expressions | 2,351 | 7 (3.5%): "take a step back" x4, "find the light out", "put your fingers on", "put a PC on" |
+| 2 | "step" and `find out` out | 2,272 | 9 (4.5%): "let his guard down" x4 and "let your hair down", "took the easy way out", "looked me up and down", "put their head on", "wear it out" |
+| 3 | "guard", "hair", "way" out; "up and down" out | 2,249 | 2 (1.0%): "take some time out", "I'll take a time-out" |
+| 4 | "time", "foot", periods of time out; 3 entries out | 2,196 | 7 (3.5%), below |
+
+Round 4 is the rule as it is, minus `head` (added after, it only removes finds, and was not measured again).
+The share is 3.5% of 200, so the real one is somewhere between about 1.4% and 7%; the four rounds together (800 graded,
+25 wrong) give 3.1%. The wrong ones of round 4:
+
+- "to soften them up, to take the gloves off." (an idiom)
+- "We're going to take it back, way back, back into time." (the second "back" is another)
+- "And she put her head back and she said" (a posture)
+- "by putting your head down and performing with diligence" (an idiom)
+- "Take the meeting off, and have peace of mind" (borderline: removed from the schedule)
+- "connect with each other, take this mission out." (not the phrasal sense)
+- "it takes a strong back and a soft front" ("back" is a noun)
+
+What is left is the idiom that uses the same words ("take the gloves off") and a particle that is a noun or another
+adverb ("a strong back"), which only a parser could tell. Each wrong find is also a wrong word card (#464), but a list that was empty before, with about 1 in 30 wrong, is the price chosen here. Recall was not measured: sentences that carry an
+expression taken apart and are not found (a name as object, an adverb in the middle, "off" before "the") are left
+out on purpose.
