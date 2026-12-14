@@ -20,11 +20,21 @@ function Invoke-Scan([string]$File) {
 
 $file = (Resolve-Path -LiteralPath $Path).Path
 
-# The update prints the version it had before, so what counts is read afterwards.
-& $mpCmdRun -SignatureUpdate | Out-Null
-$status = Get-MpComputerStatus
-if ($status.AntivirusSignatureAge -gt 1) {
-    throw "Defender's definitions are $($status.AntivirusSignatureAge) days old ($($status.AntivirusSignatureVersion)) and did not update"
+# The update prints the version it had before, so what counts is read afterwards. The runner
+# image ships definitions that can be days old, and an update has failed with no word on why
+# (#538), so a try that leaves them old is shown in the log and repeated for up to 3 minutes.
+$deadline = (Get-Date).AddMinutes(3)
+$try = 0
+while ($true) {
+    $try++
+    $update = (& $mpCmdRun -SignatureUpdate | Out-String).Trim()
+    $updateCode = $LASTEXITCODE
+    $status = Get-MpComputerStatus
+    if ($status.AntivirusSignatureAge -le 1) { break }
+    $failure = "Defender's definitions are $($status.AntivirusSignatureAge) days old ($($status.AntivirusSignatureVersion)) after update try $try (exit $updateCode):`n$update"
+    if ((Get-Date) -gt $deadline) { throw "$failure`nThe update did not work in 3 minutes" }
+    Write-Host $failure
+    Start-Sleep -Seconds 10
 }
 
 # The machine-learning verdicts (`!ml`) may come from Microsoft's cloud, which takes a
