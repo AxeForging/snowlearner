@@ -43,7 +43,7 @@ spell lands right after it, with an impact sound you can turn off there too (*Ef
 sonoros*, Sound effects). The warrior's finishing strike or arrow is heard with it; in a
 lesson the slides and his falls are heard too, quieter, and while you work the scene
 stays silent. Each fire person, from the burst or from the comet, is heard as it touches the
-snow: a soft tick 10 dB under your voice, one for each, so three to six in a row. Those that
+snow: a soft tick 10 dB under the lesson's voice, one for each, so three to six in a row. Those that
 land while the microphone is open make no sound.
 
 ## The warrior

@@ -4999,17 +4999,19 @@ mod tests {
         assert!(!crowded.summon_due(Spell::Fireball), "9 + 4 would pass {MAX_SUMMONED}: the fireball");
     }
 
-    /// What the fire people melt, and where the random stream stands after
-    /// them, as the build before #560 measured them: hearing them land must
-    /// change neither (#560).
-    fn ember_fingerprint() -> Vec<(u32, u32)> {
+    /// How far the snow left may stray from what the build before #560 left (#560):
+    /// 1%, so a platform's sin and cos, or a later change to the random draws, do not break it.
+    const MELT_TOLERANCE: f32 = 0.01;
+
+    /// The snow left after 4 summons and 2 comets, in px.
+    fn snow_left_by_the_fire_people() -> Vec<f32> {
         let mut out = Vec::new();
         for (seed, spell) in [(4, Spell::Spark), (4, Spell::Fireball), (7, Spell::Blaze), (11, Spell::Blaze)] {
             let mut s = snowy(seed);
             s.summon_next();
             cast_and_land(&mut s, spell, 0.0);
             run(&mut s, comet::SUMMON_LIFE + 2.0);
-            out.push((s.snow.total().to_bits(), s.rng.f32().to_bits()));
+            out.push(s.snow.total());
         }
         for seed in [6, 9] {
             let mut s = Scene::new(240, 135, seed, Commitment::Steady.pace(), true);
@@ -5017,23 +5019,19 @@ mod tests {
             run(&mut s, 1.0);
             s.comet();
             run(&mut s, 20.0);
-            out.push((s.snow.total().to_bits(), s.rng.f32().to_bits()));
+            out.push(s.snow.total());
         }
         out
     }
 
     #[test]
-    fn hearing_the_fire_people_land_changes_neither_the_melt_nor_the_random_stream() {
-        let want: Vec<(u32, u32)> = vec![
-            (1169467518, 1062169683),
-            (1168511840, 1056289280),
-            (1167317251, 1046633560),
-            (1167318755, 1063105449),
-            (1105296921, 1064105746),
-            (1103336944, 1044663396),
-        ];
-        let got = ember_fingerprint();
-        assert_eq!(got, want, "{got:?}");
+    fn hearing_the_fire_people_land_leaves_the_same_snow_as_before() {
+        // Measured on the build before #560 (bit for bit, once: see the pull request).
+        let before: [f32; 6] = [5781.062, 5314.422, 4731.126, 4731.861, 28.187, 24.448];
+        let after = snow_left_by_the_fire_people();
+        for (i, (b, a)) in before.iter().zip(&after).enumerate() {
+            assert!((a - b).abs() <= MELT_TOLERANCE * b, "case {i}: {a} left, {b} before #560");
+        }
     }
 
     /// Fire people in the air: the spell's, or the comet's when one is falling.

@@ -73,7 +73,7 @@ screen, and there was no way to tweak it while running (hotkeys didn't work on W
    landed in the step (the comet keeps the count of its last step) and `Scene` queues one
    `Sound::EmberLand` for each through `Scene::sound`, so none is queued while the mic is
    open and the ones queued before it opened stay. It changes neither the melt nor the
-   random stream; the tick plays 10 dB under the voice (`effects::offset_db`).
+   random stream; the tick plays 10 dB under the lesson voice (`effects::offset_db`).
    A cast that does not summon takes a form (#388, `scene::form::Form`), drawn on its own
    seeded stream at release, every cast on its own: the fireball 40%, a **fire pillar**
    (a crack glows under the frost mage, then a column rises from it), a **phoenix** (a fire
