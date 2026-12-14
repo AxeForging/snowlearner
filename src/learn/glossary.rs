@@ -403,6 +403,64 @@ mod tests {
     }
 
     #[test]
+    fn a_name_is_written_as_in_brazil_not_as_in_portugal() {
+        let g = english();
+        for (word, meaning) in [
+            ("iran", "Irã"),
+            ("estonia", "Estônia"),
+            ("slovenia", "Eslovênia"),
+            ("yugoslavia", "Iugoslávia"),
+            ("czech", "tcheco"),
+            ("czechoslovakia", "Tchecoslováquia"),
+            ("madrid", "Madri"),
+            ("madagascar", "Madagascar"),
+            ("galicia", "Galícia"),
+            ("tunis", "Túnis"),
+            ("bordeaux", "Bordeaux"),
+            ("bonn", "Bonn"),
+            ("kingdom of italy", "Reino da Itália"),
+        ] {
+            assert_eq!(text(&g, word), meaning, "{word}");
+        }
+    }
+
+    #[test]
+    fn an_expression_with_an_object_in_the_middle_keeps_a_meaning_that_fits() {
+        let g = english();
+        for (verb, particle, meaning) in [
+            ("cheered", "up", "animar, animar-se"),
+            ("backed", "up", "fazer backup, apoiar"),
+            ("filled", "in", "preencher, colocar a par"),
+            ("broke", "down", "quebrar, dividir em partes"),
+            ("cut", "off", "cortar, interromper"),
+            ("wore", "out", "desgastar, cansar"),
+        ] {
+            let expression = g.expression(&[verb, particle]).unwrap_or_else(|| panic!("{verb} {particle}"));
+            assert_eq!(text(&g, &expression), meaning, "{expression}");
+        }
+        // Not in the separable list (#563 owns it): the meaning is right for when it is added.
+        for (word, meaning) in
+            [("work out", "resolver, malhar"), ("show off", "exibir, exibir-se"), ("screw up", "estragar, errar")]
+        {
+            assert_eq!(text(&g, word), meaning, "{word}");
+        }
+    }
+
+    #[test]
+    fn a_common_name_that_had_no_meaning_has_one() {
+        let g = english();
+        for (word, meaning) in [
+            ("christian", "cristão"),
+            ("argentinian", "argentino"),
+            ("new zealand", "Nova Zelândia"),
+            ("netflix", "Netflix"),
+            ("valentine's day", "Dia dos Namorados"),
+        ] {
+            assert_eq!(text(&g, word), meaning, "{word}");
+        }
+    }
+
+    #[test]
     fn every_irregular_form_leads_to_a_base_with_a_meaning() {
         let g = english();
         for (form, base) in &g.irregular {

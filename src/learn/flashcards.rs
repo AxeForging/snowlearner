@@ -260,6 +260,22 @@ mod tests {
     }
 
     #[test]
+    fn the_names_that_gained_a_meaning_make_a_card_with_their_capital() {
+        let heard = [
+            ("christian", 5),
+            ("argentinian", 4),
+            ("new zealand", 3),
+            ("netflix", 2),
+            ("valentine's day", 1),
+            ("iran", 1),
+        ];
+        let cards = made_of(&heard, &[]);
+        let shown: Vec<String> = cards.iter().map(Flashcard::written).collect();
+        assert_eq!(shown, ["Christian", "Argentinian", "New Zealand", "Netflix", "Valentine's Day", "Iran"]);
+        assert_eq!(cards[5].meaning, "Irã");
+    }
+
+    #[test]
     fn a_word_with_two_senses_stays_in_lowercase() {
         let cards = made_of(&[("march", 3), ("polish", 2), ("may", 1)], &[]);
         assert_eq!(cards.iter().map(Flashcard::written).collect::<Vec<_>>(), ["march", "polish", "may"]);
