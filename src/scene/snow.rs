@@ -168,6 +168,23 @@ impl Snow {
         self.melt(if total > 0.0 { rest / total } else { 0.0 })
     }
 
+    /// Takes `wants` (column, px) off the pile: each at most what its column
+    /// holds, all together at most `budget` px, cut back alike when they
+    /// would pass it (the flame wave's path, #561). Returns what it took.
+    pub fn carve(&mut self, wants: &[(usize, f32)], budget: f32) -> f32 {
+        let takes: Vec<(usize, f32)> =
+            wants.iter().map(|&(i, px)| (i, self.heights.get(i).map_or(0.0, |h| px.min(*h).max(0.0)))).collect();
+        let wanted: f32 = takes.iter().map(|t| t.1).sum();
+        if wanted <= 0.0 || budget <= 0.0 {
+            return 0.0;
+        }
+        let scale = (budget / wanted).min(1.0);
+        for (i, take) in takes {
+            self.heights[i] -= take * scale;
+        }
+        wanted * scale
+    }
+
     /// All the snow on screen, in px (the sum of every column's height).
     pub fn total(&self) -> f32 {
         self.heights.iter().sum()

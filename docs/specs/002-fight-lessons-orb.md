@@ -85,6 +85,13 @@ screen, and there was no way to tweak it while running (hotkeys didn't work on W
    25%, each form 11.25%. Every
    form but the rain flies the fireball's flight to the same point and lands the same hit (melt,
    flash, `Sound::Impact`) at the same instant; what it leaves behind is gone within a second.
+   The flame wave opens a **trench** as it runs (#561, `scene::wave::Trench`): a path behind it,
+   starting 6 px behind the flame (it never sinks), at most 4 px deep (`TRENCH_DEPTH`), its
+   edges ramping over 12 columns (0.33 px a column, under `slide::SLOPE`), and in all at most 40%
+   (`TRENCH_SHARE`) of what the fireball would melt, measured when it is released. The path is
+   a function of how far the flame has run, so a slow frame or a resize skips no column. The hit
+   (still one `Sound::Impact` and one flash, at the fireball's instant) melts the rest, so the
+   total is the fireball's. It makes no sound.
    The rain strikes rock by rock (#559, `scene::meteor::Rain`). The first one lands when the
    fireball would have, the others after it:
 
