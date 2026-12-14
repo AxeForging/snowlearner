@@ -33,6 +33,19 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/package
         with: { target: "${{ matrix.target }}", archive: "${{ matrix.archive }}" }
+      # The program being released writes the text of its own release from release-notes.toml
+      # (#570). Here, and not in `publish`, so that a manual run rehearses it and a version the
+      # file says nothing about stops the release before anything is published.
+      - if: runner.os == 'Linux'
+        name: text of the release
+        run: |
+          target/release/snowlearner release-notes > release-text.md
+          cat release-text.md
+      - if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-text
+          path: release-text.md
 
   # macOS arm64 runners are often short (#414): a job cancelled for capacity used to hold
   # the whole release back for an hour. Now it only delays its own archive, which
@@ -57,13 +70,18 @@ jobs:
           path: dist
           pattern: "x86_64-*" # Linux and Windows; macOS (aarch64) comes later
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-text
+      # release-notes.toml goes with the archives for the app to read (#571). The installers ask
+      # for their archive and its .sha256 by name, so one more file changes nothing for them.
       - name: create release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ github.ref_name }}" dist/* \
+          gh release create "${{ github.ref_name }}" dist/* release-notes.toml \
             --title "snowlearner ${{ github.ref_name }}" \
-            --notes "Instale com um comando: veja o README. Linux x86_64, macOS (Apple Silicon) e Windows x86_64. O arquivo do macOS entra nesta release assim que o build dele termina." \
+            --notes-file release-text.md \
             --verify-tag
 
   publish-macos:
