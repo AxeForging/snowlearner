@@ -25,8 +25,11 @@ sources below and licensed under [CC BY-SA 4.0](LICENSE), like them.
 - The 7,000 most frequent words were read one by one: the first 3,000 in #463, the rest in #534. In a
   random sample of 200 from the second part, graded without saying which were corrected, 2 were wrong.
 - About 1 in 20 of the less frequent words is wrong or odd.
-- The 1,200 most common expressions were read too, and the less common ones with a verb (#533). Of the other
-  less common ones, about 7% are wrong.
+- The expressions heard in real speech were read one by one too: the 1,200 most common and the less common
+  ones with a verb in #533, the other 3,294 in #545. In a random sample of 200 of those 3,294, graded without
+  saying which were corrected, 3 were wrong.
+- 1,689 expressions were not read: they did not appear once in 10.4 million words of talks and everyday
+  sentences. Expect more wrong ones there: of the 3,294, 767 (almost 1 in 4) were corrected.
 - One meaning is the most common one, not every one: "bank" is "banco", never the side of a river.
 - The sources do not tell Brazilian from European Portuguese. The script drops a word that is at
   least six times more frequent in Portugal's subtitles than in Brazil's; a few may remain.

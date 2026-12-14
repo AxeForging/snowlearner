@@ -319,6 +319,14 @@ expression is a row whose `word` has spaces.
   one by one, then the less common ones with a verb or a small word. 773 were corrected by hand, 103 of
   them hidden: words that only happen to meet ("to go", "and that"). "Look at" was "observar" and
   "used to" was "acostumado".
-- **What is left.** In a random sample of 200 less common ones, 24 were wrong. The verb ones among them,
-  about 1 in 3 wrong, were then read; the others, mostly names of things, keep about 7%.
+- **The less common ones.** In a random sample of 200 of them, 24 were wrong. The verb ones among them,
+  about 1 in 3 wrong, were then read; the others, mostly names of things, were left for #545.
+- **The rest of what is heard was read too** (2026-12-13, #545): the same count over the two sources leaves
+  3,294 expressions not read yet and heard at least once. 767 have a new row by hand, 26 of them hidden:
+  names that are the same in Portuguese ("las vegas") and words that only happen to meet. "Zip code" was
+  "código postal" and "body count" was "quilometragem". In a new random sample of 200 of the 3,268 that
+  show a meaning, graded without saying which were corrected, 3 were wrong and 15 odd; those were corrected
+  after the count.
+- **What is left.** 1,689 expressions of the list were not read: they did not appear once in those
+  10.4 million words.
 - **Cost**: 20 to 30 ms once, at the first words heard, then under 0.1 ms for each piece of audio.
