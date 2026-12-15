@@ -216,10 +216,21 @@ screen, and there was no way to tweak it while running (hotkeys didn't work on W
    flies 60-120 px away from the winner, lies there as long as a fall on skis (`TUMBLE_S`) and gets
    up, always on the stage: while they open they take room from its edges, and the throw stops at
    them. Then they part: the mage turns his back on the warrior, who walks 100 px (`PARTING`) the
-   other way, inside the stage. Then a truce of 20 to 24 min (8 to 12 before #599; the first duel
-   comes 2 to 4 min after the start), so an hour holds at most three duels and never more than 60 s
-   of fighting; in it they stop and show their anger once each time they come near, with at most 2
-   one-line bubbles under the rule of #260.
+   other way, inside the stage. Then a truce in which their **anger** builds (#600; before it, a
+   fixed truce of 20 to 24 min, 8 to 12 before #599): it starts at 0 after each duel, fills in 25 min
+   with no meeting (`FILL_S`) and each angry meeting adds 0.08 (`MEETING`); full, the next meeting
+   where both are free is a duel, under the conditions below. No duel starts sooner than 20 min
+   (`FLOOR_S`) after the previous one, so an hour holds at most three duels and never more than 60 s
+   of fighting; until then the anger shows at most 0.8 (`ALMOST`), the meter one segment short. The
+   first duel comes 2 to 4 min after the start, as before. In the truce they stop for 1.6 s and show
+   their anger once each time they come near: a meter of 5 segments of 3x2 px in a dark frame, 4 px
+   over the taller head, lit as far as the anger goes (any anger lights one), drawn only during that
+   stop; and a red mark by each face that throbs in three sizes (3, 5 and 7 px, up to 9 at the top of
+   a throb) as the anger passes 1/3 and 2/3. All of it 1-bit. At most 2 one-line bubbles a truce
+   under the rule of #260 (only after 30 s away from mouse and keyboard), drawn from the 3 lines of
+   the speaker for having won or lost the last duel (`Lines::MageRivalWon`, `MageRivalLost`,
+   `WarriorRivalWon`, `WarriorRivalLost`); after a duel cut short, from the 3 of before
+   (`Lines::MageRival`, `WarriorRival`).
    No duel starts in a lesson or within 60 s of one, with a monster out, under the sun, the comet or
    the stun, with either held, skiing, casting or down, or with the warrior frozen, at a campfire or
    below 0.6 of warmth. It is a show: it has its own dice (`Duel::rng`), so a scene without a duel is
@@ -230,18 +241,22 @@ screen, and there was no way to tweak it while running (hotkeys didn't work on W
    warrior 0.10 of warmth, a knockdown nothing, and a duel never takes him below 0.25. A lesson, the
    magic hand or a new screen size ends it in that frame with no winner, whoever was flying (thrown
    or knocked down) back on the snow before the fire mage picks his side; a pause holds it. The distances,
-   lengths, truce, cost, exchanges, knockdown, parting, the 20 s cap and the 60 s an hour are design
-   judgment, with no source behind them.
-   Simulated (`duel_rates`, the first hour of 200 scenes, #599: duels per hour as mean, min and max;
-   seconds of fighting an hour as mean and max):
+   lengths, truce, cost, exchanges, knockdown, parting, the 20 s cap, the 60 s an hour, and the
+   anger's fill, step, floor, meter and mark are design judgment, with no source behind them.
+   Simulated (`duel_rates`, the first hour of 200 scenes, #600: duels per hour as mean, min and max;
+   seconds of fighting an hour as mean and max; angry meetings an hour as mean and max):
 
-   | Commitment | 480x270 | 960x540 | Fighting s/h (480x270, 960x540) | Mean pile against no duels |
-   |---|---|---|---|---|
-   | Chill | 3.0 (3-3) | 3.0 (2-3) | 51.9 (59.4), 51.4 (59.4) | 0.0%, 0.0% |
-   | Steady | 3.0 (3-3) | 3.0 (2-3) | 51.8 (59.4), 51.5 (59.4) | -0.2%, 0.0% |
-   | Committed | 3.0 (2-3) | 2.8 (2-3) | 51.5 (59.4), 48.3 (59.4) | -0.3%, -0.1% |
-   | Relentless | 2.8 (1-3) | 2.0 (1-3) | 48.9 (59.4), 35.0 (59.4) | -0.5%, -0.1% |
+   | Commitment | 480x270 | 960x540 | Fighting s/h (480x270, 960x540) | Angry meetings/h (480x270, 960x540) | Mean pile against no duels |
+   |---|---|---|---|---|---|
+   | Chill | 3.0 (3-3) | 3.0 (2-3) | 51.8 (59.4), 51.9 (59.4) | 74.6 (87), 36.9 (56) | 0.0%, -0.1% |
+   | Steady | 3.0 (3-3) | 3.0 (2-3) | 52.0 (59.4), 52.4 (59.4) | 81.9 (96), 38.2 (58) | -0.3%, 0.0% |
+   | Committed | 3.0 (2-3) | 2.9 (2-3) | 52.3 (59.4), 50.6 (59.4) | 72.9 (86), 25.2 (42) | -0.3%, -0.1% |
+   | Relentless | 2.9 (1-3) | 2.1 (1-3) | 50.2 (59.4), 35.9 (59.4) | 49.7 (64), 10.0 (23) | -0.6%, -0.1% |
 
+   With the floor at the 8 min #600 first asked for (60 scenes), the anger filled long before it on
+   both sizes and the floor set most of the pace: 5.6 to 7.0 duels and 97 to 121 s of fighting an hour
+   on 480x270, 2.4 to 5.3 and 42 to 93 s on 960x540. On 480x270 angry meetings are about 4 times
+   the 19 an hour #556 counted, so the meetings fill most of the anger.
    The standard error of the pile is at most 0.2%. Before #599 (duels of 5 to 8 s, truce of 8 to 12
    min) it was 5.2 to 5.9 duels and 46 to 52 s of fighting an hour on 480x270, up to 64 s in one hour,
    and -0.7% of pile at Relentless; without giving the throw its wait back, the longer duels took
