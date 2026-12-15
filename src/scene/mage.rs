@@ -89,6 +89,8 @@ pub struct Mage {
     pub dir: f32,
     pub act: Act,
     pub t: f32,
+    /// How angry he is in a duel's angry stop, 0 to 1: the size of his mark (#600).
+    pub anger: f32,
     walk_t: f32,
     blink: f32,
     next_blink: f32,
@@ -157,6 +159,7 @@ impl Mage {
             dir: 1.0,
             act: Act::Walk,
             t: 0.0,
+            anger: 0.0,
             walk_t: 0.0,
             blink: 0.0,
             next_blink: 2.0,
@@ -530,7 +533,7 @@ impl Mage {
         c.rect(hx.round() as i32, hy.round() as i32 - 1, 2, 2, hex(0xf4c49a));
 
         if self.act == Act::Anger {
-            super::duel::draw_anger(c, self.world(ox, 15.0) as i32, oy as i32 + 2, self.t);
+            super::duel::draw_anger(c, self.world(ox, 15.0) as i32, oy as i32 + 2, self.t, self.anger);
         }
 
         // Ice cube forming in the hand.
