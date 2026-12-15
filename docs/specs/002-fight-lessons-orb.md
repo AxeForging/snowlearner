@@ -204,34 +204,48 @@ screen, and there was no way to tweak it while running (hotkeys didn't work on W
    run that would turn back ends instead (#489).
    **The duel** (#495, `scene/duel.rs`) — the warrior and the frost mage fight when they meet:
    with the truce over and both free, their centers within 60 px (`REACH`), it starts every time,
-   with no extra draw. 3 to 5 blows, one every 1.5 s after 1.2 s of turning to each other, so the
-   last one lands 5 to 8 s in. Winner 50/50; the side of every other blow is drawn on its own and
-   the last one is the winner's, so nothing before it tells who wins. Mage: ice cube, gust, shell of
-   ice (holds him 1 s). Warrior: arrow, cut, thrust. The loser flies 60-120 px away from the winner,
-   lies there as long as a fall on skis (`TUMBLE_S`) and gets up, always on the stage: while they
-   open they take room from its edges, and the throw stops at them. Then a truce of 8 to 12 min
-   (the first duel comes 2 to 4 min after the start), in which they stop and show their anger once
-   each time they come near, with at most 2 one-line bubbles under the rule of #260.
+   with no extra draw. After 1.2 s of turning to each other, 2 or 3 exchanges (#599) of 2 or 3
+   blows, one every 1.5 s, and at most 7 blows in all (three exchanges of three give one up). The
+   last blow of an exchange is a knockdown: the one it lands on is thrown 16 px back
+   (`duel::KNOCKDOWN`, the shared `Throw` of #598, two quarter turns onto his back), lies 1.2 s, is
+   up at 1.5 s where he fell, and both take their stance again for 0.5 s, room from the edges
+   included. Then one more blow, the winner's, throws the loser. A duel lasts 13.6 to 19.75 s
+   (`LONGEST_S` = 20). Winner 50/50; the side of every other blow and who goes down in each exchange
+   are drawn on their own, and only the last blow is the winner's, so nothing before it tells who
+   wins. Mage: ice cube, gust, shell of ice (holds him 1 s). Warrior: arrow, cut, thrust. The loser
+   flies 60-120 px away from the winner, lies there as long as a fall on skis (`TUMBLE_S`) and gets
+   up, always on the stage: while they open they take room from its edges, and the throw stops at
+   them. Then they part: the mage turns his back on the warrior, who walks 100 px (`PARTING`) the
+   other way, inside the stage. Then a truce of 20 to 24 min (8 to 12 before #599; the first duel
+   comes 2 to 4 min after the start), so an hour holds at most three duels and never more than 60 s
+   of fighting; in it they stop and show their anger once each time they come near, with at most 2
+   one-line bubbles under the rule of #260.
    No duel starts in a lesson or within 60 s of one, with a monster out, under the sun, the comet or
    the stun, with either held, skiing, casting or down, or with the warrior frozen, at a campfire or
    below 0.6 of warmth. It is a show: it has its own dice (`Duel::rng`), so a scene without a duel is
    the same scene pixel by pixel; its ice never goes through `Scene::shatter`, so it lays no snow and
    douses no fire; the mage's timers run on, and what falls due waits for the end, as do new monsters
-   and the arrow at the owl. Losing costs the warrior 0.10 of warmth, and a duel never takes him below
-   0.25. A lesson, the magic hand or a new screen size ends it in that frame with no winner, whoever was
-   flying back on the snow before the fire mage picks his side; a pause holds it. The distances,
-   lengths, truce and cost are design judgment, with no source behind them.
-   Simulated (`duel_rates`, the first hour of 200 scenes, duels per hour as mean, min and max):
+   and the arrow at the owl. The throw that waited is given its wait back (`Scene::throw_held`): the
+   next one comes that much sooner, so a duel costs the pile none of his ice (#599). Losing costs the
+   warrior 0.10 of warmth, a knockdown nothing, and a duel never takes him below 0.25. A lesson, the
+   magic hand or a new screen size ends it in that frame with no winner, whoever was flying (thrown
+   or knocked down) back on the snow before the fire mage picks his side; a pause holds it. The distances,
+   lengths, truce, cost, exchanges, knockdown, parting, the 20 s cap and the 60 s an hour are design
+   judgment, with no source behind them.
+   Simulated (`duel_rates`, the first hour of 200 scenes, #599: duels per hour as mean, min and max;
+   seconds of fighting an hour as mean and max):
 
-   | Commitment | 480x270 | 960x540 | Mean pile against no duels (480x270, 960x540) |
-   |---|---|---|---|
-   | Chill | 5.9 (5-7) | 5.2 (4-6) | 0.0%, 0.0% |
-   | Steady | 5.9 (5-6) | 5.2 (4-6) | -0.1%, 0.0% |
-   | Committed | 5.7 (3-7) | 4.8 (3-6) | -0.3%, -0.1% |
-   | Relentless | 5.3 (2-7) | 3.2 (1-5) | -0.7%, -0.1% |
+   | Commitment | 480x270 | 960x540 | Fighting s/h (480x270, 960x540) | Mean pile against no duels |
+   |---|---|---|---|---|
+   | Chill | 3.0 (3-3) | 3.0 (2-3) | 51.9 (59.4), 51.4 (59.4) | 0.0%, 0.0% |
+   | Steady | 3.0 (3-3) | 3.0 (2-3) | 51.8 (59.4), 51.5 (59.4) | -0.2%, 0.0% |
+   | Committed | 3.0 (2-3) | 2.8 (2-3) | 51.5 (59.4), 48.3 (59.4) | -0.3%, -0.1% |
+   | Relentless | 2.8 (1-3) | 2.0 (1-3) | 48.9 (59.4), 35.0 (59.4) | -0.5%, -0.1% |
 
-   The standard error of the pile is at most 0.2%. A truce from 6 min reached 8 duels in an hour on
-   480x270, so the shortest is 8. With nobody practicing for 3 to 4 hours the warrior ends up frozen,
+   The standard error of the pile is at most 0.2%. Before #599 (duels of 5 to 8 s, truce of 8 to 12
+   min) it was 5.2 to 5.9 duels and 46 to 52 s of fighting an hour on 480x270, up to 64 s in one hour,
+   and -0.7% of pile at Relentless; without giving the throw its wait back, the longer duels took
+   -0.84%. A truce from 6 min reached 8 duels in an hour on 480x270. With nobody practicing for 3 to 4 hours the warrior ends up frozen,
    and a frozen warrior does not fight: such an hour can have none.
 8. **Control** — magic orb (overlay: its own draggable window; window mode: in-scene):
    click = practice, Ctrl+click = panel, right-click = pause. Panel window edits settings
