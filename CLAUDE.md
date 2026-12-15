@@ -53,7 +53,9 @@ src/
                      modkeys.rs (global Ctrl+Alt state where the OS allows),
                      notice.rs (Windows: a message box when the app cannot start),
                      update_check.rs (asks GitHub once a day for a newer version, anonymously; the
-                     install command the notice copies)
+                     install command the notice copies),
+                     self_update.rs (the notice's "Update": download, SHA-256, swap, and the
+                     hidden `finish-update` helper that opens the new version or puts the old one back)
   lang/              native.rs (the learner's own language: pt-BR | en), text.rs (EVERY
                      user-facing string, both languages, plus topic/language/voice names)
   config/            settings.rs, level.rs (commitment), paths.rs

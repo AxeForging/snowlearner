@@ -34,6 +34,9 @@ pub struct RunArgs {
     /// Your own language: pt-BR or en (overrides config; `setup` saves it).
     #[arg(long, global = true)]
     pub native: Option<String>,
+    /// Set by an update that put this version back (#576): its notice says so.
+    #[arg(long, hide = true)]
+    pub update_failed: bool,
 }
 
 #[derive(Subcommand, Debug)]
@@ -111,6 +114,14 @@ pub enum Cmd {
     /// Print the text of this version's GitHub release (the release workflow publishes it).
     #[command(hide = true)]
     ReleaseNotes,
+    /// Ends an update (#576): the app runs it from the program it replaced, to
+    /// open the new version and put the previous one back if it does not start.
+    #[command(hide = true)]
+    FinishUpdate {
+        /// The app's local port: free once the app has closed.
+        #[arg(long)]
+        port: u16,
+    },
     /// Check what works on this machine and how to fix what doesn't.
     Doctor,
     /// Microphones and speakers: list them, test the mic.

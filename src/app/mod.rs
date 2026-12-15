@@ -16,6 +16,7 @@ use crate::config::paths::Paths;
 use crate::config::settings::Settings;
 use crate::control::hotkeys::Hotkeys;
 use crate::control::ipc::{self, Command};
+use crate::control::self_update::{self, Failure, Files};
 use crate::control::update_check::{self, Route, Update};
 use crate::lang::{Lines, T};
 use crate::learn::deck::Deck;
@@ -38,6 +39,7 @@ use menu::{Action, Item, Menu};
 use platform::{Rect, Resolved, Session};
 use release_notes::{Due, LAST_SEEN_KEY, ReleaseNotes, Version};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use update_notice::{DECLINED_KEY, NOT_NOW_DAYS, NOTICED_KEY, UpdateMarks, UpdateNotice};
 use whats_new::WhatsNew;
@@ -78,6 +80,17 @@ enum UserEvent {
     Ambient(u64, AmbientEvent),
     /// A newer version is out (#571).
     Update(Update),
+    /// How its update goes (#576), from its own thread.
+    Updating(Updating),
+}
+
+#[derive(Debug)]
+enum Updating {
+    /// Bytes so far, out of the total when known.
+    Downloaded(u64, Option<u64>),
+    /// The new version is beside this one, checked.
+    Staged,
+    Failed(Failure),
 }
 
 /// What the ÁUDIO tab cycles through. Loading it can be slow (a TTS server
@@ -112,7 +125,9 @@ impl AudioLists {
     }
 }
 
-pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Result<()> {
+/// `update_failed`: this start comes from an update that put this version
+/// back (#576); its notice says so.
+pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>, update_failed: bool) -> Result<()> {
     crate::speech::trace::line(format_args!("{}", crate::speech::trace::started(env!("CARGO_PKG_VERSION"))));
     // The port first: when it is taken, nothing else has been opened yet.
     let port = settings.ipc_port;
@@ -132,6 +147,7 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Resul
     let history = History::open(&paths.db_file())?;
     let news = whats_new(&history, &ReleaseNotes::built_in(), Version::running());
     let update_marks = update_marks(&history);
+    let update_files = Files::here();
     let event_loop = build_event_loop(&resolved)?;
     let proxy = event_loop.create_proxy();
 
@@ -246,6 +262,13 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Resul
         update_marks,
         update_asked: None,
         update_route: Route::here(),
+        update_files: update_files.clone(),
+        update_cancel: None,
+        update_staged: false,
+        update_failed,
+        previous_at: update_files
+            .filter(|files| files.previous.exists())
+            .map(|_| (Instant::now() + self_update::PREVIOUS_KEPT, 0)),
         clipboard: None,
         progress_at: Instant::now(),
         modifiers: Modifiers::default(),
@@ -303,14 +326,17 @@ fn update_marks(history: &History) -> UpdateMarks {
 /// Whether to ask today if a newer version is out (#571): never with the
 /// setting off or on a build made while `developing`; once a day, and only on a
 /// day with a notice to give. `asked`: the last day this run of the app did.
+/// Right `after_failure` of an update (#576), at once, whatever the marks say.
 fn asks_for_update(
     s: &Settings,
     developing: bool,
     asked: Option<NaiveDate>,
     marks: &UpdateMarks,
     today: NaiveDate,
+    after_failure: bool,
 ) -> bool {
-    s.update_check && !developing && asked != Some(today) && marks.due(today)
+    let due = if after_failure { asked.is_none() } else { asked != Some(today) && marks.due(today) };
+    s.update_check && !developing && due
 }
 
 /// The panel's scale on a screen `screen_h` pixels tall: smaller where
@@ -564,6 +590,16 @@ struct App {
     /// How this copy is updated, found at the start: an update replaces the
     /// file this program runs from.
     update_route: Route,
+    /// The files an update (#576) writes; None when the installer did not put this copy where it is.
+    update_files: Option<Files>,
+    /// Stops the download under way.
+    update_cancel: Option<Arc<AtomicBool>>,
+    /// The new version waits beside this one: the app closes for it once no lesson runs.
+    update_staged: bool,
+    /// This start comes from an update that put this version back.
+    update_failed: bool,
+    /// When to remove the program an earlier update kept, and the tries so far.
+    previous_at: Option<(Instant, u32)>,
     /// What the app copied. X11 has it only while its owner does.
     clipboard: Option<arboard::Clipboard>,
     /// When the PROGRESSO numbers were last read from the history.
@@ -1479,7 +1515,8 @@ impl App {
     fn look_for_update(&mut self) {
         let today = chrono::Local::now().date_naive();
         let marks = &self.update_marks;
-        let asks = asks_for_update(&self.settings, update_check::DEVELOPMENT, self.update_asked, marks, today);
+        let developing = update_check::DEVELOPMENT;
+        let asks = asks_for_update(&self.settings, developing, self.update_asked, marks, today, self.update_failed);
         if !asks || self.update.is_some() {
             return;
         }
@@ -1511,10 +1548,122 @@ impl App {
     }
 
     /// Closes the notice of a newer version for today: it may have been open
-    /// since an earlier day.
+    /// since an earlier day. An update under way stops, and leaves nothing.
     fn close_update(&mut self) {
+        if let Some(cancel) = self.update_cancel.take() {
+            cancel.store(true, Ordering::Relaxed);
+        }
+        if std::mem::take(&mut self.update_staged)
+            && let Some(files) = &self.update_files
+        {
+            let _ = std::fs::remove_file(&files.new);
+        }
         (self.update, self.news_win) = (None, None);
         self.update_noticed();
+    }
+
+    /// Whether this copy can update itself (#576).
+    fn can_update(&self) -> bool {
+        let archive = update_check::ARCHIVE.is_some();
+        self_update::offered(self.update_files.is_some(), update_check::DEVELOPMENT, archive)
+    }
+
+    /// Downloads and checks the new version on its own thread (#576).
+    fn start_update(&mut self) {
+        let (Some(files), Some(notice)) = (self.update_files.clone(), &mut self.update) else { return };
+        if !notice.start() {
+            return; // already under way, or not offered
+        }
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.update_cancel = Some(cancel.clone());
+        let proxy = self.proxy.clone();
+        let tell = proxy.clone();
+        let spawned = std::thread::Builder::new().name("self-update".into()).spawn(move || {
+            let mut shown = None;
+            let staged = self_update::stage(&files, &cancel, |done, total| {
+                // One event per percent, or per MiB when the size is not known.
+                let step = total.map_or(done >> 20, |total| done * 100 / total.max(1));
+                if shown != Some(step) {
+                    shown = Some(step);
+                    let _ = tell.send_event(UserEvent::Updating(Updating::Downloaded(done, total)));
+                }
+            });
+            crate::speech::trace::line(format_args!(
+                "update: {}",
+                staged.map_or_else(|f| format!("{f:?}"), |()| "staged".into())
+            ));
+            let _ = proxy.send_event(UserEvent::Updating(staged.map_or_else(Updating::Failed, |()| Updating::Staged)));
+        });
+        if spawned.is_err() {
+            notice.failed(Failure::Download);
+        }
+        self.news_win = None; // opens again with the progress alone, and what happens next
+    }
+
+    fn updating(&mut self, step: Updating) {
+        let Some(notice) = &mut self.update else { return };
+        match step {
+            Updating::Downloaded(done, total) => notice.downloaded(done, total),
+            Updating::Staged => {
+                notice.staged();
+                self.update_staged = true;
+                self.update_cancel = None;
+            }
+            Updating::Failed(failure) => {
+                notice.failed(failure);
+                self.update_cancel = None;
+                self.news_win = None; // opens again with its text
+            }
+        }
+        self.redraw_notice();
+    }
+
+    fn redraw_notice(&self) {
+        if let Some(w) = &self.news_win {
+            w.surface.window.request_redraw();
+        }
+    }
+
+    /// Puts the new version in place and closes, for the helper to open it
+    /// (#576): only once no lesson runs and neither the panel nor the word card is open.
+    fn hand_over(&mut self, el: &ActiveEventLoop) {
+        let free = self.lesson.is_idle() && self.menu_win.is_none() && self.card_win.is_none();
+        if !self.update_staged || !free {
+            return;
+        }
+        self.update_staged = false;
+        let Some(files) = &self.update_files else { return };
+        let mode = self_update::mode_arg(self.settings.mode);
+        match self_update::hand_over(files, self.settings.ipc_port, &mode) {
+            Ok(()) => {
+                crate::speech::trace::line(format_args!("update: closing for the new version"));
+                el.exit();
+            }
+            Err(failure) => {
+                if let Some(notice) = &mut self.update {
+                    notice.failed(failure);
+                }
+                self.news_win = None;
+            }
+        }
+    }
+
+    /// Removes the program an earlier update kept, once the new one has run
+    /// longer than the helper could still need it (#576).
+    fn remove_previous(&mut self) {
+        let Some((at, tries)) = self.previous_at else { return };
+        if Instant::now() < at {
+            return;
+        }
+        let Some(files) = &self.update_files else { return };
+        self.previous_at = match self_update::remove_previous(files) {
+            Ok(()) => None,
+            Err(_) if tries < 12 => Some((Instant::now() + Duration::from_secs(10), tries + 1)),
+            Err(e) => {
+                eprintln!("could not remove {}: {e}", files.previous.display());
+                None
+            }
+        };
     }
 
     fn update_noticed(&mut self) {
@@ -1528,6 +1677,7 @@ impl App {
     fn update_press(&mut self, button: update_notice::Button) {
         let Some(update) = &mut self.update else { return };
         match button {
+            update_notice::Button::Update => self.start_update(),
             update_notice::Button::Copy => {
                 let text = update.clipboard();
                 let owner = self.clipboard.take().map_or_else(arboard::Clipboard::new, Ok);
@@ -1535,11 +1685,10 @@ impl App {
                 update.copied(copied.is_ok());
                 match copied {
                     Ok(owner) => self.clipboard = Some(owner),
-                    Err(e) => {
-                        eprintln!("could not copy how to update: {e}");
-                        self.news_win = None; // opens again with the text for this
-                    }
+                    Err(e) => eprintln!("could not copy how to update: {e}"),
                 }
+                // Opens again with its new text: where to paste it, or where the command is.
+                self.news_win = None;
             }
             update_notice::Button::NotNow => {
                 let today = chrono::Local::now().date_naive();
@@ -2117,8 +2266,13 @@ impl ApplicationHandler<UserEvent> for App {
             UserEvent::Ambient(run, ev) if run == self.ambient_run && self.ambient.is_some() => self.ambient_event(ev),
             UserEvent::Ambient(..) => {}
             UserEvent::Update(update) => {
-                self.update = Some(UpdateNotice::new(update, Version::running(), self.update_route));
+                let mut notice = UpdateNotice::new(update, Version::running(), self.update_route, self.can_update());
+                if std::mem::take(&mut self.update_failed) {
+                    notice.failed(Failure::Start);
+                }
+                self.update = Some(notice);
             }
+            UserEvent::Updating(step) => self.updating(step),
         }
     }
 
@@ -2137,8 +2291,10 @@ impl ApplicationHandler<UserEvent> for App {
         if !self.lesson.is_idle() {
             self.card_win = None;
         }
+        self.hand_over(el);
         self.update_news(el);
         self.look_for_update();
+        self.remove_previous();
         if self.resolved.overlay
             && let Some(held) = crate::control::modkeys::ctrl_alt_held()
         {
@@ -2251,7 +2407,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let history = || History::open(&dir.path().join("h.sqlite3")).unwrap();
         // Whether a start of the app on that day asks.
-        let asks = |n| asks_for_update(&Settings::default(), false, None, &update_marks(&history()), day(n));
+        let asks = |n| asks_for_update(&Settings::default(), false, None, &update_marks(&history()), day(n), false);
         assert!(asks(0), "nothing kept yet");
         history().set_meta(NOTICED_KEY, &day(0).to_string()).unwrap();
         assert!(!asks(0) && asks(1), "noticed today: no second request either");
@@ -2265,17 +2421,26 @@ mod tests {
     #[test]
     fn an_app_left_open_asks_once_a_day() {
         let (s, marks) = (Settings::default(), UpdateMarks::default());
-        assert!(!asks_for_update(&s, false, Some(day(0)), &marks, day(0)));
-        assert!(asks_for_update(&s, false, Some(day(0)), &marks, day(1)));
+        assert!(!asks_for_update(&s, false, Some(day(0)), &marks, day(0), false));
+        assert!(asks_for_update(&s, false, Some(day(0)), &marks, day(1), false));
+    }
+
+    #[test]
+    fn the_version_an_update_put_back_asks_at_once_and_only_once() {
+        let s = Settings::default();
+        let away = UpdateMarks { noticed: Some(day(0)), declined: Some(day(0)) };
+        assert!(asks_for_update(&s, false, None, &away, day(0), true), "noticed and declined today");
+        assert!(!asks_for_update(&s, false, Some(day(0)), &away, day(0), true));
+        assert!(!asks_for_update(&s, true, None, &away, day(0), true));
     }
 
     #[test]
     fn with_the_check_off_or_on_a_development_build_nothing_is_asked() {
         let (on, marks) = (Settings::default(), UpdateMarks::default());
         let off = Settings { update_check: false, ..Settings::default() };
-        assert!(asks_for_update(&on, false, None, &marks, day(0)));
-        assert!(!asks_for_update(&off, false, None, &marks, day(0)));
-        assert!(!asks_for_update(&on, true, None, &marks, day(0)));
+        assert!(asks_for_update(&on, false, None, &marks, day(0), false));
+        assert!(!asks_for_update(&off, false, None, &marks, day(0), false));
+        assert!(!asks_for_update(&on, true, None, &marks, day(0), false));
     }
 
     #[test]

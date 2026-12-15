@@ -20,6 +20,7 @@
 improvement = [
   { pt-BR = "Ao abrir uma versão nova pela primeira vez, um cartão conta o que mudou.", en = "The first time you open a new version, a card tells you what changed." },
   { pt-BR = "O app avisa quando sai uma versão nova e mostra como atualizar.", en = "The app tells you when a newer version is out and how to update." },
+  { pt-BR = "Um clique em \"Atualizar\" instala a versão nova e abre o app de novo.", en = "One click on \"Update\" installs the new version and opens the app again." },
 ]
 fix = [
   { pt-BR = "O app reconhece \"work it out\" e \"show it off\" ao ouvir o computador.", en = "Listening to the computer now catches \"work it out\" and \"show it off\"." },

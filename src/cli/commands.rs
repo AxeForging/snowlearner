@@ -27,6 +27,10 @@ use std::collections::HashMap;
 use std::io::{Read, Write};
 
 pub fn dispatch(cli: Cli) -> Result<()> {
+    // Before the config: the update's helper must not stop on it (#576).
+    if let Some(Cmd::FinishUpdate { port }) = cli.command {
+        return finish_update(port, &cli.run);
+    }
     let paths = Paths::resolve()?;
     // `setup --lang es --native en` switches both at once: check them together.
     let setup_lang = match &cli.command {
@@ -35,7 +39,7 @@ pub fn dispatch(cli: Cli) -> Result<()> {
     };
     let settings = load_settings(&paths, &cli.run, setup_lang.as_deref())?;
     match cli.command.unwrap_or(Cmd::Run) {
-        Cmd::Run => run(settings, paths, cli.run.level),
+        Cmd::Run => run(settings, paths, cli.run.level, cli.run.update_failed),
         Cmd::Setup { lang, no_model } => setup(settings, &paths, lang.as_deref(), cli.run.native.is_some(), no_model),
         Cmd::Say => remote(&settings, Command::Challenge),
         Cmd::Summary => remote(&settings, Command::Summary),
@@ -75,6 +79,7 @@ pub fn dispatch(cli: Cli) -> Result<()> {
             Ok(())
         }
         Cmd::Model { action: ModelAction::Bench { wav } } => bench_model(&settings, &paths, wav.as_deref()),
+        Cmd::FinishUpdate { port } => finish_update(port, &cli.run),
         Cmd::ReleaseNotes => {
             print!("{}", ReleaseNotes::built_in().release_text(Version::running())?);
             Ok(())
@@ -109,18 +114,24 @@ fn load_settings(paths: &Paths, run: &RunArgs, setup_lang: Option<&str>) -> Resu
 
 /// Starts the app, unless one is already running: that one opens its panel,
 /// and this start ends before touching the log the running app writes to.
-fn run(settings: Settings, paths: Paths, level: Option<Commitment>) -> Result<()> {
+fn run(settings: Settings, paths: Paths, level: Option<Commitment>, update_failed: bool) -> Result<()> {
     let native = settings.native;
     if ipc::send(settings.ipc_port, Command::Menu).is_ok() {
         println!("{}", T::AlreadyRunning.get(native));
         return Ok(());
     }
     let released = console::release_own_console(&paths.log_file());
-    let result = crate::app::run(settings, paths, level);
+    let result = crate::app::run(settings, paths, level, update_failed);
     if let (true, Err(e)) = (released, &result) {
         notice::error(T::StartFailed.get(native), &format!("{e:#}"));
     }
     result
+}
+
+/// The helper of an update (#576), in the mode the app was in.
+fn finish_update(port: u16, run: &RunArgs) -> Result<()> {
+    let mode = crate::control::self_update::mode_arg(run.mode.unwrap_or_default());
+    crate::control::self_update::finish(port, &mode).map(|_| ())
 }
 
 fn remote(settings: &Settings, cmd: Command) -> Result<()> {
