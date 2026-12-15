@@ -33,7 +33,16 @@ side of the screen to the other, each with its own knock and its own hole in the
 last and loudest lands on the frost mage. The flame wave opens a shallow path in the snow
 behind it as it runs (at most 4 px deep, at most 40% of the melt) and its hit melts the rest.
 Every phrase comes **short, complete and polished**: the fuller
-your answer, the bigger the spell and the more it melts. About one right answer in four the
+your answer, the bigger the spell and the more it melts.
+**The hit moves the frost mage by the size of the spell.** A short answer's spark only rocks him;
+a complete answer's fireball makes him hop back about 18 px; a polished answer's blaze throws him
+about 40 px through the air, about 20 px high, over onto his back: he lies in the snow a moment and
+gets up, all in under 2 s, so he is on his feet for your next answer. He always flies away from
+where the spell came from and lands on the snow inside the screen, straight up when his back is
+against the edge. The fire pillar throws him straight up, only the meteor rain's last rock throws
+him, the comet throws him a little farther than a blaze and the fire people only rock him. A spell
+that lands while he is in the air or lying down melts what it always melts and does not throw him
+again; the magic hand can catch him mid-flight. The throw only shows: it melts nothing. About one right answer in four the
 fireball **bursts into fire people** where it lands instead (3, 4 or 6, by how full your
 answer was), flung all over the screen: each thaws its own patch, melting together the same
 snow the fireball would have, a little at a time — you
