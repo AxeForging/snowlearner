@@ -1596,9 +1596,8 @@ impl App {
         });
         if spawned.is_err() {
             notice.failed(Failure::Download);
-            self.news_win = None;
         }
-        self.redraw_notice();
+        self.news_win = None; // opens again with the progress alone, and what happens next
     }
 
     fn updating(&mut self, step: Updating) {
@@ -1686,11 +1685,10 @@ impl App {
                 update.copied(copied.is_ok());
                 match copied {
                     Ok(owner) => self.clipboard = Some(owner),
-                    Err(e) => {
-                        eprintln!("could not copy how to update: {e}");
-                        self.news_win = None; // opens again with the text for this
-                    }
+                    Err(e) => eprintln!("could not copy how to update: {e}"),
                 }
+                // Opens again with its new text: where to paste it, or where the command is.
+                self.news_win = None;
             }
             update_notice::Button::NotNow => {
                 let today = chrono::Local::now().date_naive();
