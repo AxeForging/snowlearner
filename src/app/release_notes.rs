@@ -155,6 +155,14 @@ impl ReleaseNotes {
     /// languages, then how to install. An error when the file says nothing
     /// about it, so a release never goes out without its notes.
     pub fn release_text(&self, version: Version) -> Result<String> {
+        // Installed apps take the newest section as the newest version: a section
+        // ahead of the release would announce a version that does not exist (#582).
+        if let Some(newest) = self.newest().filter(|newest| *newest > version) {
+            bail!(
+                "release-notes.toml has a section for {newest}, newer than the version being released {version}: \
+                 rename or remove it"
+            );
+        }
         let notes = self.of(version);
         if notes.is_empty() && !self.versions.get(&version).is_some_and(|s| s.quiet) {
             bail!("release-notes.toml says nothing about {version}: add its lines, or `quiet = true`");
@@ -226,6 +234,13 @@ mod tests {
             "#,
         )
         .unwrap()
+    }
+
+    /// The fixture as the release of `version` sees it: no section newer than it.
+    fn notes_as_of(version: Version) -> ReleaseNotes {
+        let mut notes = notes();
+        notes.versions.retain(|v, _| *v <= version);
+        notes
     }
 
     fn texts(notes: &[Note]) -> Vec<&str> {
@@ -306,7 +321,7 @@ mod tests {
 
     #[test]
     fn the_release_text_has_the_notes_in_both_languages_and_how_to_install() {
-        let text = notes().release_text(v("0.1.100")).unwrap();
+        let text = notes_as_of(v("0.1.100")).release_text(v("0.1.100")).unwrap();
         let expected = "## Novidades\n\n**Melhorias**\n\n- m100a\n- m100b\n\n**Correções**\n\n- c100\n\n\
                         ## What's new\n\n**Improvements**\n\n- i100a\n- i100b\n\n**Fixes**\n\n- f100\n\n---\n\n";
         assert!(text.starts_with(expected), "{text}");
@@ -318,10 +333,23 @@ mod tests {
 
     #[test]
     fn a_quiet_release_has_only_the_install_text_and_one_without_notes_is_refused() {
-        let quiet = notes().release_text(v("0.1.101")).unwrap();
+        let quiet = notes_as_of(v("0.1.101")).release_text(v("0.1.101")).unwrap();
         assert!(quiet.starts_with("Instale com um comando") && !quiet.contains('#'), "{quiet}");
         let missing = notes().release_text(v("0.1.103")).unwrap_err().to_string();
         assert!(missing.contains("0.1.103") && missing.contains("release-notes.toml"), "{missing}");
+    }
+
+    #[test]
+    fn a_release_refuses_a_file_with_a_section_newer_than_its_version() {
+        let too_new = ReleaseNotes::parse("[\"0.1.120\"]\nquiet = true\n[\"0.1.121\"]\nquiet = true").unwrap();
+        let refused = too_new.release_text(v("0.1.120")).unwrap_err().to_string();
+        assert!(refused.contains("0.1.121") && refused.contains("0.1.120"), "{refused}");
+    }
+
+    #[test]
+    fn a_release_whose_version_is_the_newest_section_is_accepted() {
+        let file = ReleaseNotes::parse("[\"0.1.119\"]\nquiet = true\n[\"0.1.120\"]\nquiet = true").unwrap();
+        assert!(file.release_text(v("0.1.120")).is_ok());
     }
 
     // ------------------------------------------------------------ the real file
