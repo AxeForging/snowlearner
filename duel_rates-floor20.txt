@@ -1,0 +1,9 @@
+480x270 Chill: fighting s/h mean 51.8, max 59.4; duels/h mean 3.00, min 3, max 3; angry meetings/h mean 74.6, max 87; pile 13.57 px with, 13.57 without: +0.04% (se 0.19%, one seed sd 1.8%)
+480x270 Steady: fighting s/h mean 52.0, max 59.4; duels/h mean 3.00, min 3, max 3; angry meetings/h mean 81.9, max 96; pile 24.76 px with, 24.83 without: -0.26% (se 0.14%, one seed sd 1.3%)
+480x270 Committed: fighting s/h mean 52.3, max 59.4; duels/h mean 2.99, min 2, max 3; angry meetings/h mean 72.9, max 86; pile 64.28 px with, 64.48 without: -0.31% (se 0.09%, one seed sd 0.9%)
+480x270 Relentless: fighting s/h mean 50.2, max 59.4; duels/h mean 2.88, min 1, max 3; angry meetings/h mean 49.7, max 64; pile 86.85 px with, 87.33 without: -0.55% (se 0.09%, one seed sd 0.9%)
+960x540 Chill: fighting s/h mean 51.9, max 59.4; duels/h mean 2.99, min 2, max 3; angry meetings/h mean 36.9, max 56; pile 28.24 px with, 28.26 without: -0.08% (se 0.11%, one seed sd 1.1%)
+960x540 Steady: fighting s/h mean 52.4, max 59.4; duels/h mean 2.99, min 2, max 3; angry meetings/h mean 38.2, max 58; pile 51.14 px with, 51.14 without: +0.01% (se 0.07%, one seed sd 0.7%)
+960x540 Committed: fighting s/h mean 50.6, max 59.4; duels/h mean 2.93, min 2, max 3; angry meetings/h mean 25.2, max 42; pile 132.25 px with, 132.38 without: -0.10% (se 0.05%, one seed sd 0.4%)
+960x540 Relentless: fighting s/h mean 35.9, max 59.4; duels/h mean 2.06, min 1, max 3; angry meetings/h mean 10.0, max 23; pile 185.88 px with, 186.11 without: -0.12% (se 0.07%, one seed sd 0.7%)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1313 filtered out; finished in 484.13s
