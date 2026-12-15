@@ -38,7 +38,7 @@ use arrow::{Aim, Arrow};
 use backdrop::{Backdrop, GROUND_BAND};
 use blanket::Blanket;
 use comet::Comet;
-use duel::Duel;
+use duel::{Duel, Throw};
 use fire::{Fire, Flash};
 use form::Form;
 use friends::Friend;
@@ -724,6 +724,7 @@ impl Scene {
         let (mfeet, wfeet) = (self.feet_of(hand::Who::Mage), self.feet_of(hand::Who::Warrior));
         if inside(self.mage.x, mfeet, mage::WIDTH, mage::HEIGHT) {
             self.end_duel();
+            self.mage.end_throw();
             self.grabbed = Some((hand::Who::Mage, x - self.mage.x, mfeet - y));
             self.lift_mage = Some(hand::Lift::new(mfeet));
             let line = *self.rng.pick(Lines::MageHeld.get(self.native));
@@ -748,7 +749,14 @@ impl Scene {
             hand::Who::Mage => (self.lift_mage, self.mage.x + mage::WIDTH as f32 / 2.0),
             hand::Who::Warrior => (self.lift_warrior, self.warrior.x + warrior::WIDTH as f32 / 2.0),
         };
-        lift.map(|l| l.y).or_else(|| self.duel.feet(who, |x| self.feet_y(x))).unwrap_or_else(|| self.feet_y(center))
+        let thrown = match who {
+            hand::Who::Mage => self.mage.flying_feet(|x| self.feet_y(x)),
+            hand::Who::Warrior => None,
+        };
+        lift.map(|l| l.y)
+            .or_else(|| self.duel.feet(who, |x| self.feet_y(x)))
+            .or(thrown)
+            .unwrap_or_else(|| self.feet_y(center))
     }
 
     /// Both are on their own, on the stage, with nothing else going on: only
@@ -1046,16 +1054,27 @@ impl Scene {
         self.mage.start_throw(false);
     }
 
+    /// A fireball's hit with nowhere it came from: it throws him away from
+    /// where he faces.
     fn impact(&mut self, x: f32, y: f32, melt: f32, spell: Spell) {
-        self.struck((x, y), spell, |snow| fireball_melt(snow, x, melt));
+        let ahead = self.mage.x + mage::WIDTH as f32 / 2.0 + self.mage.dir;
+        let blow = mage::throw_by(spell, Form::Fireball).map(|t| (t, ahead));
+        self.struck((x, y), spell, blow, |snow| fireball_melt(snow, x, melt));
     }
 
     /// The spell's hit: its sound, `melt` on the snow, then the flash and fire.
-    fn struck(&mut self, (x, y): (f32, f32), spell: Spell, melt: impl FnOnce(&mut Snow) -> Vec<(f32, f32)>) {
+    /// `blow` is how it throws the frost mage, and the column it came from.
+    fn struck(
+        &mut self,
+        (x, y): (f32, f32),
+        spell: Spell,
+        blow: Option<(Throw, f32)>,
+        melt: impl FnOnce(&mut Snow) -> Vec<(f32, f32)>,
+    ) {
         self.sound(Sound::Impact(spell));
         let melted = melt(&mut self.snow);
         self.steam(melted);
-        self.burst(x, y, spell);
+        self.burst(x, y, spell, blow);
     }
 
     /// Steam over the columns `Snow::melt` or `Snow::strike` sampled.
@@ -1073,7 +1092,7 @@ impl Scene {
 
     /// The spell's hit as it shows: the flash, the fire thrown out and what
     /// the frost mage and the warrior make of it. The snow is not touched.
-    fn burst(&mut self, x: f32, y: f32, spell: Spell) {
+    fn burst(&mut self, x: f32, y: f32, spell: Spell, blow: Option<(Throw, f32)>) {
         self.flashes.push(Flash::new(x, y, spell.flash_radius()));
         for i in 0..20 * spell.radius() as usize {
             let a = self.rng.range(0.0, std::f32::consts::TAU);
@@ -1082,7 +1101,7 @@ impl Scene {
             let life = self.rng.range(0.4, 1.0);
             self.particles.push(Particle::new(Kind::Ember, x, y, a.cos() * sp, a.sin() * sp, life, col));
         }
-        self.spell_landed(x);
+        self.spell_landed(x, blow);
     }
 
     /// What the fireball would melt (px of snow) if it hit `x` now with
@@ -1100,7 +1119,7 @@ impl Scene {
         let him = self.mage.x + mage::WIDTH as f32 / 2.0;
         let chest = self.feet_of(hand::Who::Mage) - 12.0;
         let fb = &mut self.fireballs[i];
-        let (t, spell, power, aimed) = (fb.age - fb.flight, fb.spell, fb.power, fb.to.0);
+        let (t, spell, power, aimed, from) = (fb.age - fb.flight, fb.spell, fb.power, fb.to.0, fb.from.0);
         let Some(mut rain) = fb.rain.take() else { return };
         rain.enter(t, him, self.pace.walk_speed, &mut self.rain_rng);
         while let Some((rock, last)) = rain.strike(t) {
@@ -1110,7 +1129,7 @@ impl Scene {
             };
             rain.share = Some(share);
             if let Some(at) = rain.landing(rock, (him, chest), |x| self.feet_y(x)) {
-                self.rock_struck(at, spell, share, last);
+                self.rock_struck(at, spell, share, last.then_some(from));
             }
         }
         let fb = &mut self.fireballs[i];
@@ -1121,15 +1140,16 @@ impl Scene {
     }
 
     /// A rock of the meteor rain strikes: its crater and its `share` of the
-    /// melt (px). The last one is the spell's hit on the frost mage; the others
-    /// are a short knock, a small flash and a little steam and fire.
-    fn rock_struck(&mut self, (x, y): (f32, f32), spell: Spell, share: f32, last: bool) {
+    /// melt (px). The last one (`last`: the column the rain came from) is the
+    /// spell's hit on the frost mage; the others are a short knock, a small
+    /// flash and a little steam and fire.
+    fn rock_struck(&mut self, (x, y): (f32, f32), spell: Spell, share: f32, last: Option<f32>) {
         let (radius, depth) = meteor::crater(spell);
-        self.sound(if last { Sound::Impact(spell) } else { Sound::RockHit });
+        self.sound(if last.is_some() { Sound::Impact(spell) } else { Sound::RockHit });
         let mut melted = self.snow.strike(x, radius, depth, share);
-        if last {
+        if let Some(from) = last {
             self.steam(melted);
-            self.burst(x, y, spell);
+            self.burst(x, y, spell, mage::throw_by(spell, Form::MeteorRain).map(|t| (t, from)));
             return;
         }
         melted.retain(|(px, _)| (px - x).abs() <= radius);
@@ -1232,16 +1252,40 @@ impl Scene {
         }
     }
 
-    /// What every landed spell does, a hit or a summon: the frost mage
-    /// staggers if it was near him, and the warrior warms and strikes.
-    fn spell_landed(&mut self, x: f32) {
+    /// What every landed spell does, a hit or a summon: if it was near the
+    /// frost mage, its `blow` throws him (#598) or, with none, he staggers;
+    /// and the warrior warms and strikes.
+    fn spell_landed(&mut self, x: f32, blow: Option<(Throw, f32)>) {
         let mx = self.mage.x + mage::WIDTH as f32 / 2.0;
         if (mx - x).abs() < 30.0 {
-            self.mage.stagger();
+            match blow {
+                Some((throw, from)) => self.throw_mage(throw, from),
+                None => self.mage.stagger(),
+            }
         }
         self.warrior.warm_burst();
         let line = if self.finishing_strike() { T::WarriorFinish } else { T::WarriorWarm };
         self.warrior.say(line.get(self.native), 3.0);
+    }
+
+    /// A spell's `throw` sends the frost mage away from `from`, the column it
+    /// came from (#598): he lands on his patrol, inside the stage, and goes
+    /// straight up when there is no room behind him. Held by the magic hand
+    /// or in a duel, he only staggers, as before.
+    fn throw_mage(&mut self, throw: Throw, from: f32) {
+        if self.lift_mage.is_some() || self.duel.on() {
+            self.mage.stagger();
+            return;
+        }
+        let (lo, hi) = self.stage_span();
+        let (min, max) = (lo + 2.0, hi - mage::WIDTH as f32 - 2.0);
+        let x = self.mage.x;
+        let center = x + mage::WIDTH as f32 / 2.0;
+        let away = if center == from { -self.mage.dir } else { (center - from).signum() };
+        let to = (x + away * throw.reach).min(max).max(min);
+        // Already past an edge, he never flies toward the spell.
+        let to = if (to - x) * away < 0.0 { x } else { to };
+        self.mage.launch(throw, to);
     }
 
     /// Whether this cast of `spell` summons (#276), rolled as it is released:
@@ -1295,7 +1339,7 @@ impl Scene {
             let life = self.rng.range(0.3, 0.8);
             self.particles.push(Particle::new(Kind::Ember, x, y, a.cos() * sp, a.sin() * sp, life, col));
         }
-        self.spell_landed(x);
+        self.spell_landed(x, None);
     }
 
     /// A right answer reached the warrior: he finishes the nearest mob within
@@ -1426,7 +1470,8 @@ impl Scene {
             let (vx, vy, life) = (self.rng.range(-8.0, 8.0), self.rng.range(-40.0, -15.0), self.rng.range(0.8, 1.6));
             self.particles.push(Particle::new(Kind::Steam, px, y, vx, vy, life, hex(0xc9d3e8)));
         }
-        self.mage.stagger();
+        let him = self.mage.x + mage::WIDTH as f32 / 2.0;
+        self.throw_mage(mage::COMET_LAUNCH, him - travel);
         self.warrior.say(T::WarriorComet.get(self.native), 3.0);
     }
 
@@ -1811,10 +1856,13 @@ impl Scene {
             } else if let Some(trench) = &fb.trench {
                 // The path already melted its share (#561): the hit takes the rest.
                 let (x, rest) = (fb.x, trench.rest());
-                self.struck((fb.x, fb.y), fb.spell, |snow| snow.strike(x, HIT_RADIUS, HIT_CRATER, rest));
+                let blow = mage::throw_by(fb.spell, fb.form).map(|t| (t, fb.from.0));
+                self.struck((fb.x, fb.y), fb.spell, blow, |snow| snow.strike(x, HIT_RADIUS, HIT_CRATER, rest));
                 self.form_landed(&fb);
             } else {
-                self.impact(fb.x, fb.y, fb.power, fb.spell);
+                let (x, melt) = (fb.x, fb.power);
+                let blow = mage::throw_by(fb.spell, fb.form).map(|t| (t, fb.from.0));
+                self.struck((fb.x, fb.y), fb.spell, blow, |snow| fireball_melt(snow, x, melt));
                 self.form_landed(&fb);
             }
         }
@@ -3085,7 +3133,7 @@ mod tests {
         let mut staggered = false;
         for _ in 0..90 {
             s.step(1.0 / 30.0);
-            staggered |= s.mage.act == mage::Act::Stagger;
+            staggered |= s.mage.act == mage::Act::Stagger || s.mage.thrown().is_some();
         }
         assert!(s.snow.fill() < before, "fireball landed");
         assert!(s.snow.fill() > before * 0.5, "one answer melts only a portion");
@@ -5423,16 +5471,17 @@ mod tests {
     }
 
     #[test]
-    fn only_the_last_rock_staggers_him_and_wakes_the_warrior() {
+    fn only_the_last_rock_throws_him_and_wakes_the_warrior() {
         for (spell, ..) in RAINS {
             let (mut s, mut early) = (wide(4, 60.0), 0);
             strikes(&mut s, spell, Form::MeteorRain, 0.0, |s| {
-                let him = s.mage.act == mage::Act::Stagger;
+                let him = s.mage.act == mage::Act::Stagger || s.mage.thrown().is_some();
                 let line = s.warrior.bubble.as_ref().is_some_and(|b| b.text == T::WarriorWarm.get(s.native));
                 early += usize::from(him || line);
             });
             assert_eq!(early, 0, "{spell:?}: nobody reacts before the last rock");
-            assert_eq!(s.mage.act, mage::Act::Stagger, "{spell:?}: the last one is on him");
+            let want = if spell == Spell::Spark { mage::Act::Stagger } else { mage::Act::Knockback };
+            assert_eq!(s.mage.act, want, "{spell:?}: the last one is on him");
             assert_eq!(s.warrior.bubble.as_ref().unwrap().text, T::WarriorWarm.get(s.native), "{spell:?}");
         }
     }
@@ -6252,7 +6301,7 @@ mod tests {
         let (hit, mage, act) = landed_at.expect("it landed");
         assert!((hit - mage).abs() <= 3.0, "landed at {hit}, the frost mage is at {mage}");
         assert!((hit - far).abs() > 40.0, "not on the deepest snow");
-        assert_eq!(act, mage::Act::Stagger, "he takes the hit");
+        assert_eq!(act, mage::Act::Knockback, "he is thrown");
     }
 
     #[test]
@@ -6575,5 +6624,243 @@ mod tests {
         run(&mut s, 2.0);
         let mut c = Canvas::new(W, 135);
         s.draw(&mut c);
+    }
+
+    /// #598: how a spell that hits the frost mage moved him.
+    #[derive(Debug)]
+    struct Flew {
+        /// His left edge before the hit and once he is on his feet.
+        from: f32,
+        to: f32,
+        /// Away from the fire mage (±1).
+        away: f32,
+        /// Highest his feet went over the snow under him (px).
+        high: f32,
+        lay: bool,
+        thrown: bool,
+        staggered: bool,
+        /// From the hit until he is on his feet (s).
+        took: f32,
+    }
+
+    impl Flew {
+        fn went(&self) -> f32 {
+            (self.to - self.from) * self.away
+        }
+    }
+
+    /// Steps `s` until a hit has landed on the frost mage and his throw is over.
+    fn watch_him(s: &mut Scene, away: f32) -> Flew {
+        let mut f = Flew {
+            from: s.mage.x,
+            to: s.mage.x,
+            away,
+            high: 0.0,
+            lay: false,
+            thrown: false,
+            staggered: false,
+            took: 0.0,
+        };
+        let mut hit = false;
+        for _ in 0..8 * 60 {
+            let x = s.mage.x;
+            s.step(1.0 / 60.0);
+            let (thrown, staggered) = (s.mage.thrown(), s.mage.act == mage::Act::Stagger);
+            if !hit && (thrown.is_some() || staggered) {
+                (hit, f.from) = (true, x);
+            }
+            if !hit {
+                continue;
+            }
+            f.took += 1.0 / 60.0;
+            (f.thrown, f.staggered) = (f.thrown || thrown.is_some(), f.staggered || staggered);
+            // Above the straight line from the snow he left to the snow he lands on.
+            if let Some(t) = thrown.filter(|t| s.mage.t < t.throw.flight) {
+                let half = mage::WIDTH as f32 / 2.0;
+                let (from, to) = (s.feet_y(t.from + half), s.feet_y(t.to + half));
+                let line = from + (to - from) * s.mage.t / t.throw.flight;
+                f.high = f.high.max(line - s.feet_of(hand::Who::Mage));
+            }
+            f.lay |= thrown.is_some_and(|t| t.throw.turns(s.mage.t) == Some(1));
+            if thrown.is_none() && !staggered {
+                f.to = s.mage.x;
+                return f;
+            }
+        }
+        panic!("no hit, or it never ended: {f:?}");
+    }
+
+    /// A right answer of `spell` in `form` on the frost mage at `x` (None:
+    /// in the middle), in a lesson on a wide screen.
+    fn spell_on_him(seed: u64, spell: Spell, form: Option<Form>, x: Option<f32>) -> Flew {
+        let mut s = wide(seed, 20.0);
+        s.summon_odds = 0.0;
+        let pyro = s.pyro.x + mage::WIDTH as f32 / 2.0;
+        s.mage.x = x.unwrap_or(232.0);
+        let away = if s.mage.x + mage::WIDTH as f32 / 2.0 > pyro { 1.0 } else { -1.0 };
+        match form {
+            Some(form) => s.form_next(form),
+            None => s.summon_next(),
+        }
+        s.celebrate(1.0, spell, 0.0);
+        watch_him(&mut s, away)
+    }
+
+    const SPELL_FORMS: [Form; 4] = [Form::Fireball, Form::Phoenix, Form::FlameWave, Form::MeteorRain];
+
+    #[test]
+    fn a_spark_rocks_him_a_fireball_hops_him_back_and_a_blaze_throws_him() {
+        for seed in 0..6 {
+            for form in SPELL_FORMS {
+                let spark = spell_on_him(seed, Spell::Spark, Some(form), None);
+                assert!(spark.staggered && !spark.thrown, "{form:?} spark: {spark:?}");
+                assert!(spark.went().abs() < 10.0 && spark.high < 1.0, "{form:?} spark as today: {spark:?}");
+
+                let hop = spell_on_him(seed, Spell::Fireball, Some(form), None);
+                assert!(hop.thrown && !hop.lay, "{form:?} fireball: {hop:?}");
+                assert!((hop.went() - 18.0).abs() < 0.5, "{form:?} hops back about 18 px: {hop:?}");
+                assert!((4.0..=8.0).contains(&hop.high), "{form:?} a hop: {hop:?}");
+
+                let blaze = spell_on_him(seed, Spell::Blaze, Some(form), None);
+                assert!(blaze.thrown && blaze.lay, "{form:?} blaze lies down: {blaze:?}");
+                assert!((blaze.went() - 40.0).abs() < 0.5, "{form:?} thrown about 40 px: {blaze:?}");
+                assert!((17.0..=23.0).contains(&blaze.high), "{form:?} about 20 px up: {blaze:?}");
+                assert!(blaze.took < 2.0, "{form:?} on his feet within 2 s: {blaze:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_pillar_throws_him_straight_up_and_a_summon_only_rocks_him() {
+        for seed in 0..6 {
+            for (spell, high) in [(Spell::Fireball, 4.0..=8.0), (Spell::Blaze, 17.0..=23.0)] {
+                let pillar = spell_on_him(seed, spell, Some(Form::FirePillar), None);
+                assert!(pillar.thrown && pillar.went() == 0.0, "{spell:?} pillar: {pillar:?}");
+                assert!(high.contains(&pillar.high), "{spell:?} pillar: {pillar:?}");
+                let summon = spell_on_him(seed, spell, None, None);
+                assert!(summon.staggered && !summon.thrown, "{spell:?} summon: {summon:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_comet_throws_him_a_little_farther_than_a_blaze_along_its_way() {
+        for seed in 0..6 {
+            let mut s = wide(seed, 20.0);
+            s.set_practicing(false);
+            run(&mut s, 2.0);
+            s.comet();
+            let travel = s.comet.as_ref().unwrap().travel();
+            let comet = watch_him(&mut s, travel);
+            assert!(comet.thrown && comet.lay, "{comet:?}");
+            let room = (s.stage_span().1 - mage::WIDTH as f32 - 2.0 - comet.from) * travel.max(0.0)
+                + (comet.from - 2.0) * (-travel).max(0.0);
+            if room >= mage::COMET_LAUNCH.reach {
+                assert!((comet.went() - mage::COMET_LAUNCH.reach).abs() < 0.5, "seed {seed}: {comet:?}");
+                assert!(comet.went() > 40.0);
+            }
+            assert!(comet.took < 2.0, "{comet:?}");
+        }
+    }
+
+    #[test]
+    fn against_the_edge_he_goes_straight_up_and_always_lands_on_the_stage() {
+        for seed in 0..8 {
+            let s = wide(seed, 20.0);
+            let pyro = s.pyro.x + mage::WIDTH as f32 / 2.0;
+            let (lo, hi) = (2.0, 480.0 - mage::WIDTH as f32 - 2.0);
+            // At the edge away from the fire mage, then a step in from it.
+            let edge = if pyro < 240.0 { hi } else { lo };
+            for x in [edge, edge + (240.0 - edge).signum() * 10.0] {
+                let f = spell_on_him(seed, Spell::Blaze, Some(Form::Fireball), Some(x));
+                assert!(f.thrown, "{f:?}");
+                assert!((lo..=hi).contains(&f.to), "seed {seed}: lands on the stage: {f:?}");
+                assert!(f.went() >= 0.0, "never toward the fire mage: {f:?}");
+                assert!(f.went() <= 10.0 + 1e-3, "no room left, no farther: {f:?}");
+                assert!(f.high > 15.0, "still up in the air: {f:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_spell_that_lands_while_he_is_thrown_melts_its_share_and_does_not_throw_him_again() {
+        let mut s = wide(3, 40.0);
+        s.mage.x = 200.0;
+        let mx = s.mage.x + mage::WIDTH as f32 / 2.0;
+        s.impact(mx, 100.0, s.pace.melt_fraction, Spell::Blaze);
+        let first = s.mage.thrown().expect("thrown");
+        for wait in [0.3, 1.0] {
+            run(&mut s, wait - if wait > 0.5 { 0.3 } else { 0.0 });
+            let before = s.snow.total();
+            let mx = s.mage.x + mage::WIDTH as f32 / 2.0;
+            s.impact(mx, 100.0, s.pace.melt_fraction, Spell::Blaze);
+            assert!(s.snow.total() < before, "it melts what it always melts");
+            assert_eq!(s.mage.thrown(), Some(first), "at {wait} s: the same throw goes on");
+            assert_eq!(s.mage.act, mage::Act::Knockback);
+        }
+    }
+
+    #[test]
+    fn the_magic_hand_ends_a_throw_and_no_ski_run_starts_while_he_is_thrown() {
+        for seed in [3, 7, 11] {
+            let mut s = on_a_peak(seed, true, 1.2);
+            let mx = s.mage.x + mage::WIDTH as f32 / 2.0;
+            s.impact(mx, 60.0, 0.0, Spell::Blaze);
+            assert!(s.mage.thrown().is_some());
+            while s.mage.thrown().is_some() {
+                s.step(1.0 / 60.0);
+                assert!(s.mage_run.is_none() && !s.mage.sliding, "seed {seed}: no ski run while thrown");
+            }
+        }
+        let mut s = wide(5, 20.0);
+        let mx = s.mage.x + mage::WIDTH as f32 / 2.0;
+        s.impact(mx, 100.0, 0.0, Spell::Blaze);
+        run(&mut s, 0.3);
+        let (x, feet) = (s.mage.x + 8.0, s.feet_of(hand::Who::Mage));
+        assert_eq!(s.grab_at(x, feet - 10.0), Some(hand::Who::Mage), "caught in the air");
+        assert_eq!(s.mage.thrown(), None, "the hand ends the throw");
+        s.release();
+        run(&mut s, 2.0);
+        assert!(s.lift_mage.is_none());
+        assert_eq!(s.mage.act, mage::Act::Watch, "back to watching the lesson");
+    }
+
+    /// Risk of #598: a later crater falls where he landed. Today he only
+    /// staggered: `today` puts him back where he was and staggers him instead.
+    fn ten_blazes(seed: u64, today: bool) -> f32 {
+        let mut s = wide(seed, 30.0);
+        s.summon_odds = 0.0;
+        let before = s.snow.total();
+        for _ in 0..10 {
+            s.celebrate(1.0, Spell::Blaze, 0.0);
+            for _ in 0..(3.5 * 60.0) as usize {
+                let x = s.mage.x;
+                s.step(1.0 / 60.0);
+                if today && s.mage.thrown().is_some() {
+                    s.mage.end_throw();
+                    s.mage.x = x;
+                    s.mage.stagger();
+                }
+            }
+        }
+        (before - s.snow.total()) / before
+    }
+
+    #[test]
+    fn ten_blazes_in_a_row_melt_what_they_melted_before_the_throw() {
+        for seed in 0..6 {
+            let (now, today) = (ten_blazes(seed, false), ten_blazes(seed, true));
+            assert!(today > 0.3, "seed {seed}: ten blazes melt plenty: {today}");
+            assert!((now - today).abs() <= 0.03, "seed {seed}: {now} melted, {today} before");
+        }
+    }
+
+    #[test]
+    fn a_scene_with_no_spell_never_throws_him() {
+        let mut s = Scene::new(240, 135, 9, Commitment::Relentless.pace(), true);
+        for _ in 0..(400.0 * 30.0) as usize {
+            s.step(1.0 / 30.0);
+            assert!(s.mage.thrown().is_none(), "nothing threw him");
+        }
     }
 }

@@ -77,6 +77,10 @@ const KNOCKBACK_RISE: f32 = 26.0;
 /// Then he lies there and gets up, as after a fall on skis; he is flat until `LIE_S`.
 const DOWN_S: f32 = warrior::TUMBLE_S;
 const LIE_S: f32 = 1.3;
+/// The duel's throw: over and over (six quarter turns) and flat on his back.
+/// Its `reach` is drawn for each fight from `KNOCKBACK`.
+const KNOCKBACK_THROW: Throw =
+    Throw { reach: KNOCKBACK.0, rise: KNOCKBACK_RISE, flight: KNOCKBACK_S, spin: 6, lie: LIE_S, down: DOWN_S };
 
 /// How long they stop to show their anger (s).
 const ANGER_S: f32 = 1.6;
@@ -129,12 +133,98 @@ pub enum Meeting {
     Anger,
 }
 
+/// A throw through the air (#495, #598), shared by the duel's last blow and
+/// the spells that hit the frost mage: how far and how high he flies, how
+/// long he is in the air, how he turns on the way, and how long he stays down.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Throw {
+    /// Sideways (px); 0 throws him straight up.
+    pub reach: f32,
+    /// Above the straight line from where he leaves to where he lands (px).
+    pub rise: f32,
+    /// In the air (s).
+    pub flight: f32,
+    /// Quarter turns backward in the air: 0 keeps him on his feet; 2 and 6
+    /// land him flat on his back.
+    pub spin: u8,
+    /// From the landing, flat on the snow this long (s)…
+    pub lie: f32,
+    /// …and down this long before he is on his feet and the throw is over (s).
+    pub down: f32,
+}
+
+impl Throw {
+    /// A throw whose arc falls under `gravity` (px/s²): its rise follows from
+    /// the time in the air, as for anything thrown up.
+    pub const fn falling(reach: f32, flight: f32, gravity: f32, spin: u8, lie: f32, down: f32) -> Throw {
+        Throw { reach, rise: gravity * flight * flight / 8.0, flight, spin, lie, down }
+    }
+
+    /// The same throw with no sideways reach: straight up and down.
+    pub const fn straight_up(self) -> Throw {
+        Throw { reach: 0.0, ..self }
+    }
+
+    /// Quarter turns backward `t` seconds into it: over in the air, flat on
+    /// his back while he lies, then None once he is up.
+    pub fn turns(&self, t: f32) -> Option<u8> {
+        if t < self.flight {
+            let spin = (f32::from(self.spin) - 0.01).max(0.0);
+            Some((t / self.flight * spin) as u8 % 4)
+        } else {
+            (t < self.flight + self.lie).then_some(1)
+        }
+    }
+
+    /// On his feet again, `t` seconds into it.
+    pub fn over(&self, t: f32) -> bool {
+        t >= self.flight + self.down
+    }
+
+    /// The whole of it, from the blow to on his feet (s).
+    pub fn length(&self) -> f32 {
+        self.flight + self.down
+    }
+
+    /// The fastest he goes sideways (px/s).
+    pub fn speed(&self) -> f32 {
+        self.reach / self.flight
+    }
+}
+
+/// A throw from one place to another: the left edges of whoever flies, where
+/// the blow reached him and where he lands.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Thrown {
+    pub throw: Throw,
+    pub from: f32,
+    pub to: f32,
+}
+
+impl Thrown {
+    /// His left edge `t` seconds into it.
+    pub fn x(&self, t: f32) -> f32 {
+        self.from + (self.to - self.from) * (t / self.throw.flight).min(1.0)
+    }
+
+    /// Where his feet are `t` seconds into it, `half` his width: None once he
+    /// is on the snow. The arc goes from the snow where he left to the snow
+    /// where he lands, never under the snow below him.
+    pub fn feet(&self, t: f32, half: f32, surface: impl Fn(f32) -> f32) -> Option<f32> {
+        if t >= self.throw.flight {
+            return None;
+        }
+        let k = t / self.throw.flight;
+        let (from, to) = (surface(self.from + half), surface(self.to + half));
+        let y = from + (to - from) * k - self.throw.rise * 4.0 * k * (1.0 - k);
+        Some(y.min(surface(self.x(t) + half)))
+    }
+}
+
 /// The loser in the air, then lying on the snow.
-struct Thrown {
+struct Loser {
     who: Who,
-    /// His left edge, where the blow reached him and where he lands.
-    from: f32,
-    to: f32,
+    thrown: Thrown,
     t: f32,
 }
 
@@ -152,7 +242,7 @@ struct Fight {
     flash: Option<Flash>,
     /// Ice, frost and sparks of the blows.
     bits: Vec<Particle>,
-    thrown: Option<Thrown>,
+    thrown: Option<Loser>,
 }
 
 enum State {
@@ -199,7 +289,7 @@ fn dash(x: f32, to: f32, dt: f32) -> f32 {
 /// Quarter turns backward of someone thrown `t` seconds ago: over and over in
 /// the air, flat on his back, then None once he is up.
 pub fn turns(t: f32) -> Option<u8> {
-    if t < KNOCKBACK_S { Some((t / KNOCKBACK_S * 5.99) as u8 % 4) } else { (t < KNOCKBACK_S + LIE_S).then_some(1) }
+    KNOCKBACK_THROW.turns(t)
 }
 
 impl Duel {
@@ -331,7 +421,7 @@ impl Duel {
 
     fn flying(&self) -> Option<Who> {
         match &self.state {
-            State::Fight(Fight { thrown: Some(l), .. }) if l.t < KNOCKBACK_S => Some(l.who),
+            State::Fight(Fight { thrown: Some(l), .. }) if l.t < l.thrown.throw.flight => Some(l.who),
             _ => None,
         }
     }
@@ -339,14 +429,10 @@ impl Duel {
     /// Where `who`'s feet are while he flies: None on the snow.
     pub fn feet(&self, who: Who, surface: impl Fn(f32) -> f32) -> Option<f32> {
         let State::Fight(Fight { thrown: Some(l), .. }) = &self.state else { return None };
-        if l.who != who || l.t >= KNOCKBACK_S {
+        if l.who != who {
             return None;
         }
-        let half = width(who) / 2.0;
-        let k = l.t / KNOCKBACK_S;
-        let (from, to) = (surface(l.from + half), surface(l.to + half));
-        let y = from + (to - from) * k - KNOCKBACK_RISE * 4.0 * k * (1.0 - k);
-        Some(y.min(surface(l.from + (l.to - l.from) * k + half)))
+        l.thrown.feet(l.t, width(who) / 2.0, surface)
     }
 
     /// What flies between them, over both.
@@ -398,7 +484,7 @@ impl Fight {
     }
 
     fn over(&self) -> bool {
-        self.thrown.as_ref().is_some_and(|l| l.t >= KNOCKBACK_S + DOWN_S)
+        self.thrown.as_ref().is_some_and(|l| l.thrown.throw.over(l.t))
     }
 
     fn step(
@@ -619,7 +705,8 @@ impl Fight {
             warrior.warmth = (warrior.warmth - COST).max(WARMTH_FLOOR.min(warrior.warmth));
             warrior.shell = 0.0;
         }
-        self.thrown = Some(Thrown { who, from, to, t: 0.0 });
+        let throw = Throw { reach: self.throw, ..KNOCKBACK_THROW };
+        self.thrown = Some(Loser { who, thrown: Thrown { throw, from, to }, t: 0.0 });
     }
 
     /// The loser flies, lies there and gets up; the winner shakes his weapon.
@@ -627,8 +714,8 @@ impl Fight {
         let Some(l) = &mut self.thrown else { return };
         let before = l.t;
         l.t += dt;
-        let (t, who) = (l.t, l.who);
-        let x = l.from + (l.to - l.from) * (t / KNOCKBACK_S).min(1.0);
+        let (t, who, flight) = (l.t, l.who, l.thrown.throw.flight);
+        let x = l.thrown.x(t);
         let gloats = t > REEL_S;
         match who {
             Who::Mage => {
@@ -644,7 +731,7 @@ impl Fight {
                 mage.pose(act, t);
             }
         }
-        if before < KNOCKBACK_S && t >= KNOCKBACK_S {
+        if before < flight && t >= flight {
             let x = x + width(who) / 2.0;
             let y = surface(x) - 1.0;
             for i in 0..14 {

@@ -1,6 +1,9 @@
 //! The frost mage: patrols the bottom of the screen, throws ice, summons friends.
 
+use super::duel::{Throw, Thrown};
+use super::form::Form;
 use super::ice::{CUBE_FRAMES, ICE_PAL};
+use super::pyro::Spell;
 use crate::render::canvas::{Canvas, Rgba, hex};
 
 const PAL: &[(char, Rgba)] = &[
@@ -64,8 +67,9 @@ pub enum Act {
     Duel,
     /// Angry at the warrior: shakes his staff at him.
     Anger,
-    /// Thrown by the last blow of a duel: turns over in the air, lies on his
-    /// back and gets up (`duel::turns`).
+    /// Thrown by the last blow of a duel (`duel::turns`), or by a spell
+    /// (`Mage::launch`, #598): flies, maybe turns over and lies on his back,
+    /// and gets up.
     Knockback,
 }
 
@@ -95,6 +99,8 @@ pub struct Mage {
     moving: bool,
     /// What he says once the current bubble ends (the taunt's second bubble).
     next_line: Option<super::warrior::Bubble>,
+    /// Thrown by a spell (#598), `t` seconds ago; a duel's throw is the duel's.
+    thrown: Option<Thrown>,
 }
 
 pub const CHARGE: f32 = 0.7;
@@ -107,6 +113,33 @@ const STAGGER: f32 = 1.0;
 pub const BOARD_S: f32 = 3.5;
 /// The board is this much longer than his boots on each side (px).
 const BOARD_OVERHANG: i32 = 3;
+
+// How a spell throws him (#598): design judgment from the project's
+// game-designer, with no source behind it. Its size alone sets the throw
+// (the speed of the spell depends on where the fire mage stands, which the
+// learner does not see); a spark and a summon only rock him (`stagger`).
+
+/// The pull on him in the air (px/s²): a little lighter than the duel's
+/// (≈ 424), so the slower arcs stay readable.
+pub const GRAVITY: f32 = 340.0;
+/// A fireball: a hop back, about 18 px and 6 px up, landing on his feet.
+pub const HOP: Throw = Throw::falling(18.0, 0.38, GRAVITY, 0, 0.0, 0.2);
+/// A blaze: about 40 px and 20 px up, over onto his back; he lies there, then
+/// gets up. Under 2 s in all.
+pub const LAUNCH: Throw = Throw::falling(40.0, 0.69, GRAVITY, 2, 0.8, 1.1);
+/// The comet: a little farther and higher than a blaze.
+pub const COMET_LAUNCH: Throw = Throw::falling(44.0, 0.75, GRAVITY, 2, 0.9, 1.2);
+
+/// How a right answer's spell of `spell` size, in `form`, throws him: None
+/// only rocks him. The fire pillar rises under him, so it throws him straight up.
+pub fn throw_by(spell: Spell, form: Form) -> Option<Throw> {
+    let throw = match spell {
+        Spell::Spark => return None,
+        Spell::Fireball => HOP,
+        Spell::Blaze => LAUNCH,
+    };
+    Some(if form == Form::FirePillar { throw.straight_up() } else { throw })
+}
 
 fn lerp2(a: (f32, f32), b: (f32, f32), t: f32) -> (f32, f32) {
     let t = t.clamp(0.0, 1.0);
@@ -130,6 +163,7 @@ impl Mage {
             sliding: false,
             moving: false,
             next_line: None,
+            thrown: None,
         }
     }
 
@@ -240,8 +274,44 @@ impl Mage {
         }
     }
 
+    /// Rocked by a hit; one that lands while he is thrown leaves him be.
     pub fn stagger(&mut self) {
-        self.set(Act::Stagger);
+        if self.thrown.is_none() {
+            self.set(Act::Stagger);
+        }
+    }
+
+    /// Thrown by a spell (#598) to `to`, his left edge where he lands: he
+    /// flies backward, facing where the blow came from. A hit while he is
+    /// already thrown does not throw him again.
+    pub fn launch(&mut self, throw: Throw, to: f32) {
+        if self.thrown.is_some() {
+            return;
+        }
+        if to != self.x {
+            self.dir = if to > self.x { -1.0 } else { 1.0 };
+        }
+        self.thrown = Some(Thrown { throw, from: self.x, to });
+        self.moving = false;
+        self.set(Act::Knockback);
+    }
+
+    /// The spell's throw he is in, in the air, lying down or getting up.
+    pub fn thrown(&self) -> Option<Thrown> {
+        self.thrown
+    }
+
+    /// The throw is cut short (the magic hand took him): back on his feet.
+    pub fn end_throw(&mut self) {
+        if self.thrown.take().is_some() {
+            self.set(self.rest());
+        }
+    }
+
+    /// Where his feet are while a spell's throw has him in the air: None on
+    /// the snow. `surface` is the snow under a column.
+    pub fn flying_feet(&self, surface: impl Fn(f32) -> f32) -> Option<f32> {
+        self.thrown?.feet(self.t, WIDTH as f32 / 2.0, surface)
     }
 
     /// Strikes a pose of a duel, `t` seconds into it (#495). The scene does
@@ -307,6 +377,15 @@ impl Mage {
             Act::Summon if self.t > SUMMON => {
                 self.set(self.rest());
                 Some(Event::Summoned)
+            }
+            Act::Knockback => {
+                let thrown = self.thrown?;
+                self.x = thrown.x(self.t).min(max_x).max(min_x);
+                if thrown.throw.over(self.t) {
+                    self.thrown = None;
+                    self.set(self.rest());
+                }
+                None
             }
             Act::Stagger => {
                 // Knocked back, away from where he faces.
@@ -379,7 +458,11 @@ impl Mage {
     }
 
     pub fn draw(&self, c: &mut Canvas, feet_y: f32, time: f32) {
-        if let Some(turns) = (self.act == Act::Knockback).then_some(self.t).and_then(super::duel::turns) {
+        let turns = match self.thrown {
+            Some(thrown) => thrown.throw.turns(self.t),
+            None => super::duel::turns(self.t),
+        };
+        if let Some(turns) = turns.filter(|_| self.act == Act::Knockback) {
             self.draw_turned(c, feet_y, turns);
             return;
         }
@@ -671,6 +754,80 @@ mod tests {
         assert!(c.bytes().chunks(4).all(|p| p[3] == 0 || p[3] == 255), "1-bit alpha");
         assert!(c.opaque_in(8, 30, 24, 2) >= 16, "a deck under the boots, wider than him");
         assert_eq!(c.opaque_in(0, 32, 40, 8), 0, "on the snow, not in it");
+    }
+
+    /// #598: the throw of each spell size, and of each form.
+    #[test]
+    fn a_bigger_spell_throws_him_farther_and_higher() {
+        assert_eq!(throw_by(Spell::Spark, Form::Fireball), None, "a spark only rocks him");
+        let hop = throw_by(Spell::Fireball, Form::Fireball).expect("a fireball throws");
+        let launch = throw_by(Spell::Blaze, Form::Phoenix).expect("a blaze throws");
+        assert_eq!((hop.reach, launch.reach), (18.0, 40.0));
+        assert!((hop.rise - 6.0).abs() < 1.0, "a hop: {} px up", hop.rise);
+        assert!((launch.rise - 20.0).abs() < 1.5, "a blaze: {} px up", launch.rise);
+        assert!(COMET_LAUNCH.reach > launch.reach && COMET_LAUNCH.reach <= launch.reach + 8.0, "a little farther");
+        assert_eq!((hop.lie, hop.spin), (0.0, 0), "a hop lands him on his feet");
+        assert!(launch.lie > 0.5 && launch.down > launch.lie, "a blaze lays him down, then he gets up");
+        let pillar = throw_by(Spell::Blaze, Form::FirePillar).unwrap();
+        assert_eq!((pillar.reach, pillar.rise), (0.0, launch.rise), "the pillar throws him straight up");
+        for form in [Form::Fireball, Form::Phoenix, Form::FlameWave, Form::MeteorRain] {
+            assert_eq!(throw_by(Spell::Blaze, form), Some(LAUNCH), "{form:?}");
+        }
+    }
+
+    /// FR2 and the lesson's pace: each arc falls under `GRAVITY`, close to the
+    /// duel's, never faster sideways than `slide::V_MAX`, and is over within
+    /// 2 s, well before the next answer can be heard (`RESULT_SECONDS`, 3.5 s).
+    #[test]
+    fn every_throw_falls_under_gravity_readable_and_short() {
+        let duel = 8.0 * 26.0 / (0.7 * 0.7);
+        assert!((0.75..=1.0).contains(&(GRAVITY / duel)), "{GRAVITY} vs the duel's {duel}");
+        for throw in [HOP, LAUNCH, COMET_LAUNCH] {
+            let g = 8.0 * throw.rise / (throw.flight * throw.flight);
+            assert!((g - GRAVITY).abs() < 1e-2, "{throw:?}: {g}");
+            assert!(throw.speed() <= super::super::slide::V_MAX, "{throw:?}: {} px/s", throw.speed());
+            assert!(throw.length() < 2.0, "{throw:?}: {} s", throw.length());
+        }
+    }
+
+    fn launched(throw: Throw, to: f32) -> (Mage, Vec<(f32, Option<u8>)>) {
+        let mut m = Mage::new(100.0);
+        m.watch(true);
+        m.launch(throw, to);
+        let mut path = vec![];
+        while m.thrown().is_some() {
+            path.push((m.x, m.thrown().unwrap().throw.turns(m.t)));
+            m.step(1.0 / 60.0, 10.0, 0.0, 200.0, 0.5);
+            assert!(path.len() < 300, "the throw ends");
+        }
+        (m, path)
+    }
+
+    #[test]
+    fn a_launch_flies_him_backward_lays_him_down_and_he_gets_up_where_he_landed() {
+        let (m, path) = launched(LAUNCH, 140.0);
+        assert_eq!(m.dir, -1.0, "he faces where the blow came from");
+        assert_eq!(m.x, 140.0);
+        assert_eq!(m.act, Act::Watch, "back to watching the lesson");
+        let lying = path.iter().filter(|(_, turns)| *turns == Some(1)).count() as f32 / 60.0;
+        assert!(lying >= LAUNCH.lie, "lies down {lying} s");
+        assert!(path.windows(2).all(|w| w[1].0 >= w[0].0), "never back toward the spell");
+        let (_, hop) = launched(HOP, 82.0);
+        assert!(hop.iter().all(|(_, turns)| *turns != Some(1)), "a hop never lays him down");
+    }
+
+    #[test]
+    fn a_second_hit_neither_throws_him_again_nor_rocks_him() {
+        let mut m = Mage::new(100.0);
+        m.launch(LAUNCH, 60.0);
+        m.step(0.3, 10.0, 0.0, 200.0, 0.5);
+        let (x, t) = (m.x, m.t);
+        m.launch(LAUNCH, 140.0);
+        m.stagger();
+        assert_eq!((m.act, m.t, m.x), (Act::Knockback, t, x));
+        assert_eq!(m.thrown().unwrap().to, 60.0, "the first throw goes on");
+        m.end_throw();
+        assert_eq!((m.act, m.thrown()), (Act::Walk, None), "the magic hand ends it");
     }
 
     /// #453: a stage narrower than the patrol (min_x > max_x) used to bounce
