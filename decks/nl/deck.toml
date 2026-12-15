@@ -1,3 +1,15 @@
+# Where the levels come from (#592): every Dutch item (here and in decks/nl.basics.toml) was
+# checked against NT2Lex, a CEFR-graded lexicon of Dutch as a foreign language (Tack, François,
+# Desmet & Fairon 2018, https://cental.uclouvain.be/cefrlex/nt2lex/, CC BY-NC-SA 4.0; only used
+# as evidence, no data is shipped). NT2Lex counts words in textbook reading texts at A1 to C1.
+# Rule: an item moves up when a key word of its `say` first appears in NT2Lex two or more levels
+# above the item's level (PRE-A1 counts as A1); it moves to the lowest level that rule accepts.
+# A word that appears earlier never moves an item down (grammar and situation also set the level),
+# and a word NT2Lex lacks is no evidence ("beetje", "sorry" and "hoi" are missing too). Spoken
+# routines and cognates in the basics deck ("Doei", "Pardon", "Aangenaam", "Ambulance!", "Retour",
+# "Contant") stay at PRE-A1, and "Medium, graag." (the English cooking word) at A1, by the
+# language-teacher's judgement against the rule: a reading corpus barely holds them.
+# Every other level is the language-teacher's judgement, which NT2Lex did not contradict.
 language = "nl"
 native = "pt-BR"
 language_name = "holandês"

@@ -20,7 +20,7 @@ accept = ["Ik wil graag bestellen", "Mogen we bestellen?"]
 
 [[phrase]]
 topic = "restaurante"
-level = "A1"
+level = "B1"
 situation = "Você não conhece os pratos holandeses do cardápio."
 say = "Wat raad je aan?"
 polished = "Ik ken de gerechten niet zo goed. Wat zou u aanraden?"
@@ -51,7 +51,7 @@ tip = "'Doe mij...' é o jeito coloquial de pedir no bar."
 
 [[phrase]]
 topic = "restaurante"
-level = "A1"
+level = "A2"
 situation = "O garçom recomenda o prato do dia, que tem carne."
 say = "Ik ben vegetariër."
 polished = "Ik ben vegetariër, heeft u iets zonder vlees?"
