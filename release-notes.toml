@@ -16,6 +16,11 @@
 # are mandatory. A version with nothing to tell says so instead: `quiet = true`.
 # How to write one, with a bad example: docs/development.md#release-notes
 
+["0.1.120"]
+fix = [
+  { pt-BR = "Sem permissão para gravar na pasta, a atualização avisa antes de baixar.", en = "If the app's folder is read-only, the update says so before downloading." },
+]
+
 ["0.1.119"]
 improvement = [
   { pt-BR = "Ao abrir uma versão nova pela primeira vez, um cartão conta o que mudou.", en = "The first time you open a new version, a card tells you what changed." },

@@ -113,6 +113,9 @@ fn stage_from(
     mut progress: impl FnMut(u64, Option<u64>),
 ) -> Result<(), Failure> {
     let staged = (|| {
+        // A folder that cannot take a new file fails here, before any request. The file is
+        // left for the download to write over; the end of this function removes it.
+        File::create(&files.part).map_err(|_| Failure::Disk)?;
         let agent = agent(base, limits);
         let url = |file: &str| format!("{}/{file}", base.trim_end_matches('/'));
         let expected = checksum(&agent, &url(&format!("{archive}.sha256")))?;
@@ -784,13 +787,15 @@ mod tests {
         let (dir, files) = installed();
         fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o555)).unwrap();
         let writable = File::create(dir.path().join("probe")).is_ok();
-        let staged = Release::good().stage(&files);
+        let release = Release::good();
+        let staged = release.stage(&files);
         let _ = fs::remove_file(dir.path().join("probe"));
         fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o755)).unwrap();
         if writable {
             return; // this user writes anywhere (root in a container): nothing to prove here
         }
         assert_eq!(staged, Err(Failure::Disk));
+        assert!(release.asked.lock().unwrap().is_empty(), "no request before the folder is known to take a file");
         untouched(dir.path(), &files);
     }
 

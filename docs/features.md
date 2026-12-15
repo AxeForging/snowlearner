@@ -388,8 +388,9 @@ button shows the download in percent, and a second click does nothing.
 4. About a minute and a half after the new version opens, it removes `snowlearner.previous`.
 
 If anything fails — no internet, a cut download, a SHA-256 that is missing or does not match, a full disk or
-a folder it cannot write to — nothing is replaced, the version you had keeps working, and the notice says
-what happened and still offers the command. Closing the notice while it downloads stops the download.
+a folder it cannot write to (found before anything is downloaded) — nothing is replaced, the version you had
+keeps working, and the notice says what happened and still offers the command. Closing the notice while it
+downloads stops the download.
 
 What stays: your settings, your history and the speech models live in the data folder, which the update
 never touches. The program keeps its place, so the Start menu shortcut, the `PATH`, the GNOME shortcuts and
