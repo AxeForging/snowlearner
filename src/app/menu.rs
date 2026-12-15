@@ -315,6 +315,17 @@ fn each<V>(s: &Settings, values: impl IntoIterator<Item = V>, set: impl Fn(&mut 
         .collect()
 }
 
+/// Of `languages`, those this native can learn: never their own, nor a
+/// `builtin` one missing from `readable` (no deck written or translated for them).
+fn offered(languages: &[String], native: Native, builtin: &[&str], readable: &[&str]) -> Vec<String> {
+    languages
+        .iter()
+        .filter(|l| !native.is(l))
+        .filter(|l| !builtin.contains(&l.as_str()) || readable.contains(&l.as_str()))
+        .cloned()
+        .collect()
+}
+
 /// A key being typed, as the panel shows it: stars, but its last four
 /// characters, so the learner sees the paste landed without showing the key.
 fn hidden(key: &str) -> String {
@@ -978,14 +989,7 @@ impl Menu {
     /// Languages this native can learn: never their own, nor a built-in deck
     /// with no version for them (written for another native, no overlay).
     fn learnable(&self, native: Native) -> Vec<String> {
-        let readable = Deck::languages_for(native);
-        let builtin = Deck::builtin_languages();
-        self.languages
-            .iter()
-            .filter(|l| !native.is(l))
-            .filter(|l| !builtin.contains(&l.as_str()) || readable.contains(&l.as_str()))
-            .cloned()
-            .collect()
+        offered(&self.languages, native, Deck::builtin_languages(), &Deck::languages_for(native))
     }
 
     fn value(&self, item: Item, s: &Settings) -> String {
@@ -1535,6 +1539,20 @@ mod tests {
         assert_eq!(m.key(Key::Right, &mut s), Action::Changed(Item::Native));
         assert_eq!((s.native, s.learning.as_str()), (Native::En, "nl"), "still learnable: kept");
         assert_eq!(m.value(Item::Language, &s), "Dutch");
+    }
+
+    /// #594: every built-in deck reaches both natives today, so the readable
+    /// list comes in as data: Dutch readable only in Portuguese.
+    #[test]
+    fn a_builtin_language_with_no_deck_in_your_language_is_not_offered() {
+        let languages: Vec<String> = ["en", "es", "nl", "pt-BR", "fr"].map(String::from).into();
+        let builtin = ["en", "es", "nl", "pt-BR"];
+        let readable = ["es", "pt-BR"];
+        assert_eq!(
+            offered(&languages, Native::En, &builtin, &readable),
+            ["es", "pt-BR", "fr"],
+            "no Dutch: no deck in English; French is not built in, so it stays"
+        );
     }
 
     #[test]
