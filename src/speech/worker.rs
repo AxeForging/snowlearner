@@ -261,7 +261,10 @@ impl Speech {
                                     Ok(end) => voice_end = end,
                                     Err(e) => {
                                         trace::line(format_args!("speak failed: {e:#}"));
-                                        notify(SpeechEvent::Failed { id, error: format!("{e:#}") });
+                                        // A missing voice is told in the learner's own words (#587).
+                                        let native = crate::lang::native::Native::parse(&cfg.native_lang);
+                                        let error = super::voices::told(&e, native.unwrap_or_default());
+                                        notify(SpeechEvent::Failed { id, error });
                                         break;
                                     }
                                 }
@@ -481,6 +484,32 @@ mod tests {
         let replay = VoiceSettings::from(&Settings { replay_voice: true, ..Default::default() }, &paths);
         assert!(replay.replay);
         assert_eq!(replay.recordings, None, "with keep_recordings off nothing goes to disk");
+    }
+
+    /// #587: Kokoro has no Dutch voice; the lesson hears why in the learner's
+    /// own language, and no server is asked (the port refuses everything).
+    #[test]
+    fn a_missing_voice_reaches_the_lesson_in_the_learners_language() {
+        let paths = Paths { config_dir: PathBuf::from("home/config"), data_dir: PathBuf::from("home/data") };
+        let kokoro = Settings {
+            tts_engine: TtsEngine::Http,
+            tts_url: "http://127.0.0.1:9/v1".into(),
+            tts_model: "kokoro".into(),
+            ..Default::default()
+        };
+        let (tx, rx) = mpsc::channel();
+        let speech = Speech::start(VoiceSettings::from(&kokoro, &paths), move |e| {
+            let _ = tx.send(e);
+        });
+        let line = Utterance { text: "Goedemorgen".into(), lang: "nl".into(), speed: super::super::tts::Speed::Normal };
+        speech.send(Job::Speak { id: 4, parts: vec![line] });
+        let failed = std::iter::from_fn(|| rx.recv_timeout(std::time::Duration::from_secs(10)).ok())
+            .find_map(|e| match e {
+                SpeechEvent::Failed { id: 4, error } => Some(error),
+                _ => None,
+            })
+            .expect("the line is refused");
+        assert_eq!(failed, "nenhuma voz em holandês encontrada; instale uma no sistema");
     }
 
     #[test]

@@ -1,0 +1,959 @@
+# Hand-curated beginner deck: first words, then short chunks. Real situations only.
+language = "nl"
+native = "pt-BR"
+language_name = "holandês"
+title = "Primeiros passos"
+
+# ---------------------------------------------------------------- first words
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Você entra numa loja e o atendente olha pra você."
+say = "Hallo."
+polished = "Hallo, goedemorgen."
+meaning = "Olá."
+accept = ["Hoi", "Dag"]
+tip = "O 'h' é aspirado, como no inglês 'hello'."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Um colega da sua idade acena pra você no corredor."
+say = "Hoi."
+polished = "Hoi, alles goed?"
+meaning = "Oi."
+accept = ["Hai", "Hallo"]
+tip = "'Hoi' é informal, pra amigos e colegas. O 'h' é só um sopro, mais leve que o 'rr' de 'carro': 'hói'."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Você sai da padaria e acena para o caixa."
+say = "Doei."
+polished = "Doei, fijne dag!"
+meaning = "Tchau."
+accept = ["Dag", "Doeg"]
+tip = "'Doei' é informal e soa 'dúi'; 'dag' serve pra todo mundo."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "O recepcionista pergunta se você tem reserva, e você tem."
+say = "Ja."
+polished = "Ja, ik heb een reservering."
+meaning = "Sim."
+tip = "O 'j' soa como 'i': 'iá'."
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "No caixa, perguntam se você quer uma sacola, e você trouxe a sua."
+say = "Nee."
+polished = "Nee, ik heb er zelf een."
+meaning = "Não."
+tip = "Soa como 'nê', com o 'e' bem longo."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Um desconhecido segura a porta pra você passar."
+say = "Dank je."
+polished = "Dank je wel, heel aardig van je."
+meaning = "Obrigado."
+accept = ["Dank je wel", "Dankjewel", "Bedankt", "Dank u", "Dank u wel"]
+tip = "Com pessoas mais velhas ou desconhecidos formais: 'dank u wel'."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Você esbarra em alguém sem querer na fila."
+say = "Sorry."
+polished = "Sorry, dat was per ongeluk."
+meaning = "Desculpa."
+accept = ["Sorry hoor", "Excuses", "Pardon"]
+tip = "Os holandeses usam 'sorry' como no inglês."
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "O corredor do trem está lotado e você precisa chegar à porta."
+say = "Pardon."
+polished = "Pardon, mag ik er even langs?"
+meaning = "Com licença."
+accept = ["Sorry"]
+tip = "'Pardon' pede passagem e também pede pra repetir: 'Pardon?'."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Você chega no escritório às oito e cumprimenta a recepcionista."
+say = "Goedemorgen."
+polished = "Goedemorgen, hoe gaat het?"
+meaning = "Bom dia."
+accept = ["Morgen", "Goeiemorgen"]
+tip = "O 'g' é o 'rr' raspado, como o de 'carro'; 'oe' soa 'u'. Acento em 'mor': 'rrude-MÓR-rren', com o 'n' final quase mudo."
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "Você entra na farmácia depois do almoço."
+say = "Goedemiddag."
+polished = "Goedemiddag, ik heb een vraag."
+meaning = "Boa tarde."
+accept = ["Middag", "Goeiemiddag"]
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Você chega ao jantar na casa do seu chefe, às sete da noite."
+say = "Goedenavond."
+polished = "Goedenavond, wat gezellig hier!"
+meaning = "Boa noite (ao chegar)."
+accept = ["Goeienavond"]
+tip = "Ao ir dormir não se diz 'goedenavond', e sim 'welterusten'."
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "A pessoa que divide a casa com você vai dormir."
+say = "Welterusten."
+polished = "Welterusten, slaap lekker!"
+meaning = "Boa noite (ao dormir)."
+accept = ["Slaap lekker"]
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Um colega novo aperta sua mão e diz o nome dele."
+say = "Aangenaam."
+polished = "Aangenaam kennis te maken."
+meaning = "Prazer."
+accept = ["Leuk je te ontmoeten", "Leuk kennis te maken"]
+tip = "'aa' é um 'a' longo, acento no começo: 'ÁN-rre-nam'. Ao apertar a mão, muitos holandeses dizem só o próprio nome."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Um amigo chega pela primeira vez no seu apartamento novo."
+say = "Welkom!"
+polished = "Welkom, kom binnen!"
+meaning = "Bem-vindo!"
+tip = "O 'w' soa quase como 'v': 'vélkom'."
+
+[[phrase]]
+topic = "trabalho"
+level = "PRE-A1"
+situation = "Um colega pergunta aonde você vai com o notebook na mão."
+say = "Vergadering."
+polished = "Ik heb nu een vergadering."
+meaning = "Reunião."
+accept = ["Een vergadering", "Naar een vergadering"]
+tip = "O 'v' soa quase 'f', o 'e' de 'ver' é abafado e o 'g' é o 'rr' raspado: 'fâr-RRÁ-de-ring'."
+
+[[phrase]]
+topic = "trabalho"
+level = "PRE-A1"
+situation = "Depois de duas horas de reunião, todo mundo precisa de um intervalo."
+say = "Pauze?"
+polished = "Zullen we even pauze nemen?"
+meaning = "Pausa?"
+tip = "Soa 'PÁU-zâ', com o 'e' final abafado, nunca 'i'."
+
+[[phrase]]
+topic = "trabalho"
+level = "PRE-A1"
+situation = "Você vai até a máquina de café e oferece trazer um pro colega."
+say = "Koffie?"
+polished = "Wil jij ook koffie?"
+meaning = "Café?"
+tip = "Soa como 'kófi'. Na Holanda se toma café o dia inteiro no trabalho."
+
+[[phrase]]
+topic = "trabalho"
+level = "PRE-A1"
+situation = "Na recepção, perguntam quem é a pessoa que veio com você."
+say = "Collega."
+polished = "Dit is mijn collega."
+meaning = "Colega."
+tip = "Não é o 'g' de 'colega': é o 'rr' raspado, 'ko-LÊ-rra'."
+
+[[phrase]]
+topic = "trabalho"
+level = "PRE-A1"
+situation = "Ao meio-dia, você chama um colega pra comer."
+say = "Lunchen?"
+polished = "Zullen we samen lunchen?"
+meaning = "Almoçar?"
+tip = "O almoço holandês é rápido: um sanduíche, muitas vezes na mesa de trabalho."
+
+[[phrase]]
+topic = "trabalho"
+level = "PRE-A1"
+situation = "Você terminou o relatório e avisa a colega que esperava por ele."
+say = "Klaar!"
+polished = "Ik ben klaar met het rapport."
+meaning = "Pronto!"
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "O garçom pergunta o que você quer beber."
+say = "Water."
+polished = "Een glas water, alsjeblieft."
+meaning = "Água."
+accept = ["Water, graag", "Een water"]
+tip = "O 'w' soa quase como 'v': 'váter'."
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "Na casa de uma amiga holandesa, ela oferece café ou chá. Você prefere chá."
+say = "Thee."
+polished = "Thee, graag. Zonder suiker."
+meaning = "Chá."
+accept = ["Thee, graag"]
+tip = "O 'h' não soa: é 'tê', com o 'e' longo."
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "No bar, o atendente pergunta o que você vai tomar."
+say = "Biertje."
+polished = "Een biertje, alsjeblieft."
+meaning = "Uma cerveja."
+accept = ["Een biertje", "Bier"]
+tip = "O '-tje' é diminutivo, como 'cervejinha', e soa 'tchâ': 'BÍR-tchâ'. No bar se pede assim."
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "O anfitrião pergunta se você gostou da comida."
+say = "Lekker!"
+polished = "Heel lekker, dank je wel!"
+meaning = "Gostoso!"
+accept = ["Heel lekker", "Erg lekker"]
+tip = "'Lekker' serve pra tudo que é bom: comida, tempo, dormir."
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "Seus colegas levantam os copos no bar depois do trabalho."
+say = "Proost!"
+polished = "Proost, op het weekend!"
+meaning = "Saúde! (brinde)"
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "Um amigo pergunta como você vai pra Utrecht amanhã."
+say = "Trein."
+polished = "Ik ga met de trein."
+meaning = "Trem."
+accept = ["Met de trein"]
+tip = "'ei' soa 'éi': 'tréin'."
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "PRE-A1"
+situation = "Um colega pergunta como você vem trabalhar."
+say = "Fiets."
+polished = "Ik kom met de fiets."
+meaning = "Bicicleta."
+accept = ["Met de fiets", "Op de fiets"]
+tip = "A bicicleta é o transporte do dia a dia na Holanda; 'ie' soa 'i': 'fits'."
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "No aeroporto, o agente da imigração estende a mão."
+say = "Paspoort."
+polished = "Hier is mijn paspoort."
+meaning = "Passaporte."
+accept = ["Mijn paspoort"]
+tip = "'oo' é um 'ô' longo: 'páspôrt'."
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "O taxista pergunta pra que lado virar no cruzamento. Você vai pra esquerda."
+say = "Links."
+polished = "Hier links, alstublieft."
+meaning = "Esquerda."
+accept = ["Naar links", "Linksaf"]
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "No semáforo, o motorista pergunta se vira. Você vai pra direita."
+say = "Rechts."
+polished = "Bij het stoplicht rechts."
+meaning = "Direita."
+accept = ["Naar rechts", "Rechtsaf"]
+tip = "O 'ch' é o 'rr' raspado, como o 'g': 'rrérrts'."
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "O amigo que dirige pergunta se vira na esquina, mas o hotel fica em frente."
+say = "Rechtdoor."
+polished = "Rechtdoor, en dan links."
+meaning = "Em frente."
+accept = ["Rechtuit"]
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "No guichê da estação, você quer ida e volta pra Haia."
+say = "Retour."
+polished = "Een retour Den Haag, alstublieft."
+meaning = "Ida e volta."
+accept = ["Een retour", "Retourtje"]
+tip = "Soa como em francês: 'retúr'."
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "O quadro de horários mostra um aviso e você pergunta ao funcionário se o trem atrasou."
+say = "Vertraging?"
+polished = "Heeft de trein vertraging?"
+meaning = "Atraso?"
+tip = "O 'g' é o 'rr' raspado: 'fâr-TRÁ-rring'. É a palavra de atraso nos painéis das estações."
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "No caixa, perguntam se você paga em dinheiro ou no cartão. Você quer o cartão."
+say = "Pinnen."
+polished = "Ik wil graag pinnen."
+meaning = "No cartão."
+accept = ["Pinnen, graag", "Met de pinpas"]
+tip = "'Pinnen' é pagar com cartão de débito; muitas lojas nem aceitam dinheiro."
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "Na feira, perguntam como você vai pagar, e você tem dinheiro na mão."
+say = "Contant."
+polished = "Ik betaal contant."
+meaning = "Em dinheiro."
+accept = ["Contant, graag"]
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "Na barraca de queijos da feira, o vendedor pergunta o que você procura."
+say = "Kaas."
+polished = "Ik zoek een jonge kaas."
+meaning = "Queijo."
+tip = "'aa' é um 'a' longo numa sílaba só: 'kás'. 'Jonge kaas' é o queijo mais suave."
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "Na padaria, a atendente pergunta o que vai ser."
+say = "Brood."
+polished = "Een bruin brood, alsjeblieft."
+meaning = "Pão."
+accept = ["Een brood"]
+tip = "'oo' é um 'ô' longo, e o 'd' final soa 't': 'brôt'."
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "Você chega à loja às nove e a porta está entreaberta."
+say = "Open?"
+polished = "Bent u al open?"
+meaning = "Aberto?"
+tip = "'Ô-pâ', com 'o' fechado e longo, não 'ópen' do inglês. Fechado é 'dicht' ou 'gesloten'."
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "Na farmácia, a atendente pergunta o que você sente."
+say = "Hoofdpijn."
+polished = "Ik heb last van hoofdpijn."
+meaning = "Dor de cabeça."
+accept = ["Ik heb hoofdpijn"]
+tip = "'oo' é um 'ô' longo: 'hôft-péin'."
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "Sua colega está gripada e vai pra casa mais cedo."
+say = "Beterschap!"
+polished = "Beterschap, rust goed uit!"
+meaning = "Melhoras!"
+tip = "'sch' é 's' + 'rr' raspado: 'BÊ-târ-srrap'. Uma palavra só pra desejar melhoras."
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "É aniversário da sua vizinha e você a encontra na escada."
+say = "Gefeliciteerd!"
+polished = "Gefeliciteerd met je verjaardag!"
+meaning = "Parabéns!"
+tip = "O 'g' é o 'rr' raspado: 'rrâ-fê-li-si-TÊRT'. Na Holanda se dá parabéns também à família: 'gefeliciteerd met je moeder!'."
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "No fim da festa, o anfitrião pergunta se você se divertiu."
+say = "Gezellig!"
+polished = "Het was heel gezellig, dank je!"
+meaning = "Que agradável!"
+accept = ["Heel gezellig"]
+tip = "Os dois 'g' são o 'rr' raspado: 'rrâ-ZÉ-lerr'. Não tem tradução: é o clima bom de estar junto."
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "Um colega conta que o pai dele está no hospital."
+say = "Sterkte."
+polished = "Sterkte, ik denk aan je."
+meaning = "Força."
+accept = ["Veel sterkte"]
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "Um amigo propõe se encontrar hoje às oito no bar."
+say = "Prima!"
+polished = "Prima, tot vanavond!"
+meaning = "Ótimo!"
+accept = ["Goed", "Oké", "Is goed"]
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "Uma amiga te convida pra um churrasco no sábado."
+say = "Leuk!"
+polished = "Leuk, ik kom graag!"
+meaning = "Legal!"
+accept = ["Gezellig", "Wat leuk"]
+
+[[phrase]]
+topic = "emergência"
+level = "PRE-A1"
+situation = "Alguém roubou sua bicicleta e você vê um policial passando."
+say = "Politie!"
+polished = "Politie! Mijn fiets is gestolen!"
+meaning = "Polícia!"
+tip = "'-tie' soa 'tsi': 'po-LI-tsi'. O número de emergência é 112."
+
+[[phrase]]
+topic = "emergência"
+level = "PRE-A1"
+situation = "Uma pessoa desmaia na rua e você grita pra alguém ligar."
+say = "Ambulance!"
+polished = "Bel een ambulance, snel!"
+meaning = "Ambulância!"
+tip = "O 'u' é o 'u' francês, um 'i' com os lábios em bico, e o 'e' final é abafado: 'am-bu-LÁN-sâ'."
+
+[[phrase]]
+topic = "emergência"
+level = "PRE-A1"
+situation = "Você vê fumaça saindo da cozinha do prédio."
+say = "Brand!"
+polished = "Brand! Iedereen naar buiten!"
+meaning = "Fogo!"
+tip = "Falso amigo: 'brand' não é 'marca', como no inglês; é incêndio."
+
+[[phrase]]
+topic = "emergência"
+level = "PRE-A1"
+situation = "Seu amigo vai atravessar a ciclovia sem olhar."
+say = "Kijk uit!"
+polished = "Kijk uit, er komt een fiets!"
+meaning = "Cuidado!"
+accept = ["Pas op", "Voorzichtig"]
+tip = "'ij' soa 'éi'; 'ui' é um 'éi' com os lábios em bico."
+
+[[phrase]]
+topic = "telefone"
+level = "PRE-A1"
+situation = "Ao telefone, pedem seu número de cliente e você precisa procurar."
+say = "Momentje."
+polished = "Momentje, ik zoek het even op."
+meaning = "Um momentinho."
+accept = ["Een momentje", "Moment"]
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Sua vizinha pergunta se você precisa de ajuda com as caixas da mudança."
+say = "Graag!"
+polished = "Graag, dat is heel aardig!"
+meaning = "Sim, por favor!"
+accept = ["Ja, graag"]
+tip = "'Graag' aceita algo com gosto: o 'g' é o 'rr' raspado, 'rrrárr'."
+
+[[phrase]]
+topic = "trabalho"
+level = "PRE-A1"
+situation = "Um colega pergunta onde você vai trabalhar amanhã."
+say = "Thuis."
+polished = "Morgen werk ik thuis."
+meaning = "Em casa."
+accept = ["Thuiswerken", "Vanuit huis"]
+tip = "'ui' é um 'éi' com os lábios em bico; o 'th' é só 't'."
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "O atendente vai colocar gelo no seu refrigerante e você não quer."
+say = "Zonder ijs."
+polished = "Zonder ijs, alsjeblieft."
+meaning = "Sem gelo."
+tip = "'Ijs' é gelo e também sorvete; 'ij' soa 'éi': 'éis'."
+
+# ---------------------------------------------------------------- short chunks
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Você encontra um vizinho no elevador."
+say = "Hoe gaat het?"
+polished = "Hoi, hoe gaat het met je?"
+meaning = "Como vai?"
+accept = ["Hoe is het?", "Alles goed?"]
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Um colega pergunta como você está, e você está bem."
+say = "Goed, dank je."
+polished = "Goed, dank je. En met jou?"
+meaning = "Bem, obrigado."
+accept = ["Prima, dank je", "Goed, dank je wel", "Goed hoor, dank je"]
+tip = "'Goed' soa 'rrut': 'g' raspado, 'oe' = 'u', 'd' final = 't'."
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "Você se despede do médico no fim da consulta."
+say = "Tot ziens."
+polished = "Tot ziens, en nog een fijne dag."
+meaning = "Até logo."
+accept = ["Dag", "Tot ziens hoor"]
+
+[[phrase]]
+topic = "trabalho"
+level = "PRE-A1"
+situation = "Você sai do escritório e se despede dos colegas."
+say = "Tot morgen."
+polished = "Doei allemaal, tot morgen!"
+meaning = "Até amanhã."
+accept = ["Tot morgen allemaal"]
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "Você não entende o funcionário da estação e quer mudar de língua."
+say = "Spreekt u Engels?"
+polished = "Sorry, spreekt u ook Engels?"
+meaning = "O senhor fala inglês?"
+accept = ["Spreek je Engels?", "Spreek jij Engels?"]
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "Um vizinho fala com você, e você não entendeu nada."
+say = "Nog een keer?"
+polished = "Sorry, kun je dat herhalen?"
+meaning = "De novo?"
+accept = ["Nog een keer, alsjeblieft?", "Wat zei je?", "Wat zeg je?", "Pardon?"]
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "PRE-A1"
+situation = "A atendente da prefeitura fala rápido demais pra você."
+say = "Langzamer, alstublieft."
+polished = "Kunt u wat langzamer praten, alstublieft?"
+meaning = "Mais devagar, por favor."
+accept = ["Langzamer, alsjeblieft", "Iets langzamer, alstublieft"]
+tip = "'Alstublieft' é o formal de 'alsjeblieft'; os dois são 'por favor'."
+
+[[phrase]]
+topic = "trabalho"
+level = "PRE-A1"
+situation = "Sua colega apresentou um projeto muito bem."
+say = "Goed gedaan!"
+polished = "Goed gedaan, mooie presentatie!"
+meaning = "Mandou bem!"
+accept = ["Knap gedaan", "Goed zo"]
+
+[[phrase]]
+topic = "trabalho"
+level = "PRE-A1"
+situation = "Sexta à tarde, você sai do escritório."
+say = "Fijn weekend!"
+polished = "Fijn weekend allemaal, tot maandag!"
+meaning = "Bom fim de semana!"
+accept = ["Prettig weekend", "Fijn weekend allemaal"]
+
+[[phrase]]
+topic = "trabalho"
+level = "PRE-A1"
+situation = "Um colega pergunta algo enquanto você termina de digitar uma frase."
+say = "Even wachten."
+polished = "Even wachten, ik ben bijna klaar."
+meaning = "Só um momento."
+accept = ["Eén momentje", "Moment"]
+tip = "'Even' soa 'ê-vâ' e o 'ch' é o 'rr' raspado: 'ê-vâ VÁRR-tâ'."
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "No café, a atendente pergunta o que vai ser."
+say = "Een koffie, graag."
+polished = "Mag ik een koffie, alstublieft?"
+meaning = "Um café, por favor."
+accept = ["Een koffie, alsjeblieft", "Koffie, graag", "Doe maar een koffie"]
+tip = "'Graag' no fim do pedido é o jeito mais natural de dizer 'por favor'."
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "Você terminou de jantar e quer pagar."
+say = "De rekening, alsjeblieft."
+polished = "Mogen we de rekening, alsjeblieft?"
+meaning = "A conta, por favor."
+accept = ["De rekening, graag", "De rekening, alstublieft"]
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "A comida chega na mesa e você deseja bom apetite aos amigos."
+say = "Eet smakelijk!"
+polished = "Eet smakelijk, allemaal!"
+meaning = "Bom apetite!"
+accept = ["Smakelijk eten"]
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "Na porta do restaurante, perguntam quantas pessoas são. Você está com um amigo."
+say = "Voor twee."
+polished = "Een tafel voor twee, alstublieft."
+meaning = "Pra dois."
+accept = ["Met z'n tweeën", "Twee personen"]
+
+[[phrase]]
+topic = "restaurante"
+level = "PRE-A1"
+situation = "Você sentou à mesa e ainda não recebeu o cardápio."
+say = "De kaart, graag."
+polished = "Mag ik de menukaart, alstublieft?"
+meaning = "O cardápio, por favor."
+accept = ["De menukaart, graag", "De kaart, alstublieft"]
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "Você se perdeu e pergunta a um pedestre pela estação de trem."
+say = "Het station?"
+polished = "Pardon, weet u waar het station is?"
+meaning = "A estação?"
+accept = ["Station?"]
+tip = "Soa 'stachón', com 'ch' de 'chá'."
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "No museu, você procura o banheiro."
+say = "Het toilet?"
+polished = "Pardon, waar is het toilet?"
+meaning = "O banheiro?"
+accept = ["De wc?", "Toilet?"]
+tip = "Também se diz 'de wc', lido 'vê-cê'."
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "No guichê, a atendente pergunta se é ida e volta. Você só vai."
+say = "Enkele reis."
+polished = "Een enkele reis naar Utrecht, alstublieft."
+meaning = "Só ida."
+accept = ["Een enkele reis", "Enkeltje"]
+
+[[phrase]]
+topic = "viagem"
+level = "PRE-A1"
+situation = "No aeroporto, o taxista pergunta pra onde você vai."
+say = "Naar Amsterdam."
+polished = "Naar Amsterdam Centraal, alstublieft."
+meaning = "Pra Amsterdã."
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "O vendedor pergunta se você quer mais alguma coisa, e você não quer."
+say = "Nee, dank je."
+polished = "Nee, dank je, dat was het."
+meaning = "Não, obrigado."
+accept = ["Nee, bedankt", "Nee, dank u", "Dat was het"]
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "Você esqueceu sua sacola em casa e está com as compras na mão."
+say = "Een tasje, graag."
+polished = "Mag ik een tasje, alsjeblieft?"
+meaning = "Uma sacolinha, por favor."
+accept = ["Een tas, graag", "Een tasje, alsjeblieft"]
+tip = "A sacola é paga na Holanda: leve a sua."
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "Depois de pagar, você quer o comprovante."
+say = "Bonnetje, graag."
+polished = "Mag ik het bonnetje, alsjeblieft?"
+meaning = "O recibo, por favor."
+accept = ["Het bonnetje, graag", "Een bonnetje, graag"]
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "Na feira, você aponta pra um queijo sem preço."
+say = "Hoeveel kost het?"
+polished = "Hoeveel kost deze kaas?"
+meaning = "Quanto custa?"
+accept = ["Wat kost het?", "Wat kost dat?", "Hoeveel kost dat?"]
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "No mercado de pulgas, o vendedor pede caro por uma luminária."
+say = "Te duur."
+polished = "Dat is te duur voor mij."
+meaning = "Caro demais."
+accept = ["Veel te duur", "Dat is te duur"]
+tip = "'uu' é o 'u' francês: um 'i' com os lábios em bico. Não é o nosso 'u'."
+
+[[phrase]]
+topic = "compras"
+level = "PRE-A1"
+situation = "Na padaria, você aponta pro pão que quer."
+say = "Deze, graag."
+polished = "Doe mij maar deze, graag."
+meaning = "Este, por favor."
+accept = ["Die, graag", "Deze, alstublieft"]
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "Seu chefe liga e pergunta por que você não veio."
+say = "Ik ben ziek."
+polished = "Ik ben ziek, ik blijf vandaag thuis."
+meaning = "Estou doente."
+accept = ["Ik ben vandaag ziek"]
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "Um amigo pergunta por que você está com essa cara."
+say = "Ik ben moe."
+polished = "Ik ben heel moe vandaag."
+meaning = "Estou cansado."
+accept = ["Ik ben zo moe", "Ik ben doodmoe"]
+tip = "'oe' soa 'u': 'mu'."
+
+[[phrase]]
+topic = "saúde e social"
+level = "PRE-A1"
+situation = "Você precisa de remédio e pergunta a um pedestre."
+say = "Een apotheek?"
+polished = "Is hier een apotheek in de buurt?"
+meaning = "Uma farmácia?"
+accept = ["Apotheek?"]
+
+[[phrase]]
+topic = "emergência"
+level = "PRE-A1"
+situation = "Alguém pega sua bolsa no mercado e sai correndo."
+say = "Houd de dief!"
+polished = "Houd de dief, hij heeft mijn tas!"
+meaning = "Pega ladrão!"
+accept = ["Hou de dief!"]
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "PRE-A1"
+situation = "Um amigo marca um encontro e não diz a hora."
+say = "Hoe laat?"
+polished = "Hoe laat spreken we af?"
+meaning = "Que horas?"
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "PRE-A1"
+situation = "Perguntam a que horas você começa a trabalhar."
+say = "Om acht uur."
+polished = "Ik begin om acht uur."
+meaning = "Às oito horas."
+accept = ["Acht uur"]
+tip = "'uu' é um 'u' com biquinho, como o 'u' francês; 'acht' tem o 'rr' raspado."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "A1"
+situation = "Um vizinho pergunta se você entende holandês."
+say = "Een beetje."
+polished = "Een beetje, ik leer het nog."
+meaning = "Um pouco."
+accept = ["Een klein beetje"]
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "A1"
+situation = "Alguém te explica o caminho e pergunta se você entendeu. Você entendeu."
+say = "Ik snap het."
+polished = "Ja, ik snap het, dank je."
+meaning = "Entendi."
+accept = ["Ik begrijp het", "Duidelijk"]
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "A1"
+situation = "Um colega agradece por você ter emprestado o carregador."
+say = "Geen probleem."
+polished = "Geen probleem, hoor!"
+meaning = "Sem problema."
+accept = ["Graag gedaan", "Geen punt"]
+
+[[phrase]]
+topic = "trabalho"
+level = "A1"
+situation = "O chefe pergunta se você pode revisar o texto até amanhã."
+say = "Dat lukt."
+polished = "Ja hoor, dat lukt wel."
+meaning = "Dá pra fazer."
+accept = ["Dat is goed", "Komt goed"]
+tip = "'Lukken' é dar certo: 'het lukt' (consigo), 'het lukt niet' (não consigo)."
+
+[[phrase]]
+topic = "trabalho"
+level = "A1"
+situation = "Seu colega pergunta se a reunião de amanhã ainda está de pé. Você não sabe."
+say = "Geen idee."
+polished = "Geen idee, ik vraag het even."
+meaning = "Não faço ideia."
+accept = ["Ik weet het niet"]
+
+[[phrase]]
+topic = "trabalho"
+level = "A1"
+situation = "A colega pergunta se você pode ajudar com a apresentação depois do almoço."
+say = "Ja, natuurlijk."
+polished = "Ja, natuurlijk, na de lunch."
+meaning = "Sim, claro."
+accept = ["Natuurlijk", "Tuurlijk"]
+tip = "'-lijk' no fim da palavra soa 'lâk', não 'léik'; o 'uu' é um 'i' com os lábios em bico."
+
+[[phrase]]
+topic = "restaurante"
+level = "A1"
+situation = "O garçom pergunta se você quer mais uma cerveja."
+say = "Nog eentje, graag."
+polished = "Ja, doe nog maar eentje, graag."
+meaning = "Mais uma, por favor."
+accept = ["Nog een, graag", "Nog eentje"]
+
+[[phrase]]
+topic = "restaurante"
+level = "A1"
+situation = "O garçom pergunta se você quer o bife bem passado."
+say = "Medium, graag."
+polished = "Medium, alstublieft, niet te rood."
+meaning = "Ao ponto, por favor."
+
+[[phrase]]
+topic = "restaurante"
+level = "A1"
+situation = "Na lanchonete, perguntam se é pra comer aqui ou levar."
+say = "Meenemen, graag."
+polished = "Meenemen, graag, in een tasje."
+meaning = "Pra levar, por favor."
+accept = ["Om mee te nemen", "Meenemen"]
+
+[[phrase]]
+topic = "viagem"
+level = "A1"
+situation = "Na recepção do hotel, perguntam quantas noites você vai ficar."
+say = "Drie nachten."
+polished = "Drie nachten, tot zondag."
+meaning = "Três noites."
+
+[[phrase]]
+topic = "viagem"
+level = "A1"
+situation = "No guichê da estação, perguntam como você vai pagar a passagem."
+say = "Met mijn bankpas."
+polished = "Ik betaal met mijn bankpas."
+meaning = "Com meu cartão do banco."
+accept = ["Met de bankpas", "Met mijn pinpas"]
+
+[[phrase]]
+topic = "viagem"
+level = "A1"
+situation = "Um turista pergunta onde fica a estação, e ela é logo ali."
+say = "Daar, rechts."
+polished = "Het is daar, aan de rechterkant."
+meaning = "Ali, à direita."
+
+[[phrase]]
+topic = "compras"
+level = "A1"
+situation = "Na loja de roupas, a vendedora pergunta seu tamanho."
+say = "Maat M."
+polished = "Ik heb maat M, denk ik."
+meaning = "Tamanho M."
+accept = ["Medium"]
+
+[[phrase]]
+topic = "compras"
+level = "A1"
+situation = "Você procura algo e o vendedor pergunta o que é."
+say = "Ik zoek schoenen."
+polished = "Ik zoek zwarte schoenen voor mijn werk."
+meaning = "Procuro sapatos."
+tip = "'sch' é 's' + 'rr' raspado: 'srrú-nâ'."
+
+[[phrase]]
+topic = "compras"
+level = "A1"
+situation = "A caixa pergunta se você quer o recibo, e você não precisa."
+say = "Hoeft niet."
+polished = "Nee, dat hoeft niet, dank je."
+meaning = "Não precisa."
+accept = ["Niet nodig", "Hoeft niet, dank je"]
+tip = "'Hoeft niet' recusa com educação: 'não precisa'."
+
+[[phrase]]
+topic = "saúde e social"
+level = "A1"
+situation = "A atendente da farmácia pergunta pra quem é o remédio."
+say = "Voor mij."
+polished = "Het is voor mij, tegen hoest."
+meaning = "Pra mim."
+
+[[phrase]]
+topic = "saúde e social"
+level = "A1"
+situation = "Um amigo pergunta se você topa ir ao cinema hoje."
+say = "Goed idee!"
+polished = "Goed idee, hoe laat begint de film?"
+meaning = "Boa ideia!"
+accept = ["Leuk idee", "Lijkt me leuk"]
+
+[[phrase]]
+topic = "saúde e social"
+level = "A1"
+situation = "O médico pergunta onde dói, e você mostra a barriga."
+say = "Mijn buik."
+polished = "Hier, mijn buik doet pijn."
+meaning = "Minha barriga."
+accept = ["In mijn buik"]
+tip = "'ui' de novo: um 'éi' com os lábios em bico."

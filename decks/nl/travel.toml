@@ -1,0 +1,156 @@
+# decks/nl: viagem. The header and tips are in deck.toml; src/learn/deck.rs joins the files.
+
+[[phrase]]
+topic = "viagem"
+level = "A1"
+situation = "Você sai do aeroporto e procura o ponto de ônibus."
+say = "Waar is de bushalte?"
+polished = "Pardon, waar is de bushalte naar het centrum?"
+meaning = "Onde fica o ponto de ônibus?"
+
+[[phrase]]
+topic = "viagem"
+level = "A1"
+situation = "Você está na plataforma e quer saber o horário."
+say = "Hoe laat gaat de trein?"
+polished = "Pardon, hoe laat gaat de trein naar Rotterdam?"
+meaning = "Que horas sai o trem?"
+accept = ["Hoe laat vertrekt de trein?"]
+
+[[phrase]]
+topic = "viagem"
+level = "A1"
+situation = "Você chega à recepção do hotel."
+say = "Ik heb een reservering."
+polished = "Goedenavond, ik heb een reservering voor twee nachten."
+meaning = "Eu tenho uma reserva."
+accept = ["Ik heb gereserveerd", "Ik heb een kamer gereserveerd"]
+
+[[phrase]]
+topic = "viagem"
+level = "A1"
+situation = "Você entra no trem e não tem certeza do destino."
+say = "Is dit de trein naar Leiden?"
+short = "Naar Leiden?"
+polished = "Sorry, is dit de trein naar Leiden Centraal?"
+meaning = "Este é o trem pra Leiden?"
+accept = ["Gaat deze trein naar Leiden?"]
+
+[[phrase]]
+topic = "viagem"
+level = "A1"
+situation = "Na recepção, você quer saber até que horas pode ficar no quarto."
+say = "Hoe laat moet ik uitchecken?"
+polished = "Pardon, hoe laat moet ik morgen uitchecken?"
+meaning = "Que horas tenho que fazer o check-out?"
+
+[[phrase]]
+topic = "viagem"
+level = "A2"
+situation = "O funcionário da estação pergunta se você sabe o caminho."
+say = "Ik moet overstappen in Utrecht."
+polished = "Ja, dank u wel. Ik moet in Utrecht overstappen."
+meaning = "Tenho que trocar de trem em Utrecht."
+accept = ["Ik moet in Utrecht overstappen"]
+tip = "'Overstappen' é trocar de trem ou de ônibus."
+
+[[phrase]]
+topic = "viagem"
+level = "A2"
+situation = "Você chega atrasado ao hotel e explica por quê."
+say = "Mijn trein is uitgevallen."
+polished = "Sorry, mijn trein is uitgevallen, daarom ben ik zo laat."
+meaning = "Meu trem foi cancelado."
+accept = ["Mijn trein reed niet"]
+tip = "'Uitvallen' é o verbo do trem cancelado; no painel aparece 'Rijdt niet' (não circula)."
+
+[[phrase]]
+topic = "viagem"
+level = "A2"
+situation = "Você está no hotel e quer conhecer a cidade de bicicleta."
+say = "Kan ik hier een fiets huren?"
+polished = "Kan ik hier ergens een fiets huren voor een dag?"
+meaning = "Posso alugar uma bicicleta aqui?"
+accept = ["Kan ik hier fietsen huren?", "Is er hier fietsverhuur?"]
+
+[[phrase]]
+topic = "viagem"
+level = "A2"
+situation = "Você está perdido no centro e para alguém na rua."
+say = "Hoe kom ik bij het museum?"
+polished = "Pardon, weet u hoe ik bij het Rijksmuseum kom?"
+meaning = "Como eu chego ao museu?"
+accept = ["Hoe kom ik naar het museum?"]
+
+[[phrase]]
+topic = "viagem"
+level = "A2"
+situation = "Você faz o check-in e quer saber do café da manhã."
+say = "Is het ontbijt inbegrepen?"
+polished = "Is het ontbijt bij de prijs inbegrepen?"
+meaning = "O café da manhã está incluído?"
+
+[[phrase]]
+topic = "viagem"
+level = "A2"
+situation = "Você espera na esteira do aeroporto e sua mala não aparece."
+say = "Mijn koffer is niet aangekomen."
+polished = "Pardon, mijn koffer is niet aangekomen. Waar moet ik heen?"
+meaning = "Minha mala não chegou."
+
+[[phrase]]
+topic = "viagem"
+level = "B1"
+situation = "Você perdeu o trem por um minuto e fala com o atendente."
+say = "Ik heb mijn trein gemist, wat moet ik nu doen?"
+short = "Trein gemist."
+polished = "Pardon, ik heb mijn trein net gemist. Wat kan ik nu het beste doen?"
+meaning = "Perdi meu trem, o que eu faço agora?"
+
+[[phrase]]
+topic = "viagem"
+level = "B1"
+situation = "No ônibus, você pede ao motorista que avise quando chegar sua parada."
+say = "Kunt u me zeggen wanneer ik moet uitstappen?"
+short = "Waar moet ik uitstappen?"
+polished = "Ik moet naar het ziekenhuis. Kunt u me zeggen wanneer ik moet uitstappen?"
+meaning = "O senhor pode me avisar quando eu tenho que descer?"
+accept = ["Kunt u zeggen wanneer ik moet uitstappen?", "Kunt u me waarschuwen als ik eruit moet?"]
+
+[[phrase]]
+topic = "viagem"
+level = "B1"
+situation = "O quarto do hotel não foi limpo e você vai à recepção."
+say = "Mijn kamer is niet schoongemaakt. Kan iemand daar even naar kijken?"
+short = "Mijn kamer is niet schoongemaakt."
+polished = "Sorry dat ik stoor, maar mijn kamer is niet schoongemaakt. Kan iemand daar even naar kijken?"
+meaning = "Meu quarto não foi limpo. Alguém pode dar uma olhada?"
+
+[[phrase]]
+topic = "viagem"
+level = "B1"
+situation = "Os trens para o aeroporto não estão circulando por causa de obras."
+say = "Is er een andere manier om er te komen?"
+short = "Een andere manier?"
+polished = "De treinen rijden niet. Is er een andere manier om op Schiphol te komen?"
+meaning = "Tem outro jeito de chegar lá?"
+tip = "Quando há obras nos trilhos, a NS põe ônibus no lugar: procure 'treinvervangend vervoer'."
+
+[[phrase]]
+topic = "viagem"
+level = "A2"
+situation = "Você está na recepção do hotel com as malas, e já é tarde."
+say = "Kunt u een taxi voor me bellen?"
+polished = "Het is al laat. Kunt u een taxi voor me bellen?"
+meaning = "O senhor pode chamar um táxi pra mim?"
+accept = ["Kunt u een taxi bellen?"]
+
+[[phrase]]
+topic = "viagem"
+level = "A2"
+situation = "Você já fez o check-out, mas o seu voo é só à noite."
+say = "Kan ik mijn bagage hier laten tot vanmiddag?"
+short = "Kan mijn bagage hier blijven?"
+polished = "Ik heb al uitgecheckt. Kan ik mijn bagage hier laten tot vanmiddag?"
+meaning = "Posso deixar a bagagem aqui até a tarde?"
+accept = ["Kan ik mijn koffer hier laten staan tot vanmiddag?", "Kan ik mijn bagage hier achterlaten tot vanmiddag?"]

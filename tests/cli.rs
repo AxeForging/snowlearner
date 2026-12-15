@@ -945,6 +945,26 @@ fn setup_rejects_an_unknown_language_before_changing_anything() {
     assert!(!home.dir.path().join("config/config.toml").exists());
 }
 
+/// #587: Brazilian speakers can learn Dutch from their first words; it has no
+/// English translation yet, so English speakers are refused before anything changes.
+#[test]
+fn a_brazilian_speaker_can_learn_dutch() {
+    let home = Home::new();
+    let o = home.setup(&["--lang", "nl", "--no-model"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let config = std::fs::read_to_string(home.dir.path().join("config/config.toml")).unwrap();
+    assert!(config.contains("learning = \"nl\""), "{config}");
+    let progress = stdout(&home.run(&["progress", "--print"]));
+    assert!(progress.contains("holandês"), "{progress}");
+    let decks = stdout(&home.run(&["decks"]));
+    assert!(decks.lines().any(|l| l.contains("Hallo.") && l.contains("Olá.")), "{decks}");
+
+    let other = Home::new();
+    let o = other.setup(&["--native", "en", "--lang", "nl", "--no-model"]);
+    assert!(!o.status.success(), "no English translation of the Dutch deck");
+    assert!(!other.dir.path().join("config/config.toml").exists());
+}
+
 #[test]
 fn an_english_speaker_gets_spanish_meanings_in_english() {
     let o = Home::new().run(&["decks", "--native", "en", "--learning", "es"]);

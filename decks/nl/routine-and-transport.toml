@@ -1,0 +1,111 @@
+# decks/nl: rotina e transporte. The header and tips are in deck.toml; src/learn/deck.rs joins the files.
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "A1"
+situation = "Um colega pergunta como você chega ao trabalho."
+say = "Ik fiets naar mijn werk."
+polished = "Ik fiets elke dag naar mijn werk, ook als het regent."
+meaning = "Vou de bicicleta pro trabalho."
+accept = ["Ik ga met de fiets naar mijn werk", "Ik ga op de fiets naar mijn werk"]
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "A1"
+situation = "Um amigo pergunta a que horas você acorda."
+say = "Ik sta om zeven uur op."
+polished = "Doordeweeks sta ik om zeven uur op."
+meaning = "Eu acordo às sete."
+tip = "'Opstaan' se separa na frase: 'ik sta op'."
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "A1"
+situation = "Você chega de bicicleta à estação de trem."
+say = "Waar kan ik mijn fiets parkeren?"
+polished = "Pardon, waar kan ik hier mijn fiets parkeren?"
+meaning = "Onde posso deixar a bicicleta?"
+accept = ["Waar kan ik mijn fiets neerzetten?", "Waar is de fietsenstalling?"]
+tip = "Nas estações há 'fietsenstallingen', bicicletários enormes."
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "A1"
+situation = "Já é noite e você ainda precisa comprar pão."
+say = "Hoe laat gaat de supermarkt dicht?"
+polished = "Weet jij hoe laat de supermarkt vandaag dichtgaat?"
+meaning = "Que horas o supermercado fecha?"
+accept = ["Tot hoe laat is de supermarkt open?"]
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "A2"
+situation = "Você chega à catraca do metrô e não acha o cartão de transporte."
+say = "Ik heb mijn ov-chipkaart vergeten."
+polished = "O nee, ik heb mijn ov-chipkaart thuis laten liggen."
+meaning = "Esqueci meu cartão de transporte."
+accept = ["Ik ben mijn ov-chipkaart vergeten"]
+tip = "Também dá pra pagar o transporte encostando o cartão do banco no leitor."
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "A2"
+situation = "Seu amigo desce do ônibus apressado."
+say = "Vergeet niet uit te checken!"
+polished = "Hé, vergeet niet uit te checken, anders betaal je te veel!"
+meaning = "Não esquece de passar o cartão na saída!"
+tip = "No transporte, você encosta o cartão ao entrar e ao sair."
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "A2"
+situation = "A pessoa que divide a casa com você pergunta se você pode comprar leite."
+say = "Ik doe na het werk boodschappen."
+polished = "Ja hoor, ik doe vanavond na het werk boodschappen."
+meaning = "Faço as compras depois do trabalho."
+accept = ["Ik ga na het werk boodschappen doen"]
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "A2"
+situation = "Sua amiga pergunta se dá tempo de comprar um café antes do bonde."
+say = "De tram komt over vijf minuten."
+polished = "Ik denk het niet, de tram komt al over vijf minuten."
+meaning = "O bonde chega em cinco minutos."
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "B1"
+situation = "Um colega estranha você ir à academia às seis da manhã."
+say = "Ik ben gewend om 's ochtends te sporten."
+short = "Ik sport 's ochtends."
+polished = "Ik ben eraan gewend om 's ochtends vroeg te sporten, voor het werk."
+meaning = "Estou acostumado a malhar de manhã."
+tip = "De manhã é 's ochtends, à tarde 's middags, à noite 's avonds; se lê junto: 'sochtens'."
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "B1"
+situation = "Você explica ao chefe por que chegou tarde de novo."
+say = "Door de wegwerkzaamheden doe ik er twee keer zo lang over."
+short = "Er zijn wegwerkzaamheden."
+polished = "Sorry, door de wegwerkzaamheden doe ik er deze week twee keer zo lang over."
+meaning = "Por causa das obras na rua, eu levo o dobro do tempo."
+tip = "'Ergens lang over doen' é levar muito tempo pra algo."
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "A1"
+situation = "Um amigo pergunta quando você está livre durante a semana."
+say = "Ik werk van negen tot vijf."
+polished = "Doordeweeks werk ik van negen tot vijf."
+meaning = "Trabalho das nove às cinco."
+
+[[phrase]]
+topic = "rotina e transporte"
+level = "A2"
+situation = "Você chega atrasado e explica ao colega o que aconteceu."
+say = "Ik had een lekke band."
+polished = "Sorry, ik had onderweg een lekke band."
+meaning = "Meu pneu furou."
+tip = "'Lekke band' é pneu furado; acontece muito com tanta bicicleta."

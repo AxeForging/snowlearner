@@ -43,6 +43,7 @@ pub fn locale(lang: &str) -> String {
         "fr" => "fr-FR".into(),
         "de" => "de-DE".into(),
         "it" => "it-IT".into(),
+        "nl" => "nl-NL".into(),
         _ => lang.to_string(),
     }
 }
@@ -187,6 +188,9 @@ pub fn in_path(program: &str) -> Option<PathBuf> {
 pub struct Tts {
     engine: Option<Engine>,
     mac_voices: Vec<(String, String)>,
+    /// Whether a (language, voice) may be read, asked once: listing the
+    /// voices costs a process per call (PowerShell takes about a second).
+    readable: std::sync::Mutex<std::collections::HashMap<(String, String), bool>>,
 }
 
 impl Tts {
@@ -209,7 +213,7 @@ impl Tts {
         } else {
             Vec::new()
         };
-        Tts { engine, mac_voices }
+        Tts { engine, mac_voices, readable: Default::default() }
     }
 
     /// Voices this engine offers for `lang` (names to put in `voice_*`).
@@ -245,6 +249,14 @@ impl Tts {
         self.engine
     }
 
+    /// Whether a line in `lang` may be read with `voice` ("" = the engine's
+    /// pick) without another language's voice reading it (#587); see [`reads`].
+    pub fn reads(&self, lang: &str, voice: &str) -> bool {
+        let key = (lang.to_string(), voice.to_string());
+        let mut known = self.readable.lock().unwrap_or_else(|e| e.into_inner());
+        *known.entry(key).or_insert_with(|| reads(voice, &self.voices(lang), &self.voices("")))
+    }
+
     /// Speaks and blocks until done.
     pub fn speak(&self, text: &str, lang: &str, voice: &str, speed: Speed) -> Result<()> {
         let Some(engine) = self.engine else {
@@ -265,7 +277,23 @@ impl Tts {
     }
 }
 
+/// Whether a line may be read, from the voices of its language (`own`) and
+/// every voice the engine lists (`all`): the engine's pick (`voice` empty)
+/// needs one of its language, a chosen voice must not be another language's.
+/// With nothing listed there is nothing to judge by, and the line is read:
+/// the OS would otherwise fall back to its default voice, in any language.
+pub fn reads(voice: &str, own: &[String], all: &[String]) -> bool {
+    if all.is_empty() {
+        return true;
+    }
+    if voice.is_empty() { !own.is_empty() } else { own.iter().any(|v| v == voice) || !all.iter().any(|v| v == voice) }
+}
+
+/// Whether a voice's language tag is `loc`'s language; an empty `loc` matches every voice.
 fn lang_matches(candidate: &str, loc: &str) -> bool {
+    if loc.is_empty() {
+        return true;
+    }
     let (c, l) = (candidate.to_ascii_lowercase().replace('_', "-"), loc.to_ascii_lowercase());
     let base = l.split('-').next().unwrap_or(&l).to_string();
     c == l || c == base || c.starts_with(&format!("{base}-"))
@@ -285,6 +313,7 @@ fn prefer_exact(rows: Vec<(String, String)>, loc: &str) -> Vec<String> {
 pub fn parse_spd_voices(listing: &str, loc: &str) -> Vec<String> {
     let rows = listing
         .lines()
+        .filter(|l| !l.trim_start().starts_with("NAME"))
         .filter_map(|l| {
             let cols: Vec<&str> = l.split("  ").map(str::trim).filter(|c| !c.is_empty()).collect();
             (cols.len() >= 2 && lang_matches(cols[1], loc)).then(|| (cols[0].to_string(), cols[1].to_string()))
@@ -326,6 +355,8 @@ mod tests {
         assert_eq!(parse_spd_voices(listing, "pt-BR"), vec!["Portuguese (Brazil)"]);
         assert_eq!(parse_spd_voices(listing, "en-US"), vec!["English (America)", "English (America)+Alex"]);
         assert_eq!(parse_spd_voices(listing, "es-ES"), vec!["Spanish (Spain)"]);
+        assert!(parse_spd_voices(listing, "nl-NL").is_empty(), "no Dutch voice in this listing");
+        assert_eq!(parse_spd_voices(listing, "").len(), 5, "no language: every voice");
     }
 
     #[test]
@@ -336,6 +367,7 @@ mod tests {
                        5  es              --/M      Spanish_(Spain)    roa/es\n";
         assert_eq!(parse_espeak_voices(listing, "pt-BR"), vec!["pt-br"]);
         assert_eq!(parse_espeak_voices(listing, "es-ES"), vec!["es"]);
+        assert_eq!(parse_espeak_voices(&format!("{listing} 5  nl  --/M  Dutch  gmw/nl\n"), "nl-NL"), vec!["nl"]);
     }
 
     #[test]
@@ -343,7 +375,21 @@ mod tests {
         assert_eq!(locale("en"), "en-US");
         assert_eq!(locale("pt-BR"), "pt-BR");
         assert_eq!(locale("es"), "es-ES");
+        assert_eq!(locale("nl"), "nl-NL");
         assert_eq!(locale("nl-BE"), "nl-BE");
+    }
+
+    /// #587: a Dutch line is never read by the OS's default voice in another language.
+    #[test]
+    fn a_line_is_read_only_by_a_voice_of_its_language() {
+        let v = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        let all = v(&["Microsoft Zira", "Microsoft Maria", "Microsoft Frank"]);
+        assert!(!reads("", &[], &all), "no Dutch voice: the engine's pick would be English");
+        assert!(reads("", &v(&["Microsoft Frank"]), &all), "a Dutch voice is installed");
+        assert!(!reads("Microsoft Zira", &v(&["Microsoft Frank"]), &all), "the chosen voice is another language's");
+        assert!(reads("Microsoft Frank", &v(&["Microsoft Frank"]), &all));
+        assert!(reads("my-own-voice", &[], &all), "a voice the engine does not list is the learner's call");
+        assert!(reads("", &[], &[]), "nothing listed: nothing to judge by");
     }
 
     #[test]

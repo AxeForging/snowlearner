@@ -1,0 +1,166 @@
+# decks/nl: restaurante. The header and tips are in deck.toml; src/learn/deck.rs joins the files.
+
+[[phrase]]
+topic = "restaurante"
+level = "A1"
+situation = "Você chega ao restaurante com um amigo, sem reserva."
+say = "Heeft u een tafel voor twee?"
+polished = "Goedenavond, heeft u nog een tafel voor twee?"
+meaning = "O senhor tem uma mesa pra dois?"
+accept = ["Hebben jullie een tafel voor twee?", "Een tafel voor twee, alstublieft"]
+
+[[phrase]]
+topic = "restaurante"
+level = "A1"
+situation = "O garçom passa e vocês já escolheram."
+say = "We willen graag bestellen."
+polished = "Pardon, we willen graag bestellen."
+meaning = "Queremos pedir."
+accept = ["Ik wil graag bestellen", "Mogen we bestellen?"]
+
+[[phrase]]
+topic = "restaurante"
+level = "A1"
+situation = "Você não conhece os pratos holandeses do cardápio."
+say = "Wat raad je aan?"
+polished = "Ik ken de gerechten niet zo goed. Wat zou u aanraden?"
+meaning = "O que você recomenda?"
+accept = ["Wat raadt u aan?", "Wat kun je aanraden?"]
+tip = "Com um garçom mais velho, use 'u': 'Wat raadt u aan?'."
+
+[[phrase]]
+topic = "restaurante"
+level = "A1"
+situation = "Na hora de pagar, você quer usar o cartão."
+say = "Kan ik pinnen?"
+polished = "Ik wil graag afrekenen. Kan ik pinnen?"
+meaning = "Posso pagar com cartão?"
+accept = ["Mag ik pinnen?", "Kan ik met mijn kaart betalen?", "Kan ik met pin betalen?"]
+tip = "'Pinnen' é pagar com cartão ou sacar no caixa eletrônico. Muitos lugares na Holanda só aceitam cartão ('alleen pin')."
+
+[[phrase]]
+topic = "restaurante"
+level = "A1"
+situation = "No bar, o atendente vê seu copo vazio."
+say = "Nog een biertje, graag."
+short = "Nog eentje!"
+polished = "Mag ik nog een biertje, alstublieft?"
+meaning = "Mais uma cerveja, por favor."
+accept = ["Nog een biertje, alsjeblieft", "Doe mij nog een biertje", "Mag ik nog een biertje?"]
+tip = "'Doe mij...' é o jeito coloquial de pedir no bar."
+
+[[phrase]]
+topic = "restaurante"
+level = "A1"
+situation = "O garçom recomenda o prato do dia, que tem carne."
+say = "Ik ben vegetariër."
+polished = "Ik ben vegetariër, heeft u iets zonder vlees?"
+meaning = "Sou vegetariano."
+accept = ["Ik ben vegetarisch", "Ik eet geen vlees"]
+tip = "O 'ë' separa as vogais: 've-rre-TÁ-ri-er', forte no 'tá'."
+
+[[phrase]]
+topic = "restaurante"
+level = "A2"
+situation = "Você tem alergia e pergunta sobre a sobremesa."
+say = "Zitten er noten in?"
+polished = "Pardon, ik ben allergisch voor noten. Zitten die in dit toetje?"
+meaning = "Tem castanhas nisso?"
+accept = ["Zit er noten in?", "Bevat het noten?"]
+tip = "'Toetje' é sobremesa, no dia a dia."
+
+[[phrase]]
+topic = "restaurante"
+level = "A2"
+situation = "No fim do jantar com colegas, cada um quer pagar o seu."
+say = "Kunnen we apart betalen?"
+polished = "Kunnen we apart betalen, alstublieft?"
+meaning = "Podemos pagar separado?"
+accept = ["Mogen we apart betalen?", "Kunnen we gescheiden betalen?"]
+tip = "Cada um pagar o seu é o normal na Holanda; ninguém estranha."
+
+[[phrase]]
+topic = "restaurante"
+level = "A2"
+situation = "O garçom traz um prato diferente do que você pediu."
+say = "Dit heb ik niet besteld."
+polished = "Sorry, maar dit heb ik niet besteld. Ik had de vis besteld."
+meaning = "Eu não pedi isso."
+accept = ["Ik heb dit niet besteld", "Dit is niet wat ik besteld heb"]
+
+[[phrase]]
+topic = "restaurante"
+level = "A2"
+situation = "A jarra de água da mesa acabou."
+say = "Mogen we nog wat water?"
+polished = "Pardon, mogen we nog een karaf water?"
+meaning = "Pode trazer mais água?"
+accept = ["Mag ik nog wat water?", "Nog wat water, graag"]
+tip = "Água da torneira ('kraanwater') é boa, mas nem todo restaurante serve de graça."
+
+[[phrase]]
+topic = "restaurante"
+level = "A2"
+situation = "Você liga pro restaurante pra reservar uma mesa pro seu aniversário."
+say = "Ik wil graag reserveren voor zaterdagavond."
+short = "Een tafel voor zaterdagavond, graag."
+polished = "Goedemiddag, ik wil graag een tafel reserveren voor zaterdagavond, voor zes personen."
+meaning = "Quero fazer uma reserva pra sábado à noite."
+accept = ["Ik wil graag een tafel reserveren voor zaterdagavond"]
+
+[[phrase]]
+topic = "restaurante"
+level = "B1"
+situation = "Seu prato chegou frio e você pede, com educação, que esquentem."
+say = "Zou u het nog even kunnen opwarmen?"
+short = "Kunt u het opwarmen?"
+polished = "Het is een beetje koud geworden. Zou u het nog even kunnen opwarmen?"
+meaning = "O senhor poderia esquentar de novo?"
+tip = "'Zou u... kunnen' é o jeito educado de pedir, como 'o senhor poderia'."
+
+[[phrase]]
+topic = "restaurante"
+level = "B1"
+situation = "O garçom pergunta se estava tudo bem."
+say = "Het was heerlijk, we komen hier zeker nog eens terug."
+short = "Het was heerlijk."
+polished = "Het was echt heerlijk, complimenten aan de kok. We komen zeker nog eens terug."
+meaning = "Estava delicioso, com certeza vamos voltar."
+accept = ["Het was heerlijk, we komen zeker nog terug"]
+
+[[phrase]]
+topic = "restaurante"
+level = "B1"
+situation = "Você não sabe se precisa deixar gorjeta."
+say = "Is de bediening inbegrepen, of is fooi hier gebruikelijk?"
+short = "Is fooi hier gebruikelijk?"
+polished = "Mag ik iets vragen: is de bediening inbegrepen, of is fooi hier gebruikelijk?"
+meaning = "O serviço está incluído, ou aqui se costuma dar gorjeta?"
+accept = ["Is de bediening bij de prijs inbegrepen, of geef je hier fooi?"]
+tip = "Na Holanda o serviço já vem no preço; gorjeta não é obrigatória, e arredondar a conta já é gentil."
+
+[[phrase]]
+topic = "restaurante"
+level = "B1"
+situation = "O garçom avisa que a cozinha está muito cheia e o prato vai demorar."
+say = "Als het lang duurt, kunnen we dan iets anders bestellen?"
+short = "Wat is sneller klaar?"
+polished = "Geen probleem, maar als het lang duurt, kunnen we dan iets anders bestellen?"
+meaning = "Se for demorar, podemos pedir outra coisa?"
+
+[[phrase]]
+topic = "restaurante"
+level = "A2"
+situation = "No café lotado, você vê uma mesa vazia com um casaco na cadeira."
+say = "Is deze tafel nog vrij?"
+polished = "Pardon, is deze tafel nog vrij, of zit hier iemand?"
+meaning = "Esta mesa está livre?"
+accept = ["Is deze plek nog vrij?", "Zit hier iemand?"]
+
+[[phrase]]
+topic = "restaurante"
+level = "A1"
+situation = "No almoço, o quadro diz 'soep van de dag', sem dizer qual."
+say = "Wat is de soep van de dag?"
+polished = "Pardon, wat is vandaag de soep van de dag?"
+meaning = "Qual é a sopa do dia?"

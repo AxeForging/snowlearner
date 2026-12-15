@@ -1,0 +1,161 @@
+# decks/nl: compras. The header and tips are in deck.toml; src/learn/deck.rs joins the files.
+
+[[phrase]]
+topic = "compras"
+level = "A1"
+situation = "Na loja de roupas, a camiseta de que você gostou é pequena."
+say = "Heeft u dit in maat M?"
+polished = "Pardon, heeft u dit shirt ook in maat M?"
+meaning = "Tem esta no tamanho M?"
+accept = ["Heb je dit in maat M?", "Is er ook maat M?"]
+
+[[phrase]]
+topic = "compras"
+level = "A1"
+situation = "O vendedor pergunta se pode ajudar, mas você só está olhando."
+say = "Ik kijk alleen even."
+polished = "Nee, dank u, ik kijk alleen even rond."
+meaning = "Só estou olhando."
+accept = ["Ik kijk even rond", "Ik kijk alleen maar"]
+
+[[phrase]]
+topic = "compras"
+level = "A1"
+situation = "No supermercado, você não acha o leite."
+say = "Waar is de melk?"
+polished = "Pardon, weet u waar de melk staat?"
+meaning = "Onde fica o leite?"
+accept = ["Waar staat de melk?"]
+
+[[phrase]]
+topic = "compras"
+level = "A1"
+situation = "Você chega ao caixa da loja de roupas."
+say = "Ik wil graag betalen."
+polished = "Goedemiddag, ik wil deze twee graag afrekenen."
+meaning = "Quero pagar."
+accept = ["Mag ik afrekenen?", "Ik wil graag afrekenen"]
+
+[[phrase]]
+topic = "compras"
+level = "A2"
+situation = "Você gostou de uma calça e quer experimentar."
+say = "Mag ik dit even passen?"
+polished = "Mag ik deze broek even passen? Waar zijn de paskamers?"
+meaning = "Posso provar isto?"
+accept = ["Kan ik dit passen?", "Mag ik dit passen?"]
+tip = "'Passen' é provar roupa; o provador é a 'paskamer'."
+
+[[phrase]]
+topic = "compras"
+level = "A2"
+situation = "No caixa do supermercado, perguntam se você tem o cartão de pontos da loja."
+say = "Nee, ik heb geen klantenkaart."
+short = "Nee, heb ik niet."
+polished = "Nee, ik heb geen klantenkaart, dank je."
+meaning = "Não, não tenho cartão de fidelidade."
+accept = ["Nee, die heb ik niet"]
+tip = "'Geen' nega substantivo sem artigo: 'geen kaart'. No supermercado, o cartão de pontos tem nome próprio, como a 'bonuskaart'."
+
+[[phrase]]
+topic = "compras"
+level = "A2"
+situation = "Você comprou um presente e o tamanho não serviu."
+say = "Kan ik dit ruilen?"
+polished = "Ik heb dit gisteren gekocht. Kan ik het ruilen?"
+meaning = "Posso trocar isto?"
+accept = ["Mag ik dit ruilen?", "Kan ik dit omruilen?"]
+
+[[phrase]]
+topic = "compras"
+level = "A2"
+situation = "Você vê uma placa de promoção perto do café."
+say = "Is dit in de aanbieding?"
+polished = "Pardon, is deze koffie ook in de aanbieding?"
+meaning = "Isto está em promoção?"
+accept = ["Valt dit onder de aanbieding?"]
+tip = "'Aanbieding' é oferta; '1+1 gratis' é leve dois, pague um."
+
+[[phrase]]
+topic = "compras"
+level = "A2"
+situation = "A jaqueta de que você gostou só está exposta em azul."
+say = "Heeft u deze ook in het zwart?"
+polished = "Mooie jas! Heeft u hem ook in het zwart?"
+meaning = "Tem essa em preto também?"
+accept = ["Heb je deze ook in het zwart?", "Is deze er ook in het zwart?", "Heeft u deze ook in zwart?"]
+
+[[phrase]]
+topic = "compras"
+level = "A2"
+situation = "Você comprou um livro de presente pra uma amiga."
+say = "Kunt u het inpakken?"
+polished = "Het is een cadeautje. Kunt u het mooi inpakken?"
+meaning = "Pode embrulhar pra presente?"
+accept = ["Wilt u het inpakken?", "Kun je het inpakken?"]
+tip = "Nas lojas holandesas perguntam: 'Is het een cadeautje?' (é pra presente?)."
+
+[[phrase]]
+topic = "compras"
+level = "B1"
+situation = "O fone que você comprou parou de funcionar em dois dias."
+say = "Ik wil dit graag terugbrengen, het is kapot."
+short = "Het is kapot."
+polished = "Ik heb dit vorige week gekocht, maar het is al kapot. Kan ik mijn geld terugkrijgen?"
+meaning = "Quero devolver isto, está quebrado."
+
+[[phrase]]
+topic = "compras"
+level = "B1"
+situation = "Você vai comprar um celular usado numa loja."
+say = "Zit er nog garantie op?"
+polished = "Zit er nog garantie op deze telefoon, en hoe lang?"
+meaning = "Ainda tem garantia?"
+accept = ["Is er nog garantie op?", "Heeft hij nog garantie?"]
+
+[[phrase]]
+topic = "compras"
+level = "B1"
+situation = "O tamanho que você quer acabou na loja."
+say = "Kunt u het voor me bestellen?"
+short = "Kunt u het bestellen?"
+polished = "Jammer. Kunt u het in mijn maat voor me bestellen?"
+meaning = "O senhor pode encomendar pra mim?"
+
+[[phrase]]
+topic = "compras"
+level = "B1"
+situation = "O vendedor pergunta qual das duas jaquetas você vai levar."
+say = "Ik twijfel nog tussen deze twee."
+polished = "Ik twijfel nog tussen deze twee. Welke vindt u mooier?"
+meaning = "Ainda estou em dúvida entre estas duas."
+tip = "'Twijfelen' é estar em dúvida; se usa muito."
+
+[[phrase]]
+topic = "compras"
+level = "A1"
+situation = "Na feira, o preço das maçãs não está à vista."
+say = "Hoeveel kosten de appels?"
+polished = "Pardon, hoeveel kosten de appels per kilo?"
+meaning = "Quanto custam as maçãs?"
+accept = ["Wat kosten de appels?"]
+
+[[phrase]]
+topic = "compras"
+level = "A1"
+situation = "Começou a chover e você está numa loja de departamentos."
+say = "Waar zijn de paraplu's?"
+polished = "Pardon, waar kan ik hier een paraplu kopen?"
+meaning = "Onde ficam os guarda-chuvas?"
+accept = ["Heeft u paraplu's?"]
+
+[[phrase]]
+topic = "compras"
+level = "B1"
+situation = "No mercado de pulgas, a cadeira que você quer tem um arranhão."
+say = "Kunt u wat van de prijs afdoen?"
+short = "Kan het goedkoper?"
+polished = "Er zit een kras op. Kunt u wat van de prijs afdoen?"
+meaning = "O senhor pode dar um desconto?"
+accept = ["Kan het wat goedkoper?", "Kunt u er nog wat vanaf doen?", "Kan er nog wat af?"]
+tip = "Só se pechincha em feira e mercado de pulgas; em loja, não."

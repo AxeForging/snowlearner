@@ -267,6 +267,8 @@ texts! {
     // The help key, after what the footer already says (#461).
     FooterAssist => "{0}: ajuda", "{0}: help";
     VoiceUnavailable => "Voz indisponível: {0}", "Voice unavailable: {0}";
+    // Why a line goes unread: the engine has no voice in its language (#587).
+    NoVoiceFor => "nenhuma voz em {0} encontrada; instale uma no sistema", "no {0} voice found; install one on your system";
     MicUnavailable => "Microfone/reconhecimento indisponível: {0}", "Microphone/recognition unavailable: {0}";
     MageHeardNothing => "Hã? Não ouvi nada!", "Huh? I heard nothing!";
     MageSayAgain => "Hã? Fala de novo!", "Huh? Say it again!";
@@ -584,12 +586,14 @@ pub fn language_name(native: Native, code: &str) -> String {
         (Native::PtBr, "fr") => "francês",
         (Native::PtBr, "it") => "italiano",
         (Native::PtBr, "de") => "alemão",
+        (Native::PtBr, "nl") => "holandês",
         (Native::En, "en") => "English",
         (Native::En, "es") => "Spanish",
         (Native::En, "pt") => "Portuguese",
         (Native::En, "fr") => "French",
         (Native::En, "it") => "Italian",
         (Native::En, "de") => "German",
+        (Native::En, "nl") => "Dutch",
         _ => return code.to_string(),
     };
     name.to_string()
@@ -738,6 +742,8 @@ mod tests {
     #[test]
     fn languages_and_topics_read_in_the_learners_words() {
         assert_eq!(language_name(Native::PtBr, "es"), "espanhol");
+        assert_eq!(language_name(Native::PtBr, "nl"), "holandês");
+        assert_eq!(language_name(Native::En, "nl"), "Dutch");
         assert_eq!(language_name(Native::En, "pt-BR"), "Portuguese");
         assert_eq!(language_name(Native::En, "klingon"), "klingon");
         assert_eq!(topic(Native::En, "trabalho"), "work");

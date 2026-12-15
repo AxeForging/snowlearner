@@ -9,7 +9,7 @@ use crate::config::level::Commitment;
 use crate::config::settings::{Settings, WindowMode, learner_name_ok};
 use crate::lang::text::{self, language_name, topic, topics_label};
 use crate::lang::{Native, T};
-use crate::learn::deck::{Answer, LEVELS, PRE_A1, TopicCount, TopicLevels};
+use crate::learn::deck::{Answer, Deck, LEVELS, PRE_A1, TopicCount, TopicLevels};
 use crate::learn::picker::{Exercise, Practice};
 use crate::learn::progress::{Progress, Tally};
 use crate::render::canvas::{Canvas, Rgba, hex};
@@ -584,8 +584,8 @@ impl Menu {
         match item {
             Item::Native => each(s, Native::ALL, |c, n| {
                 c.native = n;
-                // Nobody learns their own language: move on to one they can.
-                if n.is(&c.learning)
+                // Nobody learns their own language, or a deck they cannot read: move on to one they can.
+                if !self.learnable(n).contains(&c.learning)
                     && let Some(other) = self.learnable(n).first()
                 {
                     c.learning = other.clone();
@@ -968,15 +968,24 @@ impl Menu {
             _ => return None,
         };
         if voice.is_empty() {
-            return kokoro_voice(kokoro_default(lang))
+            return kokoro_default(lang)
+                .and_then(kokoro_voice)
                 .map(|k| T::VoiceAutoUses.fill(s.native, &[&k.describe(s.native)]));
         }
         kokoro_voice(voice).map(|k| k.describe(s.native))
     }
 
-    /// Languages this native can learn: never their own.
+    /// Languages this native can learn: never their own, nor a built-in deck
+    /// with no version for them (Dutch is written for pt-BR speakers, #587).
     fn learnable(&self, native: Native) -> Vec<String> {
-        self.languages.iter().filter(|l| !native.is(l)).cloned().collect()
+        let readable = Deck::languages_for(native);
+        let builtin = Deck::builtin_languages();
+        self.languages
+            .iter()
+            .filter(|l| !native.is(l))
+            .filter(|l| !builtin.contains(&l.as_str()) || readable.contains(&l.as_str()))
+            .cloned()
+            .collect()
     }
 
     fn value(&self, item: Item, s: &Settings) -> String {
@@ -1510,6 +1519,20 @@ mod tests {
             assert!(seen.iter().all(|l| !native.is(l)), "{native:?} offered {seen:?}");
             assert_eq!(seen.iter().collect::<std::collections::HashSet<_>>().len(), 2, "{native:?}: {seen:?}");
         }
+    }
+
+    /// #587: Dutch is offered to Brazilian speakers only; an English speaker
+    /// switching to their language while learning it moves on to Spanish.
+    #[test]
+    fn dutch_is_offered_only_to_whom_the_deck_is_written_for() {
+        let mut m =
+            Menu::new(vec!["en".into(), "es".into(), "nl".into(), "pt-BR".into()], vec![count("trabalho", 5, 0)]);
+        assert_eq!(m.learnable(Native::PtBr), ["en", "es", "nl"]);
+        assert_eq!(m.learnable(Native::En), ["es", "pt-BR"]);
+        assert_eq!(m.value(Item::Language, &Settings { learning: "nl".into(), ..Default::default() }), "holandês");
+        let mut s = Settings { learning: "nl".into(), ..Default::default() };
+        assert_eq!(m.key(Key::Right, &mut s), Action::Changed(Item::Native));
+        assert_eq!((s.native, s.learning.as_str()), (Native::En, "es"));
     }
 
     #[test]

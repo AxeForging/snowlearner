@@ -1,4 +1,4 @@
-//! Phrase decks: TOML data, built-in for `en` and `es` (pt-BR cues) and
+//! Phrase decks: TOML data, built-in for `en`, `es` and `nl` (pt-BR cues) and
 //! `pt-BR` (English cues), overridable by dropping `<lang>.toml` into the
 //! config `decks/` folder. The hand-curated ones are a folder per language
 //! (`decks/<lang>/`), one file per theme.
@@ -40,6 +40,10 @@ pub(crate) const ES: &str = themed!("es":
     "work", "travel", "restaurant", "shopping", "health", "social", "phone", "emergency",
     "first-contact", "routine-and-transport", "health-and-social", "home-and-paperwork", "slang-and-small-talk",
 );
+const NL: &str = themed!("nl":
+    "work", "travel", "restaurant", "shopping", "phone", "emergency",
+    "first-contact", "routine-and-transport", "health-and-social", "home-and-paperwork",
+);
 const PT: &str = themed!("pt":
     "phone", "health", "emergency", "social", "shopping", "restaurant", "travel",
     "first-contact", "routine-and-transport", "health-and-social", "home-and-paperwork", "slang-and-small-talk",
@@ -56,6 +60,7 @@ const ES_EN: &str = themed!("i18n/es.en":
 const BUILTIN: &[(&str, &[&str])] = &[
     ("en", &[EN, include_str!("../../decks/en.basics.toml"), include_str!("../../decks/en.lexicaster.toml")]),
     ("es", &[ES, include_str!("../../decks/es.basics.toml"), include_str!("../../decks/es.lexicaster.toml")]),
+    ("nl", &[NL, include_str!("../../decks/nl.basics.toml")]),
     ("pt-BR", &[PT, include_str!("../../decks/pt.basics.toml")]),
 ];
 
@@ -643,7 +648,7 @@ impl Deck {
     }
 
     pub fn builtin_languages() -> &'static [&'static str] {
-        &["en", "es", "pt-BR"]
+        &["en", "es", "nl", "pt-BR"]
     }
 
     /// The built-in deck for `language` in the learner's `native` language:
@@ -890,8 +895,8 @@ mod tests {
     use super::*;
 
     const HEAD: &str = "language='en'\nnative='pt-BR'\ntitle='t'\n";
-    /// Built-in decks written for pt-BR speakers (the big ones, with Lexicaster).
-    const PT_BR_DECKS: &[&str] = &["en", "es"];
+    /// Built-in decks written for pt-BR speakers.
+    const PT_BR_DECKS: &[&str] = &["en", "es", "nl"];
     const ES_HEAD: &str = "language='es'\nnative='pt-BR'\ntitle='t'\n";
     const ES_EN: &str = "language='es'\nnative='en'\ntitle='Spanish'\nlanguage_name='Spanish'\n";
 
@@ -997,8 +1002,9 @@ mod tests {
 
     #[test]
     fn nobody_is_offered_their_own_language_or_a_deck_they_cannot_read() {
-        assert_eq!(Deck::languages_for(Native::PtBr), vec!["en", "es"]);
+        assert_eq!(Deck::languages_for(Native::PtBr), vec!["en", "es", "nl"]);
         assert_eq!(Deck::languages_for(Native::En), vec!["es", "pt-BR"]);
+        assert!(Deck::builtin_for("nl", Native::En).is_none(), "Dutch is written for pt-BR speakers only (#587)");
         assert!(Deck::builtin_for("pt-BR", Native::PtBr).is_none());
         assert!(Deck::builtin_for("en", Native::En).is_none());
         let dir = tempfile::tempdir().unwrap();
@@ -1778,6 +1784,7 @@ mod tests {
     const BASICS: &[(&str, &str)] = &[
         ("en", include_str!("../../decks/en.basics.toml")),
         ("es", include_str!("../../decks/es.basics.toml")),
+        ("nl", include_str!("../../decks/nl.basics.toml")),
         ("pt-BR", include_str!("../../decks/pt.basics.toml")),
     ];
 

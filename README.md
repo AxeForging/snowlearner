@@ -16,7 +16,7 @@ On Windows, in an open PowerShell window: `irm https://raw.githubusercontent.com
 
 Snow piles up over whatever you're working on, from the bottom of the screen to the top. Start a
 lesson, hear a real situation, **answer out loud**: every right answer melts some of it.
-Speech is recognized offline, on your machine. English, Spanish or Brazilian Portuguese.
+Speech is recognized offline, on your machine. English, Spanish, Dutch or Brazilian Portuguese.
 
 ## Features
 

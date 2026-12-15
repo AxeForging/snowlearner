@@ -1,0 +1,158 @@
+# decks/nl: saúde e social. The header and tips are in deck.toml; src/learn/deck.rs joins the files.
+
+[[phrase]]
+topic = "saúde e social"
+level = "A1"
+situation = "Um colega nota que você está pálido."
+say = "Ik voel me niet lekker."
+polished = "Ik voel me niet zo lekker, ik ga naar huis."
+meaning = "Não estou me sentindo bem."
+accept = ["Ik voel me niet goed"]
+tip = "'Lekker' é gostoso, mas 'ik voel me niet lekker' é não estar bem."
+
+[[phrase]]
+topic = "saúde e social"
+level = "A1"
+situation = "Você liga pro consultório do seu médico de família."
+say = "Ik wil graag een afspraak maken."
+polished = "Goedemorgen, ik wil graag een afspraak maken bij de huisarts."
+meaning = "Quero marcar uma consulta."
+accept = ["Ik wil een afspraak maken", "Mag ik een afspraak maken?"]
+tip = "Na Holanda tudo começa no 'huisarts', o clínico geral do bairro."
+
+[[phrase]]
+topic = "saúde e social"
+level = "A1"
+situation = "Sexta, depois do trabalho, você chama um colega pro bar."
+say = "Heb je zin in een biertje?"
+short = "Biertje?"
+polished = "Heb je zin om na het werk nog een biertje te pakken?"
+meaning = "Tá a fim de uma cerveja?"
+accept = ["Zin in een biertje?"]
+tip = "'Zin hebben in' é estar a fim de."
+
+[[phrase]]
+topic = "saúde e social"
+level = "A1"
+situation = "Na farmácia, a atendente pergunta o que você tem."
+say = "Mijn keel doet pijn."
+polished = "Mijn keel doet al twee dagen pijn."
+meaning = "Minha garganta dói."
+accept = ["Ik heb keelpijn"]
+tip = "'Doet pijn' é dói: 'mijn rug doet pijn'."
+
+[[phrase]]
+topic = "saúde e social"
+level = "A2"
+situation = "O médico pergunta há quanto tempo você está assim."
+say = "Ik heb al drie dagen koorts."
+short = "Drie dagen."
+polished = "Ik heb al drie dagen koorts en ik hoest veel."
+meaning = "Estou com febre há três dias."
+accept = ["Ik heb nu al drie dagen koorts"]
+
+[[phrase]]
+topic = "saúde e social"
+level = "A2"
+situation = "Você quer chamar uma amiga pra pedalar no fim de semana."
+say = "Heb je zaterdag tijd?"
+polished = "Heb je zaterdag tijd? Zullen we dan gaan fietsen?"
+meaning = "Você tem tempo no sábado?"
+accept = ["Heb jij zaterdag tijd?", "Kun je zaterdag?"]
+
+[[phrase]]
+topic = "saúde e social"
+level = "A2"
+situation = "Na sexta, na copa, um colega conta o que vai fazer no fim de semana e você pergunta de volta."
+say = "Wat ga je dit weekend doen?"
+polished = "En jij, wat ga je dit weekend doen?"
+meaning = "O que você vai fazer neste fim de semana?"
+accept = ["Wat doe je dit weekend?", "Heb je plannen voor het weekend?"]
+
+[[phrase]]
+topic = "saúde e social"
+level = "A2"
+situation = "Um amigo te convida pra um aniversário, mas você tem compromisso."
+say = "Ik kan helaas niet komen."
+polished = "Bedankt voor de uitnodiging! Helaas kan ik niet komen, ik moet werken."
+meaning = "Infelizmente não posso ir."
+accept = ["Helaas kan ik niet komen"]
+tip = "'Helaas' é infelizmente; suaviza a recusa."
+
+[[phrase]]
+topic = "saúde e social"
+level = "A2"
+situation = "O farmacêutico te entrega o remédio."
+say = "Moet ik dit elke dag innemen?"
+polished = "Moet ik dit elke dag innemen, voor of na het eten?"
+meaning = "Tenho que tomar isto todo dia?"
+accept = ["Moet ik dit elke dag nemen?"]
+
+[[phrase]]
+topic = "saúde e social"
+level = "B1"
+situation = "Um amigo nota que você anda quieto e pergunta se está tudo bem."
+say = "Ik heb de laatste tijd veel stress."
+short = "Veel stress."
+polished = "Eerlijk gezegd heb ik de laatste tijd veel stress van mijn werk."
+meaning = "Ando muito estressado ultimamente."
+accept = ["Ik heb de laatste tijd veel last van stress"]
+
+[[phrase]]
+topic = "saúde e social"
+level = "B1"
+situation = "Seu amigo está exausto e não para de trabalhar."
+say = "Je zou een dag vrij moeten nemen."
+short = "Neem een dag vrij."
+polished = "Ik denk echt dat je een dag vrij zou moeten nemen."
+meaning = "Você devia tirar um dia de folga."
+accept = ["Je moet een dag vrij nemen", "Neem eens een dag vrij"]
+
+[[phrase]]
+topic = "saúde e social"
+level = "B1"
+situation = "Uma amiga está doente em casa, sozinha."
+say = "Laat het me weten als je iets nodig hebt."
+short = "Laat maar weten!"
+polished = "Beterschap! Laat het me weten als je iets nodig hebt."
+meaning = "Me avisa se precisar de alguma coisa."
+accept = ["Laat maar weten als je iets nodig hebt"]
+
+[[phrase]]
+topic = "saúde e social"
+level = "B1"
+situation = "Um colega te chama pra sair tarde numa terça-feira."
+say = "Ik probeer wat vroeger naar bed te gaan."
+short = "Ik ga vroeg slapen."
+polished = "Sorry, ik probeer doordeweeks wat vroeger naar bed te gaan."
+meaning = "Estou tentando dormir mais cedo."
+
+[[phrase]]
+topic = "saúde e social"
+level = "B1"
+situation = "Um colega pergunta como foi a sua consulta médica."
+say = "Ik ben bij de huisarts geweest en het valt mee."
+short = "Het valt mee."
+polished = "Ik ben bij de huisarts geweest, en gelukkig valt het mee."
+meaning = "Fui ao médico e não é nada grave."
+tip = "'Het valt mee' é 'foi menos ruim do que parecia'; o contrário é 'het valt tegen'."
+
+[[phrase]]
+topic = "saúde e social"
+level = "A2"
+situation = "Na farmácia, você vem buscar o remédio que o médico receitou."
+say = "Ik kom een recept ophalen."
+polished = "Goedemiddag, ik kom een recept ophalen van de huisarts."
+meaning = "Vim buscar um remédio receitado."
+accept = ["Ik heb een recept van de huisarts", "Ik kom mijn medicijnen ophalen"]
+tip = "'Recept' é receita médica e de cozinha; o médico manda a receita direto pra farmácia."
+
+[[phrase]]
+topic = "saúde e social"
+level = "B1"
+situation = "O fisioterapeuta pergunta por que você veio."
+say = "Ik heb al een tijdje last van mijn rug."
+short = "Last van mijn rug."
+polished = "Ik heb al een tijdje last van mijn rug, vooral na het fietsen."
+meaning = "Faz um tempo que minhas costas estão me incomodando."
+tip = "'Last hebben van' é sofrer com um incômodo."

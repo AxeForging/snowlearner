@@ -305,6 +305,8 @@ const HALLUCINATIONS: &[&str] = &[
 const ASSIST_PHRASES: &[(&str, &[&str])] = &[
     ("en", &["I need help", "Help", "Help me", "Help, please"]),
     ("es", &["Necesito ayuda", "Ayuda", "Ayúdame", "Ayuda, por favor"]),
+    // Dutch shouts "Help!", never the noun "Hulp" alone (#587).
+    ("nl", &["Ik heb hulp nodig", "Help", "Help me", "Help me, alsjeblieft", "Help, alsjeblieft"]),
     ("pt", &["Preciso de ajuda", "Ajuda", "Me ajuda", "Ajuda, por favor"]),
 ];
 
@@ -330,7 +332,8 @@ fn is_misheard_need(words: &[String]) -> bool {
 
 /// Words that turn the call right after them into its denial. Spanish and
 /// Portuguese drop the subject, so "No necesito ayuda" ends in the call; in
-/// English the "I" stands between ("No, I need help" is a call).
+/// English the "I" stands between ("No, I need help" is a call). Dutch has
+/// none either: its negation sits inside the call ("Ik heb geen hulp nodig").
 fn denials(lang: &str) -> &'static [&'static str] {
     match lang.split('-').next() {
         Some("es") => &["no", "nunca", "tampoco"],
@@ -1136,6 +1139,8 @@ mod tests {
             ("en", "Help, please."),
             ("es", "¡Ayuda!"),
             ("es", "Ayudame"),
+            ("nl", "Help!"),
+            ("nl", "Ik heb hulp nodig."),
             ("pt-BR", "Preciso de ajuda."),
         ] {
             assert!(asks_for_assist(said, lang, &NONE), "{lang}: {said}");
@@ -1154,6 +1159,8 @@ mod tests {
             ("en", "No, I need help.", "Yes, please."),
             ("es", "La cuenta... necesito ayuda.", "La cuenta, por favor."),
             ("pt-BR", "Bom... preciso de ajuda.", "Bom dia."),
+            ("nl", "Nee, ik heb hulp nodig.", "Ja, graag."),
+            ("nl", "De rekening... ik heb hulp nodig.", "De rekening, alsjeblieft."),
         ] {
             assert!(asks_for_assist(said, lang, &[answer]), "{lang}: {said}");
         }
@@ -1168,6 +1175,8 @@ mod tests {
             ("es", "Gracias, no necesito ayuda."),
             ("pt-BR", "Obrigado, não preciso de ajuda."),
             ("pt-BR", "Eu nunca preciso de ajuda."),
+            ("nl", "Dank je, ik heb geen hulp nodig."),
+            ("nl", "Ik heb nooit hulp nodig."),
         ] {
             assert!(!asks_for_assist(said, lang, &NONE), "{lang}: {said}");
         }
@@ -1200,7 +1209,14 @@ mod tests {
     fn no_phrase_of_the_decks_is_taken_for_a_call_for_help_unless_it_is_one() {
         use crate::{lang::native::Native, learn::deck::Deck};
         let (mut seen, mut calls) = (0, Vec::new());
-        for (lang, native) in [("en", Native::PtBr), ("es", Native::PtBr), ("es", Native::En), ("pt-BR", Native::En)] {
+        let decks = [
+            ("en", Native::PtBr),
+            ("es", Native::PtBr),
+            ("es", Native::En),
+            ("nl", Native::PtBr),
+            ("pt-BR", Native::En),
+        ];
+        for (lang, native) in decks {
             for p in &Deck::builtin_for(lang, native).unwrap().phrases {
                 let answers: Vec<&str> = p.answers().into_iter().map(|(_, a)| a).collect();
                 for said in answers.iter().copied().chain(p.ask.as_deref()) {
