@@ -23,10 +23,10 @@ meaning = "What time does the supermarket close?"
 situation = "It's already evening and you still need to buy bread."
 
 [[phrase]]
-say = "Ik heb mijn ov-chipkaart vergeten."
-meaning = "I forgot my transit card."
-situation = "You reach the metro gate and can't find your transit card."
-tip = "You can also pay for transport by tapping your bank card on the reader."
+say = "Ik heb mijn pas vergeten."
+meaning = "I forgot my card."
+situation = "You reach the metro gate and can't find the card you pay your fare with."
+tip = "'Pas' means any card: your bank card or the OV-pas, which replaces the OV-chipkaart. Either one opens the gate."
 
 [[phrase]]
 say = "Vergeet niet uit te checken!"

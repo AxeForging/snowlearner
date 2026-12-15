@@ -40,12 +40,12 @@ accept = ["Tot hoe laat is de supermarkt open?"]
 [[phrase]]
 topic = "rotina e transporte"
 level = "A2"
-situation = "Você chega à catraca do metrô e não acha o cartão de transporte."
-say = "Ik heb mijn ov-chipkaart vergeten."
-polished = "O nee, ik heb mijn ov-chipkaart thuis laten liggen."
-meaning = "Esqueci meu cartão de transporte."
-accept = ["Ik ben mijn ov-chipkaart vergeten"]
-tip = "Também dá pra pagar o transporte encostando o cartão do banco no leitor."
+situation = "Você chega à catraca do metrô e não acha o cartão que usa pra pagar a passagem."
+say = "Ik heb mijn pas vergeten."
+polished = "O nee, ik heb mijn pas thuis laten liggen."
+meaning = "Esqueci meu cartão."
+accept = ["Ik ben mijn pas vergeten", "Ik heb mijn pasje vergeten"]
+tip = "'Pas' serve pra qualquer cartão: o do banco ou o OV-pas, que substitui o OV-chipkaart. Os dois abrem a catraca."
 
 [[phrase]]
 topic = "rotina e transporte"
