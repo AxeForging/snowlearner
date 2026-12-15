@@ -968,7 +968,8 @@ impl Menu {
             _ => return None,
         };
         if voice.is_empty() {
-            return kokoro_voice(kokoro_default(lang))
+            return kokoro_default(lang)
+                .and_then(kokoro_voice)
                 .map(|k| T::VoiceAutoUses.fill(s.native, &[&k.describe(s.native)]));
         }
         kokoro_voice(voice).map(|k| k.describe(s.native))

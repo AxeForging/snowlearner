@@ -6,7 +6,7 @@
 
 use super::loudness::Reference;
 use super::tts::{Speed, Tts, command_no_window, locale};
-use crate::lang::text::kokoro_language;
+use crate::lang::text::{kokoro_language, language_name};
 use crate::lang::{Native, T};
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
@@ -88,31 +88,63 @@ pub fn sample_text(lang: &str) -> &'static str {
     match lang.split(['-', '_']).next().unwrap_or(lang).to_ascii_lowercase().as_str() {
         "pt" => "Olá! Esta é a voz em português.",
         "es" => "¡Hola! Esta es la voz en español.",
+        "nl" => "Hallo! Dit is de Nederlandse stem.",
         _ => "Hello! This is the English voice.",
     }
 }
 
-/// Sensible Kokoro voice when none is configured.
-pub fn kokoro_default(lang: &str) -> &'static str {
+/// Sensible Kokoro voice when none is configured; None for a language Kokoro
+/// has no voice in (Dutch), which no voice of another language reads (#587).
+pub fn kokoro_default(lang: &str) -> Option<&'static str> {
     match locale(lang).split('-').next().unwrap_or("") {
-        "pt" => "pf_dora",
-        "es" => "ef_dora",
-        "fr" => "ff_siwis",
-        "it" => "if_sara",
-        _ => "af_heart",
+        "en" => Some("af_heart"),
+        "pt" => Some("pf_dora"),
+        "es" => Some("ef_dora"),
+        "fr" => Some("ff_siwis"),
+        "it" => Some("if_sara"),
+        _ => None,
     }
 }
 
-/// Keeps voices whose Kokoro prefix matches `lang`; lists without the Kokoro
-/// naming scheme are returned untouched.
-pub fn filter_kokoro(voices: Vec<String>, lang: &str) -> Vec<String> {
+/// Kokoro's language letters for `lang`; none for a language it has no voice in.
+fn kokoro_letters(lang: &str) -> &'static [char] {
     let base = locale(lang).split('-').next().unwrap_or("").to_string();
+    KOKORO_PREFIX.iter().find(|(l, _)| *l == base).map_or(&[], |(_, letters)| letters)
+}
+
+/// Keeps voices whose Kokoro prefix matches `lang` (none for a language Kokoro
+/// lacks); lists without the Kokoro naming scheme are returned untouched.
+pub fn filter_kokoro(voices: Vec<String>, lang: &str) -> Vec<String> {
     let kokoro_style = voices.iter().all(|v| v.len() > 3 && v.as_bytes()[2] == b'_');
-    let Some((_, letters)) = KOKORO_PREFIX.iter().find(|(l, _)| *l == base) else { return voices };
     if !kokoro_style {
         return voices;
     }
+    let letters = kokoro_letters(lang);
     voices.into_iter().filter(|v| v.chars().next().is_some_and(|c| letters.contains(&c))).collect()
+}
+
+/// A line the engine has no voice for in its language (#587): it goes unread,
+/// and the lesson goes on in text, instead of a voice of another language reading it.
+#[derive(Debug)]
+pub struct NoVoice {
+    pub lang: String,
+}
+
+impl std::fmt::Display for NoVoice {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "no voice for {:?} in this voice engine", self.lang)
+    }
+}
+
+impl std::error::Error for NoVoice {}
+
+/// A line that could not be read, told to the learner: a missing voice in
+/// their own words, anything else as the engine said it.
+pub fn told(e: &anyhow::Error, native: Native) -> String {
+    match e.downcast_ref::<NoVoice>() {
+        Some(n) => T::NoVoiceFor.fill(native, &[&language_name(native, &n.lang)]),
+        None => format!("{e:#}"),
+    }
 }
 
 /// Parses `GET /audio/voices`: `{"voices": [...]}` or a plain array.
@@ -178,7 +210,14 @@ impl Http {
 
     /// Asks the server for WAV audio of `text`.
     pub fn synthesize(&self, text: &str, lang: &str, voice: &str, speed: Speed) -> Result<Vec<u8>> {
-        let voice = if voice.is_empty() { kokoro_default(lang) } else { voice };
+        let voice = match (voice, kokoro_default(lang)) {
+            ("", Some(default)) => default,
+            ("", None) => return Err(NoVoice { lang: lang.to_string() }.into()),
+            (chosen, _) if kokoro_voice(chosen).is_some_and(|k| !kokoro_letters(lang).contains(&k.letter)) => {
+                return Err(NoVoice { lang: lang.to_string() }.into());
+            }
+            (chosen, _) => chosen,
+        };
         let body = serde_json::json!({
             "model": self.model,
             "input": text,
@@ -291,6 +330,9 @@ impl SpeechEngine for Tts {
         Ok(Tts::voices(self, lang))
     }
     fn speak(&self, text: &str, lang: &str, voice: &str, speed: Speed) -> Result<Audio> {
+        if !self.reads(lang, voice) {
+            return Err(NoVoice { lang: lang.to_string() }.into());
+        }
         Tts::speak(self, text, lang, voice, speed)?;
         Ok(Audio::Played)
     }
@@ -471,16 +513,41 @@ mod tests {
             ["af_heart", "bm_george", "ef_dora", "pf_dora", "pm_alex"].iter().map(|s| s.to_string()).collect();
         assert_eq!(filter_kokoro(all.clone(), "pt-BR"), vec!["pf_dora", "pm_alex"]);
         assert_eq!(filter_kokoro(all.clone(), "en"), vec!["af_heart", "bm_george"]);
-        assert_eq!(filter_kokoro(all, "es"), vec!["ef_dora"]);
+        assert_eq!(filter_kokoro(all.clone(), "es"), vec!["ef_dora"]);
+        assert!(filter_kokoro(all, "nl").is_empty(), "Kokoro has no Dutch voice: none of another language is offered");
         let other = vec!["alloy".to_string(), "nova".to_string()];
         assert_eq!(filter_kokoro(other.clone(), "pt-BR"), other, "non-Kokoro servers keep every voice");
     }
 
     #[test]
     fn default_kokoro_voices_speak_the_right_language() {
-        assert_eq!(kokoro_default("pt-BR"), "pf_dora");
-        assert_eq!(kokoro_default("es"), "ef_dora");
-        assert_eq!(kokoro_default("en"), "af_heart");
+        assert_eq!(kokoro_default("pt-BR"), Some("pf_dora"));
+        assert_eq!(kokoro_default("es"), Some("ef_dora"));
+        assert_eq!(kokoro_default("en"), Some("af_heart"));
+        assert_eq!(kokoro_default("nl"), None, "no English voice stands in for Dutch (#587)");
+    }
+
+    /// #587: Kokoro has no Dutch voice, so a Dutch line goes unread, told in
+    /// the learner's words, before any server is asked.
+    #[test]
+    fn kokoro_never_reads_dutch_with_a_voice_of_another_language() {
+        let http = Http { url: "http://127.0.0.1:9".into(), model: "kokoro".into() };
+        for voice in ["", "ef_dora", "af_heart"] {
+            let err = http.synthesize("Hallo!", "nl", voice, Speed::Normal).expect_err("refused");
+            assert!(err.downcast_ref::<NoVoice>().is_some(), "{voice:?}: {err:#}");
+            assert_eq!(told(&err, Native::PtBr), "nenhuma voz em holandês encontrada; instale uma no sistema");
+            assert_eq!(told(&err, Native::En), "no Dutch voice found; install one on your system");
+        }
+        let foreign = http.synthesize("Hola", "es", "af_heart", Speed::Normal).expect_err("refused");
+        assert!(foreign.downcast_ref::<NoVoice>().is_some(), "an English voice never reads Spanish either");
+        let down = http.synthesize("Hola", "es", "", Speed::Normal).expect_err("no server");
+        assert!(down.downcast_ref::<NoVoice>().is_none() && told(&down, Native::PtBr).contains("did not answer"));
+    }
+
+    #[test]
+    fn every_voice_sample_is_in_its_own_language() {
+        assert_eq!(sample_text("nl"), "Hallo! Dit is de Nederlandse stem.");
+        assert_eq!(sample_text("es-ES"), "¡Hola! Esta es la voz en español.");
     }
 
     #[test]
