@@ -157,8 +157,8 @@ How it runs, in `src/control/self_update.rs`:
    <ipc_port> --mode <mode>`, a hidden command, and closes.
 3. That helper waits for the app's port to be free, starts the new program with `--mode <mode>`, and waits for
    it to answer `ping` on the port and still run 5 seconds later. If it does not within 60 seconds, the helper
-   stops it, renames it back to `snowlearner.new`, puts `snowlearner.previous` back and starts it with the
-   hidden `--update-failed`, which makes it check again at once and show the failure on its notice.
+   stops it, puts `snowlearner.previous` back in its place, removes the new program and starts the previous one
+   with the hidden `--update-failed`, which makes it check again at once and show the failure on its notice.
 4. A copy that finds `snowlearner.previous` beside it removes it 95 seconds after it starts, once the helper
    cannot need it.
 
@@ -166,6 +166,11 @@ The helper and the new version start with no window of their own on Windows (`CR
 console shows. `trace.log`, or `snowlearner.log` on Windows, gets the `update:` lines. The archives are read by
 a few lines of code that take one known file out of the release's own `tar -czf` and `7z a` archives;
 `flate2` and `ring`, already built in for `ureq`, unpack and hash them.
+
+On Windows, read `Get-MpThreatDetection` and the `Microsoft-Windows-Windows Defender/Operational` event log
+before and after a run: the renames of a running program and the helper are what Defender could object to.
+On 2026-12-14 (definitions 1.465.89.0), an update from 0.1.118 to 0.1.119, a wrong SHA-256 and a new
+program that exits at once added no detection and no event.
 
 ## Commands
 

@@ -395,7 +395,8 @@ What stays: your settings, your history and the speech models live in the data f
 never touches. The program keeps its place, so the Start menu shortcut, the `PATH`, the GNOME shortcuts and
 the app-menu entry still open it; the icon of the shortcut and of the app menu is refreshed by the next
 `snowlearner setup`. After the update, the [card of what changed](#whats-new) shows the
-new notes. On Windows, Defender raised no detection on this flow ([how it was checked](development.md#trying-the-update)).
+new notes. On Windows 11 with Defender on, an update, a damaged download and a new version that did not
+start raised no detection ([how it was checked](development.md#trying-the-update)).
 
 ## End of the day
 
