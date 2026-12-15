@@ -91,9 +91,9 @@ so does picking either of them up with the magic hand.
 
 Speak **Portuguese or English**: pick *My language* in the panel and everything — texts,
 meanings, situations, the voice reading them — follows. Portuguese speakers learn English,
-Spanish or Dutch; English speakers learn Spanish or Brazilian Portuguese. Dutch climbs from the
-first words to B1 in every core topic, with the sounds Brazilians find tricky (*g*, *ui*, *ij*)
-explained in the tips.
+Spanish or Dutch; English speakers learn Spanish, Dutch or Brazilian Portuguese. Dutch climbs from
+the first words to B1 in every core topic, with its tricky sounds (*g*, *ui*, *ij*) explained in
+the tips: against Portuguese sounds for Brazilians, against English ones for English speakers.
 
 ## The path: from single words to phrases
 
