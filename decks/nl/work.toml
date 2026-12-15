@@ -1,0 +1,176 @@
+# decks/nl: trabalho. The header and tips are in deck.toml; src/learn/deck.rs joins the files.
+
+[[phrase]]
+topic = "trabalho"
+level = "A1"
+situation = "Um vizinho pergunta com o que você trabalha."
+say = "Ik werk in de IT."
+short = "In de IT."
+polished = "Ik werk in de IT, als ontwikkelaar."
+meaning = "Eu trabalho com TI."
+accept = ["Ik werk in IT", "Ik werk in de ICT"]
+tip = "'IT' se ouve à inglesa ('ai-tí') ou com as letras holandesas ('i-tê'); 'ICT' é sempre 'i-sê-tê'."
+
+[[phrase]]
+topic = "trabalho"
+level = "A1"
+situation = "No primeiro dia, você não acha a sala da reunião."
+say = "Waar is de vergadering?"
+polished = "Sorry, in welke ruimte is de vergadering?"
+meaning = "Onde é a reunião?"
+accept = ["Waar is de meeting?", "Waar is het overleg?"]
+
+[[phrase]]
+topic = "trabalho"
+level = "A1"
+situation = "Você chega dez minutos depois do início da reunião."
+say = "Sorry, ik ben te laat."
+short = "Sorry, te laat."
+polished = "Sorry dat ik te laat ben, de trein had vertraging."
+meaning = "Desculpa, estou atrasado."
+accept = ["Sorry dat ik te laat ben"]
+tip = "Holandeses são pontuais: avise antes se for se atrasar."
+
+[[phrase]]
+topic = "trabalho"
+level = "A1"
+situation = "Um colega pergunta no chat se você vem ao escritório."
+say = "Ik werk vandaag thuis."
+polished = "Ik werk vandaag thuis, maar ik ben online."
+meaning = "Hoje eu trabalho de casa."
+accept = ["Ik werk vandaag vanuit huis", "Ik ben vandaag thuis aan het werk"]
+
+[[phrase]]
+topic = "trabalho"
+level = "A1"
+situation = "Você quer tirar uma dúvida com a colega, que está concentrada."
+say = "Mag ik iets vragen?"
+polished = "Sorry dat ik stoor, mag ik je iets vragen?"
+meaning = "Posso perguntar uma coisa?"
+accept = ["Mag ik je iets vragen?", "Mag ik u iets vragen?"]
+
+[[phrase]]
+topic = "trabalho"
+level = "A2"
+situation = "Na reunião, o chefe usa um termo que você não conhece."
+say = "Kun je dat even uitleggen?"
+polished = "Sorry, kun je dat nog even uitleggen?"
+meaning = "Pode explicar isso?"
+accept = ["Kunt u dat even uitleggen?", "Kun je dat uitleggen?"]
+tip = "'Even' suaviza o pedido, como um 'rapidinho'."
+
+[[phrase]]
+topic = "trabalho"
+level = "A2"
+situation = "Um colega pede um arquivo, mas você está saindo pra almoçar."
+say = "Ik stuur je straks een mail."
+short = "Ik mail je straks."
+polished = "Ik stuur je het bestand straks per mail."
+meaning = "Te mando um e-mail daqui a pouco."
+accept = ["Ik mail het je straks"]
+
+[[phrase]]
+topic = "trabalho"
+level = "A2"
+situation = "Você avisa a equipe que amanhã vai ao médico."
+say = "Ik ben er morgen niet."
+polished = "Ik ben er morgen niet, ik heb een afspraak bij de huisarts."
+meaning = "Amanhã eu não venho."
+accept = ["Morgen ben ik er niet"]
+
+[[phrase]]
+topic = "trabalho"
+level = "A2"
+situation = "Sua chefe te passa uma tarefa nova."
+say = "Wanneer moet het af zijn?"
+polished = "Prima, en wanneer moet het af zijn?"
+meaning = "Pra quando é?"
+accept = ["Wanneer is de deadline?", "Wanneer moet het klaar zijn?"]
+tip = "'Af' é terminado: 'het is af' (está pronto)."
+
+[[phrase]]
+topic = "trabalho"
+level = "A2"
+situation = "Você precisa trocar um turno e fala com a gerente."
+say = "Ik heb een vraag over mijn rooster."
+polished = "Hoi, ik heb een vraag over mijn rooster van volgende week."
+meaning = "Tenho uma dúvida sobre a minha escala."
+tip = "'Rooster' é a escala de horários de trabalho."
+
+[[phrase]]
+topic = "trabalho"
+level = "A2"
+situation = "Um colega novo parece perdido com o sistema."
+say = "Kan ik je ergens mee helpen?"
+polished = "Kan ik je misschien ergens mee helpen?"
+meaning = "Posso te ajudar em alguma coisa?"
+accept = ["Kan ik je helpen?", "Zal ik je helpen?"]
+
+[[phrase]]
+topic = "trabalho"
+level = "B1"
+situation = "A discussão no corredor ficou longa demais."
+say = "Zullen we het in de volgende vergadering bespreken?"
+short = "Zullen we het later bespreken?"
+polished = "Goed punt. Zullen we het in de volgende vergadering verder bespreken?"
+meaning = "Vamos discutir isso na próxima reunião?"
+
+[[phrase]]
+topic = "trabalho"
+level = "B1"
+situation = "Na reunião, um colega propõe uma solução que você acha arriscada."
+say = "Ik ben het daar niet helemaal mee eens."
+short = "Niet helemaal mee eens."
+polished = "Ik begrijp je punt, maar ik ben het daar niet helemaal mee eens."
+meaning = "Não concordo totalmente com isso."
+accept = ["Daar ben ik het niet helemaal mee eens"]
+tip = "Discordar abertamente é normal no trabalho holandês; ninguém leva pro lado pessoal."
+
+[[phrase]]
+topic = "trabalho"
+level = "B1"
+situation = "São cinco da tarde e a tarefa ainda não está pronta."
+say = "Het lukt me niet om het vandaag af te krijgen."
+short = "Het lukt vandaag niet."
+polished = "Sorry, het lukt me niet om het vandaag af te krijgen, morgen wel."
+meaning = "Não vou conseguir terminar hoje."
+accept = ["Ik krijg het vandaag niet af"]
+tip = "'Het lukt me niet' é 'não consigo'; se ouve o tempo todo no trabalho."
+
+[[phrase]]
+topic = "trabalho"
+level = "B1"
+situation = "Na conversa anual com sua chefe, ela pergunta sobre seus planos."
+say = "Ik zou graag meer verantwoordelijkheid willen."
+short = "Meer verantwoordelijkheid."
+polished = "In de toekomst zou ik graag wat meer verantwoordelijkheid willen."
+meaning = "Eu gostaria de ter mais responsabilidade."
+accept = ["Ik wil graag meer verantwoordelijkheid", "Ik zou graag meer verantwoordelijkheid krijgen"]
+
+[[phrase]]
+topic = "trabalho"
+level = "B1"
+situation = "Você mandou uma proposta pra uma colega revisar."
+say = "Kun je me laten weten wat je ervan vindt?"
+short = "Laat maar weten."
+polished = "Kun je me laten weten wat je ervan vindt, als je tijd hebt?"
+meaning = "Pode me dizer o que achou?"
+accept = ["Laat je me weten wat je ervan vindt?"]
+
+[[phrase]]
+topic = "trabalho"
+level = "A1"
+situation = "Você recebe um convite de reunião sem horário claro."
+say = "Hoe laat begint de vergadering?"
+polished = "Sorry, hoe laat begint de vergadering morgen?"
+meaning = "Que horas começa a reunião?"
+
+[[phrase]]
+topic = "trabalho"
+level = "B1"
+situation = "O projeto atrasou porque o cliente demorou a responder."
+say = "Kunnen we de deadline een paar dagen verschuiven?"
+short = "Kan de deadline opschuiven?"
+polished = "De klant reageerde laat. Zou het mogelijk zijn om de deadline een paar dagen te verschuiven?"
+meaning = "Podemos adiar o prazo uns dias?"
+accept = ["Kunnen we de deadline een paar dagen opschuiven?"]

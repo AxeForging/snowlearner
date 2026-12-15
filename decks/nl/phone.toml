@@ -1,0 +1,109 @@
+# decks/nl: telefone. The header and tips are in deck.toml; src/learn/deck.rs joins the files.
+
+[[phrase]]
+topic = "telefone"
+level = "A1"
+situation = "Um número desconhecido liga e a pessoa não se apresenta."
+say = "Met wie spreek ik?"
+polished = "Sorry, met wie spreek ik?"
+meaning = "Com quem eu falo?"
+accept = ["Wie is dit?", "Wie spreek ik?"]
+tip = "Ao atender, os holandeses dizem o próprio nome: 'Met Silva'."
+
+[[phrase]]
+topic = "telefone"
+level = "A1"
+situation = "Seu celular toca no meio da reunião."
+say = "Ik bel je later terug."
+polished = "Sorry, ik zit in een vergadering, ik bel je later terug."
+meaning = "Te ligo depois."
+accept = ["Ik bel later terug", "Ik bel je zo terug"]
+
+[[phrase]]
+topic = "telefone"
+level = "A1"
+situation = "A ligação está ruim e você mal ouve a pessoa."
+say = "Ik versta je niet goed."
+polished = "Sorry, ik versta je niet goed, de verbinding is slecht."
+meaning = "Não estou te ouvindo direito."
+accept = ["Ik kan je niet goed verstaan"]
+tip = "'Verstaan' é ouvir e entender as palavras; 'begrijpen' é entender o sentido."
+
+[[phrase]]
+topic = "telefone"
+level = "A1"
+situation = "Ao telefone, a atendente diz o nome de uma rua que você não conhece."
+say = "Kunt u dat spellen?"
+polished = "Sorry, kunt u de straatnaam even voor me spellen?"
+meaning = "Pode soletrar?"
+accept = ["Kun je dat spellen?"]
+
+[[phrase]]
+topic = "telefone"
+level = "A2"
+situation = "A pessoa com quem você queria falar não está."
+say = "Kan ik een bericht achterlaten?"
+polished = "Kan ik misschien een boodschap voor haar achterlaten?"
+meaning = "Posso deixar um recado?"
+accept = ["Kan ik een boodschap achterlaten?"]
+
+[[phrase]]
+topic = "telefone"
+level = "A2"
+situation = "Você liga sobre um quarto anunciado na internet."
+say = "Ik bel over de advertentie."
+polished = "Goedemiddag, ik bel over de advertentie voor de kamer."
+meaning = "Estou ligando por causa do anúncio."
+accept = ["Ik bel naar aanleiding van de advertentie"]
+
+[[phrase]]
+topic = "telefone"
+level = "A2"
+situation = "Na central do banco, você quer falar com o setor certo."
+say = "Kunt u me doorverbinden?"
+polished = "Kunt u me misschien doorverbinden met de juiste afdeling?"
+meaning = "Pode me transferir?"
+
+[[phrase]]
+topic = "telefone"
+level = "A2"
+situation = "Você liga pra um amigo pra avisar onde está."
+say = "Mijn batterij is bijna leeg."
+polished = "Ik moet snel zijn, mijn batterij is bijna leeg."
+meaning = "Minha bateria está quase acabando."
+accept = ["Mijn accu is bijna leeg"]
+
+[[phrase]]
+topic = "telefone"
+level = "B1"
+situation = "Você finalmente consegue falar com o proprietário depois de várias tentativas."
+say = "Ik heb geprobeerd u te bellen, maar u nam niet op."
+short = "Ik heb u gebeld."
+polished = "Goedemiddag, ik heb gisteren een paar keer geprobeerd u te bellen, maar u nam niet op."
+meaning = "Tentei ligar pro senhor, mas o senhor não atendeu."
+
+[[phrase]]
+topic = "telefone"
+level = "B1"
+situation = "A empresa pede que você vá ao escritório, mas você mora longe."
+say = "Kunnen we het telefonisch afhandelen?"
+polished = "Ik woon vrij ver weg. Kunnen we het misschien telefonisch afhandelen?"
+meaning = "Podemos resolver isso por telefone?"
+accept = ["Kunnen we het telefonisch regelen?"]
+
+[[phrase]]
+topic = "telefone"
+level = "B1"
+situation = "Você liga numa hora ruim e a pessoa está ocupada."
+say = "Wanneer kan ik u het beste terugbellen?"
+polished = "Geen probleem. Wanneer kan ik u het beste terugbellen?"
+meaning = "Quando é melhor eu ligar de volta?"
+accept = ["Wanneer kan ik je het beste terugbellen?"]
+
+[[phrase]]
+topic = "telefone"
+level = "A1"
+situation = "Você liga pro consultório do dentista."
+say = "Ik bel voor een afspraak."
+polished = "Goedemorgen, ik bel voor een afspraak bij de tandarts."
+meaning = "Estou ligando pra marcar uma consulta."

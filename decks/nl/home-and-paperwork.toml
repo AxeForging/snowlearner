@@ -1,0 +1,117 @@
+# decks/nl: casa e burocracia. The header and tips are in deck.toml; src/learn/deck.rs joins the files.
+
+[[phrase]]
+topic = "casa e burocracia"
+level = "A1"
+situation = "Você conversa com um colega sobre onde vai morar."
+say = "Ik zoek een kamer."
+polished = "Ik zoek een kamer in Amsterdam, maar het is moeilijk."
+meaning = "Estou procurando um quarto."
+accept = ["Ik ben op zoek naar een kamer"]
+tip = "Achar moradia é difícil na Holanda: comece a procurar cedo."
+
+[[phrase]]
+topic = "casa e burocracia"
+level = "A2"
+situation = "Você chega à prefeitura pra registrar o seu endereço."
+say = "Ik wil me inschrijven bij de gemeente."
+polished = "Goedemorgen, ik ben net verhuisd en ik wil me inschrijven bij de gemeente."
+meaning = "Quero me registrar na prefeitura."
+accept = ["Ik wil me graag inschrijven"]
+tip = "Quem vai morar mais de 4 meses tem que se registrar na 'gemeente' nos primeiros 5 dias; é isso que te dá o BSN."
+
+[[phrase]]
+topic = "casa e burocracia"
+level = "A2"
+situation = "Você liga pro proprietário no meio do inverno."
+say = "De verwarming doet het niet."
+polished = "Goedemorgen, de verwarming in mijn appartement doet het niet."
+meaning = "O aquecimento não está funcionando."
+accept = ["De verwarming werkt niet"]
+tip = "'Het doet het niet' é 'não está funcionando'."
+
+[[phrase]]
+topic = "casa e burocracia"
+level = "A2"
+situation = "Você visita um apartamento pra alugar."
+say = "Hoeveel is de huur per maand?"
+polished = "Hoeveel is de huur per maand, inclusief gas, water en licht?"
+meaning = "Quanto é o aluguel por mês?"
+accept = ["Wat is de huur per maand?", "Hoeveel kost de huur per maand?"]
+tip = "'Kale huur' é o aluguel sem as contas; 'inclusief' já vem com elas."
+
+[[phrase]]
+topic = "casa e burocracia"
+level = "A2"
+situation = "Você acabou de se mudar e pergunta ao vizinho sobre o lixo."
+say = "Wanneer wordt het afval opgehaald?"
+polished = "Sorry, weet u wanneer het afval hier opgehaald wordt?"
+meaning = "Quando passa o lixeiro?"
+accept = ["Wanneer wordt de vuilnis opgehaald?", "Wanneer komt de vuilniswagen?"]
+tip = "Cada 'gemeente' tem suas regras de lixo: o site ou o app dela mostra os dias da coleta e o que separar."
+
+[[phrase]]
+topic = "casa e burocracia"
+level = "A2"
+situation = "Você vai assinar o contrato de aluguel e tem um gato."
+say = "Mag ik hier een huisdier houden?"
+polished = "Ik heb een kat. Mag ik in dit appartement een huisdier houden?"
+meaning = "Posso ter um animal de estimação aqui?"
+accept = ["Zijn huisdieren toegestaan?"]
+
+[[phrase]]
+topic = "casa e burocracia"
+level = "A2"
+situation = "Na prefeitura, perguntam por que você precisa do número com urgência."
+say = "Ik heb een BSN nodig voor mijn werk."
+short = "Voor mijn werk."
+polished = "Ik heb zo snel mogelijk een BSN nodig, want ik begin volgende week met werken."
+meaning = "Preciso de um BSN pro trabalho."
+tip = "O BSN é o número de cidadão, parecido com o CPF; se lê 'bê-és-én'."
+
+[[phrase]]
+topic = "casa e burocracia"
+level = "B1"
+situation = "O proprietário diz que vai mandar alguém consertar o vazamento."
+say = "Kan de reparatie deze week nog gebeuren?"
+short = "Kan het deze week?"
+polished = "Het lekt behoorlijk. Kan de reparatie deze week nog gebeuren?"
+meaning = "O conserto pode ser feito ainda esta semana?"
+
+[[phrase]]
+topic = "casa e burocracia"
+level = "A2"
+situation = "Você marca por telefone um horário na prefeitura."
+say = "Welke documenten moet ik meenemen?"
+polished = "En welke documenten moet ik meenemen naar de afspraak?"
+meaning = "Quais documentos eu tenho que levar?"
+accept = ["Wat moet ik meenemen?"]
+
+[[phrase]]
+topic = "casa e burocracia"
+level = "B1"
+situation = "Chega uma carta da Receita e você pede ajuda a um vizinho."
+say = "Ik heb een brief gekregen die ik niet begrijp."
+short = "Ik snap deze brief niet."
+polished = "Sorry dat ik stoor, ik heb een brief van de Belastingdienst gekregen die ik niet begrijp."
+meaning = "Recebi uma carta que eu não entendo."
+tip = "A 'Belastingdienst' é a Receita; as cartas dela chegam num envelope azul e nunca devem ser ignoradas."
+
+[[phrase]]
+topic = "casa e burocracia"
+level = "A1"
+situation = "No primeiro dia na casa nova, você pergunta a quem divide a casa com você."
+say = "Waar staat de wasmachine?"
+polished = "Hé, waar staat de wasmachine eigenlijk?"
+meaning = "Onde fica a máquina de lavar?"
+accept = ["Waar is de wasmachine?"]
+
+[[phrase]]
+topic = "casa e burocracia"
+level = "B1"
+situation = "Você entregou o apartamento e o proprietário ainda não devolveu o depósito."
+say = "Kunt u me laten weten wanneer ik mijn borg terugkrijg?"
+short = "Wanneer krijg ik mijn borg terug?"
+polished = "Ik ben vorige maand verhuisd. Kunt u me laten weten wanneer ik mijn borg terugkrijg?"
+meaning = "Quando eu recebo o meu depósito de volta?"
+tip = "'Borg' é o depósito de garantia do aluguel."

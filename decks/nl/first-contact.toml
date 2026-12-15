@@ -1,0 +1,173 @@
+# decks/nl: primeiros contatos. The header and tips are in deck.toml; src/learn/deck.rs joins the files.
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "A1"
+situation = "Um vizinho novo pergunta de onde você é."
+say = "Ik kom uit Brazilië."
+short = "Uit Brazilië."
+polished = "Ik kom uit Brazilië, uit São Paulo."
+meaning = "Eu sou do Brasil."
+accept = ["Ik ben Braziliaan", "Ik ben Braziliaanse"]
+tip = "Em 'Brazilië' o 'ë' abre uma sílaba nova: 'bra-zí-li-e'."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "A1"
+situation = "Numa festa, você quer saber de onde é a pessoa com quem conversa."
+say = "Waar kom je vandaan?"
+polished = "En jij, waar kom jij vandaan?"
+meaning = "De onde você é?"
+accept = ["Waar kom jij vandaan?", "Waar kom je oorspronkelijk vandaan?"]
+tip = "'Vandaan' vai pro fim da frase: 'waar kom je vandaan?'."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "A1"
+situation = "Na aula de holandês, você quer saber o nome da colega do lado."
+say = "Hoe heet je?"
+polished = "Hoi, ik ben nieuw hier. Hoe heet jij?"
+meaning = "Como você se chama?"
+accept = ["Wat is je naam?", "Hoe heet jij?"]
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "A1"
+situation = "No café, alguém pergunta se você está de férias na cidade."
+say = "Nee, ik woon hier."
+polished = "Nee, ik woon hier sinds januari."
+meaning = "Não, eu moro aqui."
+accept = ["Nee, ik woon hier nu"]
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "A1"
+situation = "Um vendedor começa a falar inglês com você, mas você quer praticar."
+say = "Ik spreek een beetje Nederlands."
+short = "Een beetje Nederlands."
+polished = "Ik spreek al een beetje Nederlands, hoor."
+meaning = "Eu falo um pouco de holandês."
+accept = ["Ik spreek een klein beetje Nederlands"]
+tip = "Holandeses mudam rápido pro inglês; dizer isso mostra que você quer praticar."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "A2"
+situation = "Você trava no meio da frase conversando com um desconhecido."
+say = "Ik ben Nederlands aan het leren."
+short = "Ik leer Nederlands."
+polished = "Sorry, ik ben nog Nederlands aan het leren. Kunt u wat langzamer praten?"
+meaning = "Estou aprendendo holandês."
+accept = ["Ik leer nog Nederlands", "Ik ben nog Nederlands aan het leren"]
+tip = "'Aan het' + verbo é a ação em andamento: 'ik ben aan het leren' (estou aprendendo)."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "A2"
+situation = "Um vizinho pergunta há quanto tempo você está na cidade."
+say = "Ik ben vorig jaar hierheen verhuisd."
+short = "Vorig jaar."
+polished = "Ik ben vorig jaar voor mijn werk hierheen verhuisd."
+meaning = "Me mudei pra cá no ano passado."
+accept = ["Ik ben hier vorig jaar komen wonen", "Ik woon hier sinds vorig jaar"]
+tip = "'Verhuizen' (mudar de casa) usa 'zijn' no passado: 'ik ben verhuisd', nunca 'ik heb verhuisd'."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "A2"
+situation = "Você conversa com alguém na fila da padaria do bairro."
+say = "Woon je hier in de buurt?"
+polished = "Mag ik vragen, woon jij hier ook in de buurt?"
+meaning = "Você mora aqui perto?"
+accept = ["Woon jij hier in de buurt?", "Woon je in de buurt?"]
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "A2"
+situation = "Num jantar, um amigo te apresenta a uma pessoa nova."
+say = "Leuk je te leren kennen."
+polished = "Hoi, wat leuk om je eindelijk te leren kennen!"
+meaning = "Prazer em te conhecer."
+accept = ["Leuk kennis te maken", "Leuk je te ontmoeten", "Leuk om je te leren kennen"]
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "A2"
+situation = "Numa festa de aniversário, você puxa conversa com um convidado."
+say = "Wat voor werk doe je?"
+polished = "En jij, wat voor werk doe je eigenlijk?"
+meaning = "Você trabalha com quê?"
+accept = ["Wat doe je voor werk?", "Wat doe jij voor werk?"]
+tip = "Nos aniversários holandeses todos sentam em roda; perguntar do trabalho é normal."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "B1"
+situation = "Um colega novo conta que veio de outro país."
+say = "Hoe ben je in Nederland terechtgekomen?"
+polished = "Vertel eens, hoe ben je eigenlijk in Nederland terechtgekomen?"
+meaning = "Como você veio parar na Holanda?"
+accept = ["Wat bracht je naar Nederland?", "Waarom ben je naar Nederland gekomen?"]
+tip = "'Terechtkomen' é ir parar num lugar, sem ter planejado."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "A2"
+situation = "Você conhece alguém do bairro numa festa de vizinhos."
+say = "Hoe lang woon je hier al?"
+polished = "Zeg, hoe lang woon je hier eigenlijk al?"
+meaning = "Há quanto tempo você mora aqui?"
+accept = ["Hoe lang woon jij hier al?", "Sinds wanneer woon je hier?"]
+tip = "Presente + 'al' é 'há quanto tempo': 'ik woon hier al twee jaar'."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "B1"
+situation = "Um vizinho comenta a chuva e pergunta se você já se acostumou."
+say = "Ik moet nog wennen aan het weer."
+short = "Ik moet nog wennen."
+polished = "Eerlijk gezegd moet ik nog steeds wennen aan het weer."
+meaning = "Ainda preciso me acostumar com o tempo."
+accept = ["Ik ben nog niet gewend aan het weer", "Ik moet nog aan het weer wennen"]
+tip = "'Wennen aan' é acostumar-se com. O tempo é o assunto preferido dos holandeses."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "B1"
+situation = "Você se deu bem com uma pessoa do curso e quer manter contato."
+say = "Zullen we een keer koffie drinken?"
+short = "Koffie drinken?"
+polished = "Zullen we binnenkort een keer samen koffie drinken?"
+meaning = "Vamos tomar um café qualquer dia?"
+accept = ["Zullen we een keer koffie gaan drinken?"]
+tip = "Holandeses vivem pela agenda: um 'een keer' logo vira uma data marcada."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "B1"
+situation = "Alguém te explicou um caminho rápido demais."
+say = "Ik heb het niet helemaal verstaan."
+short = "Sorry, niet verstaan."
+polished = "Sorry, ik heb het niet helemaal verstaan. Kunt u het herhalen?"
+meaning = "Não entendi direito."
+accept = ["Ik heb het niet goed verstaan"]
+tip = "'Verstaan' é ouvir e entender as palavras; 'begrijpen' é entender o sentido."
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "A2"
+situation = "A conversa no curso de holandês foi boa e você quer manter contato."
+say = "Zullen we nummers uitwisselen?"
+polished = "Leuk gesprek! Zullen we nummers uitwisselen?"
+meaning = "Vamos trocar telefone?"
+accept = ["Mag ik je nummer?"]
+
+[[phrase]]
+topic = "primeiros contatos"
+level = "A2"
+situation = "Uma pessoa que você acabou de conhecer escreve o nome dela no seu celular, e você não sabe ler."
+say = "Hoe spreek je dit uit?"
+polished = "Sorry, hoe spreek je dit woord uit?"
+meaning = "Como se pronuncia isto?"
+accept = ["Hoe zeg je dit?"]
+tip = "'Uitspreken' é pronunciar, e se separa na frase: 'hoe spreek je het uit?'."
