@@ -397,6 +397,10 @@ pub struct Scene {
     practicing: bool,
     throws: u32,
     next_throw: f32,
+    /// How long the throw that fell due has waited for a duel to end (s): the
+    /// next one comes that much sooner, so a duel costs the pile none of his
+    /// ice (#599). Always 0 in a scene without a duel.
+    throw_held: f32,
     /// Pixels laid on the pile by the snowfall and by what was thrown (#180).
     #[cfg(test)]
     laid: (f32, f32),
@@ -495,6 +499,7 @@ impl Scene {
             practicing: false,
             throws: 0,
             next_throw: 1.5,
+            throw_held: 0.0,
             #[cfg(test)]
             laid: (0.0, 0.0),
             next_summon: 25.0_f32.min(pace.summon_every),
@@ -1669,6 +1674,9 @@ impl Scene {
         self.ember_sounds(touched);
         if !self.practicing && !self.paused && self.stun_t <= 0.0 {
             self.next_throw -= dt;
+            if self.next_throw <= 0.0 && self.duel.on() {
+                self.throw_held += dt;
+            }
             self.next_summon -= dt;
             self.next_icicles -= dt;
             self.next_mobs -= dt;
@@ -1689,7 +1697,8 @@ impl Scene {
             } else if self.next_throw <= 0.0 && !self.mage.busy() {
                 self.throws += 1;
                 self.mage.start_throw(self.throws % 4 == 0);
-                self.next_throw = self.pace.throw_every * self.rng.range(0.8, 1.2);
+                self.next_throw =
+                    self.pace.throw_every * self.rng.range(0.8, 1.2) - std::mem::take(&mut self.throw_held);
             }
         }
 

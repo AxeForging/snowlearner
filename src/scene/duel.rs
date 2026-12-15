@@ -1,9 +1,11 @@
 //! The duel (#495): the warrior and the frost mage fight when they meet.
-//! A few blows drawn at random, one winner drawn 50/50, and a last blow that
-//! throws the loser far away. Then a truce of random length in which they are
-//! angry at each other. Only a show: it moves no snow, puts out no campfire
-//! and stops no timer of the mage's. The rules, the draws and the poses live
-//! here; the scene says when the two are free and steps it.
+//! Two or three exchanges of blows drawn at random, each ending with one of
+//! them knocked down for a moment (#599); one winner drawn 50/50, and a last
+//! blow that throws the loser far away. Then they part, and a truce of random
+//! length follows in which they are angry at each other. Only a show: it moves
+//! no snow, puts out no campfire and stops no timer of the mage's. The rules,
+//! the draws and the poses live here; the scene says when the two are free
+//! and steps it.
 
 use super::arrow::Arrow;
 use super::fire::Flash;
@@ -15,16 +17,19 @@ use super::warrior::{self, Warrior};
 use crate::render::canvas::{Canvas, Rgba, hex};
 
 // Distances, lengths, truce and cost below are design judgment from the
-// project's game-designer, with no source behind them (#495).
+// project's game-designer, with no source behind them (#495); so are the
+// exchanges, the knockdown, the parting, the 20 s cap and the longer truce
+// that keeps an hour to a minute of fighting (#599).
 
 /// They fight, or show their anger, with their centers this close (px).
 pub const REACH: f32 = 60.0;
 /// Once this far apart (px), the next time they come close is a new meeting.
 const APART: f32 = 80.0;
-/// The truce after a duel (s), and the wait for the first one. The shortest
-/// was going to be 6 min: the two meet so often that an hour could hold 8
-/// duels, and 7 are the most that do not get in the way.
-const TRUCE_S: (f32, f32) = (8.0 * 60.0, 12.0 * 60.0);
+/// The truce after a duel (s), and the wait for the first one. A duel lasts
+/// up to `LONGEST_S`, so an hour holds no more than three (#599): with 20 min
+/// between them at the least, never more than a minute of fighting an hour.
+/// (It was 8 to 12 min for duels of 5 to 8 s; 6 min reached 8 in an hour.)
+const TRUCE_S: (f32, f32) = (20.0 * 60.0, 24.0 * 60.0);
 const FIRST_S: (f32, f32) = (2.0 * 60.0, 4.0 * 60.0);
 /// No duel for this long after a lesson (s).
 const LESSON_CALM_S: f32 = 60.0;
@@ -35,11 +40,18 @@ pub const MIN_WARMTH: f32 = 0.6;
 const COST: f32 = 0.1;
 pub const WARMTH_FLOOR: f32 = 0.25;
 
-/// Blows in a duel, the last one included.
-const BLOWS: (u32, u32) = (3, 5);
+/// Exchanges in a duel, and blows in each: the last blow of an exchange knocks
+/// one of them down (#599). Then one more blow, the winner's, throws the loser.
+const EXCHANGES: (u32, u32) = (2, 3);
+const EXCHANGE_BLOWS: (u32, u32) = (2, 3);
+/// Blows before the last one, at most: three exchanges of three would pass
+/// `LONGEST_S`, so the longest exchanges give one up.
+const MOST_BLOWS: u32 = 7;
+/// No duel lasts longer (s): the longest draw ends at 19.75 s.
+pub const LONGEST_S: f32 = 20.0;
 /// They turn to each other and shake their weapons for this long (s)…
 const OPENING_S: f32 = 1.2;
-/// …then a blow starts every `BLOW_S` and lands `HIT_AT` into it: 5 blows last 8 s.
+/// …then a blow starts every `BLOW_S` and lands `HIT_AT` into it.
 const BLOW_S: f32 = 1.5;
 const HIT_AT: f32 = 0.8;
 /// How long a hit makes the mage reel (s).
@@ -81,6 +93,19 @@ const LIE_S: f32 = 1.3;
 /// Its `reach` is drawn for each fight from `KNOCKBACK`.
 const KNOCKBACK_THROW: Throw =
     Throw { reach: KNOCKBACK.0, rise: KNOCKBACK_RISE, flight: KNOCKBACK_S, spin: 6, lie: LIE_S, down: DOWN_S };
+
+/// A knockdown (#599): pushed this far back (px), in the air this long (s),
+/// two quarter turns onto his back; flat on the snow `lie`, up at `down`.
+const KNOCKDOWN_PUSH: f32 = 16.0;
+const KNOCKDOWN_FLIGHT_S: f32 = 0.35;
+const KNOCKDOWN_LIE_S: f32 = 1.2;
+const KNOCKDOWN_DOWN_S: f32 = 1.5;
+pub const KNOCKDOWN: Throw =
+    Throw::falling(KNOCKDOWN_PUSH, KNOCKDOWN_FLIGHT_S, mage::GRAVITY, 2, KNOCKDOWN_LIE_S, KNOCKDOWN_DOWN_S);
+/// Once he is up they take their stance again, away from the edges (s).
+const REGROUP_S: f32 = 0.5;
+/// After a duel the warrior walks this far (px) from the mage, who turns his back.
+const PARTING: f32 = 100.0;
 
 /// How long they stop to show their anger (s).
 const ANGER_S: f32 = 1.6;
@@ -221,17 +246,69 @@ impl Thrown {
     }
 }
 
-/// The loser in the air, then lying on the snow.
-struct Loser {
+/// Someone knocked down, or the loser thrown by the last blow: in the air,
+/// then lying on the snow.
+struct Fallen {
     who: Who,
     thrown: Thrown,
     t: f32,
+    /// The last blow's throw, not a knockdown.
+    last: bool,
+}
+
+/// What a blow does as it lands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Outcome {
+    /// It pushes, it does not fell.
+    Hit,
+    /// It ends an exchange: the one it lands on goes down for a moment.
+    Knockdown,
+    /// The last blow, the winner's: it throws the loser far away.
+    Throw,
+}
+
+/// One blow of the fight, when it starts and what it does.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Beat {
+    blow: Blow,
+    /// Seconds after the opening.
+    at: f32,
+    outcome: Outcome,
+}
+
+/// The blows of each exchange (`sizes`) laid on the clock: a knockdown is
+/// followed by the time down and by `REGROUP_S`; `down` says who goes down in
+/// each, `roll` draws a blow by a side. The last beat is the `winner`'s throw.
+fn schedule(sizes: &[u32], down: &[Who], winner: Who, mut roll: impl FnMut(Option<Who>) -> Blow) -> Vec<Beat> {
+    let mut beats = Vec::new();
+    let mut at = 0.0;
+    for (&n, &down) in sizes.iter().zip(down) {
+        for i in 0..n {
+            if i + 1 < n {
+                beats.push(Beat { blow: roll(None), at, outcome: Outcome::Hit });
+                at += BLOW_S;
+            } else {
+                beats.push(Beat { blow: roll(Some(other(down))), at, outcome: Outcome::Knockdown });
+                at += HIT_AT + KNOCKDOWN.length() + REGROUP_S;
+            }
+        }
+    }
+    beats.push(Beat { blow: roll(Some(winner)), at, outcome: Outcome::Throw });
+    beats
+}
+
+fn other(who: Who) -> Who {
+    match who {
+        Who::Mage => Who::Warrior,
+        Who::Warrior => Who::Mage,
+    }
 }
 
 struct Fight {
     /// Drawn before the first one lands. Each side of a blow is drawn on its
-    /// own and the last is the winner's, so nothing before it says who wins.
-    blows: Vec<Blow>,
+    /// own, and so is who goes down in each exchange; the last is the
+    /// winner's, so nothing before it says who wins.
+    beats: Vec<Beat>,
     /// How far the loser flies (px).
     throw: f32,
     /// The side of the mage the warrior fights from (±1).
@@ -242,7 +319,7 @@ struct Fight {
     flash: Option<Flash>,
     /// Ice, frost and sparks of the blows.
     bits: Vec<Particle>,
-    thrown: Option<Loser>,
+    thrown: Option<Fallen>,
 }
 
 enum State {
@@ -391,7 +468,11 @@ impl Duel {
             }
             State::Fight(f) => {
                 if f.over() {
+                    // They part (FR4): he turns his back, the warrior walks off.
+                    let side = side_of(mage, warrior);
                     self.stop(mage, warrior);
+                    mage.dir = -side;
+                    warrior.walk_to(within(warrior.x + side * PARTING, span, Who::Warrior));
                     return None;
                 }
                 f.step(dt, mage, warrior, surface, span, &mut self.rng)
@@ -470,21 +551,31 @@ const FIRE: [Rgba; 4] = [hex(0xffffff), hex(0xfff4b0), hex(0xffc13d), hex(0xff7a
 
 impl Fight {
     fn new(rng: &mut Rng) -> Fight {
-        let winner = if rng.chance(0.5) { Who::Mage } else { Who::Warrior };
-        let n = BLOWS.0 + (rng.f32() * (BLOWS.1 - BLOWS.0 + 1) as f32) as u32;
-        let mut blows: Vec<Blow> = (1..n)
-            .map(|_| {
-                let by = if rng.chance(0.5) { Who::Mage } else { Who::Warrior };
-                Blow::roll(by, rng)
-            })
-            .collect();
-        blows.push(Blow::roll(winner, rng));
+        let side = |rng: &mut Rng| if rng.chance(0.5) { Who::Mage } else { Who::Warrior };
+        let count = |rng: &mut Rng, (lo, hi): (u32, u32)| lo + (rng.f32() * (hi - lo + 1) as f32) as u32;
+        let winner = side(rng);
+        let mut sizes: Vec<u32> = (0..count(rng, EXCHANGES)).map(|_| count(rng, EXCHANGE_BLOWS)).collect();
+        while sizes.iter().sum::<u32>() > MOST_BLOWS {
+            let longest = (0..sizes.len()).max_by_key(|&k| sizes[k]).unwrap_or(0);
+            sizes[longest] -= 1;
+        }
+        let down: Vec<Who> = sizes.iter().map(|_| side(rng)).collect();
+        let beats = schedule(&sizes, &down, winner, |by| {
+            let by = by.unwrap_or_else(|| side(rng));
+            Blow::roll(by, rng)
+        });
         let throw = rng.range(KNOCKBACK.0, KNOCKBACK.1);
-        Fight { blows, throw, side: 0.0, t: 0.0, cube: None, arrow: None, flash: None, bits: Vec::new(), thrown: None }
+        Fight { beats, throw, side: 0.0, t: 0.0, cube: None, arrow: None, flash: None, bits: Vec::new(), thrown: None }
+    }
+
+    /// From its first frame to the loser on his feet again (s).
+    #[cfg(test)]
+    fn length(&self) -> f32 {
+        self.beats.last().map_or(0.0, |b| OPENING_S + b.at + HIT_AT + KNOCKBACK_THROW.length())
     }
 
     fn over(&self) -> bool {
-        self.thrown.as_ref().is_some_and(|l| l.thrown.throw.over(l.t))
+        self.thrown.as_ref().is_some_and(|l| l.last && l.thrown.throw.over(l.t))
     }
 
     fn step(
@@ -514,9 +605,13 @@ impl Fight {
             self.side = side_of(mage, warrior);
             warrior.pose(warrior::Act::Fight);
         }
-        if self.thrown.is_some() {
-            self.fly(dt, mage, warrior, surface, rng);
-            return None;
+        if let Some(l) = &self.thrown {
+            if l.last || !l.thrown.throw.over(l.t) {
+                self.fly(dt, mage, warrior, surface, rng);
+                return None;
+            }
+            // Up again where he fell.
+            self.thrown = None;
         }
         (mage.dir, warrior.dir) = (self.side, -self.side);
         let t = self.t - OPENING_S;
@@ -524,19 +619,29 @@ impl Fight {
             self.open(dt, mage, warrior, span);
             return None;
         }
-        let last = self.blows.len() - 1;
-        let i = ((t / BLOW_S) as usize).min(last);
-        let b = t - i as f32 * BLOW_S;
-        let blow = self.blows[i];
-        self.pose(blow, b, i == last, mage, warrior);
+        let i = self.beats.iter().rposition(|b| b.at <= t).unwrap_or(0);
+        let Beat { blow, at, outcome } = self.beats[i];
+        let b = t - at;
+        let ends = outcome != Outcome::Hit;
+        if outcome == Outcome::Knockdown && b - dt >= HIT_AT {
+            // Both on their feet: they take their stance again.
+            self.open(dt, mage, warrior, span);
+            return None;
+        }
+        self.pose(blow, b, ends, mage, warrior);
         self.close_in(blow, b, dt, mage, warrior, span);
         let passed = |at: f32| b >= at && b - dt < at;
         self.launch(blow, b, passed, mage, warrior, &surface, rng);
         if passed(HIT_AT) {
-            self.hit(blow, i == last, mage, warrior, &surface, rng);
-            if i == last {
-                self.knock(blow.by(), mage, warrior, span);
-                return Some(blow.by());
+            self.hit(blow, outcome, mage, warrior, &surface, rng);
+            match outcome {
+                Outcome::Hit => {}
+                Outcome::Knockdown => self.knock(blow.by(), KNOCKDOWN, false, mage, warrior, span),
+                Outcome::Throw => {
+                    let throw = Throw { reach: self.throw, ..KNOCKBACK_THROW };
+                    self.knock(blow.by(), throw, true, mage, warrior, span);
+                    return Some(blow.by());
+                }
             }
         }
         None
@@ -581,8 +686,8 @@ impl Fight {
         warrior.shift(dash(warrior.x, within(to, span, Who::Warrior), dt), dt);
     }
 
-    /// How both stand `b` seconds into `blow`.
-    fn pose(&self, blow: Blow, b: f32, last: bool, mage: &mut Mage, warrior: &mut Warrior) {
+    /// How both stand `b` seconds into `blow`; one that `ends` fells.
+    fn pose(&self, blow: Blow, b: f32, ends: bool, mage: &mut Mage, warrior: &mut Warrior) {
         use mage::Act;
         let (act, t) = match blow {
             Blow::Cube if b < CUBE_AT - mage::THROW => (Act::Charge, b * mage::CHARGE / (CUBE_AT - mage::THROW)),
@@ -599,7 +704,7 @@ impl Fight {
         mage.pose(act, t);
         warrior.pose(warrior::Act::Fight);
         let closes = ((b - SHELL.0 + SHELL_GROWS_S) / SHELL_GROWS_S).clamp(0.0, 1.0);
-        warrior.shell = if blow == Blow::Shell && b < SHELL.1 && !(last && b >= HIT_AT) { closes } else { 0.0 };
+        warrior.shell = if blow == Blow::Shell && b < SHELL.1 && !(ends && b >= HIT_AT) { closes } else { 0.0 };
     }
 
     /// What leaves a hand: the cube, the frost, the arrow, the blade.
@@ -655,7 +760,7 @@ impl Fight {
     fn hit(
         &mut self,
         blow: Blow,
-        last: bool,
+        outcome: Outcome,
         mage: &mut Mage,
         warrior: &mut Warrior,
         surface: impl Fn(f32) -> f32,
@@ -667,12 +772,19 @@ impl Fight {
             Who::Mage => ((wc, surface(wc) - 9.0), &ICE),
             Who::Warrior => ((mc + self.side * 5.0, surface(mc) - 11.0), &FIRE),
         };
+        let (last, ends) = (outcome == Outcome::Throw, outcome != Outcome::Hit);
         match blow {
+            // A blow that fells pushes him by its throw.
+            _ if ends => {}
             Blow::Cube => warrior.x += self.side * PUSH,
             Blow::Arrow | Blow::Cut | Blow::Thrust => mage.x -= self.side * PUSH,
             Blow::Gust | Blow::Shell => {}
         }
-        let (n, speed) = if last { (26, 90.0) } else { (9, 50.0) };
+        let (n, speed) = match outcome {
+            Outcome::Throw => (26, 90.0),
+            Outcome::Knockdown => (16, 70.0),
+            Outcome::Hit => (9, 50.0),
+        };
         if last {
             self.flash = Some(Flash::new(at.0, at.1, 11.0));
             if blow == Blow::Cut {
@@ -680,7 +792,7 @@ impl Fight {
             }
         }
         // A shell only cracks: its ice breaks when it lets him go.
-        if last || blow != Blow::Shell {
+        if ends || blow != Blow::Shell {
             self.burst(at.0, at.1, n, speed, colors, rng);
         }
     }
@@ -691,25 +803,28 @@ impl Fight {
         }
     }
 
-    /// The last blow: the loser leaves the ground, away from the winner and
-    /// never past the edges of the stage.
-    fn knock(&mut self, winner: Who, mage: &mut Mage, warrior: &mut Warrior, span: (f32, f32)) {
-        let (who, from, away) = match winner {
+    /// A blow that fells: the one it lands on leaves the ground, away from
+    /// `by` and never past the edges of the stage. Only the `last` one, the
+    /// throw of the loser, costs the warrior warmth.
+    #[allow(clippy::too_many_arguments)]
+    fn knock(&mut self, by: Who, throw: Throw, last: bool, mage: &mut Mage, warrior: &mut Warrior, span: (f32, f32)) {
+        let (who, from, away) = match by {
             Who::Mage => (Who::Warrior, warrior.x, self.side),
             Who::Warrior => (Who::Mage, mage.x, -self.side),
         };
-        let to = within(from + away * self.throw, span, who);
-        // Already past an edge, he at least never flies toward the winner.
+        let to = within(from + away * throw.reach, span, who);
+        // Already past an edge, he at least never flies toward the other.
         let to = if (to - from) * away < 0.0 { from } else { to };
         if who == Who::Warrior {
-            warrior.warmth = (warrior.warmth - COST).max(WARMTH_FLOOR.min(warrior.warmth));
+            if last {
+                warrior.warmth = (warrior.warmth - COST).max(WARMTH_FLOOR.min(warrior.warmth));
+            }
             warrior.shell = 0.0;
         }
-        let throw = Throw { reach: self.throw, ..KNOCKBACK_THROW };
-        self.thrown = Some(Loser { who, thrown: Thrown { throw, from, to }, t: 0.0 });
+        self.thrown = Some(Fallen { who, thrown: Thrown { throw, from, to }, t: 0.0, last });
     }
 
-    /// The loser flies, lies there and gets up; the winner shakes his weapon.
+    /// Whoever fell flies, lies there and gets up; the other shakes his weapon.
     fn fly(&mut self, dt: f32, mage: &mut Mage, warrior: &mut Warrior, surface: impl Fn(f32) -> f32, rng: &mut Rng) {
         let Some(l) = &mut self.thrown else { return };
         let before = l.t;
@@ -717,15 +832,21 @@ impl Fight {
         let (t, who, flight) = (l.t, l.who, l.thrown.throw.flight);
         let x = l.thrown.x(t);
         let gloats = t > REEL_S;
+        let (mage_act, warrior_act) = if l.last {
+            (mage::Act::Knockback, warrior::Act::Knockback)
+        } else {
+            (mage::Act::Knockdown, warrior::Act::Knockdown)
+        };
+        let shards = if l.last { 14 } else { 6 };
         match who {
             Who::Mage => {
                 mage.x = x;
-                mage.pose(mage::Act::Knockback, t);
+                mage.pose(mage_act, t);
                 warrior.pose(if gloats { warrior::Act::Anger } else { warrior::Act::Fight });
             }
             Who::Warrior => {
                 warrior.x = x;
-                warrior.pose(warrior::Act::Knockback);
+                warrior.pose(warrior_act);
                 warrior.t = t;
                 let act = if gloats { mage::Act::Anger } else { mage::Act::Duel };
                 mage.pose(act, t);
@@ -734,7 +855,7 @@ impl Fight {
         if before < flight && t >= flight {
             let x = x + width(who) / 2.0;
             let y = surface(x) - 1.0;
-            for i in 0..14 {
+            for i in 0..shards {
                 self.bits.push(shard(x + rng.range(-8.0, 8.0), y, rng, 45.0, ICE[i % 2]));
             }
         }
@@ -764,8 +885,12 @@ mod tests {
     use crate::lang::{Lines, Native};
 
     const DT: f32 = 1.0 / 30.0;
-    /// Longer than any duel: 8 s of blows, the flight and the time down.
-    const ALL_OF_IT_S: f32 = 12.0;
+    /// Longer than any duel.
+    const ALL_OF_IT_S: f32 = LONGEST_S + 1.0;
+    /// After a duel they do not meet again for this long at least (s): "the next few seconds".
+    const MEET_AGAIN_S: f32 = 6.0;
+    /// Seconds of fighting an hour, at most (#599).
+    const FIGHT_BUDGET_S: f32 = 60.0;
     const LEVELS: [Commitment; 4] =
         [Commitment::Chill, Commitment::Steady, Commitment::Committed, Commitment::Relentless];
 
@@ -805,25 +930,30 @@ mod tests {
 
     #[test]
     fn each_side_wins_about_half_and_every_blow_shows_up() {
-        let mut wins = 0;
-        let mut first_is_winner = 0;
+        let (mut wins, mut first_is_winner, mut longest) = (0, 0, 0.0f32);
         let mut seen = Vec::new();
         let n = 4000;
         for seed in 0..n {
             let mut duel = Duel::new(seed);
             let f = Fight::new(&mut duel.rng);
-            assert!((3..=5).contains(&f.blows.len()), "{} blows", f.blows.len());
-            let winner = f.blows[f.blows.len() - 1].by();
+            let downs = f.beats.iter().filter(|b| b.outcome == Outcome::Knockdown).count();
+            assert!((2..=3).contains(&downs), "{downs} knockdowns");
+            assert!((5..=MOST_BLOWS as usize + 1).contains(&f.beats.len()), "{} blows", f.beats.len());
+            let last = f.beats[f.beats.len() - 1];
+            assert_eq!(last.outcome, Outcome::Throw, "only the last one throws");
+            let winner = last.blow.by();
             wins += u32::from(winner == Who::Warrior);
-            first_is_winner += u32::from(f.blows[0].by() == winner);
-            seen.extend(f.blows.iter().copied().filter(|b| !seen.contains(b)).collect::<Vec<_>>());
+            first_is_winner += u32::from(f.beats[0].blow.by() == winner);
+            seen.extend(f.beats.iter().map(|b| b.blow).filter(|b| !seen.contains(b)).collect::<Vec<_>>());
             seen.dedup();
+            longest = longest.max(f.length());
         }
         let share = |k: u32| k as f32 / n as f32;
         assert!((0.45..=0.55).contains(&share(wins)), "the warrior won {:.3}", share(wins));
         let tells = share(first_is_winner);
         assert!((0.45..=0.55).contains(&tells), "the first blow is the winner's {tells:.3} of the time");
         assert!(Blow::ALL.iter().all(|b| seen.contains(b)), "only {seen:?}");
+        assert!(longest <= LONGEST_S, "a draw of {longest} s");
     }
 
     /// The same through the scene: every duel that starts has one winner.
@@ -843,6 +973,167 @@ mod tests {
         assert_eq!(tally.duels, 60);
         assert_eq!(tally.warrior_wins + tally.mage_wins, 60);
         assert!(tally.warrior_wins >= 18 && tally.mage_wins >= 18, "{tally}");
+    }
+
+    /// Someone knocked down in the middle of a duel (#599).
+    struct Down {
+        who: Who,
+        /// When it began, seconds into the duel.
+        at: f32,
+        /// His left edge before the blow, and where he landed.
+        from: f32,
+        landed: Option<f32>,
+        /// The center of the other one as he went down.
+        other: f32,
+        /// On the snow before he was up again (s).
+        lying: f32,
+    }
+
+    /// What a duel showed, frame by frame.
+    struct Watched {
+        downs: Vec<Down>,
+        winner: Who,
+        /// When the last blow landed, and when it was over (s into the duel).
+        last_blow: f32,
+        length: f32,
+    }
+
+    fn knocked_down(s: &Scene, who: Who) -> bool {
+        match who {
+            Who::Mage => s.mage.act == mage::Act::Knockdown,
+            Who::Warrior => s.warrior.act == warrior::Act::Knockdown,
+        }
+    }
+
+    /// Watches the duel that is due from its first frame to its last.
+    fn watch(s: &mut Scene) -> Watched {
+        s.step(DT);
+        assert!(s.duel.fighting(), "it starts at once");
+        let (mut t, mut downs, mut winner, mut last_blow) = (DT, Vec::<Down>::new(), None, 0.0);
+        let x_of = |s: &Scene, who| if who == Who::Mage { s.mage.x } else { s.warrior.x };
+        let center = |s: &Scene, who| x_of(s, who) + width(who) / 2.0;
+        while t < 30.0 {
+            let before = [x_of(s, Who::Mage), x_of(s, Who::Warrior)];
+            let was = [knocked_down(s, Who::Mage), knocked_down(s, Who::Warrior)];
+            let wins = (s.tally.mage_wins, s.tally.warrior_wins);
+            s.step(DT);
+            t += DT;
+            for (k, who) in [Who::Mage, Who::Warrior].into_iter().enumerate() {
+                if !knocked_down(s, who) {
+                    continue;
+                }
+                if !was[k] {
+                    let other = center(s, if who == Who::Mage { Who::Warrior } else { Who::Mage });
+                    downs.push(Down { who, at: t, from: before[k], landed: None, other, lying: 0.0 });
+                }
+                let d = downs.iter_mut().rev().find(|d| d.who == who).unwrap();
+                if s.duel.feet(who, |x| s.feet_y(x)).is_none() {
+                    d.lying += DT;
+                    let x = x_of(s, who);
+                    let landed = *d.landed.get_or_insert(x);
+                    assert_eq!(x, landed, "{who:?} gets up where he fell");
+                }
+            }
+            if (s.tally.mage_wins, s.tally.warrior_wins) != wins {
+                winner = Some(if s.tally.mage_wins > wins.0 { Who::Mage } else { Who::Warrior });
+                last_blow = t;
+            }
+            if !s.duel.on() {
+                return Watched { downs, winner: winner.expect("a winner"), last_blow, length: t };
+            }
+        }
+        panic!("still fighting after 30 s");
+    }
+
+    /// FR1, FR3: two or three knockdowns, then the last blow; either side goes
+    /// down, and who goes down says nothing of who wins.
+    #[test]
+    fn every_duel_has_two_or_three_knockdowns_before_the_last_blow_and_they_tell_nothing() {
+        let (mut by_side, mut loser_downs, mut all_downs, mut warrior_wins) = ([0; 2], 0, 0, 0);
+        let n = 200;
+        for seed in 0..n {
+            let w = watch(&mut ready(seed));
+            assert!((2..=3).contains(&w.downs.len()), "seed {seed}: {} knockdowns", w.downs.len());
+            assert!(w.downs.iter().all(|d| d.at < w.last_blow), "seed {seed}: all before the last blow");
+            for d in &w.downs {
+                by_side[usize::from(d.who == Who::Warrior)] += 1;
+                loser_downs += u32::from(d.who != w.winner);
+            }
+            all_downs += w.downs.len() as u32;
+            warrior_wins += u32::from(w.winner == Who::Warrior);
+        }
+        assert!(by_side.iter().all(|&k| k > n / 2), "both go down: {by_side:?}");
+        let tells = loser_downs as f32 / all_downs as f32;
+        assert!((0.43..=0.57).contains(&tells), "the loser took {tells:.3} of the knockdowns");
+        let share = warrior_wins as f32 / n as f32;
+        assert!((0.4..=0.6).contains(&share), "the warrior won {share:.3}");
+    }
+
+    /// FR2: about 16 px back, away from the other, down about a second and a
+    /// half, and up again where he fell.
+    #[test]
+    fn a_knockdown_pushes_him_back_and_he_lies_a_moment_where_he_fell() {
+        let mut seen = 0;
+        for seed in 0..60 {
+            let mut s = ready(seed);
+            let (lo, hi) = s.stage_span();
+            for d in watch(&mut s).downs {
+                seen += 1;
+                let landed = d.landed.expect("he lands");
+                let near_edge = landed < lo + 8.0 || landed > hi - width(d.who) - 8.0;
+                let went = (landed - d.from).abs();
+                assert!(near_edge || (13.0..=19.0).contains(&went), "seed {seed}: pushed {went} px");
+                let away = |x: f32| (x + width(d.who) / 2.0 - d.other).abs();
+                assert!(away(landed) >= away(d.from), "seed {seed}: away from the other one");
+                assert!((1.2..=1.6).contains(&d.lying), "seed {seed}: down {} s", d.lying);
+            }
+        }
+        assert!(seen >= 120, "{seen} knockdowns");
+    }
+
+    /// Two or three exchanges, the throw and the time down all fit in 20 s.
+    #[test]
+    fn a_duel_never_lasts_more_than_20_s() {
+        let mut longest = 0.0f32;
+        for seed in 0..400 {
+            longest = longest.max(watch(&mut ready(seed)).length);
+        }
+        assert!(longest <= LONGEST_S && LONGEST_S <= 20.0, "{longest} s");
+        assert!(longest > 15.0, "the longest draws come close: {longest} s");
+    }
+
+    /// FR4: the frost mage turns his back and the warrior walks about 100 px
+    /// the other way, so they do not run into each other again at once.
+    #[test]
+    fn after_a_duel_they_part_and_do_not_meet_again_in_the_next_seconds() {
+        for (w, middle) in [(480, 240.0), (480, 60.0), (480, 420.0), (960, 480.0)] {
+            for seed in 0..30 {
+                let mut s = face_to_face(seed, w, middle, 50.0);
+                watch(&mut s);
+                let (lo, hi) = s.stage_span();
+                let side = side_of(&s.mage, &s.warrior);
+                assert_eq!(s.mage.dir, -side, "seed {seed} at {middle}: the mage turns his back");
+                let start = s.warrior.x;
+                let goal = within(start + side * PARTING, (lo, hi), Who::Warrior);
+                let wanted = (goal - start) * side;
+                let mut there = None;
+                for i in 0..(40.0 / DT) as i32 {
+                    s.step(DT);
+                    let after = i as f32 * DT;
+                    let gap = (warrior_center(&s.warrior) - mage_center(&s.mage)).abs();
+                    if after < MEET_AGAIN_S {
+                        assert!(gap > REACH, "seed {seed} at {middle}: they meet again {after:.1} s after");
+                        assert!(!s.duel.on(), "seed {seed} at {middle}: no anger at once");
+                    }
+                    let went = (s.warrior.x - start) * side;
+                    if there.is_none() {
+                        assert!(went >= -0.5, "seed {seed} at {middle}: he never walks back toward the mage");
+                        there = (went >= wanted - 1.5).then_some(after);
+                    }
+                }
+                assert!(there.is_some(), "seed {seed} at {middle}: he walks the {wanted} px away");
+            }
+        }
     }
 
     #[test]
@@ -875,7 +1166,7 @@ mod tests {
                         break;
                     }
                     let State::Fight(f) = &s.duel.state else { unreachable!() };
-                    let Some(l) = &f.thrown else { continue };
+                    let Some(l) = f.thrown.as_ref().filter(|l| l.last) else { continue };
                     if hit_at.is_none() {
                         hit_at = Some((frame as f32 * DT, l.who));
                         from = if l.who == Who::Mage { before.0 } else { before.1 };
@@ -886,7 +1177,7 @@ mod tests {
                     }
                 }
                 let (hit_at, loser) = hit_at.expect("a last blow");
-                assert!((4.9..=8.1).contains(&hit_at), "{hit_at} s of blows");
+                assert!(hit_at <= LONGEST_S - KNOCKBACK_THROW.length(), "{hit_at} s of blows");
                 assert!((DOWN_S - down).abs() < 0.15, "down for {down} s");
                 assert!(high > 15.0, "through the air: {high} px up");
                 let (x, side) = (x_of(&s, loser), if loser == Who::Warrior { 1.0 } else { -1.0 });
@@ -957,7 +1248,7 @@ mod tests {
     }
 
     #[test]
-    fn a_minute_after_a_lesson_they_may_fight_again_and_the_truce_is_8_to_12_minutes() {
+    fn a_minute_after_a_lesson_they_may_fight_again_and_the_truce_is_20_to_24_minutes() {
         let mut s = ready(3);
         s.set_practicing(true);
         s.step(DT);
@@ -975,7 +1266,7 @@ mod tests {
             assert!((120.0..=240.0).contains(&d.truce), "the first one in {} s", d.truce);
             d.state = State::Fight(Fight::new(&mut d.rng));
             d.stop(&mut Mage::new(100.0), &mut Warrior::new(150.0));
-            assert!((480.0..=720.0).contains(&d.truce), "a truce of {} s", d.truce);
+            assert!((1200.0..=1440.0).contains(&d.truce), "a truce of {} s", d.truce);
         }
     }
 
@@ -1061,7 +1352,7 @@ mod tests {
             let before = s.snow.total();
             s.step(DT);
             let State::Fight(f) = &s.duel.state else { panic!("it starts at once") };
-            seen.extend(f.blows.clone());
+            seen.extend(f.beats.iter().map(|b| b.blow));
             for _ in 0..(ALL_OF_IT_S / DT) as i32 {
                 s.step(DT);
             }
@@ -1091,7 +1382,12 @@ mod tests {
             fight(&mut s, |s| {
                 let (now, cost) = (s.warrior.warmth, before - s.warrior.warmth);
                 assert!(now >= WARMTH_FLOOR, "seed {seed}: {now}");
-                assert_eq!(cost > 0.01, s.tally.mage_wins > lost, "seed {seed}: only losing costs him, {cost}");
+                // A knockdown costs nothing; the loss costs 0.10, down to the floor.
+                let paid = cost > 0.01 || now == WARMTH_FLOOR;
+                assert!(
+                    if s.tally.mage_wins > lost { paid } else { cost <= 0.01 },
+                    "seed {seed}: only losing costs him, {cost}"
+                );
                 (before, lost) = (now, s.tally.mage_wins);
             });
             for _ in 0..(90.0 / DT) as i32 {
@@ -1103,7 +1399,9 @@ mod tests {
         w.warmth = 0.9;
         let mut f = Fight::new(&mut Rng::new(1));
         f.side = 1.0;
-        f.knock(Who::Mage, &mut Mage::new(60.0), &mut w, (0.0, 480.0));
+        f.knock(Who::Mage, KNOCKDOWN, false, &mut Mage::new(60.0), &mut w, (0.0, 480.0));
+        assert_eq!(w.warmth, 0.9, "a knockdown costs nothing");
+        f.knock(Who::Mage, KNOCKBACK_THROW, true, &mut Mage::new(60.0), &mut w, (0.0, 480.0));
         assert!((w.warmth - 0.8).abs() < 1e-6, "0.10, as a cube: {}", w.warmth);
     }
 
@@ -1113,7 +1411,10 @@ mod tests {
             let mut s = ready(seed);
             s.step(DT);
             let State::Fight(f) = &mut s.duel.state else { panic!("it starts at once") };
-            f.blows = vec![Blow::Shell, Blow::Cut];
+            f.beats = vec![
+                Beat { blow: Blow::Shell, at: 0.0, outcome: Outcome::Hit },
+                Beat { blow: Blow::Cut, at: BLOW_S, outcome: Outcome::Throw },
+            ];
             let mut held = 0.0;
             for _ in 0..((OPENING_S + BLOW_S) / DT) as i32 {
                 let x = s.warrior.x;
@@ -1138,9 +1439,13 @@ mod tests {
             assert!(s.mobs.is_empty() && s.cubes.is_empty(), "neither his ice nor his monsters in the middle of it");
         });
         assert!(s.next_throw < -1.0, "the timer ran on: {}", s.next_throw);
+        let waited = -s.next_throw;
         s.step(DT);
         assert_eq!(s.mage.act, mage::Act::Charge, "the throw that was due goes now");
         assert!(!s.mobs.is_empty(), "and so do the monsters");
+        // The wait is given back, so a duel costs the pile none of his ice (#599).
+        let most = Commitment::Steady.pace().throw_every * 1.2 - waited + DT;
+        assert!(s.next_throw <= most, "the next one in {} s, waited {waited} s", s.next_throw);
     }
 
     #[test]
@@ -1325,6 +1630,28 @@ mod tests {
                 w.t = t;
                 size(&|c| w.draw(c, 50.0, 0.0))
             };
+            let knocked = |act: mage::Act, wact: warrior::Act, t: f32| {
+                let mut m = Mage::new(30.0);
+                m.dir = dir;
+                m.pose(act, t);
+                let mut w = Warrior::new(30.0);
+                w.dir = dir;
+                w.pose(wact);
+                w.t = t;
+                (size(&|c| m.draw(c, 50.0, 0.0)), size(&|c| w.draw(c, 50.0, 0.0)))
+            };
+            let (lying, up) = (KNOCKDOWN.flight + 0.5, KNOCKDOWN.flight + KNOCKDOWN.lie + 0.1);
+            let (down, again) = (
+                knocked(mage::Act::Knockdown, warrior::Act::Knockdown, lying),
+                knocked(mage::Act::Knockdown, warrior::Act::Knockdown, up),
+            );
+            for (who, flat, stands) in
+                [("mage knocked down", down.0, again.0), ("warrior knocked down", down.1, again.1)]
+            {
+                assert!(flat.0 > flat.1, "{who} lies flat: {flat:?}");
+                assert!(stands.1 > stands.0, "{who} is up again: {stands:?}");
+                assert_eq!(flat.2.map(|y| y.abs_diff(50) <= 2), Some(true), "{who} on the snow: {flat:?}");
+            }
             let (lying, up) = (KNOCKBACK_S + 0.5, KNOCKBACK_S + LIE_S + 0.1);
             for (who, flat, stands) in [("mage", mage(lying), mage(up)), ("warrior", warrior(lying), warrior(up))] {
                 assert!(flat.0 > flat.1, "{who} lies flat: {flat:?}");
@@ -1334,26 +1661,34 @@ mod tests {
         }
     }
 
-    /// An hour on a `w`x`h` screen nobody practices at: how many duels, and
-    /// the pile's height (px) averaged over the hour and over `hours`.
-    fn hours(w: i32, h: i32, c: Commitment, seed: u64, hours: usize, duels: bool) -> (Vec<u32>, f32) {
+    /// One simulated hour on a screen nobody practices at, for each hour of a run.
+    struct Hour {
+        duels: u32,
+        /// Seconds of fighting.
+        fight: f32,
+    }
+
+    /// `hours` hours on a `w`x`h` screen nobody practices at: each hour, and
+    /// the pile's height (px) averaged over all of them.
+    fn hours(w: i32, h: i32, c: Commitment, seed: u64, hours: usize, duels: bool) -> (Vec<Hour>, f32) {
         let mut s = Scene::new(w, h, seed, c.pace(), true);
         if !duels {
             s.duel.truce = f32::MAX;
         }
-        let (mut per_hour, mut sum, n) = (Vec::new(), 0.0, hours * 36_000);
+        let (mut each, mut fight, mut sum, n) = (Vec::new(), 0.0, 0.0, hours * 36_000);
         for i in 1..=n {
             s.step(0.1);
+            fight += if s.duel.fighting() { 0.1 } else { 0.0 };
             sum += f64::from(s.snow.mean());
             if i % 36_000 == 0 {
-                per_hour.push(std::mem::take(&mut s.tally.duels));
+                each.push(Hour { duels: std::mem::take(&mut s.tally.duels), fight: std::mem::take(&mut fight) });
             }
         }
-        (per_hour, (sum / n as f64) as f32)
+        (each, (sum / n as f64) as f32)
     }
 
     /// `hours` for seeds `1..=seeds`, on every core.
-    fn sweep(seeds: u64, run: impl Fn(u64) -> (Vec<u32>, f32) + Sync) -> Vec<(Vec<u32>, f32)> {
+    fn sweep(seeds: u64, run: impl Fn(u64) -> (Vec<Hour>, f32) + Sync) -> Vec<(Vec<Hour>, f32)> {
         let threads = std::thread::available_parallelism().map_or(1, |n| n.get()) as u64;
         std::thread::scope(|scope| {
             let run = &run;
@@ -1370,9 +1705,14 @@ mod tests {
         for ((w, h), levels) in [((480, 270), &LEVELS[..]), ((960, 540), &LEVELS[1..2])] {
             for &c in levels {
                 let runs = sweep(2, |seed| hours(w, h, c, seed, 1, true));
-                let counts: Vec<u32> = runs.into_iter().flat_map(|r| r.0).collect();
+                let counts: Vec<u32> = runs.iter().flat_map(|r| r.0.iter().map(|h| h.duels)).collect();
+                let fight: Vec<f32> = runs.iter().flat_map(|r| r.0.iter().map(|h| h.fight)).collect();
                 let least = if c == Commitment::Steady { 2 } else { 0 };
-                assert!(counts.iter().all(|n| (least..=7).contains(n)), "{c:?} on {w}x{h}: {counts:?} an hour");
+                assert!(counts.iter().all(|n| (least..=3).contains(n)), "{c:?} on {w}x{h}: {counts:?} an hour");
+                assert!(
+                    fight.iter().all(|&s| s <= FIGHT_BUDGET_S),
+                    "{c:?} on {w}x{h}: {fight:?} s of fighting an hour"
+                );
             }
         }
     }
@@ -1388,8 +1728,9 @@ mod tests {
             for c in LEVELS {
                 let with = sweep(seeds, |seed| hours(w, h, c, seed, each, true));
                 let without = sweep(seeds, |seed| hours(w, h, c, seed, each, false));
-                let counts: Vec<u32> = with.iter().flat_map(|r| r.0.clone()).collect();
-                let mean = |runs: &[(Vec<u32>, f32)]| {
+                let counts: Vec<u32> = with.iter().flat_map(|r| r.0.iter().map(|h| h.duels)).collect();
+                let fight: Vec<f32> = with.iter().flat_map(|r| r.0.iter().map(|h| h.fight)).collect();
+                let mean = |runs: &[(Vec<Hour>, f32)]| {
                     let n = runs.len() as f32;
                     let m = runs.iter().map(|r| r.1).sum::<f32>() / n;
                     let var = runs.iter().map(|r| (r.1 - m).powi(2)).sum::<f32>() / (n - 1.0);
@@ -1397,7 +1738,9 @@ mod tests {
                 };
                 let (a, b) = (mean(&with), mean(&without));
                 println!(
-                    "{w}x{h} {c:?}: duels/h mean {:.2}, min {}, max {}; pile {:.2} px with, {:.2} without: {:+.2}% (se {:.2}%, one seed sd {:.1}%)",
+                    "{w}x{h} {c:?}: fighting s/h mean {:.1}, max {:.1}; duels/h mean {:.2}, min {}, max {}; pile {:.2} px with, {:.2} without: {:+.2}% (se {:.2}%, one seed sd {:.1}%)",
+                    fight.iter().sum::<f32>() / fight.len() as f32,
+                    fight.iter().fold(0.0f32, |a, &b| a.max(b)),
                     counts.iter().sum::<u32>() as f32 / counts.len() as f32,
                     counts.iter().min().unwrap(),
                     counts.iter().max().unwrap(),
