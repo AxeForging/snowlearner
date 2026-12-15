@@ -1020,3 +1020,56 @@ fn release_notes_prints_the_text_of_this_versions_release() {
     assert_eq!(stdout(&o), ReleaseNotes::built_in().release_text(Version::running()).unwrap());
     assert!(stdout(&o).contains("Instale com um comando: veja o README."), "{}", stdout(&o));
 }
+
+/// The helper of an update (#576) only runs as the program an update kept.
+#[test]
+fn finishing_an_update_with_none_under_way_changes_nothing() {
+    let home = Home::new();
+    let bin = home.dir.path().join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let o = Proc::new(env!("CARGO_BIN_EXE_snowlearner"))
+        .args(["finish-update", "--port", &free_port().to_string()])
+        .env("SNOWLEARNER_HOME", home.dir.path().join("home"))
+        .env("SNOWLEARNER_BIN_DIR", &bin)
+        .output()
+        .unwrap();
+    assert!(!o.status.success());
+    assert!(stderr(&o).contains("no update to finish"), "{}", stderr(&o));
+    assert_eq!(std::fs::read_dir(&bin).unwrap().count(), 0);
+    let help = stdout(&home.run(&["--help"]));
+    assert!(!help.contains("finish-update") && !help.contains("update-failed"), "hidden: {help}");
+}
+
+/// An update whose new version closes at once: the helper, run from the
+/// previous program as the app does, puts that one back and opens it again
+/// telling it the update failed (#576).
+#[cfg(all(unix, not(target_os = "macos")))]
+#[test]
+fn a_new_version_that_does_not_start_is_replaced_by_the_previous_one() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = Home::new();
+    let bin = home.dir.path().join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let said = home.dir.path().join("said");
+    let new = format!("#!/bin/sh\necho \"new $*\" >> '{}'\nexit 1\n", said.display());
+    std::fs::write(bin.join("snowlearner"), new).unwrap();
+    std::fs::set_permissions(bin.join("snowlearner"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::copy(env!("CARGO_BIN_EXE_snowlearner"), bin.join("snowlearner.previous")).unwrap();
+    let o = Proc::new(bin.join("snowlearner.previous"))
+        .args(["finish-update", "--port", &free_port().to_string(), "--mode", "window"])
+        .env("SNOWLEARNER_HOME", home.dir.path().join("home"))
+        .env("SNOWLEARNER_BIN_DIR", &bin)
+        // The previous version opens again: with no display it cannot show a window.
+        .env("DISPLAY", "")
+        .env("WAYLAND_DISPLAY", "")
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "{}", stderr(&o));
+    assert_eq!(std::fs::read_to_string(&said).unwrap(), "new --mode window\n");
+    let back = std::fs::read(bin.join("snowlearner")).unwrap();
+    assert!(back == std::fs::read(env!("CARGO_BIN_EXE_snowlearner")).unwrap(), "the previous program is back");
+    let mut left: Vec<String> =
+        std::fs::read_dir(&bin).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    left.sort();
+    assert_eq!(left, ["snowlearner"]);
+}

@@ -1,5 +1,6 @@
 //! The notice of a newer version (#571): what it brings, how to get it, and
-//! two buttons. Pure state + drawing, with the look of the card of what
+//! its buttons: "Update" where the app can update itself (#576), the command
+//! to copy and "not now". Pure state + drawing, with the look of the card of what
 //! changed (#570), and the days on which it stays away; the app owns the
 //! window, the clipboard and the history. What it draws came from the network,
 //! so it is only ever text, cut to size.
@@ -7,6 +8,7 @@
 use super::flashcard::{BUTTON_H, DIM, INK, button_box, centered, cut, frame};
 use super::release_notes::{Kind, Version};
 use super::whats_new::{GAP, NOTE_W, Page, RELEASES, Row, TEXT_W, WIDTH};
+use crate::control::self_update::Failure;
 use crate::control::update_check::{Route, Update};
 use crate::lang::{Native, T};
 use crate::render::canvas::{CLEAR, Canvas};
@@ -21,8 +23,9 @@ pub const DECLINED_KEY: &str = "update_declined_day";
 pub const NOT_NOW_DAYS: i64 = 7;
 
 /// The notice follows its text down to here, still shorter than the panel: two
-/// of the longest notes fit with the longest instructions.
-const MAX_HEIGHT: i32 = 220;
+/// of the longest notes fit with the longest instructions, and with the row
+/// "Update" takes (#576).
+const MAX_HEIGHT: i32 = 240;
 /// The first lines of the notes: this many of them, where they fit.
 const NOTES: usize = 3;
 /// Rows of one note, and how much of its text is read at all: more than they hold.
@@ -53,6 +56,8 @@ impl UpdateMarks {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Button {
+    /// Downloads, checks and opens the new version (#576).
+    Update,
     Copy,
     /// Away for [`NOT_NOW_DAYS`].
     NotNow,
@@ -67,19 +72,70 @@ enum Copied {
     Failed,
 }
 
+/// Where the update of #576 is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stage {
+    /// This copy cannot update itself: only the command.
+    Off,
+    Offered,
+    /// Downloading: how much of it, when the size is known.
+    Downloading(Option<u8>),
+    /// The new version waits beside this one for no lesson to be running.
+    Ready,
+    Failed(Failure),
+}
+
 pub struct UpdateNotice {
     update: Update,
     running: Version,
     route: Route,
+    stage: Stage,
     copied: Copied,
     native: Native,
     page: Page,
 }
 
 impl UpdateNotice {
-    pub fn new(update: Update, running: Version, route: Route) -> UpdateNotice {
+    /// `offered`: this copy can update itself ([`self_update::offered`](crate::control::self_update::offered)).
+    pub fn new(update: Update, running: Version, route: Route, offered: bool) -> UpdateNotice {
         let (native, page) = (Native::default(), Page::default());
-        UpdateNotice { update, running, route, copied: Copied::NotYet, native, page }
+        let stage = if offered { Stage::Offered } else { Stage::Off };
+        UpdateNotice { update, running, route, stage, copied: Copied::NotYet, native, page }
+    }
+
+    /// The learner pressed "Update": true when that starts it, false when it
+    /// is not offered, already under way, or failed.
+    pub fn start(&mut self) -> bool {
+        let starts = self.stage == Stage::Offered;
+        if starts {
+            self.stage = Stage::Downloading(None);
+        }
+        starts
+    }
+
+    /// Bytes downloaded so far, out of `total` when known.
+    pub fn downloaded(&mut self, done: u64, total: Option<u64>) {
+        if let Stage::Downloading(_) = self.stage {
+            let percent = total.filter(|t| *t > 0).map(|t| (done.saturating_mul(100) / t).min(100) as u8);
+            self.stage = Stage::Downloading(percent);
+        }
+    }
+
+    /// The new version is ready beside this one.
+    pub fn staged(&mut self) {
+        self.stage = Stage::Ready;
+    }
+
+    /// The update stopped. Its text changes, so the notice has to be opened again.
+    pub fn failed(&mut self, failure: Failure) {
+        if failure != Failure::Cancelled {
+            self.stage = Stage::Failed(failure);
+        }
+    }
+
+    /// Whether an update is under way.
+    pub fn busy(&self) -> bool {
+        matches!(self.stage, Stage::Downloading(_) | Stage::Ready)
     }
 
     /// Lays the notice out in the learner's language, for a window about to open.
@@ -109,14 +165,25 @@ impl UpdateNotice {
                 page.add_note(kind, note_rows(note.text(n)));
             }
         }
-        let how = match (self.copied, self.route) {
-            (Copied::Failed, _) => T::UpdateNotCopied,
-            (_, Route::PowerShell) => T::UpdatePowerShell,
-            (_, Route::Terminal) => T::UpdateTerminal,
-            (_, Route::ReleasePage) => T::UpdatePage,
+        let failure = match self.stage {
+            Stage::Failed(Failure::Download) => Some(T::UpdateFailedDownload),
+            Stage::Failed(Failure::Damaged) => Some(T::UpdateFailedDamaged),
+            Stage::Failed(Failure::Disk) => Some(T::UpdateFailedDisk),
+            Stage::Failed(Failure::Start) => Some(T::UpdateFailedStart),
+            _ => None,
         };
-        for (i, row) in font::wrap(how.get(n), TEXT_W).into_iter().enumerate() {
-            page.add(Row::Text(row, INK), if i == 0 { GAP } else { 0 });
+        let how = match (self.copied, self.stage, self.route) {
+            (Copied::Failed, ..) => T::UpdateNotCopied,
+            (_, Stage::Downloading(_) | Stage::Ready, _) => T::UpdateWorking,
+            (Copied::NotYet, Stage::Offered, _) => T::UpdateOneClick,
+            (_, _, Route::PowerShell) => T::UpdatePowerShell,
+            (_, _, Route::Terminal) => T::UpdateTerminal,
+            (_, _, Route::ReleasePage) => T::UpdatePage,
+        };
+        for text in failure.into_iter().chain([how]) {
+            for (i, row) in font::wrap(text.get(n), TEXT_W).into_iter().enumerate() {
+                page.add(Row::Text(row, INK), if i == 0 { GAP } else { 0 });
+            }
         }
         if self.copied == Copied::Failed {
             page.add(Row::Text(RELEASES.into(), INK), 0);
@@ -129,20 +196,32 @@ impl UpdateNotice {
         self.buttons().len().div_ceil(BUTTONS_A_ROW) as i32 * BUTTON_ROW + 8
     }
 
-    /// The buttons, the main one first.
+    /// The buttons, the main one first. While it updates, only its progress.
     fn buttons(&self) -> Vec<Button> {
-        vec![Button::Copy, if self.copied == Copied::Yes { Button::Close } else { Button::NotNow }]
+        let away = if self.copied == Copied::Yes { Button::Close } else { Button::NotNow };
+        match self.stage {
+            Stage::Offered => vec![Button::Update, Button::Copy, away],
+            Stage::Downloading(_) | Stage::Ready => vec![Button::Update],
+            Stage::Off | Stage::Failed(_) => vec![Button::Copy, away],
+        }
     }
 
-    fn label(&self, button: Button) -> &'static str {
+    fn label(&self, button: Button) -> String {
+        let n = self.native;
         let text = match (button, self.copied, self.route) {
+            (Button::Update, ..) => match self.stage {
+                Stage::Downloading(Some(percent)) => return T::UpdateDownloading.fill(n, &[&percent]),
+                Stage::Downloading(None) => T::UpdateStarting,
+                Stage::Ready => T::UpdateRestarting,
+                _ => T::UpdateNow,
+            },
             (Button::Copy, Copied::Yes, _) => T::UpdateCopied,
             (Button::Copy, _, Route::ReleasePage) => T::UpdateCopyAddress,
             (Button::Copy, ..) => T::UpdateCopy,
             (Button::NotNow, ..) => T::UpdateNotNow,
             (Button::Close, ..) => T::CardClose,
         };
-        text.get(self.native)
+        text.get(n).to_string()
     }
 
     /// The buttons with their places.
@@ -181,11 +260,12 @@ impl UpdateNotice {
         frame(c);
         centered(c, &self.title(), 8, INK);
         self.page.draw(c);
-        let on = cursor.and_then(|at| self.button_at(at));
-        for (button, area) in self.placed() {
-            button_box(c, area, button == Button::Copy, on == Some(button));
+        // A button that does nothing while it updates does not light up.
+        let on = cursor.and_then(|at| self.button_at(at)).filter(|_| !self.busy());
+        for (i, (button, area)) in self.placed().enumerate() {
+            button_box(c, area, i == 0, on == Some(button));
             let label = self.label(button);
-            font::draw(c, area.0 + (area.2 - font::text_width(label)) / 2, area.1, label, INK);
+            font::draw(c, area.0 + (area.2 - font::text_width(&label)) / 2, area.1, &label, INK);
         }
     }
 }
@@ -229,6 +309,7 @@ fn draws(c: char) -> bool {
 mod tests {
     use super::*;
     use crate::app::release_notes::ReleaseNotes;
+    use crate::control::self_update::Failure;
 
     const ROUTES: [Route; 3] = [Route::PowerShell, Route::Terminal, Route::ReleasePage];
 
@@ -257,10 +338,49 @@ mod tests {
         update(&format!("[\"0.2.1\"]\nimprovement = [{}]\nfix = [{}]", lines("i", improvements), lines("f", fixes)))
     }
 
+    /// The notice of #571: no "Update".
     fn opened(update: Update, route: Route, native: Native) -> UpdateNotice {
-        let mut notice = UpdateNotice::new(update, v("0.2.0"), route);
+        let mut notice = UpdateNotice::new(update, v("0.2.0"), route, false);
         notice.open(native);
         notice
+    }
+
+    /// The notice of the copy the installer put in place (#576).
+    fn offering(update: Update, route: Route, native: Native) -> UpdateNotice {
+        let mut notice = UpdateNotice::new(update, v("0.2.0"), route, true);
+        notice.open(native);
+        notice
+    }
+
+    fn labels(notice: &UpdateNotice) -> Vec<String> {
+        notice.placed().map(|(b, _)| notice.label(b)).collect()
+    }
+
+    /// Every state the notice of an installed copy goes through.
+    fn states(route: Route, native: Native) -> Vec<UpdateNotice> {
+        let update = || notes(120, 120, "Uma frase comum de novidade que ocupa mais de uma linha do cartão.");
+        let mut all = vec![offering(update(), route, native)];
+        let mut copied = offering(update(), route, native);
+        copied.copied(true);
+        all.push(copied);
+        let mut busy = offering(update(), route, native);
+        busy.start();
+        busy.downloaded(100, Some(100));
+        all.push(busy);
+        let mut ready = offering(update(), route, native);
+        ready.start();
+        ready.staged();
+        all.push(ready);
+        for failure in [Failure::Download, Failure::Damaged, Failure::Disk, Failure::Start] {
+            let mut failed = offering(update(), route, native);
+            failed.start();
+            failed.failed(failure);
+            all.push(failed);
+        }
+        for notice in &mut all {
+            notice.open(native);
+        }
+        all
     }
 
     fn texts(notice: &UpdateNotice) -> Vec<&str> {
@@ -395,7 +515,6 @@ mod tests {
         let mut notice = opened(notes(2, 2, "x"), Route::Terminal, Native::PtBr);
         let found: Vec<Button> = buttons(&notice).into_iter().map(|(b, _)| b).collect();
         assert_eq!(found, [Button::Copy, Button::NotNow]);
-        let labels = |n: &UpdateNotice| n.placed().map(|(b, _)| n.label(b)).collect::<Vec<_>>();
         assert_eq!(labels(&notice), ["Copiar o comando", "Agora não"]);
         notice.copied(true);
         let found: Vec<Button> = buttons(&notice).into_iter().map(|(b, _)| b).collect();
@@ -404,6 +523,74 @@ mod tests {
         let page = opened(notes(1, 0, "x"), Route::ReleasePage, Native::PtBr);
         assert_eq!(labels(&page)[0], "Copiar endereço");
         assert!(page.clipboard().starts_with("https://"));
+    }
+
+    #[test]
+    fn update_is_the_main_button_and_the_command_is_still_offered() {
+        let notice = offering(notes(2, 2, "x"), Route::Terminal, Native::En);
+        let found: Vec<Button> = buttons(&notice).into_iter().map(|(b, _)| b).collect();
+        assert_eq!(found, [Button::Update, Button::Copy, Button::NotNow]);
+        assert_eq!(labels(&notice), ["Update", "Copy the command", "Not now"]);
+        let says = texts(&notice).join(" ");
+        assert!(says.contains("\"Update\" downloads the new version"), "{says}");
+        let pt = offering(notes(2, 2, "x"), Route::PowerShell, Native::PtBr);
+        assert_eq!(labels(&pt), ["Atualizar", "Copiar o comando", "Agora não"]);
+        let mut copied = offering(notes(2, 2, "x"), Route::Terminal, Native::En);
+        copied.copied(true);
+        copied.open(Native::En);
+        assert_eq!(labels(&copied), ["Update", "Copied!", "Close"]);
+        assert!(texts(&copied).join(" ").contains("paste it in a terminal"), "copied: where to paste it");
+    }
+
+    #[test]
+    fn a_second_click_does_not_start_a_second_update() {
+        let mut notice = offering(notes(2, 2, "x"), Route::Terminal, Native::En);
+        assert!(notice.start());
+        assert!(!notice.start());
+        assert_eq!(notice.buttons(), [Button::Update], "nothing else while it runs");
+        assert_eq!(labels(&notice), ["Downloading…"]);
+        notice.downloaded(50, Some(200));
+        assert_eq!(labels(&notice), ["Downloading 25%"]);
+        notice.downloaded(300, Some(200));
+        assert_eq!(labels(&notice), ["Downloading 100%"], "never past the whole");
+        notice.downloaded(5, None);
+        assert_eq!(labels(&notice), ["Downloading…"]);
+        notice.staged();
+        assert!(!notice.start());
+        assert_eq!(labels(&notice), ["Opening again…"]);
+        assert!(notice.busy());
+        notice.open(Native::En);
+        assert!(texts(&notice).join(" ").contains("without cutting a lesson"));
+    }
+
+    #[test]
+    fn a_failed_update_says_it_did_not_happen_and_offers_the_command() {
+        for native in Native::ALL {
+            for (failure, text) in [
+                (Failure::Download, T::UpdateFailedDownload),
+                (Failure::Damaged, T::UpdateFailedDamaged),
+                (Failure::Disk, T::UpdateFailedDisk),
+                (Failure::Start, T::UpdateFailedStart),
+            ] {
+                let mut notice = offering(notes(3, 3, "x"), Route::PowerShell, native);
+                notice.start();
+                notice.failed(failure);
+                notice.open(native);
+                assert!(!notice.busy());
+                assert_eq!(notice.buttons(), [Button::Copy, Button::NotNow], "{failure:?}");
+                let said = texts(&notice).join(" ");
+                assert!(said.contains(T::UpdatePowerShell.get(native)), "{said}");
+                assert!(
+                    text.get(native).contains(["did not happen", "não aconteceu"][(native == Native::PtBr) as usize])
+                );
+                assert!(said.contains(text.get(native)), "{said}");
+                assert!(!notice.start(), "no second try from a failed notice");
+            }
+        }
+        let mut cancelled = offering(notes(1, 1, "x"), Route::Terminal, Native::En);
+        cancelled.start();
+        cancelled.failed(Failure::Cancelled);
+        assert!(cancelled.busy(), "closing it says nothing");
     }
 
     #[test]
@@ -447,6 +634,7 @@ mod tests {
     fn every_text_stays_inside_the_notice_in_both_languages() {
         let line = "Uma frase comum de novidade que ocupa mais de uma linha do cartão.";
         for native in Native::ALL {
+            let mut all = Vec::new();
             for route in ROUTES {
                 for copied in [None, Some(true), Some(false)] {
                     let mut notice = opened(notes(120, 120, line), route, native);
@@ -454,20 +642,29 @@ mod tests {
                         notice.copied(worked);
                         notice.open(native);
                     }
-                    assert!(font::text_width(&notice.title()) <= TEXT_W);
-                    assert!(notice.size().1 <= MAX_HEIGHT);
-                    let first = button_areas(2, notice.size().1);
-                    for (button, (_, _, w, _)) in notice.buttons().into_iter().zip(&first) {
-                        assert!(font::text_width(notice.label(button)) <= w - 8, "{:?}", notice.label(button));
-                    }
-                    for ((y, row), text) in notice.page.rows.iter().zip(texts(&notice)) {
-                        let max = if matches!(row, Row::Note { .. }) { NOTE_W } else { TEXT_W };
-                        assert!(font::text_width(text) <= max, "{text:?}");
-                        assert!(y + font::LINE_H <= first[0].1 + 1, "{text:?} over the buttons");
-                    }
-                    let shown = notice.page.rows.iter().filter(|(_, r)| matches!(r, Row::Note { first: true, .. }));
-                    assert!(shown.count() >= 2, "{route:?} {native:?}: {:?}", texts(&notice));
+                    all.push((route, notice));
                 }
+            }
+            for route in [Route::PowerShell, Route::Terminal] {
+                all.extend(states(route, native).into_iter().map(|notice| (route, notice)));
+            }
+            for (route, notice) in all {
+                assert!(font::text_width(&notice.title()) <= TEXT_W);
+                assert!(notice.size().1 <= MAX_HEIGHT);
+                let areas = button_areas(notice.buttons().len(), notice.size().1);
+                for (button, (_, _, w, _)) in notice.buttons().into_iter().zip(&areas) {
+                    assert!(font::text_width(&notice.label(button)) <= w - 8, "{:?}", notice.label(button));
+                }
+                let top = areas.iter().map(|a| a.1).min().unwrap();
+                for ((y, row), text) in notice.page.rows.iter().zip(texts(&notice)) {
+                    let max = if matches!(row, Row::Note { .. }) { NOTE_W } else { TEXT_W };
+                    assert!(font::text_width(text) <= max, "{text:?}");
+                    assert!(y + font::LINE_H <= top + 1, "{text:?} over the buttons");
+                }
+                let shown = notice.page.rows.iter().filter(|(_, r)| matches!(r, Row::Note { first: true, .. }));
+                // After a failure, what to do comes first: the notes were seen already.
+                let least = if matches!(notice.stage, Stage::Failed(_)) { 1 } else { 2 };
+                assert!(shown.count() >= least, "{route:?} {native:?}: {:?}", texts(&notice));
             }
         }
     }

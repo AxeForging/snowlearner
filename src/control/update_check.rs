@@ -16,7 +16,7 @@ const BASE_ENV: &str = "SNOWLEARNER_DOWNLOAD_BASE";
 const NOTES_FILE: &str = "release-notes.toml";
 
 /// The archive the installer downloads here; None where no release has one.
-const ARCHIVE: Option<&str> = if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+pub(crate) const ARCHIVE: Option<&str> = if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
     Some("snowlearner-x86_64-unknown-linux-gnu.tar.gz")
 } else if cfg!(all(windows, target_arch = "x86_64")) {
     Some("snowlearner-x86_64-pc-windows-msvc.zip")
@@ -62,8 +62,13 @@ impl Update {
 /// The update there is for `running` on this system, if any. An error is no
 /// answer: offline, too slow, or a release without a notes file that reads.
 pub fn look(running: Version) -> Result<Option<Update>> {
-    let mirror = std::env::var(BASE_ENV).ok().filter(|base| !base.is_empty());
-    look_at(mirror.as_deref().unwrap_or(NEWEST_RELEASE), ARCHIVE, running, LIMITS)
+    look_at(&base(), ARCHIVE, running, LIMITS)
+}
+
+/// Where the files of the newest release are: the installers' address, or the
+/// one in `SNOWLEARNER_DOWNLOAD_BASE`.
+pub(crate) fn base() -> String {
+    std::env::var(BASE_ENV).ok().filter(|base| !base.is_empty()).unwrap_or_else(|| NEWEST_RELEASE.into())
 }
 
 fn look_at(base: &str, archive: Option<&str>, running: Version, limits: Limits) -> Result<Option<Update>> {
@@ -143,7 +148,7 @@ impl Route {
 }
 
 /// Where the installer of this system puts the program.
-fn install_dir() -> Option<PathBuf> {
+pub(crate) fn install_dir() -> Option<PathBuf> {
     let var = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
     if cfg!(windows) {
         return var("LOCALAPPDATA").map(|dir| dir.join("Programs").join("snowlearner"));
@@ -153,7 +158,7 @@ fn install_dir() -> Option<PathBuf> {
 
 /// Whether `exe` is the file the installer writes in `dir`. A link there to a
 /// build elsewhere is not: the installer would put the release over the link.
-fn is_in(exe: &Path, dir: &Path) -> bool {
+pub(crate) fn is_in(exe: &Path, dir: &Path) -> bool {
     let Ok(dir) = dir.canonicalize() else { return false };
     let file = dir.join(format!("snowlearner{}", std::env::consts::EXE_SUFFIX));
     exe.canonicalize().is_ok_and(|exe| exe == file)

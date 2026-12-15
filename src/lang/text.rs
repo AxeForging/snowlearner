@@ -403,6 +403,23 @@ texts! {
     UpdateCopied => "Copiado!", "Copied!";
     UpdateNotCopied => "Não deu para copiar. Veja como atualizar em:", "Could not copy it. See how to update at:";
     UpdateNotNow => "Agora não", "Not now";
+    // ---------------------------------------------------------------- updating with one click (#576)
+    UpdateNow => "Atualizar", "Update";
+    UpdateStarting => "Baixando…", "Downloading…";
+    UpdateDownloading => "Baixando {0}%", "Downloading {0}%";
+    UpdateRestarting => "Abrindo de novo…", "Opening again…";
+    UpdateOneClick => "\"Atualizar\" baixa a versão nova, confere e abre o Snowlearner de novo, com tudo como está.",
+        "\"Update\" downloads the new version, checks it and opens Snowlearner again, with everything as it is.";
+    UpdateWorking => "O Snowlearner fecha e abre de novo sozinho quando terminar, sem interromper uma lição.",
+        "Snowlearner closes and opens again by itself when it is done, without cutting a lesson.";
+    UpdateFailedDownload => "A atualização não aconteceu: o download não terminou. Nada mudou.",
+        "The update did not happen: the download did not finish. Nothing changed.";
+    UpdateFailedDamaged => "A atualização não aconteceu: o arquivo baixado não confere com o SHA-256 publicado. Nada mudou.",
+        "The update did not happen: the file downloaded does not match its published SHA-256. Nothing changed.";
+    UpdateFailedDisk => "A atualização não aconteceu: não deu para gravar ao lado do programa (disco cheio ou sem permissão). Nada mudou.",
+        "The update did not happen: nothing could be written beside the program (full disk or no permission). Nothing changed.";
+    UpdateFailedStart => "A atualização não aconteceu: a versão nova não abriu, e a sua voltou.",
+        "The update did not happen: the new version did not open, and yours is back.";
     // The end of every GitHub release, in the two languages.
     ReleaseInstall => "Instale com um comando: veja o README. Linux x86_64, macOS (Apple Silicon) e Windows x86_64. O arquivo do macOS entra nesta release assim que o build dele termina.",
         "Install with one command: see the README. Linux x86_64, macOS (Apple Silicon) and Windows x86_64. The macOS file joins this release as soon as its build ends.";

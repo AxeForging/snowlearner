@@ -66,6 +66,8 @@ impl Command {
 }
 
 const GREETING: &str = "snowlearner";
+/// Asked by an update to see the new version is up (#576).
+const PING: &str = "ping";
 
 /// The control port, taken by this instance before anything else starts.
 /// [`Claimed::serve`] answers commands on it once the app is ready.
@@ -81,6 +83,11 @@ pub fn claim(port: u16) -> std::io::Result<Claimed> {
 }
 
 impl Claimed {
+    #[cfg(test)]
+    pub fn port(&self) -> u16 {
+        self.listener.local_addr().map_or(0, |addr| addr.port())
+    }
+
     /// Serves commands on a background thread.
     pub fn serve(self, on_command: impl Fn(Command) + Send + 'static) -> Result<SocketAddr> {
         let listener = self.listener;
@@ -94,6 +101,8 @@ impl Claimed {
                     continue;
                 }
                 let reply = match Command::parse(&line) {
+                    // Only whether the app is up (#576): it never reaches the app.
+                    None if line.trim() == PING => format!("{GREETING} ok\n"),
                     Some(cmd) => {
                         on_command(cmd);
                         format!("{GREETING} ok\n")
@@ -132,6 +141,18 @@ pub fn send(port: u16, cmd: Command) -> Result<()> {
         r if r.starts_with(GREETING) => bail!("app refused the command: {r}"),
         r => bail!("port {port} is used by another program (got {r:?}); change `ipc_port` in the config"),
     }
+}
+
+/// Whether a snowlearner answers on `port`, whatever its version: one that
+/// does not know [`PING`] still greets.
+pub fn answers(port: u16) -> bool {
+    let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_millis(800)) else { return false };
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+    let mut reply = String::new();
+    stream.write_all(format!("{PING}\n").as_bytes()).is_ok()
+        && BufReader::new(&stream).read_line(&mut reply).is_ok()
+        && reply.starts_with(GREETING)
 }
 
 #[cfg(test)]
@@ -198,6 +219,16 @@ mod tests {
         });
         let err = format!("{:#}", send(port, Command::Challenge).unwrap_err());
         assert!(err.contains("another program"), "{err}");
+    }
+
+    #[test]
+    fn a_ping_is_answered_without_reaching_the_app() {
+        let (tx, rx) = mpsc::channel();
+        let addr = serve(0, move |c| tx.send(c).unwrap()).unwrap();
+        assert!(answers(addr.port()));
+        assert!(rx.recv_timeout(Duration::from_millis(300)).is_err(), "nothing for the app");
+        let closed = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap().local_addr().unwrap().port();
+        assert!(!answers(closed));
     }
 
     #[test]
