@@ -1,0 +1,69 @@
+# decks/i18n/nl.en (English for decks/nl): casa e burocracia. The header and tips are in deck.toml; src/learn/deck.rs joins the files.
+
+[[phrase]]
+say = "Ik zoek een kamer."
+meaning = "I'm looking for a room."
+situation = "You're chatting with a coworker about where you'll live."
+tip = "Finding housing is hard in the Netherlands: start looking early."
+
+[[phrase]]
+say = "Ik wil me inschrijven bij de gemeente."
+meaning = "I want to register with the municipality."
+situation = "You arrive at the town hall to register your address."
+tip = "Anyone staying more than 4 months must register at the 'gemeente' (the municipality) within the first 5 days; that is what gets you the BSN."
+
+[[phrase]]
+say = "De verwarming doet het niet."
+meaning = "The heating isn't working."
+situation = "You call your landlord in the middle of winter."
+tip = "'Het doet het niet' means 'it's not working'."
+
+[[phrase]]
+say = "Hoeveel is de huur per maand?"
+meaning = "How much is the rent per month?"
+situation = "You're viewing an apartment to rent."
+tip = "'Kale huur' is the rent without utilities; 'inclusief' means they are included."
+
+[[phrase]]
+say = "Wanneer wordt het afval opgehaald?"
+meaning = "When is the trash collected?"
+situation = "You've just moved in and ask a neighbor about the trash."
+tip = "Each 'gemeente' has its own trash rules: its website or app shows the collection days and what to separate."
+
+[[phrase]]
+say = "Mag ik hier een huisdier houden?"
+meaning = "Can I keep a pet here?"
+situation = "You're about to sign the rental contract and you have a cat."
+
+[[phrase]]
+say = "Ik heb een BSN nodig voor mijn werk."
+meaning = "I need a BSN for work."
+situation = "At the town hall, they ask why you need the number urgently."
+tip = "The BSN is the Dutch citizen service number, which you need for work, taxes and healthcare; say it letter by letter: 'bay-ess-en'."
+
+[[phrase]]
+say = "Kan de reparatie deze week nog gebeuren?"
+meaning = "Can the repair still be done this week?"
+situation = "The landlord says he'll send someone to fix the leak."
+
+[[phrase]]
+say = "Welke documenten moet ik meenemen?"
+meaning = "What documents do I need to bring?"
+situation = "You book an appointment at the town hall by phone."
+
+[[phrase]]
+say = "Ik heb een brief gekregen die ik niet begrijp."
+meaning = "I got a letter that I don't understand."
+situation = "A letter arrives from the tax office and you ask a neighbor for help."
+tip = "The 'Belastingdienst' is the tax office; its letters come in a blue envelope and should never be ignored."
+
+[[phrase]]
+say = "Waar staat de wasmachine?"
+meaning = "Where is the washing machine?"
+situation = "On your first day in the new house, you ask your housemate."
+
+[[phrase]]
+say = "Kunt u me laten weten wanneer ik mijn borg terugkrijg?"
+meaning = "Could you let me know when I'll get my deposit back?"
+situation = "You've moved out and the landlord still hasn't returned your deposit."
+tip = "'Borg' is the security deposit on a rental."

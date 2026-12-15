@@ -1,0 +1,67 @@
+# decks/i18n/nl.en (English for decks/nl): emergência. The header and tips are in deck.toml; src/learn/deck.rs joins the files.
+
+[[phrase]]
+say = "Bel een ambulance!"
+meaning = "Call an ambulance!"
+situation = "A cyclist falls in front of you and doesn't get up."
+tip = "The emergency number is 112: police, ambulance and fire brigade."
+
+[[phrase]]
+say = "Ik ben mijn paspoort kwijt."
+meaning = "I've lost my passport."
+situation = "You go to the police station because you lost your passport."
+tip = "'Kwijt zijn' is to have lost something: 'ik ben mijn sleutels kwijt'."
+
+[[phrase]]
+say = "Mijn fiets is gestolen."
+meaning = "My bike has been stolen."
+situation = "You go back to the bike parking and your bike is gone."
+tip = "Bike theft is common: always use two locks."
+
+[[phrase]]
+say = "Is hier een dokter?"
+meaning = "Is there a doctor here?"
+situation = "Someone feels ill on the train."
+
+[[phrase]]
+say = "Er is een ongeluk gebeurd."
+meaning = "There's been an accident."
+situation = "You call 112 after seeing a crash."
+
+[[phrase]]
+say = "Ik wil aangifte doen."
+meaning = "I'd like to file a police report."
+situation = "At the police station, the officer asks why you came."
+tip = "'Aangifte doen' is to file a report with the police."
+
+[[phrase]]
+say = "Ik ben allergisch voor penicilline."
+meaning = "I'm allergic to penicillin."
+situation = "In the emergency room, the nurse asks if you have any allergies."
+
+[[phrase]]
+say = "Een vriend van mij is gevallen en kan niet opstaan."
+meaning = "A friend of mine fell and can't get up."
+situation = "You call for help because a friend fell down the stairs."
+tip = "'Mijn vriend' is often understood as 'my boyfriend'; for a friend, say 'een vriend van mij'."
+
+[[phrase]]
+say = "Waar is de spoedeisende hulp?"
+meaning = "Where is the emergency room?"
+situation = "The doctor on call sent you to the hospital because of a deep cut on your hand."
+tip = "If it isn't life-threatening, call the 'huisarts' first or, at night, the 'huisartsenpost'. At the hospital, the sign says 'SEH' or 'Spoedeisende Hulp'."
+
+[[phrase]]
+say = "Ik weet niet precies waar ik ben."
+meaning = "I don't know exactly where I am."
+situation = "The 112 operator asks where you are, and you're on a country road."
+
+[[phrase]]
+say = "Kunt u een tolk regelen?"
+meaning = "Can you arrange an interpreter?"
+situation = "At the hospital, the doctor speaks fast and you don't understand everything."
+
+[[phrase]]
+say = "Iemand heeft geprobeerd in te breken."
+meaning = "Someone tried to break in."
+situation = "You get home and the lock has been forced."

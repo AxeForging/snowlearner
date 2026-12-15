@@ -1,0 +1,44 @@
+# Dutch for English speakers, overlaying decks/nl/, one file per theme. Keyed by `say` (must match the deck exactly).
+language = "nl"
+native = "en"
+language_name = "Dutch"
+title = "Dutch for real life"
+default_cue = "Repeat: {}"
+
+
+[[tip]]
+text = "Pronunciation: 'g' and 'ch' are a rasp in the throat, like the 'ch' in Scottish 'loch': 'goed' sounds like 'khoot'."
+[[tip]]
+text = "Pronunciation: 'oe' sounds like the 'oo' in 'food': 'goed', 'moe', 'boek'."
+[[tip]]
+text = "Pronunciation: 'ij' and 'ei' sound the same, close to the 'ay' in 'say': 'mijn' sounds like 'mayn', 'trein' like 'trayn'."
+[[tip]]
+text = "Pronunciation: 'ui' has no English match: say the 'ay' of 'say' with your lips rounded, as in 'huis' (house). It is not the 'ow' of 'house', and not 'oi', which is another sound ('hoi', 'mooi')."
+[[tip]]
+text = "Pronunciation: 'w' sits between an English 'v' and 'w', and a 'v' at the start of a word sounds almost like 'f'."
+[[tip]]
+text = "Pronunciation: 'j' sounds like the English 'y': 'ja' is 'yah', 'jij' is 'yay'."
+[[tip]]
+text = "Pronunciation: a 'd' at the end of a word sounds like 't': 'goed', 'brood', 'hond'."
+[[tip]]
+text = "A doubled vowel is long: 'maan' (moon) is not 'man' (man)."
+[[tip]]
+text = "'Je' is informal and 'u' is formal. The Dutch switch to 'je' quickly; use 'u' with doctors, the police and older people."
+[[tip]]
+text = "'Alsjeblieft' (or the formal 'alstublieft') means 'please', and also 'here you are' when you hand something over."
+[[tip]]
+text = "False friend: 'nu' means now, not new. New is 'nieuw'."
+[[tip]]
+text = "False friend: a 'boom' is a tree, not a loud bang. A bomb is a 'bom'."
+[[tip]]
+text = "False friend: 'brand' is not a brand name, it means fire. 'Brand!' means 'Fire!'."
+[[tip]]
+text = "'Geen' negates a noun with no article or with 'een' ('geen tijd', 'geen fiets'); 'niet' negates the rest ('ik kom niet', 'ik heb de sleutel niet')."
+[[tip]]
+text = "The verb comes second: 'morgen ga ik', never 'morgen ik ga', even though English says 'tomorrow I'll go'."
+[[tip]]
+text = "The Dutch are direct: a plain 'nee' is not rude."
+[[tip]]
+text = "Pronunciation: 'u' at the end of a syllable ('u', 'nu', 'menu') and 'uu' are the French 'u': say 'ee' with rounded lips. The English 'oo' is spelled 'oe'."
+[[tip]]
+text = "False friend: a 'drogist' sells over-the-counter medicine, shampoo and cosmetics, not prescriptions; prescription drugs come from the 'apotheek'."

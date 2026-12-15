@@ -1,0 +1,89 @@
+# decks/i18n/nl.en (English for decks/nl): saúde e social. The header and tips are in deck.toml; src/learn/deck.rs joins the files.
+
+[[phrase]]
+say = "Ik voel me niet lekker."
+meaning = "I don't feel well."
+situation = "A coworker notices you look pale."
+tip = "'Lekker' means tasty or nice, but 'ik voel me niet lekker' just means you feel unwell."
+
+[[phrase]]
+say = "Ik wil graag een afspraak maken."
+meaning = "I'd like to make an appointment."
+situation = "You call your family doctor's office."
+tip = "In the Netherlands everything starts with the 'huisarts', your neighborhood family doctor."
+
+[[phrase]]
+say = "Heb je zin in een biertje?"
+meaning = "Do you feel like a beer?"
+situation = "It's Friday after work and you invite a coworker to a bar."
+tip = "'Zin hebben in' means to feel like something."
+
+[[phrase]]
+say = "Mijn keel doet pijn."
+meaning = "My throat hurts."
+situation = "At the pharmacy, the assistant asks what's wrong."
+tip = "'Doet pijn' means hurts: 'mijn rug doet pijn' is 'my back hurts'."
+
+[[phrase]]
+say = "Ik heb al drie dagen koorts."
+meaning = "I've had a fever for three days."
+situation = "The doctor asks how long you've been like this."
+
+[[phrase]]
+say = "Heb je zaterdag tijd?"
+meaning = "Are you free on Saturday?"
+situation = "You want to ask a friend to go cycling this weekend."
+
+[[phrase]]
+say = "Wat ga je dit weekend doen?"
+meaning = "What are you doing this weekend?"
+situation = "On Friday in the break room, a coworker tells you their weekend plans and you ask back."
+
+[[phrase]]
+say = "Ik kan helaas niet komen."
+meaning = "Unfortunately I can't come."
+situation = "A friend invites you to a birthday, but you have other plans."
+tip = "'Helaas' means unfortunately; it softens the refusal."
+
+[[phrase]]
+say = "Moet ik dit elke dag innemen?"
+meaning = "Do I have to take this every day?"
+situation = "The pharmacist hands you your medicine."
+
+[[phrase]]
+say = "Ik heb de laatste tijd veel stress."
+meaning = "I've been very stressed lately."
+situation = "A friend notices you've been quiet and asks if everything is okay."
+
+[[phrase]]
+say = "Je zou een dag vrij moeten nemen."
+meaning = "You should take a day off."
+situation = "Your friend is exhausted and keeps working."
+
+[[phrase]]
+say = "Laat het me weten als je iets nodig hebt."
+meaning = "Let me know if you need anything."
+situation = "A friend is sick at home, alone."
+
+[[phrase]]
+say = "Ik probeer wat vroeger naar bed te gaan."
+meaning = "I'm trying to go to bed a bit earlier."
+situation = "A coworker invites you out late on a Tuesday."
+
+[[phrase]]
+say = "Ik ben bij de huisarts geweest en het valt mee."
+meaning = "I've been to the doctor and it's not too bad."
+situation = "A coworker asks how your doctor's appointment went."
+tip = "'Het valt mee' means 'it's not as bad as I feared'; the opposite, 'het valt tegen', means 'it's worse than I expected'."
+
+[[phrase]]
+say = "Ik kom een recept ophalen."
+meaning = "I'm here to pick up a prescription."
+situation = "At the pharmacy, you come to collect the medicine the doctor prescribed."
+tip = "'Recept' is a prescription (and a cooking recipe), not a receipt: a receipt is a 'bon' or 'bonnetje'. The doctor sends the prescription straight to the pharmacy."
+
+[[phrase]]
+say = "Ik heb al een tijdje last van mijn rug."
+meaning = "My back has been bothering me for a while."
+situation = "The physiotherapist asks why you came."
+tip = "'Last hebben van' means to be bothered by something, like a pain or noisy neighbors; 'last' has nothing to do with English 'last'."

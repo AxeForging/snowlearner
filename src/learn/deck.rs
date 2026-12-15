@@ -53,6 +53,11 @@ const ES_EN: &str = themed!("i18n/es.en":
     "work", "travel", "restaurant", "shopping", "health", "social", "phone", "emergency",
     "first-contact", "routine-and-transport", "health-and-social", "home-and-paperwork", "slang-and-small-talk",
 );
+/// `decks/nl` for English speakers, theme by theme.
+const NL_EN: &str = themed!("i18n/nl.en":
+    "work", "travel", "restaurant", "shopping", "phone", "emergency",
+    "first-contact", "routine-and-transport", "health-and-social", "home-and-paperwork",
+);
 
 /// Built-in decks per language: hand-curated phrases, the first words and
 /// chunks (`<lang>.basics.toml`), then the phrases ported from Lexicaster
@@ -74,8 +79,10 @@ const TIERS: &[(&str, &str)] = &[
 
 /// Built-in translations: (deck language, native, overlays keyed by `say`).
 /// The Lexicaster ports have none yet, so English speakers don't get them.
-const TRANSLATIONS: &[(&str, Native, &[&str])] =
-    &[("es", Native::En, &[ES_EN, include_str!("../../decks/i18n/es.basics.en.toml")])];
+const TRANSLATIONS: &[(&str, Native, &[&str])] = &[
+    ("es", Native::En, &[ES_EN, include_str!("../../decks/i18n/es.basics.en.toml")]),
+    ("nl", Native::En, &[NL_EN, include_str!("../../decks/i18n/nl.basics.en.toml")]),
+];
 
 /// CEFR levels, easiest first. Pre-A1 (CEFR Companion Volume, 2020) is the
 /// learner who knows nothing yet: isolated words and set expressions.
@@ -974,6 +981,40 @@ mod tests {
         assert_eq!(crate::learn::path::Stage::of(&en.phrases[first]), crate::learn::path::Stage::Words);
     }
 
+    /// #588: every Dutch item and tip reaches English speakers, and the
+    /// ladder climbs for them as it does for Brazilians.
+    #[test]
+    fn english_speakers_get_the_whole_dutch_deck_in_english() {
+        let pt = Deck::builtin("nl").unwrap();
+        let en = Deck::builtin_for("nl", Native::En).unwrap();
+        assert_eq!((en.native.as_str(), en.language_name.as_str()), ("en", "Dutch"));
+        assert_eq!(en.phrases.len(), pt.phrases.len(), "no Dutch phrase is dropped for English speakers");
+        assert_eq!(en.tips.len(), pt.tips.len(), "every general tip is translated");
+        for (e, p) in en.phrases.iter().zip(&pt.phrases) {
+            assert_eq!(
+                (e.say.as_str(), e.level.as_deref(), e.topic.as_str()),
+                (p.say.as_str(), p.level.as_deref(), p.topic.as_str())
+            );
+            assert_ne!(e.meaning, p.meaning, "{:?} kept its Portuguese meaning", e.say);
+            assert!(e.situation.is_some() && e.situation != p.situation, "{:?} has no English situation", e.say);
+            assert_eq!(e.tip.is_some(), p.tip.is_some(), "{:?}: a tip lost or invented in translation", e.say);
+            assert!(e.cue.iter().any(|s| matches!(s, Segment::Native(t) if t.ends_with("Say:"))), "{:?}", e.say);
+            let text = format!("{} {:?} {:?}", e.meaning, e.situation, e.tip);
+            assert!(crate::render::font::supports(&text), "{text}");
+        }
+        for t in &en.tips {
+            assert!(crate::render::font::supports(t), "{t}");
+        }
+        for topic in CORE_TOPICS {
+            for level in LADDER {
+                let n = en.phrases.iter().filter(|p| p.topic == *topic && p.level.as_deref() == Some(level)).count();
+                assert!(n >= RUNG_MIN, "nl for en: {topic} {level} has {n}");
+            }
+        }
+        let first = crate::learn::path::ordered(&en.phrases, &en.selection(&[], "C2"))[0];
+        assert_eq!(crate::learn::path::Stage::of(&en.phrases[first]), crate::learn::path::Stage::Words);
+    }
+
     #[test]
     fn english_speakers_can_learn_brazilian_portuguese_from_single_words() {
         use crate::learn::path::Stage;
@@ -1003,8 +1044,7 @@ mod tests {
     #[test]
     fn nobody_is_offered_their_own_language_or_a_deck_they_cannot_read() {
         assert_eq!(Deck::languages_for(Native::PtBr), vec!["en", "es", "nl"]);
-        assert_eq!(Deck::languages_for(Native::En), vec!["es", "pt-BR"]);
-        assert!(Deck::builtin_for("nl", Native::En).is_none(), "Dutch is written for pt-BR speakers only (#587)");
+        assert_eq!(Deck::languages_for(Native::En), vec!["es", "nl", "pt-BR"], "Dutch through its overlay (#588)");
         assert!(Deck::builtin_for("pt-BR", Native::PtBr).is_none());
         assert!(Deck::builtin_for("en", Native::En).is_none());
         let dir = tempfile::tempdir().unwrap();
