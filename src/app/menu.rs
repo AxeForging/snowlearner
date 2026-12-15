@@ -976,7 +976,7 @@ impl Menu {
     }
 
     /// Languages this native can learn: never their own, nor a built-in deck
-    /// with no version for them (Dutch is written for pt-BR speakers, #587).
+    /// with no version for them (written for another native, no overlay).
     fn learnable(&self, native: Native) -> Vec<String> {
         let readable = Deck::languages_for(native);
         let builtin = Deck::builtin_languages();
@@ -1521,18 +1521,20 @@ mod tests {
         }
     }
 
-    /// #587: Dutch is offered to Brazilian speakers only; an English speaker
-    /// switching to their language while learning it moves on to Spanish.
+    /// #587, #588: Dutch is offered to Brazilian and English speakers alike
+    /// (the English one through its overlay); switching your own language
+    /// while learning it keeps Dutch.
     #[test]
-    fn dutch_is_offered_only_to_whom_the_deck_is_written_for() {
+    fn dutch_is_offered_to_both_natives() {
         let mut m =
             Menu::new(vec!["en".into(), "es".into(), "nl".into(), "pt-BR".into()], vec![count("trabalho", 5, 0)]);
         assert_eq!(m.learnable(Native::PtBr), ["en", "es", "nl"]);
-        assert_eq!(m.learnable(Native::En), ["es", "pt-BR"]);
+        assert_eq!(m.learnable(Native::En), ["es", "nl", "pt-BR"]);
         assert_eq!(m.value(Item::Language, &Settings { learning: "nl".into(), ..Default::default() }), "holandês");
         let mut s = Settings { learning: "nl".into(), ..Default::default() };
         assert_eq!(m.key(Key::Right, &mut s), Action::Changed(Item::Native));
-        assert_eq!((s.native, s.learning.as_str()), (Native::En, "es"));
+        assert_eq!((s.native, s.learning.as_str()), (Native::En, "nl"), "still learnable: kept");
+        assert_eq!(m.value(Item::Language, &s), "Dutch");
     }
 
     #[test]

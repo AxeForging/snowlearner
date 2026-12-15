@@ -1,0 +1,89 @@
+# decks/i18n/nl.en (English for decks/nl): viagem. The header and tips are in deck.toml; src/learn/deck.rs joins the files.
+
+[[phrase]]
+say = "Waar is de bushalte?"
+meaning = "Where is the bus stop?"
+situation = "You leave the airport and look for the bus stop."
+
+[[phrase]]
+say = "Hoe laat gaat de trein?"
+meaning = "What time does the train leave?"
+situation = "You're on the platform and want to know when the train leaves."
+
+[[phrase]]
+say = "Ik heb een reservering."
+meaning = "I have a reservation."
+situation = "You arrive at the hotel front desk."
+
+[[phrase]]
+say = "Is dit de trein naar Leiden?"
+meaning = "Is this the train to Leiden?"
+situation = "You board the train and aren't sure of its destination."
+
+[[phrase]]
+say = "Hoe laat moet ik uitchecken?"
+meaning = "What time do I have to check out?"
+situation = "At the front desk, you want to know how late you can stay in the room."
+
+[[phrase]]
+say = "Ik moet overstappen in Utrecht."
+meaning = "I have to change trains in Utrecht."
+situation = "The station employee asks if you know the way."
+tip = "'Overstappen' means to change trains or buses."
+
+[[phrase]]
+say = "Mijn trein is uitgevallen."
+meaning = "My train was cancelled."
+situation = "You arrive late at the hotel and explain why."
+tip = "'Uitvallen' is the verb for a cancelled train; on the board you see 'Rijdt niet' (not running)."
+
+[[phrase]]
+say = "Kan ik hier een fiets huren?"
+meaning = "Can I rent a bike here?"
+situation = "You're at the hotel and want to see the city by bike."
+
+[[phrase]]
+say = "Hoe kom ik bij het museum?"
+meaning = "How do I get to the museum?"
+situation = "You're lost downtown and stop someone on the street."
+
+[[phrase]]
+say = "Is het ontbijt inbegrepen?"
+meaning = "Is breakfast included?"
+situation = "You check in and ask about breakfast."
+
+[[phrase]]
+say = "Mijn koffer is niet aangekomen."
+meaning = "My suitcase didn't arrive."
+situation = "You're waiting at the baggage carousel and your suitcase doesn't show up."
+
+[[phrase]]
+say = "Ik heb mijn trein gemist, wat moet ik nu doen?"
+meaning = "I missed my train, what should I do now?"
+situation = "You missed the train by a minute and talk to the attendant."
+
+[[phrase]]
+say = "Kunt u me zeggen wanneer ik moet uitstappen?"
+meaning = "Could you tell me when I need to get off?"
+situation = "On the bus, you ask the driver to tell you when your stop comes."
+
+[[phrase]]
+say = "Mijn kamer is niet schoongemaakt. Kan iemand daar even naar kijken?"
+meaning = "My room hasn't been cleaned. Can someone take a look?"
+situation = "Your hotel room wasn't cleaned and you go to the front desk."
+
+[[phrase]]
+say = "Is er een andere manier om er te komen?"
+meaning = "Is there another way to get there?"
+situation = "Trains to the airport aren't running because of track work."
+tip = "When there is track work, NS (Dutch Railways) runs buses instead of trains: look for 'treinvervangend vervoer' (replacement transport)."
+
+[[phrase]]
+say = "Kunt u een taxi voor me bellen?"
+meaning = "Could you call a taxi for me?"
+situation = "You're at the hotel front desk with your bags, and it's already late."
+
+[[phrase]]
+say = "Kan ik mijn bagage hier laten tot vanmiddag?"
+meaning = "Can I leave my luggage here until this afternoon?"
+situation = "You've already checked out, but your flight is only in the evening."

@@ -1,0 +1,92 @@
+# decks/i18n/nl.en (English for decks/nl): compras. The header and tips are in deck.toml; src/learn/deck.rs joins the files.
+
+[[phrase]]
+say = "Heeft u dit in maat M?"
+meaning = "Do you have this in size M?"
+situation = "In the clothes shop, the T-shirt you like is too small."
+
+[[phrase]]
+say = "Ik kijk alleen even."
+meaning = "I'm just looking."
+situation = "The shop assistant asks if they can help, but you're only browsing."
+
+[[phrase]]
+say = "Waar is de melk?"
+meaning = "Where is the milk?"
+situation = "In the supermarket, you can't find the milk."
+
+[[phrase]]
+say = "Ik wil graag betalen."
+meaning = "I'd like to pay."
+situation = "You reach the register in the clothing store."
+
+[[phrase]]
+say = "Mag ik dit even passen?"
+meaning = "Can I try this on?"
+situation = "You like a pair of pants and want to try them on."
+tip = "'Passen' is to try on clothes; the fitting room is the 'paskamer'."
+
+[[phrase]]
+say = "Nee, ik heb geen klantenkaart."
+meaning = "No, I don't have a loyalty card."
+situation = "At the supermarket checkout, they ask if you have the store's points card."
+tip = "'Geen' negates a noun with no article: 'geen kaart'. In supermarkets the points card has its own name, like the 'bonuskaart'."
+
+[[phrase]]
+say = "Kan ik dit ruilen?"
+meaning = "Can I exchange this?"
+situation = "You bought a gift and the size doesn't fit."
+
+[[phrase]]
+say = "Is dit in de aanbieding?"
+meaning = "Is this on offer?"
+situation = "You see a sale sign near the coffee."
+tip = "'Aanbieding' is an offer or special deal; '1+1 gratis' is buy one, get one free."
+
+[[phrase]]
+say = "Heeft u deze ook in het zwart?"
+meaning = "Do you have this in black too?"
+situation = "The jacket you like is only on display in blue."
+
+[[phrase]]
+say = "Kunt u het inpakken?"
+meaning = "Can you gift-wrap it?"
+situation = "You bought a book as a present for a friend."
+tip = "In Dutch shops they ask: 'Is het een cadeautje?' (Is it a gift?)."
+
+[[phrase]]
+say = "Ik wil dit graag terugbrengen, het is kapot."
+meaning = "I'd like to return this, it's broken."
+situation = "The headphones you bought stopped working after two days."
+
+[[phrase]]
+say = "Zit er nog garantie op?"
+meaning = "Is it still under warranty?"
+situation = "You're about to buy a used phone in a shop."
+
+[[phrase]]
+say = "Kunt u het voor me bestellen?"
+meaning = "Can you order it for me?"
+situation = "The size you want is sold out in the shop."
+
+[[phrase]]
+say = "Ik twijfel nog tussen deze twee."
+meaning = "I'm still torn between these two."
+situation = "The shop assistant asks which of the two jackets you'll take."
+tip = "'Twijfelen tussen' is to be torn between options; 'twijfelen aan' is to doubt something. People use it a lot."
+
+[[phrase]]
+say = "Hoeveel kosten de appels?"
+meaning = "How much are the apples?"
+situation = "At the market, the price of the apples isn't displayed."
+
+[[phrase]]
+say = "Waar zijn de paraplu's?"
+meaning = "Where are the umbrellas?"
+situation = "It has started to rain and you're in a department store."
+
+[[phrase]]
+say = "Kunt u wat van de prijs afdoen?"
+meaning = "Can you take a bit off the price?"
+situation = "At the flea market, the chair you want has a scratch."
+tip = "You only haggle at markets and flea markets, not in shops."

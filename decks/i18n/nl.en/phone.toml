@@ -1,0 +1,63 @@
+# decks/i18n/nl.en (English for decks/nl): telefone. The header and tips are in deck.toml; src/learn/deck.rs joins the files.
+
+[[phrase]]
+say = "Met wie spreek ik?"
+meaning = "Who am I speaking to?"
+situation = "An unknown number calls and the person doesn't introduce themselves."
+tip = "When answering, Dutch people say their own name: 'Met Jansen'."
+
+[[phrase]]
+say = "Ik bel je later terug."
+meaning = "I'll call you back later."
+situation = "Your phone rings in the middle of a meeting."
+
+[[phrase]]
+say = "Ik versta je niet goed."
+meaning = "I can't hear you well."
+situation = "The line is bad and you can barely hear the person."
+tip = "'Verstaan' is to hear and make out the words; 'begrijpen' is to understand the meaning."
+
+[[phrase]]
+say = "Kunt u dat spellen?"
+meaning = "Can you spell that?"
+situation = "On the phone, the receptionist says a street name you don't know."
+
+[[phrase]]
+say = "Kan ik een bericht achterlaten?"
+meaning = "Can I leave a message?"
+situation = "The person you wanted to speak to isn't in."
+
+[[phrase]]
+say = "Ik bel over de advertentie."
+meaning = "I'm calling about the ad."
+situation = "You call about a room advertised online."
+
+[[phrase]]
+say = "Kunt u me doorverbinden?"
+meaning = "Can you put me through?"
+situation = "On the bank's helpline, you want to reach the right department."
+
+[[phrase]]
+say = "Mijn batterij is bijna leeg."
+meaning = "My battery is almost dead."
+situation = "You call a friend to say where you are."
+
+[[phrase]]
+say = "Ik heb geprobeerd u te bellen, maar u nam niet op."
+meaning = "I tried to call you, but you didn't pick up."
+situation = "After several attempts, you finally get through to the landlord."
+
+[[phrase]]
+say = "Kunnen we het telefonisch afhandelen?"
+meaning = "Can we sort this out by phone?"
+situation = "The company asks you to come to the office, but you live far away."
+
+[[phrase]]
+say = "Wanneer kan ik u het beste terugbellen?"
+meaning = "When is the best time to call you back?"
+situation = "You call at a bad moment and the person is busy."
+
+[[phrase]]
+say = "Ik bel voor een afspraak."
+meaning = "I'm calling to make an appointment."
+situation = "You call the dentist's office."

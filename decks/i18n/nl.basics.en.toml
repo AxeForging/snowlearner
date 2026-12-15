@@ -1,0 +1,576 @@
+# Dutch for English speakers, overlaying decks/nl.basics.toml. Keyed by `say` (must match the deck exactly).
+language = "nl"
+native = "en"
+language_name = "Dutch"
+title = "First steps"
+
+# ---------------------------------------------------------------- first words
+
+[[phrase]]
+say = "Hallo."
+meaning = "Hello."
+situation = "You walk into a shop and the clerk looks at you."
+tip = "Like English 'hello', but with an 'ah': 'hah-loh'."
+
+[[phrase]]
+say = "Hoi."
+meaning = "Hi."
+situation = "A colleague your age waves to you in the hallway."
+tip = "'Hoi' is informal, for friends and colleagues. It sounds like 'hoy', rhyming with 'boy'."
+
+[[phrase]]
+say = "Doei."
+meaning = "Bye."
+situation = "You leave the bakery and wave to the cashier."
+tip = "'Doei' is informal and sounds like 'dooy', one syllable; 'dag' works for everyone."
+
+[[phrase]]
+say = "Ja."
+meaning = "Yes."
+situation = "The receptionist asks if you have a reservation, and you do."
+tip = "The 'j' sounds like English 'y': 'yah'."
+
+[[phrase]]
+say = "Nee."
+meaning = "No."
+situation = "At the checkout they ask if you want a bag, and you brought your own."
+tip = "Sounds like 'nay', with a long vowel."
+
+[[phrase]]
+say = "Dank je."
+meaning = "Thank you."
+situation = "A stranger holds the door open for you."
+tip = "With older people or formal strangers, say 'dank u wel'."
+
+[[phrase]]
+say = "Sorry."
+meaning = "Sorry."
+situation = "You accidentally bump into someone in line."
+tip = "Dutch people use 'sorry' just like in English."
+
+[[phrase]]
+say = "Pardon."
+meaning = "Excuse me."
+situation = "The train aisle is packed and you need to reach the door."
+tip = "'Pardon' asks for room to pass and also asks someone to repeat: 'Pardon?'."
+
+[[phrase]]
+say = "Goedemorgen."
+meaning = "Good morning."
+situation = "You arrive at the office at eight and greet the receptionist."
+tip = "The 'g' is a rasp in the throat, like Scottish 'loch'; 'oe' sounds like 'oo' in 'food'. Stress 'mor': 'khoo-duh-MOR-khuh', with the final 'n' almost silent."
+
+[[phrase]]
+say = "Goedemiddag."
+meaning = "Good afternoon."
+situation = "You walk into the pharmacy after lunch."
+
+[[phrase]]
+say = "Goedenavond."
+meaning = "Good evening."
+situation = "You arrive at your boss's house for dinner at seven in the evening."
+tip = "You don't say 'goedenavond' when going to bed; that is 'welterusten'."
+
+[[phrase]]
+say = "Welterusten."
+meaning = "Good night."
+situation = "The person you share a flat with is going to bed."
+
+[[phrase]]
+say = "Aangenaam."
+meaning = "Pleased to meet you."
+situation = "A new colleague shakes your hand and says their name."
+tip = "'aa' is a long 'a' as in 'father', stressed at the start: 'AHN-khuh-nahm'. When shaking hands, many Dutch people just say their own name."
+
+[[phrase]]
+say = "Welkom!"
+meaning = "Welcome!"
+situation = "A friend arrives at your new apartment for the first time."
+tip = "The 'w' sounds between an English 'v' and 'w': 'VEL-kom'."
+
+[[phrase]]
+say = "Vergadering."
+meaning = "Meeting."
+situation = "A colleague asks where you are going with a laptop in your hand."
+tip = "The 'v' is close to 'f', the 'e' in 'ver' is a weak 'uh', and the 'g' is the throat rasp: 'fer-KHAH-duh-ring'."
+
+[[phrase]]
+say = "Pauze?"
+meaning = "Break?"
+situation = "After two hours of meetings, everyone needs a break."
+tip = "Sounds like 'POW-zuh' (as in 'cow'), with a weak 'uh' at the end, never 'ee'."
+
+[[phrase]]
+say = "Koffie?"
+meaning = "Coffee?"
+situation = "You head to the coffee machine and offer to bring one for a colleague."
+tip = "Sounds like 'KOF-ee', close to English. The Dutch drink coffee all day at work."
+
+[[phrase]]
+say = "Collega."
+meaning = "Colleague."
+situation = "At reception they ask who the person with you is."
+tip = "Not like English 'colleague': stress the second syllable and say 'ko-LAY-khah' (throat rasp for the 'g')."
+
+[[phrase]]
+say = "Lunchen?"
+meaning = "Lunch?"
+situation = "At noon you ask a colleague to go eat."
+tip = "The Dutch lunch is quick: a sandwich, often at the desk."
+
+[[phrase]]
+say = "Klaar!"
+meaning = "Done!"
+situation = "You finished the report and tell the colleague who was waiting for it."
+
+[[phrase]]
+say = "Water."
+meaning = "Water."
+situation = "The waiter asks what you want to drink."
+tip = "The 'w' is between English 'v' and 'w': 'VAH-ter'."
+
+[[phrase]]
+say = "Thee."
+meaning = "Tea."
+situation = "At a Dutch friend's home, she offers coffee or tea. You prefer tea."
+tip = "The 'h' is silent: it is 'tay', with a long vowel."
+
+[[phrase]]
+say = "Biertje."
+meaning = "A beer."
+situation = "At the bar, the bartender asks what you will have."
+tip = "The '-tje' ending is a diminutive, like 'little beer', and sounds like 'chuh': 'BEER-chuh'. It is how people order at a bar."
+
+[[phrase]]
+say = "Lekker!"
+meaning = "Tasty!"
+situation = "The host asks if you liked the food."
+tip = "'Lekker' works for anything good: food, weather, sleep."
+
+[[phrase]]
+say = "Proost!"
+meaning = "Cheers!"
+situation = "Your colleagues raise their glasses at the bar after work."
+
+[[phrase]]
+say = "Trein."
+meaning = "Train."
+situation = "A friend asks how you are getting to Utrecht tomorrow."
+tip = "'ei' sounds like English 'ay' in 'say': 'trayn'."
+
+[[phrase]]
+say = "Fiets."
+meaning = "Bicycle."
+situation = "A colleague asks how you get to work."
+tip = "The bicycle is everyday transport in the Netherlands; 'ie' sounds like 'ee' in 'feet': 'feets'."
+
+[[phrase]]
+say = "Paspoort."
+meaning = "Passport."
+situation = "At the airport, the immigration officer holds out a hand."
+tip = "'oo' is a long 'o' as in 'boat': 'PAHS-port'."
+
+[[phrase]]
+say = "Links."
+meaning = "Left."
+situation = "The taxi driver asks which way to turn at the intersection. You are going left."
+
+[[phrase]]
+say = "Rechts."
+meaning = "Right."
+situation = "At the traffic light, the driver asks whether to turn. You are going right."
+tip = "The 'ch' is the throat rasp, like Scottish 'loch': 'rekhts'."
+
+[[phrase]]
+say = "Rechtdoor."
+meaning = "Straight ahead."
+situation = "The friend driving asks if they should turn at the corner, but the hotel is straight ahead."
+
+[[phrase]]
+say = "Retour."
+meaning = "Round trip."
+situation = "At the station window, you want a round-trip ticket to The Hague."
+tip = "Sounds French: 'ruh-TOOR'."
+
+[[phrase]]
+say = "Vertraging?"
+meaning = "Delay?"
+situation = "The timetable shows a notice and you ask the staff member if the train is late."
+tip = "The 'g' is the throat rasp: 'fer-TRAH-khing'. It is the word for delay on station boards."
+
+[[phrase]]
+say = "Pinnen."
+meaning = "By card."
+situation = "At the checkout, they ask if you pay cash or by card. You want to pay by card."
+tip = "'Pinnen' means paying by debit card; many shops do not even take cash."
+
+[[phrase]]
+say = "Contant."
+meaning = "In cash."
+situation = "At the market, they ask how you will pay, and you have cash in hand."
+
+[[phrase]]
+say = "Kaas."
+meaning = "Cheese."
+situation = "At the cheese stall in the market, the seller asks what you are looking for."
+tip = "'aa' is a long 'a' as in 'father', in one syllable: 'kahs'. 'Jonge kaas' is the mildest cheese."
+
+[[phrase]]
+say = "Brood."
+meaning = "Bread."
+situation = "At the bakery, the clerk asks what it will be."
+tip = "'oo' is a long 'o' as in 'boat', and the final 'd' sounds like 't': 'broht'."
+
+[[phrase]]
+say = "Open?"
+meaning = "Open?"
+situation = "You get to the shop at nine and the door is ajar."
+tip = "Said 'OH-puh', with a long closed 'o' and a weak ending, not English 'open'. Closed is 'dicht' or 'gesloten'."
+
+[[phrase]]
+say = "Hoofdpijn."
+meaning = "Headache."
+situation = "At the pharmacy, the clerk asks what you are feeling."
+tip = "'oo' is a long 'o' as in 'boat', and 'ij' is close to the 'ay' in 'say': 'HOHFT-payn'."
+
+[[phrase]]
+say = "Beterschap!"
+meaning = "Get well soon!"
+situation = "Your colleague has the flu and goes home early."
+tip = "'sch' is 's' plus the throat rasp: 'BAY-ter-skhahp'. One word to wish someone a speedy recovery."
+
+[[phrase]]
+say = "Gefeliciteerd!"
+meaning = "Congratulations!"
+situation = "It is your neighbor's birthday and you meet her on the stairs."
+tip = "The 'g' is the throat rasp: 'khuh-fay-lee-see-TAYRT'. In the Netherlands you congratulate the family too: 'gefeliciteerd met je moeder!' (congratulations on your mother's birthday)."
+
+[[phrase]]
+say = "Gezellig!"
+meaning = "Lovely!"
+situation = "At the end of the party, the host asks if you had a good time."
+tip = "Both 'g' are the throat rasp: 'khuh-ZEL-ukh'. It has no exact English translation: it is the good feeling of being together."
+
+[[phrase]]
+say = "Sterkte."
+meaning = "Stay strong."
+situation = "A colleague tells you their father is in the hospital."
+
+[[phrase]]
+say = "Prima!"
+meaning = "Great!"
+situation = "A friend suggests meeting at the bar tonight at eight."
+
+[[phrase]]
+say = "Leuk!"
+meaning = "Nice!"
+situation = "A friend invites you to a barbecue on Saturday."
+
+[[phrase]]
+say = "Politie!"
+meaning = "Police!"
+situation = "Someone stole your bike and you see a police officer passing by."
+tip = "'-tie' sounds like 'tsee': 'po-LEE-tsee'. The emergency number is 112."
+
+[[phrase]]
+say = "Ambulance!"
+meaning = "Ambulance!"
+situation = "A person faints in the street and you shout for someone to call."
+tip = "Close to English, but the 'u' is the French 'u' (say 'ee' with rounded lips) and the final 'e' is weak: 'am-bee-LAHN-suh', with rounded lips on 'bee'."
+
+[[phrase]]
+say = "Brand!"
+meaning = "Fire!"
+situation = "You see smoke coming from the kitchen of the building."
+tip = "False friend: not a product brand; it means fire."
+
+[[phrase]]
+say = "Kijk uit!"
+meaning = "Watch out!"
+situation = "Your friend is about to cross the bike lane without looking."
+tip = "'ij' is close to the 'ay' in 'say'; 'ui' has no English equivalent: say that same 'ay' with rounded lips."
+
+[[phrase]]
+say = "Momentje."
+meaning = "Just a moment."
+situation = "On the phone, they ask for your customer number and you need to look for it."
+
+[[phrase]]
+say = "Graag!"
+meaning = "Yes, please!"
+situation = "Your neighbor asks if you need help with the moving boxes."
+tip = "'Graag' gladly accepts something: the 'g' is the throat rasp, 'khrahkh'."
+
+[[phrase]]
+say = "Thuis."
+meaning = "At home."
+situation = "A colleague asks where you will work tomorrow."
+tip = "'ui' has no English equivalent: say the 'ay' of 'say' with rounded lips; the 'th' is just 't'."
+
+[[phrase]]
+say = "Zonder ijs."
+meaning = "Without ice."
+situation = "The server is about to put ice in your soda and you do not want any."
+tip = "'Ijs' means both ice and ice cream; 'ij' is close to the 'ay' in 'say', so 'ijs' sounds close to English 'ace'."
+
+# ---------------------------------------------------------------- short chunks
+
+[[phrase]]
+say = "Hoe gaat het?"
+meaning = "How are you?"
+situation = "You meet a neighbor in the elevator."
+
+[[phrase]]
+say = "Goed, dank je."
+meaning = "Good, thank you."
+situation = "A colleague asks how you are, and you are fine."
+tip = "'Goed' sounds like 'khoot': throat-rasp 'g', 'oe' like 'oo' in 'food', final 'd' like 't'."
+
+[[phrase]]
+say = "Tot ziens."
+meaning = "Goodbye."
+situation = "You say goodbye to the doctor at the end of the appointment."
+
+[[phrase]]
+say = "Tot morgen."
+meaning = "See you tomorrow."
+situation = "You leave the office and say goodbye to your colleagues."
+
+[[phrase]]
+say = "Spreekt u Engels?"
+meaning = "Do you speak English?"
+situation = "You do not understand the station employee and want to switch languages."
+
+[[phrase]]
+say = "Nog een keer?"
+meaning = "Once more?"
+situation = "A neighbor talks to you and you did not understand a thing."
+
+[[phrase]]
+say = "Langzamer, alstublieft."
+meaning = "Slower, please."
+situation = "The city hall clerk speaks too fast for you."
+tip = "'Alstublieft' is the formal form of 'alsjeblieft'; both mean 'please'."
+
+[[phrase]]
+say = "Goed gedaan!"
+meaning = "Well done!"
+situation = "Your colleague presented a project very well."
+
+[[phrase]]
+say = "Fijn weekend!"
+meaning = "Have a nice weekend!"
+situation = "On Friday afternoon, you leave the office."
+
+[[phrase]]
+say = "Even wachten."
+meaning = "Hang on a second."
+situation = "A colleague asks you something while you finish typing a sentence."
+tip = "'Even' sounds like 'AY-vuh' and 'ch' is the throat rasp: 'AY-vuh VAHKH-tuh'."
+
+[[phrase]]
+say = "Een koffie, graag."
+meaning = "A coffee, please."
+situation = "At the cafe, the clerk asks what it will be."
+tip = "'Graag' at the end of an order is the most natural way to say 'please'."
+
+[[phrase]]
+say = "De rekening, alsjeblieft."
+meaning = "The bill, please."
+situation = "You finished dinner and want to pay."
+
+[[phrase]]
+say = "Eet smakelijk!"
+meaning = "Enjoy your meal!"
+situation = "The food arrives at the table and you wish your friends a good meal."
+
+[[phrase]]
+say = "Voor twee."
+meaning = "For two."
+situation = "At the restaurant door, they ask how many people. You are with a friend."
+
+[[phrase]]
+say = "De kaart, graag."
+meaning = "The menu, please."
+situation = "You sat down at the table and have not received the menu yet."
+
+[[phrase]]
+say = "Het station?"
+meaning = "The station?"
+situation = "You are lost and ask a pedestrian where the train station is."
+tip = "'station' sounds like 'stah-SHOHN', much like the English word but with a different stress and vowel."
+
+[[phrase]]
+say = "Het toilet?"
+meaning = "The restroom?"
+situation = "At the museum, you look for the restroom."
+tip = "You can also say 'de wc', read 'duh vay-SAY'."
+
+[[phrase]]
+say = "Enkele reis."
+meaning = "One way."
+situation = "At the ticket window, the clerk asks if it is a return ticket. You are only going one way."
+
+[[phrase]]
+say = "Naar Amsterdam."
+meaning = "To Amsterdam."
+situation = "At the airport, the taxi driver asks where you are going."
+
+[[phrase]]
+say = "Nee, dank je."
+meaning = "No, thank you."
+situation = "The salesperson asks if you want anything else, and you do not."
+
+[[phrase]]
+say = "Een tasje, graag."
+meaning = "A small bag, please."
+situation = "You forgot your bag at home and your hands are full of groceries."
+tip = "Bags cost money in the Netherlands: bring your own."
+
+[[phrase]]
+say = "Bonnetje, graag."
+meaning = "The receipt, please."
+situation = "After paying, you want the receipt."
+
+[[phrase]]
+say = "Hoeveel kost het?"
+meaning = "How much is it?"
+situation = "At the market, you point at a cheese with no price."
+
+[[phrase]]
+say = "Te duur."
+meaning = "Too expensive."
+situation = "At the flea market, the seller asks too much for a lamp."
+tip = "'uu' is the French 'u': say 'ee' with rounded lips. It is not English 'oo'."
+
+[[phrase]]
+say = "Deze, graag."
+meaning = "This one, please."
+situation = "At the bakery, you point at the bread you want."
+
+[[phrase]]
+say = "Ik ben ziek."
+meaning = "I am sick."
+situation = "Your boss calls and asks why you did not come in."
+
+[[phrase]]
+say = "Ik ben moe."
+meaning = "I am tired."
+situation = "A friend asks why you look like that."
+tip = "'oe' sounds like 'oo' in 'food': 'moo'."
+
+[[phrase]]
+say = "Een apotheek?"
+meaning = "A pharmacy?"
+situation = "You need medicine and ask a passerby."
+
+[[phrase]]
+say = "Houd de dief!"
+meaning = "Stop, thief!"
+situation = "Someone grabs your bag at the market and runs off."
+
+[[phrase]]
+say = "Hoe laat?"
+meaning = "What time?"
+situation = "A friend sets up a meeting and does not say the time."
+
+[[phrase]]
+say = "Om acht uur."
+meaning = "At eight o'clock."
+situation = "They ask what time you start work."
+tip = "'uu' is the French 'u': 'ee' with rounded lips; 'ch' in 'acht' is the throat rasp, like Scottish 'loch'."
+
+[[phrase]]
+say = "Een beetje."
+meaning = "A little."
+situation = "A neighbor asks if you understand Dutch."
+
+[[phrase]]
+say = "Ik snap het."
+meaning = "I get it."
+situation = "Someone explains the way and asks if you understood. You did."
+
+[[phrase]]
+say = "Geen probleem."
+meaning = "No problem."
+situation = "A colleague thanks you for lending your charger."
+
+[[phrase]]
+say = "Dat lukt."
+meaning = "I can do that."
+situation = "Your boss asks if you can proofread the text by tomorrow."
+tip = "'Lukken' means to succeed: 'het lukt' (I can manage it), 'het lukt niet' (I cannot manage it)."
+
+[[phrase]]
+say = "Geen idee."
+meaning = "No idea."
+situation = "Your colleague asks if tomorrow's meeting is still on. You do not know."
+
+[[phrase]]
+say = "Ja, natuurlijk."
+meaning = "Yes, of course."
+situation = "A colleague asks if you can help with the presentation after lunch."
+tip = "'-lijk' at the end of a word is a weak 'luhk', not 'layk'; 'uu' is the French 'u': 'ee' with rounded lips."
+
+[[phrase]]
+say = "Nog eentje, graag."
+meaning = "One more, please."
+situation = "The waiter asks if you want another beer."
+
+[[phrase]]
+say = "Medium, graag."
+meaning = "Medium, please."
+situation = "The waiter asks how you want your steak cooked."
+
+[[phrase]]
+say = "Meenemen, graag."
+meaning = "To take away, please."
+situation = "At the snack bar, they ask if it is to eat here or to go."
+
+[[phrase]]
+say = "Drie nachten."
+meaning = "Three nights."
+situation = "At the hotel reception, they ask how many nights you will stay."
+
+[[phrase]]
+say = "Met mijn bankpas."
+meaning = "With my bank card."
+situation = "At the station window, they ask how you will pay for the ticket."
+
+[[phrase]]
+say = "Daar, rechts."
+meaning = "There, on the right."
+situation = "A tourist asks where the station is, and it is just over there."
+
+[[phrase]]
+say = "Maat M."
+meaning = "Size M."
+situation = "At the clothes shop, the clerk asks your size."
+
+[[phrase]]
+say = "Ik zoek schoenen."
+meaning = "I am looking for shoes."
+situation = "You are looking for something and the seller asks what it is."
+tip = "'sch' is 's' plus the throat rasp: 'skhoo-nuh', with 'oe' like 'oo' in 'food'."
+
+[[phrase]]
+say = "Hoeft niet."
+meaning = "No need."
+situation = "The cashier asks if you want the receipt, and you do not need it."
+tip = "'Hoeft niet' is a polite refusal: 'no need'."
+
+[[phrase]]
+say = "Voor mij."
+meaning = "For me."
+situation = "The pharmacy clerk asks who the medicine is for."
+
+[[phrase]]
+say = "Goed idee!"
+meaning = "Good idea!"
+situation = "A friend asks if you want to go to the movies today."
+
+[[phrase]]
+say = "Mijn buik."
+meaning = "My belly."
+situation = "The doctor asks where it hurts, and you point at your stomach."
+tip = "'ui' again: say the 'ay' of 'say' with rounded lips."
