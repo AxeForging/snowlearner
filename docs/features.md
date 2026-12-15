@@ -90,8 +90,10 @@ so does picking either of them up with the magic hand.
 ## Your language and the one you learn
 
 Speak **Portuguese or English**: pick *My language* in the panel and everything — texts,
-meanings, situations, the voice reading them — follows. Portuguese speakers learn English or
-Spanish; English speakers learn Spanish or Brazilian Portuguese.
+meanings, situations, the voice reading them — follows. Portuguese speakers learn English,
+Spanish or Dutch; English speakers learn Spanish or Brazilian Portuguese. Dutch climbs from the
+first words to B1 in every core topic, with the sounds Brazilians find tricky (*g*, *ui*, *ij*)
+explained in the tips.
 
 ## The path: from single words to phrases
 
@@ -119,7 +121,8 @@ come back as the right answer.
 ## Asking for help
 
 Stuck on a phrase? While the mic is open, say **I need help** (or *Help*, *Help me*, *Help,
-please*; *Necesito ayuda* in a Spanish lesson, *Preciso de ajuda* in a Portuguese one), or press
+please*; *Necesito ayuda* in a Spanish lesson, *Ik heb hulp nodig* in a Dutch one, *Preciso de ajuda* in a
+Portuguese one), or press
 `Ctrl+Alt+H` (`A` in window mode, `snowlearner assist` from a shortcut). The app says the phrase
 and shows a card: the phrase, what it means, roughly how it sounds written in your own spelling
 (for the first phrases that have it), when it is said and the tip. Then it listens again, with
@@ -311,6 +314,14 @@ play something in the language you learn.
 
 Voices: your OS's own, or **Kokoro** / any OpenAI-compatible TTS server, or any command
 (Piper…). Pick mics, speakers and voices — and test them — in the panel.
+
+A line is read only by a voice of its own language: never a Dutch line by an English voice. When
+the engine has no voice for a line's language, the line goes unread, a notice says *Voice
+unavailable*, and the lesson goes on in text. Kokoro has no Dutch voice, so Dutch is read by your
+OS's voices (`tts_engine = "system"`): on Windows, add Dutch in *Settings > Time & language >
+Speech > Add voices*; on macOS, download a Dutch voice in *System Settings > Accessibility > Spoken
+Content*; on Linux, `espeak-ng` already speaks Dutch. The speech models the app offers (`tiny`,
+`base`, `small`) are multilingual and hear Dutch.
 
 ## The magic orb
 
