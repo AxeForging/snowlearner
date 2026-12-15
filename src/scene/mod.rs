@@ -250,20 +250,23 @@ pub struct Tally {
     pub duels: u32,
     pub warrior_wins: u32,
     pub mage_wins: u32,
+    /// Angry meetings in the truce between duels (#600).
+    pub angry: u32,
 }
 
 impl std::fmt::Display for Tally {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(
             f,
-            "owl arrows {} (startled {}), right-answer arrows {}, opening arrows {}, duels {} (warrior {}, mage {})",
+            "owl arrows {} (startled {}), right-answer arrows {}, opening arrows {}, duels {} (warrior {}, mage {}), angry meetings {}",
             self.owl_arrows,
             self.owl_startled,
             self.answer_arrows,
             self.opening_arrows,
             self.duels,
             self.warrior_wins,
-            self.mage_wins
+            self.mage_wins,
+            self.angry
         )
     }
 }
@@ -795,9 +798,9 @@ impl Scene {
         match self.duel.meet(gap, idle, self.warrior.warmth >= duel::MIN_WARMTH && !by_fire) {
             Some(duel::Meeting::Duel) => self.tally.duels += 1,
             Some(duel::Meeting::Anger) => {
+                self.tally.angry += 1;
                 let quiet = self.mage.bubble.is_none() && self.warrior.bubble.is_none();
-                let (mage, warrior) = (Lines::MageRival.get(self.native), Lines::WarriorRival.get(self.native));
-                if let Some((who, line)) = self.duel.line(mage, warrior)
+                if let Some((who, line)) = self.duel.line(self.native)
                     && quiet
                     && self.may_say(line)
                 {

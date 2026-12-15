@@ -509,6 +509,15 @@ lines! {
         ["Grr, you again!", "This isn't over!", "Get off my snow!"];
     WarriorRival => ["Olha quem apareceu!", "Eu não tenho medo!", "Quer duelar?"],
         ["Look who's here!", "I'm not afraid!", "Want to duel?"];
+    // What they say in the truce, by who won the last duel (#600).
+    MageRivalWon => ["Ainda dolorido?", "Quer outra aula?", "Gelo 1, espada 0."],
+        ["Still sore?", "Want another lesson?", "Ice 1, sword 0."];
+    MageRivalLost => ["Não esqueci, viu?", "Foi sorte. Só isso.", "Da próxima vez..."],
+        ["I didn't forget.", "That was luck.", "Next time..."];
+    WarriorRivalWon => ["Cuidado com o chão.", "Já quer revanche?", "Espada 1, gelo 0."],
+        ["Mind the floor, huh.", "Rematch already?", "Sword 1, ice 0."];
+    WarriorRivalLost => ["Deixei você ganhar.", "Eu estava aquecendo.", "Escorreguei, tá?"],
+        ["I let you win.", "I was warming up.", "I slipped, okay?"];
     MageLanded => ["Hmpf!", "Você vai pagar por isso!", "Ai... minha dignidade."],
         ["Hmph!", "You'll pay for this!", "Ow... my dignity."];
     WarriorHeld => [

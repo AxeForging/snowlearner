@@ -88,10 +88,19 @@ and who went down says nothing about it: only the **last blow throws the loser f
 He lies in the snow for a moment and gets up. A duel lasts 14 to 20 seconds.
 
 Then they **part**: the mage turns his back and the warrior walks about 100 px the other way. From then
-on they are **angry at each other**. Each time they come near they stop, and one shakes his sword and
-the other his staff; now and then one of them has something to say, under the same rule as their other
-lines. The next duel comes 20 to 24 minutes later, when both are free and near each other: two or three
-an hour, never more than a minute of fighting.
+on their **anger builds**. It starts empty after each duel and fills by itself in 25 minutes; each time
+they come near before that, they stop for a moment, one shakes his sword and the other his staff, and
+the meeting adds a little more. During that stop a **meter of five segments** over their heads shows
+how angry they are, and the red mark by each face grows in three sizes with it. Now and then one of
+them has something to say, and it depends on **who won the last duel**: the winner teases ("Still
+sore?", "Mind the floor, huh."), the loser has his excuse ("I didn't forget.", "I let you win.").
+Those lines follow the same rule as their other ones: only while you are away from mouse and
+keyboard, at most two between duels. The meter and the mark show while you work too.
+
+When the anger is full, the next time both are free and near each other they fight again. It never
+fills before 20 minutes have passed since the last duel (until then the meter stops one segment
+short), so an hour holds two or three duels and never more than a minute of fighting. The first
+duel after the app starts comes 2 to 4 minutes in.
 
 It is only a show. It adds no snow and melts none, the mage's ice still comes, losing costs the
 warrior a little warmth but never freezes him, and your answers have no part in who wins. No duel

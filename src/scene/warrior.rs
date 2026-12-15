@@ -156,6 +156,8 @@ pub struct Warrior {
     pub dir: f32,
     pub act: Act,
     pub t: f32,
+    /// How angry he is in a duel's angry stop, 0 to 1: the size of his mark (#600).
+    pub anger: f32,
     /// 1 = toasty, 0 = frozen solid.
     pub warmth: f32,
     walk_t: f32,
@@ -286,6 +288,7 @@ impl Warrior {
             dir: -1.0,
             act: Act::Wander,
             t: 0.0,
+            anger: 0.0,
             warmth: 1.0,
             walk_t: 0.0,
             target: x,
@@ -640,7 +643,7 @@ impl Warrior {
             c.set(sx + 1, feet_y as i32 - 5, hex(0xfff4b0));
         }
         if self.act == Act::Anger {
-            super::duel::draw_anger(c, if flip { x + WIDTH + 2 } else { x - 3 }, body_top - 1, self.t);
+            super::duel::draw_anger(c, if flip { x + WIDTH + 2 } else { x - 3 }, body_top - 1, self.t, self.anger);
         }
         if frozen || self.shell > 0.0 {
             // Ice block around the statue; the shell of a duel closes from the snow up.

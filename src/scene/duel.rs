@@ -1,8 +1,9 @@
 //! The duel (#495): the warrior and the frost mage fight when they meet.
 //! Two or three exchanges of blows drawn at random, each ending with one of
 //! them knocked down for a moment (#599); one winner drawn 50/50, and a last
-//! blow that throws the loser far away. Then they part, and a truce of random
-//! length follows in which they are angry at each other. Only a show: it moves
+//! blow that throws the loser far away. Then they part, and a truce follows
+//! in which their anger builds, with time and each time they meet, until it is
+//! full and the next meeting is a duel again (#600). Only a show: it moves
 //! no snow, puts out no campfire and stops no timer of the mage's. The rules,
 //! the draws and the poses live here; the scene says when the two are free
 //! and steps it.
@@ -14,23 +15,34 @@ use super::ice::{Cube, Kind, Particle};
 use super::mage::{self, Mage};
 use super::rng::Rng;
 use super::warrior::{self, Warrior};
+use crate::lang::{Lines, Native};
 use crate::render::canvas::{Canvas, Rgba, hex};
 
 // Distances, lengths, truce and cost below are design judgment from the
 // project's game-designer, with no source behind them (#495); so are the
 // exchanges, the knockdown, the parting, the 20 s cap and the longer truce
-// that keeps an hour to a minute of fighting (#599).
+// that keeps an hour to a minute of fighting (#599); so are the anger's fill,
+// its step per meeting, its floor, the meter and the mark (#600).
 
 /// They fight, or show their anger, with their centers this close (px).
 pub const REACH: f32 = 60.0;
 /// Once this far apart (px), the next time they come close is a new meeting.
 const APART: f32 = 80.0;
-/// The truce after a duel (s), and the wait for the first one. A duel lasts
-/// up to `LONGEST_S`, so an hour holds no more than three (#599): with 20 min
-/// between them at the least, never more than a minute of fighting an hour.
-/// (It was 8 to 12 min for duels of 5 to 8 s; 6 min reached 8 in an hour.)
-const TRUCE_S: (f32, f32) = (20.0 * 60.0, 24.0 * 60.0);
+/// The wait for the first duel after the app starts (s).
 const FIRST_S: (f32, f32) = (2.0 * 60.0, 4.0 * 60.0);
+/// After a duel the anger starts empty and fills in this long with no
+/// meeting (s); each angry meeting adds `MEETING`. Full, the next meeting
+/// where both are free is a duel (#600).
+const FILL_S: f32 = 25.0 * 60.0;
+const MEETING: f32 = 0.08;
+/// No duel sooner than this after the previous one (s), however angry they
+/// are. A duel lasts up to `LONGEST_S`, so an hour holds no more than three
+/// (#599): never more than a minute of fighting an hour. #600 asked for 8 min;
+/// with duels of 17 s that let 4 an hour through, over the minute.
+const FLOOR_S: f32 = 20.0 * 60.0;
+/// Until the floor the anger shows at most this: the meter one segment short
+/// of full, so a full meter always means the next free meeting is a duel.
+const ALMOST: f32 = 0.8;
 /// No duel for this long after a lesson (s).
 const LESSON_CALM_S: f32 = 60.0;
 /// The warrior fights only this warm or warmer.
@@ -109,6 +121,18 @@ const PARTING: f32 = 100.0;
 
 /// How long they stop to show their anger (s).
 const ANGER_S: f32 = 1.6;
+/// The meter over their heads in the angry stop: this many segments, each
+/// `SEGMENT_W` x `SEGMENT_H` px, lit in `METER_LIT` as far as the anger goes.
+const SEGMENTS: usize = 5;
+const SEGMENT_W: i32 = 3;
+const SEGMENT_H: i32 = 2;
+#[cfg(test)]
+const SEGMENT_PX: usize = (SEGMENT_W * SEGMENT_H) as usize;
+/// Px from the top of the taller head to the bottom of the meter.
+const METER_ABOVE: i32 = 4;
+const METER_LIT: Rgba = hex(0xff4a3a);
+const METER_DARK: Rgba = hex(0x5a5a78);
+const METER_FRAME: Rgba = hex(0x1b1942);
 /// Lines they may say in one truce, the chance an angry meeting has one, and
 /// how long it shows (s).
 const LINES: u8 = 2;
@@ -324,7 +348,8 @@ struct Fight {
 
 enum State {
     Truce,
-    Anger(f32),
+    /// Seconds into the angry stop, and the top left corner of the meter.
+    Anger(f32, (i32, i32)),
     Fight(Fight),
 }
 
@@ -332,7 +357,13 @@ enum State {
 pub struct Duel {
     /// Its own dice, so a scene without a duel is the scene it always was.
     rng: Rng,
+    /// Seconds left before a duel may start: the first one, then `FLOOR_S`.
     truce: f32,
+    /// 0 to 1: full, and the next meeting where both are free is a duel.
+    anger: f32,
+    /// Who won the last duel: None before the first, or if a lesson or the
+    /// magic hand cut it short. Their lines depend on it.
+    last: Option<Who>,
     /// Seconds left of the calm after a lesson.
     calm: f32,
     /// They have been `APART` since they last met.
@@ -374,20 +405,34 @@ impl Duel {
         let mut rng = Rng::new(seed);
         let truce = rng.range(FIRST_S.0, FIRST_S.1);
         let state = State::Truce;
-        Duel { rng, truce, calm: 0.0, apart: true, rivals: false, lines: 0, line_t: 0.0, state }
+        Duel { rng, truce, anger: 1.0, last: None, calm: 0.0, apart: true, rivals: false, lines: 0, line_t: 0.0, state }
     }
 
-    /// The truce goes by, and so does the calm after a lesson.
+    /// The truce goes by, the anger builds, and the calm after a lesson goes by.
     pub fn wait(&mut self, dt: f32, practicing: bool) {
         self.truce = (self.truce - dt).max(0.0);
+        if self.rivals {
+            self.anger = (self.anger + dt / FILL_S).min(1.0);
+        }
         self.line_t = (self.line_t - dt).max(0.0);
         self.calm = if practicing { LESSON_CALM_S } else { (self.calm - dt).max(0.0) };
     }
 
-    /// The next meeting is a duel, or the first of a `truce` (a staged scene).
+    /// The next meeting is a duel, or the first of a `truce` (a staged scene):
+    /// then half angry, after a duel either of them won.
     pub fn stage(&mut self, truce: bool) {
         (self.calm, self.apart) = (0.0, true);
-        (self.truce, self.rivals, self.lines) = if truce { (TRUCE_S.0, true, LINES) } else { (0.0, false, 0) };
+        (self.truce, self.rivals, self.lines, self.anger, self.last) = if truce {
+            let last = if self.rng.chance(0.5) { Who::Mage } else { Who::Warrior };
+            (FLOOR_S, true, LINES, 0.5, Some(last))
+        } else {
+            (0.0, false, 0, 1.0, None)
+        };
+    }
+
+    /// How angry they show: up to `ALMOST` until the floor is over.
+    pub fn level(&self) -> f32 {
+        if self.truce > 0.0 { self.anger.min(ALMOST) } else { self.anger }
     }
 
     /// The two belong to the duel: fighting, or stopped in anger. The scene
@@ -412,28 +457,38 @@ impl Duel {
         if self.on() || !idle || gap > REACH {
             return None;
         }
-        if self.truce <= 0.0 {
+        if self.truce <= 0.0 && self.anger >= 1.0 {
             // Every meeting from here on, with no extra draw.
             return (fit && self.calm <= 0.0).then(|| {
                 self.state = State::Fight(Fight::new(&mut self.rng));
+                self.last = None;
                 Meeting::Duel
             });
         }
         (self.rivals && self.apart).then(|| {
             self.apart = false;
-            self.state = State::Anger(0.0);
+            self.anger = (self.anger + MEETING).min(1.0);
+            self.state = State::Anger(0.0, (0, 0));
             Meeting::Anger
         })
     }
 
-    /// Whether this angry meeting has a line, and whose: one of `mage`'s or of
-    /// `warrior`'s. It counts only once it shows (`spoke`).
-    pub fn line(&mut self, mage: &[&'static str], warrior: &[&'static str]) -> Option<(Who, &'static str)> {
+    /// Whether this angry meeting has a line, and whose: one of the speaker's
+    /// for having won or lost the last duel. It counts only once it shows (`spoke`).
+    pub fn line(&mut self, native: Native) -> Option<(Who, &'static str)> {
         if self.lines == 0 || !self.rng.chance(LINE_ODDS) {
             return None;
         }
-        let (who, lines) = if self.rng.chance(0.5) { (Who::Mage, mage) } else { (Who::Warrior, warrior) };
-        Some((who, *self.rng.pick(lines)))
+        let who = if self.rng.chance(0.5) { Who::Mage } else { Who::Warrior };
+        let lines = match (who, self.last) {
+            (Who::Mage, None) => Lines::MageRival,
+            (Who::Mage, Some(Who::Mage)) => Lines::MageRivalWon,
+            (Who::Mage, Some(Who::Warrior)) => Lines::MageRivalLost,
+            (Who::Warrior, None) => Lines::WarriorRival,
+            (Who::Warrior, Some(Who::Warrior)) => Lines::WarriorRivalWon,
+            (Who::Warrior, Some(Who::Mage)) => Lines::WarriorRivalLost,
+        };
+        Some((who, *self.rng.pick(lines.get(native))))
     }
 
     /// The line is on screen.
@@ -455,12 +510,18 @@ impl Duel {
     ) -> Option<Who> {
         match &mut self.state {
             State::Truce => None,
-            State::Anger(t) => {
+            State::Anger(t, at) => {
                 *t += dt;
                 let side = side_of(mage, warrior);
                 (mage.dir, warrior.dir) = (side, -side);
                 mage.pose(mage::Act::Anger, *t);
                 warrior.pose(warrior::Act::Anger);
+                let level = if self.truce > 0.0 { self.anger.min(ALMOST) } else { self.anger };
+                (mage.anger, warrior.anger) = (level, level);
+                let (mc, wc) = (mage_center(mage), warrior_center(warrior));
+                let heads =
+                    (surface(mc) - mage::HEIGHT as f32).min(surface(wc) - warrior::HEIGHT as f32).floor() as i32;
+                *at = (((mc + wc) / 2.0).round() as i32 - meter_width() / 2, heads - METER_ABOVE - meter_height());
                 if *t >= ANGER_S {
                     self.stop(mage, warrior);
                 }
@@ -475,7 +536,9 @@ impl Duel {
                     warrior.walk_to(within(warrior.x + side * PARTING, span, Who::Warrior));
                     return None;
                 }
-                f.step(dt, mage, warrior, surface, span, &mut self.rng)
+                let won = f.step(dt, mage, warrior, surface, span, &mut self.rng);
+                self.last = won.or(self.last);
+                won
             }
         }
     }
@@ -487,9 +550,10 @@ impl Duel {
         let flying = self.flying();
         match std::mem::replace(&mut self.state, State::Truce) {
             State::Truce => return None,
-            State::Anger(_) => {}
+            State::Anger(..) => {}
             State::Fight(_) => {
-                self.truce = self.rng.range(TRUCE_S.0, TRUCE_S.1);
+                self.truce = FLOOR_S;
+                self.anger = 0.0;
                 self.rivals = true;
                 self.apart = false;
                 self.lines = LINES;
@@ -516,8 +580,11 @@ impl Duel {
         l.thrown.feet(l.t, width(who) / 2.0, surface)
     }
 
-    /// What flies between them, over both.
+    /// What flies between them, over both; in the angry stop, the meter.
     pub fn draw(&self, c: &mut Canvas) {
+        if let State::Anger(_, (x, y)) = self.state {
+            draw_meter(c, x, y, segments(self.level()));
+        }
         let State::Fight(f) = &self.state else { return };
         if let Some(cube) = &f.cube {
             cube.draw(c);
@@ -869,12 +936,51 @@ fn shard(x: f32, y: f32, rng: &mut Rng, speed: f32, color: Rgba) -> Particle {
     Particle::new(Kind::Shard, x, y, vx, vy, rng.range(0.4, 0.9), color)
 }
 
+/// Segments of the meter lit at `level`: any anger lights one, full lights all.
+fn segments(level: f32) -> usize {
+    ((level * SEGMENTS as f32 - 1e-3).ceil().max(0.0) as usize).min(SEGMENTS)
+}
+
+fn meter_width() -> i32 {
+    SEGMENTS as i32 * (SEGMENT_W + 1) + 1
+}
+
+fn meter_height() -> i32 {
+    SEGMENT_H + 2
+}
+
+/// The anger meter with its top left at (`x`, `y`): `lit` of `SEGMENTS`
+/// segments in a dark frame, all opaque.
+fn draw_meter(c: &mut Canvas, x: i32, y: i32, lit: usize) {
+    c.rect(x, y, meter_width(), meter_height(), METER_FRAME);
+    for k in 0..SEGMENTS {
+        let color = if k < lit { METER_LIT } else { METER_DARK };
+        c.rect(x + 1 + k as i32 * (SEGMENT_W + 1), y + 1, SEGMENT_W, SEGMENT_H, color);
+    }
+}
+
 /// The mark of anger over a head whose top is at (`x`, `y`): a red burst that
-/// throbs (`t` seconds into the anger).
-pub fn draw_anger(c: &mut Canvas, x: i32, y: i32, t: f32) {
-    const MARK: [&[&str]; 2] = [&["R.R", ".R.", "R.R"], &["R...R", ".R.R.", ".....", ".R.R.", "R...R"]];
-    let big = (t * 6.0) as i32 % 2;
-    c.sprite(MARK[big as usize], &[('R', hex(0xff4a3a))], x - 1 - big, y - 1 - big, false);
+/// throbs (`t` seconds into the anger), in three sizes as `level` goes from
+/// 0 to 1 (#600).
+pub fn draw_anger(c: &mut Canvas, x: i32, y: i32, t: f32, level: f32) {
+    const MARK: [&[&str]; 4] = [
+        &["R.R", ".R.", "R.R"],
+        &["R...R", ".R.R.", ".....", ".R.R.", "R...R"],
+        &["R.....R", ".R...R.", "..R.R..", ".......", "..R.R..", ".R...R.", "R.....R"],
+        &[
+            "R.......R",
+            ".R.....R.",
+            "..R...R..",
+            "...R.R...",
+            ".........",
+            "...R.R...",
+            "..R...R..",
+            ".R.....R.",
+            "R.......R",
+        ],
+    ];
+    let size = ((level * 3.0) as i32).clamp(0, 2) + (t * 6.0) as i32 % 2;
+    c.sprite(MARK[size as usize], &[('R', METER_LIT)], x - 1 - size, y - 1 - size, false);
 }
 
 #[cfg(test)]
@@ -882,7 +988,6 @@ mod tests {
     use super::super::{Aim, Fire, Scene, Sound, mobs, owl, slide};
     use super::*;
     use crate::config::level::Commitment;
-    use crate::lang::{Lines, Native};
 
     const DT: f32 = 1.0 / 30.0;
     /// Longer than any duel.
@@ -1248,7 +1353,7 @@ mod tests {
     }
 
     #[test]
-    fn a_minute_after_a_lesson_they_may_fight_again_and_the_truce_is_20_to_24_minutes() {
+    fn a_minute_after_a_lesson_they_may_fight_again_and_the_floor_is_20_minutes() {
         let mut s = ready(3);
         s.set_practicing(true);
         s.step(DT);
@@ -1266,7 +1371,7 @@ mod tests {
             assert!((120.0..=240.0).contains(&d.truce), "the first one in {} s", d.truce);
             d.state = State::Fight(Fight::new(&mut d.rng));
             d.stop(&mut Mage::new(100.0), &mut Warrior::new(150.0));
-            assert!((1200.0..=1440.0).contains(&d.truce), "a truce of {} s", d.truce);
+            assert_eq!((d.truce, d.anger), (1200.0, 0.0), "after a duel");
         }
     }
 
@@ -1571,11 +1676,200 @@ mod tests {
 
     #[test]
     fn every_line_of_theirs_fits_one_line_in_both_languages() {
+        let sets = [
+            Lines::MageRival,
+            Lines::WarriorRival,
+            Lines::MageRivalWon,
+            Lines::MageRivalLost,
+            Lines::WarriorRivalWon,
+            Lines::WarriorRivalLost,
+        ];
         for n in Native::ALL {
-            for line in Lines::MageRival.get(n).iter().chain(Lines::WarriorRival.get(n)) {
+            for line in sets.iter().flat_map(|l| l.get(n)) {
                 assert_eq!(warrior::bubble_lines(line, 480), 1, "{line:?}");
             }
         }
+    }
+
+    /// A duel that just ended, won by `winner` (None: cut short).
+    fn after_a_duel(seed: u64, winner: Option<Who>) -> Duel {
+        let mut d = Duel::new(seed);
+        d.state = State::Fight(Fight::new(&mut d.rng));
+        d.last = winner;
+        d.stop(&mut Mage::new(100.0), &mut Warrior::new(150.0));
+        d
+    }
+
+    /// They walk apart and come close again, both free: what the meeting
+    /// turns into. An angry stop is over at once.
+    fn meet_again(d: &mut Duel) -> Option<Meeting> {
+        d.meet(APART + 1.0, true, true);
+        let met = d.meet(REACH - 10.0, true, true);
+        if met == Some(Meeting::Anger) {
+            d.stop(&mut Mage::new(100.0), &mut Warrior::new(150.0));
+        }
+        met
+    }
+
+    #[test]
+    fn with_no_meeting_the_anger_fills_in_25_minutes() {
+        let mut d = after_a_duel(1, Some(Who::Mage));
+        assert_eq!(d.anger, 0.0, "a duel empties it");
+        let (step, mut t) = (0.5, 0.0);
+        while d.anger < 1.0 {
+            d.wait(step, false);
+            t += step;
+            assert!(t < 2.0 * FILL_S, "it never fills");
+        }
+        assert!((t - 25.0 * 60.0).abs() <= step, "full after {t} s");
+    }
+
+    #[test]
+    fn each_angry_meeting_adds_0_08() {
+        let mut d = after_a_duel(2, Some(Who::Warrior));
+        for n in 1..=5 {
+            assert_eq!(meet_again(&mut d), Some(Meeting::Anger));
+            assert!((d.anger - 0.08 * n as f32).abs() < 1e-5, "{} after {n} meetings", d.anger);
+        }
+    }
+
+    #[test]
+    fn no_duel_starts_sooner_than_the_floor_and_till_then_the_meter_stays_one_segment_short() {
+        for seed in 0..5 {
+            // They meet every 30 s: the meetings alone fill it long before the floor.
+            let (mut d, mut t) = (after_a_duel(seed, Some(Who::Mage)), 0.0);
+            loop {
+                let met = meet_again(&mut d);
+                if met == Some(Meeting::Duel) {
+                    break;
+                }
+                assert_eq!(met, Some(Meeting::Anger), "at {t} s");
+                assert!(d.level() <= ALMOST, "{} at {t} s", d.level());
+                if d.anger >= ALMOST {
+                    assert_eq!(segments(d.level()), SEGMENTS - 1, "at {t} s");
+                }
+                for _ in 0..30 {
+                    d.wait(1.0, false);
+                }
+                t += 30.0;
+            }
+            assert!(t >= FLOOR_S, "a duel {t} s after the previous one");
+            assert!(t < FLOOR_S + 30.0, "and at the first meeting after the floor: {t} s");
+        }
+    }
+
+    #[test]
+    fn full_anger_makes_the_next_meeting_where_both_are_free_a_duel() {
+        let mut d = after_a_duel(4, None);
+        for _ in 0..FILL_S as i32 {
+            d.wait(1.0, false);
+        }
+        assert_eq!(d.level(), 1.0);
+        d.meet(APART + 1.0, true, true);
+        assert_eq!(d.meet(REACH - 10.0, false, true), None, "one of them busy");
+        assert_eq!(d.meet(REACH - 10.0, true, false), None, "the warrior too cold");
+        d.wait(0.1, true);
+        assert_eq!(d.meet(REACH - 10.0, true, true), None, "right after a lesson");
+        for _ in 0..LESSON_CALM_S as i32 + 1 {
+            d.wait(1.0, false);
+        }
+        assert_eq!(d.meet(REACH - 10.0, true, true), Some(Meeting::Duel));
+    }
+
+    #[test]
+    fn the_lines_remember_who_won_the_last_duel() {
+        let sets = [
+            (Some(Who::Mage), Lines::MageRivalWon, Lines::WarriorRivalLost),
+            (Some(Who::Warrior), Lines::MageRivalLost, Lines::WarriorRivalWon),
+            (None, Lines::MageRival, Lines::WarriorRival),
+        ];
+        for n in Native::ALL {
+            for (last, mage, warrior) in sets {
+                assert_eq!((mage.get(n).len(), warrior.get(n).len()), (3, 3));
+                let mut heard = Vec::new();
+                for seed in 0..300 {
+                    let Some((who, line)) = after_a_duel(seed, last).line(n) else { continue };
+                    let from = if who == Who::Mage { mage } else { warrior };
+                    assert!(from.get(n).contains(&line), "{last:?}, {who:?}: {line:?}");
+                    heard.push(line);
+                }
+                for line in mage.get(n).iter().chain(warrior.get(n)) {
+                    assert!(heard.contains(line), "{line:?} is never said");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_winner_is_the_one_they_remember_and_a_duel_cut_short_has_none() {
+        for seed in 0..6 {
+            let mut s = ready(seed);
+            fight(&mut s, |_| {});
+            let won = if s.tally.mage_wins == 1 { Who::Mage } else { Who::Warrior };
+            assert_eq!(s.duel.last, Some(won), "seed {seed}");
+        }
+        let mut s = ready(1);
+        for _ in 0..30 {
+            s.step(DT);
+        }
+        s.set_practicing(true);
+        s.step(DT);
+        assert!(!s.duel.on());
+        assert_eq!(s.duel.last, None);
+    }
+
+    #[test]
+    fn the_meter_has_five_segments_lit_by_the_anger() {
+        let lit = [0.0, 0.08, 0.2, 0.21, 0.5, 0.8, 0.99, 1.0].map(segments);
+        assert_eq!(lit, [0, 1, 1, 2, 3, 4, 5, 5]);
+    }
+
+    /// FR3: the meter shows only during the angry stop, over both heads, in
+    /// one bit, with as many segments lit as the anger says.
+    #[test]
+    fn the_meter_shows_only_during_the_anger_stop_over_their_heads() {
+        for seed in 0..6 {
+            let mut s = ready(seed);
+            s.duel.stage(true);
+            (s.mage.x, s.warrior.x) = (180.0, 225.0);
+            let (mut shown, mut frames) = (0, 0);
+            for _ in 0..(3.0 / DT) as i32 {
+                s.step(DT);
+                let mut c = Canvas::new(480, 270);
+                s.duel.draw(&mut c);
+                let px: Vec<(i32, i32)> = (0..270)
+                    .flat_map(|y| (0..480).map(move |x| (x, y)))
+                    .filter(|&(x, y)| c.opaque_in(x, y, 1, 1) == 1)
+                    .collect();
+                assert!(c.bytes().chunks(4).all(|p| p[3] == 0 || p[3] == 255), "1-bit alpha");
+                if !s.duel.on() {
+                    assert!(px.is_empty(), "no meter outside the stop");
+                    continue;
+                }
+                frames += 1;
+                assert_eq!((s.mage.anger, s.warrior.anger), (s.duel.level(), s.duel.level()));
+                let heads = (s.feet_y(s.mage.x + mage::WIDTH as f32 / 2.0) - mage::HEIGHT as f32)
+                    .min(s.feet_y(s.warrior.x + warrior::WIDTH as f32 / 2.0) - warrior::HEIGHT as f32);
+                assert!(px.iter().all(|&(_, y)| (y as f32) < heads), "over their heads");
+                let lit = px.iter().filter(|&&(x, y)| c.get(x, y) == Some(METER_LIT)).count();
+                assert_eq!(lit, segments(s.duel.level()) * SEGMENT_PX, "seed {seed}");
+                shown += usize::from(!px.is_empty());
+            }
+            assert!(frames > 0 && shown == frames, "{shown} of {frames} frames");
+        }
+    }
+
+    #[test]
+    fn the_mark_of_anger_grows_with_it_in_three_sizes() {
+        let width = |level: f32| {
+            let mut c = Canvas::new(30, 30);
+            draw_anger(&mut c, 15, 15, 0.0, level);
+            (0..30).filter(|&x| (0..30).any(|y| c.opaque_in(x, y, 1, 1) == 1)).count()
+        };
+        let sizes = [0.1, 0.5, 0.9].map(width);
+        assert!(sizes[0] < sizes[1] && sizes[1] < sizes[2], "{sizes:?}");
+        assert_eq!(width(0.0), sizes[0]);
+        assert_eq!(width(1.0), sizes[2]);
     }
 
     /// Its dice are its own: whatever they are, a scene in which no duel comes
@@ -1664,6 +1958,8 @@ mod tests {
     /// One simulated hour on a screen nobody practices at, for each hour of a run.
     struct Hour {
         duels: u32,
+        /// Angry meetings in the truce (#600).
+        angry: u32,
         /// Seconds of fighting.
         fight: f32,
     }
@@ -1681,7 +1977,11 @@ mod tests {
             fight += if s.duel.fighting() { 0.1 } else { 0.0 };
             sum += f64::from(s.snow.mean());
             if i % 36_000 == 0 {
-                each.push(Hour { duels: std::mem::take(&mut s.tally.duels), fight: std::mem::take(&mut fight) });
+                each.push(Hour {
+                    duels: std::mem::take(&mut s.tally.duels),
+                    angry: std::mem::take(&mut s.tally.angry),
+                    fight: std::mem::take(&mut fight),
+                });
             }
         }
         (each, (sum / n as f64) as f32)
@@ -1709,6 +2009,8 @@ mod tests {
                 let fight: Vec<f32> = runs.iter().flat_map(|r| r.0.iter().map(|h| h.fight)).collect();
                 let least = if c == Commitment::Steady { 2 } else { 0 };
                 assert!(counts.iter().all(|n| (least..=3).contains(n)), "{c:?} on {w}x{h}: {counts:?} an hour");
+                // #600: at most 4 an hour, never more than 7.
+                assert!(counts.iter().sum::<u32>() <= 4 * counts.len() as u32 && counts.iter().all(|&n| n <= 7));
                 assert!(
                     fight.iter().all(|&s| s <= FIGHT_BUDGET_S),
                     "{c:?} on {w}x{h}: {fight:?} s of fighting an hour"
@@ -1730,6 +2032,7 @@ mod tests {
                 let without = sweep(seeds, |seed| hours(w, h, c, seed, each, false));
                 let counts: Vec<u32> = with.iter().flat_map(|r| r.0.iter().map(|h| h.duels)).collect();
                 let fight: Vec<f32> = with.iter().flat_map(|r| r.0.iter().map(|h| h.fight)).collect();
+                let angry: Vec<u32> = with.iter().flat_map(|r| r.0.iter().map(|h| h.angry)).collect();
                 let mean = |runs: &[(Vec<Hour>, f32)]| {
                     let n = runs.len() as f32;
                     let m = runs.iter().map(|r| r.1).sum::<f32>() / n;
@@ -1738,12 +2041,14 @@ mod tests {
                 };
                 let (a, b) = (mean(&with), mean(&without));
                 println!(
-                    "{w}x{h} {c:?}: fighting s/h mean {:.1}, max {:.1}; duels/h mean {:.2}, min {}, max {}; pile {:.2} px with, {:.2} without: {:+.2}% (se {:.2}%, one seed sd {:.1}%)",
+                    "{w}x{h} {c:?}: fighting s/h mean {:.1}, max {:.1}; duels/h mean {:.2}, min {}, max {}; angry meetings/h mean {:.1}, max {}; pile {:.2} px with, {:.2} without: {:+.2}% (se {:.2}%, one seed sd {:.1}%)",
                     fight.iter().sum::<f32>() / fight.len() as f32,
                     fight.iter().fold(0.0f32, |a, &b| a.max(b)),
                     counts.iter().sum::<u32>() as f32 / counts.len() as f32,
                     counts.iter().min().unwrap(),
                     counts.iter().max().unwrap(),
+                    angry.iter().sum::<u32>() as f32 / angry.len() as f32,
+                    angry.iter().max().unwrap(),
                     a.0,
                     b.0,
                     (a.0 / b.0 - 1.0) * 100.0,
