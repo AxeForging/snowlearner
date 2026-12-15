@@ -118,6 +118,9 @@ pub enum Act {
     /// Thrown by the last blow of a duel: turns over in the air, lies on his
     /// back and gets up (`duel::turns`).
     Knockback,
+    /// Knocked down in the middle of a duel (#599): pushed back onto his
+    /// back for a moment (`duel::KNOCKDOWN`), then up where he fell.
+    Knockdown,
 }
 
 pub enum Event {
@@ -582,7 +585,7 @@ impl Warrior {
         let body_top = self.body_top(feet_y, time);
         if let Some(turns) = self.tumble_turns() {
             draw_turned(c, pal, x, feet_y.round() as i32, turns, flip);
-            if self.act == Act::Knockback {
+            if matches!(self.act, Act::Knockback | Act::Knockdown) {
                 return; // head over heels: no weapon in his hand, no meter over it
             }
         } else {
@@ -850,6 +853,7 @@ impl Warrior {
             Act::Tumble if self.t < TUMBLE_LIE => Some(1),
             // Backward: `draw_turned` turns him forward.
             Act::Knockback => super::duel::turns(self.t).map(|n| (4 - n) % 4),
+            Act::Knockdown => super::duel::KNOCKDOWN.turns(self.t).map(|n| (4 - n) % 4),
             _ => None,
         }
     }

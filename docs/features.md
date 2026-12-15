@@ -79,16 +79,19 @@ The warrior is on your side and the frost mage is not, so now and then, when the
 
 ![the warrior and the frost mage fight until one of them is thrown far away](img/duel.webp)
 
-They turn to each other and trade three to five blows, each one drawn at random. The mage throws an
-ice cube, blows a gust of frost or closes a shell of ice around the warrior for a second; the warrior
-shoots an arrow from a few steps away, or comes close for a cut or a thrust of his sword. Who wins is
-an even draw, and nothing shows it before the **last blow, which throws the loser far through the
-air**. He lies in the snow for a moment and gets up.
+They turn to each other and fight two or three **exchanges** of two or three blows, each one drawn at
+random. The mage throws an ice cube, blows a gust of frost or closes a shell of ice around the warrior
+for a second; the warrior shoots an arrow from a few steps away, or comes close for a cut or a thrust
+of his sword. Each exchange ends with one of them **knocked down**: pushed back onto the snow, he lies
+there for about a second, gets up where he fell, and they square up again. Who wins is an even draw,
+and who went down says nothing about it: only the **last blow throws the loser far through the air**.
+He lies in the snow for a moment and gets up. A duel lasts 14 to 20 seconds.
 
-Then they are **angry at each other**. Each time they come near they stop, and one shakes his sword
-and the other his staff; now and then one of them has something to say, under the same rule as their
-other lines. The next duel comes 8 to 12 minutes later, when both are free and near each other: about
-five an hour.
+Then they **part**: the mage turns his back and the warrior walks about 100 px the other way. From then
+on they are **angry at each other**. Each time they come near they stop, and one shakes his sword and
+the other his staff; now and then one of them has something to say, under the same rule as their other
+lines. The next duel comes 20 to 24 minutes later, when both are free and near each other: two or three
+an hour, never more than a minute of fighting.
 
 It is only a show. It adds no snow and melts none, the mage's ice still comes, losing costs the
 warrior a little warmth but never freezes him, and your answers have no part in who wins. No duel

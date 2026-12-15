@@ -71,6 +71,9 @@ pub enum Act {
     /// (`Mage::launch`, #598): flies, maybe turns over and lies on his back,
     /// and gets up.
     Knockback,
+    /// Knocked down in the middle of a duel (#599): pushed back onto his
+    /// back for a moment (`duel::KNOCKDOWN`), then up where he fell.
+    Knockdown,
 }
 
 pub enum Event {
@@ -195,7 +198,7 @@ impl Mage {
         match self.act {
             Act::Walk | Act::Board => true,
             Act::Charge | Act::Throw | Act::Recover | Act::Summon => riding && !self.watching,
-            Act::Watch | Act::Stagger | Act::Duel | Act::Anger | Act::Knockback => false,
+            Act::Watch | Act::Stagger | Act::Duel | Act::Anger | Act::Knockback | Act::Knockdown => false,
         }
     }
 
@@ -458,11 +461,12 @@ impl Mage {
     }
 
     pub fn draw(&self, c: &mut Canvas, feet_y: f32, time: f32) {
-        let turns = match self.thrown {
-            Some(thrown) => thrown.throw.turns(self.t),
-            None => super::duel::turns(self.t),
+        let turns = match (self.thrown, self.act) {
+            (Some(thrown), _) => thrown.throw.turns(self.t),
+            (None, Act::Knockdown) => super::duel::KNOCKDOWN.turns(self.t),
+            (None, _) => super::duel::turns(self.t),
         };
-        if let Some(turns) = turns.filter(|_| self.act == Act::Knockback) {
+        if let Some(turns) = turns.filter(|_| matches!(self.act, Act::Knockback | Act::Knockdown)) {
             self.draw_turned(c, feet_y, turns);
             return;
         }

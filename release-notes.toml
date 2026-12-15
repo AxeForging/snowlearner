@@ -22,6 +22,7 @@ improvement = [
   { pt-BR = "Sem voz em holandês, o app avisa e a lição segue em texto.", en = "With no Dutch voice, the app says so and the lesson goes on in text." },
   { pt-BR = "Quem fala inglês também pode aprender holandês, com tudo explicado em inglês.", en = "English speakers can now learn Dutch too, with every meaning and tip in English." },
   { pt-BR = "Quanto mais completa a resposta, mais longe o feitiço joga o mago do gelo.", en = "The fuller your answer, the farther the spell throws the frost mage." },
+  { pt-BR = "No duelo, o guerreiro e o mago do gelo caem e levantam antes do golpe final.", en = "In their duel, the warrior and the frost mage fall and get up before the last blow." },
 ]
 fix = [
   { pt-BR = "Sem permissão para gravar na pasta, a atualização avisa antes de baixar.", en = "If the app's folder is read-only, the update says so before downloading." },
