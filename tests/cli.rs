@@ -1013,12 +1013,23 @@ fn a_first_installation_keeps_its_version_and_an_older_one_never_replaces_a_newe
     assert_eq!(seen().as_deref(), Some("999.0.0"), "the running version is the older one");
 }
 
+/// Between releases the file already has the next version's section, and the
+/// command refuses it (#582); on the release branch it prints the text.
 #[test]
 fn release_notes_prints_the_text_of_this_versions_release() {
     let o = Home::new().run(&["release-notes"]);
-    assert!(o.status.success(), "{}", stderr(&o));
-    assert_eq!(stdout(&o), ReleaseNotes::built_in().release_text(Version::running()).unwrap());
-    assert!(stdout(&o).contains("Instale com um comando: veja o README."), "{}", stdout(&o));
+    match ReleaseNotes::built_in().release_text(Version::running()) {
+        Ok(text) => {
+            assert!(o.status.success(), "{}", stderr(&o));
+            assert_eq!(stdout(&o), text);
+            assert!(stdout(&o).contains("Instale com um comando: veja o README."), "{}", stdout(&o));
+        }
+        Err(e) => {
+            assert!(!o.status.success(), "{}", stdout(&o));
+            assert!(stderr(&o).contains(&e.to_string()), "{}", stderr(&o));
+            assert!(stdout(&o).is_empty(), "nothing for the release when it is refused: {}", stdout(&o));
+        }
+    }
 }
 
 /// The helper of an update (#576) only runs as the program an update kept.
