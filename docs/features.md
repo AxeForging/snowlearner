@@ -351,16 +351,16 @@ many were left out; every version's notes are also on its
 ## When a newer version is out
 
 When a version newer than yours is published, a small notice beside the orb says which one it is, how many
-improvements and fixes there are since yours and the first of them, in your own language. It does not
-update anything: *Copiar o comando* copies the command of the installer for your system, and the notice
-says where to paste it.
+improvements and fixes there are since yours and the first of them, in your own language. *Atualizar*
+updates the app with that one click ([below](#updating-with-one-click)); *Copiar o comando* copies the
+command of the installer for your system instead, and the notice says where to paste it.
 
 - **Windows**: open PowerShell from the Start menu, paste the command in its window and press Enter
   ([why there](development.md#windows-and-microsoft-defender)). The installer closes the app; open it again.
 - **Linux and macOS**: paste it in a terminal and press Enter. When it ends, close Snowlearner and open it
   again. Paste before closing: on Linux the copied text may go away with the app.
 - A copy that is not where the installer puts it, such as one built from source, gets the address of the
-  release page instead.
+  release page instead, and no *Atualizar*.
 
 It shows at most once a day. *Agora não* keeps it away for 7 days, whatever comes out meanwhile; `Esc`,
 after a click on it, or *Fechar* closes it for the day. As the card above, it never opens over a lesson, the
@@ -371,6 +371,31 @@ The app looks for a version when it starts and once on each new day while it sta
 when the notice could show: [what that request says](#privacy-and-performance). Without internet, or with
 GitHub slow or down, nothing shows and the log gets one line. To turn it off, set
 [`update_check = false`](configuration.md#settings).
+
+### Updating with one click
+
+*Atualizar* downloads the new version, checks it and opens the app again on it, with no terminal. The
+button shows the download in percent, and a second click does nothing.
+
+1. The archive of your system comes from the same release as the notice, over HTTPS, beside the program,
+   with the SHA-256 published with it. The program is only touched once the whole file is there and its
+   SHA-256 matches.
+2. When no lesson is running and neither the panel nor a word card is open, the new program takes the
+   place of the old one, which is kept as `snowlearner.previous` (`.exe` on Windows), and the app closes.
+   During a lesson it waits for the lesson to end.
+3. The new version opens in the same mode. If it does not open, or closes at once, within about a minute,
+   the previous one is put back and opens again, and its notice says the update did not happen.
+4. About a minute and a half after the new version opens, it removes `snowlearner.previous`.
+
+If anything fails — no internet, a cut download, a SHA-256 that is missing or does not match, a full disk or
+a folder it cannot write to — nothing is replaced, the version you had keeps working, and the notice says
+what happened and still offers the command. Closing the notice while it downloads stops the download.
+
+What stays: your settings, your history and the speech models live in the data folder, which the update
+never touches. The program keeps its place, so the Start menu shortcut, the `PATH`, the GNOME shortcuts and
+the app-menu entry still open it; the icon of the shortcut and of the app menu is refreshed by the next
+`snowlearner setup`. After the update, the [card of what changed](#whats-new) shows the
+new notes. On Windows, Defender raised no detection on this flow ([how it was checked](development.md#trying-the-update)).
 
 ## End of the day
 
@@ -451,7 +476,10 @@ also read how loud each one is while they are open, and nothing else.
 [release](#when-a-newer-version-is-out), and, if there is a newer version, whether the file for your system is
 there. It is the same request from everyone: no identifier, no name, no language, not even the version you
 have. GitHub sees the address of your connection, as with any download. `update_check = false` turns it
-off, and then the app asks nobody about versions.
+off, and then the app asks nobody about versions. Only when you click *Atualizar* does it download the
+archive of your system and its SHA-256 from the same place, with the same anonymous request. The SHA-256
+comes from the same release as the archive: it catches a damaged download, not a release replaced by
+someone who took over the project's account.
 
 **No GPU needed**: everything is drawn on the CPU and blitted to the window, redrawing only
 what changed. About 2–3% of one CPU core and ~30 MB RAM while running (release build; the

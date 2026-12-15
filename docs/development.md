@@ -129,6 +129,44 @@ SNOWLEARNER_HOME=/tmp/sl SNOWLEARNER_DOWNLOAD_BASE=http://127.0.0.1:8000 target/
 `install.sh` takes the same variable, so the copied command installs from that folder when the archive is a
 real one; `install.ps1` does not.
 
+## Trying the update
+
+The [one-click update](features.md#updating-with-one-click) (#576) needs a copy where the installer puts it
+and an optimized build. Put real archives of a higher version in the served folder, as the release packs
+them (`snowlearner-<target>/snowlearner` in a `tar -czf`, its `.sha256` from `sha256sum`), and install the
+older build into a folder of its own:
+
+```sh
+mkdir -p /tmp/sl-bin && cp target/release/snowlearner /tmp/sl-bin/
+SNOWLEARNER_BIN_DIR=/tmp/sl-bin SNOWLEARNER_HOME=/tmp/sl SNOWLEARNER_DOWNLOAD_BASE=http://127.0.0.1:8000 \
+  /tmp/sl-bin/snowlearner 2> trace.log
+```
+
+`SNOWLEARNER_BIN_DIR` says where the installer puts the program, as in `install.sh`. On Windows the
+installer's folder is `%LOCALAPPDATA%\Programs\snowlearner`; to try it without touching the installed app,
+start the build from `<folder>\Programs\snowlearner\snowlearner.exe` with `LOCALAPPDATA` set to
+`<folder>` for that process only. Both are read from the environment, never from the network.
+
+How it runs, in `src/control/self_update.rs`:
+
+1. The download goes to `snowlearner.part` beside the program, with the archive's `.sha256` read first; the
+   program comes out of the archive as `snowlearner.new`. Any failure removes both.
+2. With no lesson, panel or word card open, two renames put it in place: `snowlearner` becomes
+   `snowlearner.previous` and `snowlearner.new` becomes `snowlearner` (`.exe` on Windows, where a running
+   program can be renamed but not overwritten). The app starts `snowlearner.previous finish-update --port
+   <ipc_port> --mode <mode>`, a hidden command, and closes.
+3. That helper waits for the app's port to be free, starts the new program with `--mode <mode>`, and waits for
+   it to answer `ping` on the port and still run 5 seconds later. If it does not within 60 seconds, the helper
+   stops it, renames it back to `snowlearner.new`, puts `snowlearner.previous` back and starts it with the
+   hidden `--update-failed`, which makes it check again at once and show the failure on its notice.
+4. A copy that finds `snowlearner.previous` beside it removes it 95 seconds after it starts, once the helper
+   cannot need it.
+
+The helper and the new version start with no window of their own on Windows (`CREATE_NO_WINDOW`), so no
+console shows. `trace.log`, or `snowlearner.log` on Windows, gets the `update:` lines. The archives are read by
+a few lines of code that take one known file out of the release's own `tar -czf` and `7z a` archives;
+`flate2` and `ring`, already built in for `ureq`, unpack and hash them.
+
 ## Commands
 
 ```sh
