@@ -822,11 +822,21 @@ impl App {
         } else {
             PhysicalPosition::new(m.x + m.w as i32 - side as i32 - 24, m.y + 48)
         };
-        let attrs = Self::floating_attributes("Snowlearner orb", pos, PhysicalSize::new(side, side));
+        // Starting the app must not take the keyboard from the program in use (#581), as the card
+        // of what changed does (#570): X11 has no `with_active`, there the window is marked first.
+        let x11 = cfg!(all(unix, not(target_os = "macos")));
+        let attrs = Self::floating_attributes("Snowlearner orb", pos, PhysicalSize::new(side, side))
+            .with_active(false)
+            .with_visible(!x11);
         let Ok(window) = el.create_window(attrs).map(Arc::new) else {
             eprintln!("could not create the orb; use the panel hotkey instead");
             return;
         };
+        #[cfg(all(unix, not(target_os = "macos")))]
+        {
+            unfocused_on_x11(&window);
+            window.set_visible(true);
+        }
         match Screen::new(window.clone(), true) {
             Ok(screen) => {
                 self.orb = Some(Surface { window, screen, canvas: Canvas::new(ORB_ART, ORB_ART), scale });
