@@ -12,19 +12,21 @@ use crate::render::font;
 pub const WIDTH: i32 = 232;
 /// The card follows its text down to here; what does not fit is counted.
 pub const MAX_HEIGHT: i32 = 190;
-const TEXT_W: i32 = WIDTH - 16;
+pub(super) const TEXT_W: i32 = WIDTH - 16;
 /// Where a note's text starts, after its mark.
 const INDENT: i32 = 8;
-const TOP: i32 = 25;
-const ROW_H: i32 = font::LINE_H - 1;
+/// Room for a note's text.
+pub(super) const NOTE_W: i32 = TEXT_W - INDENT;
+pub(super) const TOP: i32 = 25;
+pub(super) const ROW_H: i32 = font::LINE_H - 1;
 /// Space over the second heading and over the line of what was left out.
-const GAP: i32 = 4;
+pub(super) const GAP: i32 = 4;
 /// From the last row to the bottom of the card: the button and its margins.
 const FOOT: i32 = BUTTON_H + 12;
 const BUTTON_W: i32 = 84;
 /// Where every version's notes are: the project's page, which fits on a row
 /// and has the releases on it.
-const RELEASES: &str = "github.com/AxeForging/snowlearner";
+pub(super) const RELEASES: &str = "github.com/AxeForging/snowlearner";
 
 pub struct WhatsNew {
     notes: Vec<Note>,
@@ -35,24 +37,70 @@ pub struct WhatsNew {
     page: Page,
 }
 
+/// A row under the title of a card about versions, this one or the notice of
+/// a newer one (#571).
 #[derive(Debug, Clone, PartialEq)]
-enum Row {
-    Heading(Kind),
+pub(super) enum Row {
+    Heading(Kind, String),
     /// A row of a note; the first one has the mark.
     Note {
         kind: Kind,
         text: String,
         first: bool,
     },
-    /// How many notes were left out, and where they are.
-    More(String),
+    Text(String, Rgba),
 }
 
 /// The rows with their `y`, and where the last one ends.
 #[derive(Default)]
-struct Page {
-    rows: Vec<(i32, Row)>,
-    bottom: i32,
+pub(super) struct Page {
+    pub rows: Vec<(i32, Row)>,
+    pub bottom: i32,
+}
+
+impl Page {
+    pub fn new() -> Page {
+        Page { rows: Vec::new(), bottom: TOP }
+    }
+
+    /// Adds `row`, with `gap` over it unless it is the first one.
+    pub fn add(&mut self, row: Row, gap: i32) {
+        let y = self.bottom + if self.rows.is_empty() { 0 } else { gap };
+        self.rows.push((y, row));
+        self.bottom = y + ROW_H;
+    }
+
+    /// Adds a note already cut in rows.
+    pub fn add_note(&mut self, kind: Kind, rows: Vec<String>) {
+        for (i, text) in rows.into_iter().enumerate() {
+            self.add(Row::Note { kind, text, first: i == 0 }, 0);
+        }
+    }
+
+    #[cfg(test)]
+    pub fn texts(&self) -> Vec<&str> {
+        fn text((_, row): &(i32, Row)) -> &str {
+            match row {
+                Row::Heading(_, text) | Row::Note { text, .. } | Row::Text(text, _) => text,
+            }
+        }
+        self.rows.iter().map(text).collect()
+    }
+
+    pub fn draw(&self, c: &mut Canvas) {
+        for &(y, ref row) in &self.rows {
+            match row {
+                Row::Heading(kind, text) => _ = font::draw(c, 8, y, text, color(*kind)),
+                Row::Note { kind, text, first } => {
+                    if *first {
+                        c.rect(9, y + font::ASCENT + 3, 3, 3, color(*kind));
+                    }
+                    font::draw(c, 8 + INDENT, y, text, INK);
+                }
+                Row::Text(text, ink) => _ = font::draw(c, 8, y, text, *ink),
+            }
+        }
+    }
 }
 
 impl WhatsNew {
@@ -92,27 +140,20 @@ impl WhatsNew {
     /// kind, so a long list of improvements never hides every fix.
     fn page_of(&self, shown: usize) -> Page {
         let native = self.native;
-        let mut page = Page { rows: Vec::new(), bottom: TOP };
-        let mut add = |row: Row, gap: i32| {
-            let y = page.bottom + if page.rows.is_empty() { 0 } else { gap };
-            page.rows.push((y, row));
-            page.bottom = y + ROW_H;
-        };
+        let mut page = Page::new();
         for kind in Kind::ALL {
             let mut notes = self.notes[..shown].iter().filter(|n| n.kind == kind).peekable();
             if notes.peek().is_some() {
-                add(Row::Heading(kind), GAP);
+                page.add(Row::Heading(kind, kind.heading(native).into()), GAP);
             }
             for note in notes {
-                for (i, text) in font::wrap(note.text(native), TEXT_W - INDENT).into_iter().enumerate() {
-                    add(Row::Note { kind, text, first: i == 0 }, 0);
-                }
+                page.add_note(kind, font::wrap(note.text(native), NOTE_W));
             }
         }
         let left_out = self.notes.len() - shown;
         if left_out > 0 {
-            add(Row::More(T::NewsMore.fill(native, &[&left_out])), GAP);
-            add(Row::More(RELEASES.into()), 0);
+            page.add(Row::Text(T::NewsMore.fill(native, &[&left_out]), DIM), GAP);
+            page.add(Row::Text(RELEASES.into(), DIM), 0);
         }
         page
     }
@@ -129,18 +170,7 @@ impl WhatsNew {
         c.clear(CLEAR);
         frame(c);
         centered(c, &self.title(), 8, INK);
-        for &(y, ref row) in &self.page.rows {
-            match row {
-                Row::Heading(kind) => _ = font::draw(c, 8, y, kind.heading(self.native), color(*kind)),
-                Row::Note { kind, text, first } => {
-                    if *first {
-                        c.rect(9, y + font::ASCENT + 3, 3, 3, color(*kind));
-                    }
-                    font::draw(c, 8 + INDENT, y, text, INK);
-                }
-                Row::More(text) => _ = font::draw(c, 8, y, text, DIM),
-            }
-        }
+        self.page.draw(c);
         let at = button(c.h);
         button_box(c, at, true, cursor.is_some_and(|p| self.closes_at(p)));
         centered(c, T::CardClose.get(self.native), at.1, INK);
@@ -188,13 +218,7 @@ mod tests {
     }
 
     fn texts(card: &WhatsNew) -> Vec<&str> {
-        fn text(row: &Row, native: Native) -> &str {
-            match row {
-                Row::Heading(kind) => kind.heading(native),
-                Row::Note { text, .. } | Row::More(text) => text,
-            }
-        }
-        card.page.rows.iter().map(|(_, row)| text(row, card.native)).collect()
+        card.page.texts()
     }
 
     fn drawn(card: &WhatsNew, cursor: Option<(i32, i32)>) -> Canvas {
@@ -241,7 +265,7 @@ mod tests {
             assert!(!text.contains(" 1.0"), "the oldest are the ones left out: {text}");
             assert!(card.size().1 <= MAX_HEIGHT);
         }
-        assert!(!many(1, 1, Native::En).page.rows.iter().any(|(_, r)| matches!(r, Row::More(_))), "everything fits");
+        assert!(!many(1, 1, Native::En).page.rows.iter().any(|(_, r)| matches!(r, Row::Text(..))), "everything fits");
     }
 
     #[test]
@@ -289,7 +313,7 @@ mod tests {
                 assert!(font::text_width(&card.title()) <= TEXT_W, "{}", card.title());
                 assert!(font::text_width(T::CardClose.get(card.native)) <= BUTTON_W - 8);
                 for ((y, row), text) in card.page.rows.iter().zip(texts(&card)) {
-                    let max = if matches!(row, Row::Note { .. }) { TEXT_W - INDENT } else { TEXT_W };
+                    let max = if matches!(row, Row::Note { .. }) { NOTE_W } else { TEXT_W };
                     assert!(font::text_width(text) <= max, "{text:?}");
                     assert!(*y >= TOP && y + ROW_H <= card.size().1 - FOOT, "{text:?} at {y}");
                 }
@@ -302,9 +326,9 @@ mod tests {
     fn every_line_of_the_notes_file_is_short() {
         for note in ReleaseNotes::built_in().all() {
             for native in Native::ALL {
-                let rows = font::wrap(note.text(native), TEXT_W - INDENT);
+                let rows = font::wrap(note.text(native), NOTE_W);
                 assert!(rows.len() <= 3, "{} takes {} rows: {rows:?}", note.version, rows.len());
-                assert!(rows.iter().all(|r| font::text_width(r) <= TEXT_W - INDENT), "a word too long: {rows:?}");
+                assert!(rows.iter().all(|r| font::text_width(r) <= NOTE_W), "a word too long: {rows:?}");
             }
         }
     }

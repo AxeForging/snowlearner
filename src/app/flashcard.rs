@@ -353,7 +353,7 @@ pub(super) fn centered(c: &mut Canvas, text: &str, y: i32, color: Rgba) {
 }
 
 /// `text` cut with "…" to `max` pixels.
-fn cut(text: &str, max: i32) -> String {
+pub(super) fn cut(text: &str, max: i32) -> String {
     let mut out = text.to_string();
     while font::text_width(&out) > max {
         out = format!("{}…", out.chars().take(out.chars().count() - 2).collect::<String>());

@@ -388,6 +388,21 @@ texts! {
     NewsImprovements => "Melhorias", "Improvements";
     NewsFixes => "Correções", "Fixes";
     NewsMore => "Mais {0} no GitHub, em \"Releases\":", "{0} more on GitHub, in \"Releases\":";
+    // ---------------------------------------------------------------- a newer version (#571)
+    UpdateWindow => "Snowlearner · Versão nova", "Snowlearner · New version";
+    UpdateOut => "Saiu a versão {0}", "Version {0} is out";
+    UpdateHave => "Você tem a {0}.", "You have {0}.";
+    UpdatePowerShell => "Copie o comando, abra o PowerShell pelo menu Iniciar, cole na janela dele e aperte Enter. Depois abra o Snowlearner de novo.",
+        "Copy the command, open PowerShell from the Start menu, paste it in its window and press Enter. Then open Snowlearner again.";
+    UpdateTerminal => "Copie o comando, cole em um terminal e aperte Enter. Quando terminar, feche este Snowlearner e abra de novo.",
+        "Copy the command, paste it in a terminal and press Enter. When it ends, close this Snowlearner and open it again.";
+    UpdatePage => "Esta cópia não veio do instalador. Copie o endereço e abra no navegador para ver a versão nova.",
+        "This copy did not come from the installer. Copy the address and open it in the browser to see the new version.";
+    UpdateCopy => "Copiar o comando", "Copy the command";
+    UpdateCopyAddress => "Copiar endereço", "Copy the address";
+    UpdateCopied => "Copiado!", "Copied!";
+    UpdateNotCopied => "Não deu para copiar. Veja como atualizar em:", "Could not copy it. See how to update at:";
+    UpdateNotNow => "Agora não", "Not now";
     // The end of every GitHub release, in the two languages.
     ReleaseInstall => "Instale com um comando: veja o README. Linux x86_64, macOS (Apple Silicon) e Windows x86_64. O arquivo do macOS entra nesta release assim que o build dele termina.",
         "Install with one command: see the README. Linux x86_64, macOS (Apple Silicon) and Windows x86_64. The macOS file joins this release as soon as its build ends.";

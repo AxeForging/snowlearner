@@ -131,6 +131,11 @@ impl ReleaseNotes {
         self.versions.keys().flat_map(|v| self.of(*v)).collect()
     }
 
+    /// The newest version in the file.
+    pub fn newest(&self) -> Option<Version> {
+        self.versions.last_key_value().map(|(version, _)| *version)
+    }
+
     /// The notes of `version`, improvements first.
     pub fn of(&self, version: Version) -> Vec<Note> {
         let Some(section) = self.versions.get(&version) else { return Vec::new() };

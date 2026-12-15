@@ -106,10 +106,28 @@ learner sees or can do, in words they use:
 **When releasing.** The pull request that changes `version` in `Cargo.toml` checks that the section has
 that number (rename it if the version turned out to be another one) and the lines of every change that
 goes out. A version with nothing to tell says so with `quiet = true`, and opens no card. With neither, the
-tests fail, and so does the release workflow, before it publishes.
+tests fail, and so does the release workflow, before it publishes. No section may be newer than the version
+going out: installed apps read the published file and take its newest section for the newest version, so they
+would announce one that does not exist yet.
 
 `snowlearner release-notes` prints the text of the release of its own version; a manual run of the release
 workflow keeps it as the `release-text` artifact. `release-notes.toml` is published with the archives.
+
+## Trying the notice of a newer version
+
+Installed apps look for a [newer version](features.md#when-a-newer-version-is-out) at
+`releases/latest/download`. Debug builds never do, so use an optimized one, and point it at a folder with a
+`release-notes.toml` that has a higher version and the archive of your system (any file with its name will do
+to see the notice):
+
+```sh
+(cd dist && python3 -m http.server 8000) &
+SNOWLEARNER_HOME=/tmp/sl SNOWLEARNER_DOWNLOAD_BASE=http://127.0.0.1:8000 target/release/snowlearner 2> trace.log
+```
+
+`trace.log` gets one `update check:` line. The notice shows once a day: delete `/tmp/sl` to see it again.
+`install.sh` takes the same variable, so the copied command installs from that folder when the archive is a
+real one; `install.ps1` does not.
 
 ## Commands
 

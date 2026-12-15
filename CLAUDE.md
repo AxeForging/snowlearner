@@ -14,6 +14,7 @@ src/
                      sign (pure), flashcard.rs = the word card: its faces, buttons and drawing (pure),
                      whats_new.rs = the card of what changed in a new version (pure),
                      release_notes.rs = release-notes.toml: which notes are due, the GitHub text (pure),
+                     update_notice.rs = the notice of a newer version and the days it stays away (pure),
                      platform.rs = session decisions
   scene/             pure seeded simulation; one file per actor/element
                      (mage, pyro = fire mage, warrior, mobs, friends, fire, ice, snow,
@@ -50,7 +51,9 @@ src/
                      console.rs (Windows: frees the console, logs to snowlearner.log),
                      launcher.rs (Linux app-menu entry),
                      modkeys.rs (global Ctrl+Alt state where the OS allows),
-                     notice.rs (Windows: a message box when the app cannot start)
+                     notice.rs (Windows: a message box when the app cannot start),
+                     update_check.rs (asks GitHub once a day for a newer version, anonymously; the
+                     install command the notice copies)
   lang/              native.rs (the learner's own language: pt-BR | en), text.rs (EVERY
                      user-facing string, both languages, plus topic/language/voice names)
   config/            settings.rs, level.rs (commitment), paths.rs
