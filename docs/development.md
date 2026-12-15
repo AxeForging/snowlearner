@@ -111,7 +111,8 @@ refused too (`release_text` in `src/app/release_notes.rs`): installed apps take 
 version, so they would announce one that does not exist yet.
 
 `snowlearner release-notes` prints the text of the release of its own version; a manual run of the release
-workflow keeps it as the `release-text` artifact. `release-notes.toml` is published with the archives.
+workflow keeps it as the `release-text` artifact. Rehearse on the `release/vX.Y.Z` branch, after the bump: from
+`main`, between releases, the next version's section is already there and the step refuses it. `release-notes.toml` is published with the archives.
 
 ## Trying the notice of a newer version
 
