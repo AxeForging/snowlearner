@@ -18,7 +18,7 @@
 
 ["0.1.120"]
 fix = [
-  { pt-BR = "Sem permissão para gravar na pasta do app, a atualização avisa logo, sem baixar o arquivo antes.", en = "When the app cannot write to its folder, the update says so at once, without downloading the file first." },
+  { pt-BR = "Sem permissão para gravar na pasta, a atualização avisa antes de baixar.", en = "If the app's folder is read-only, the update says so before downloading." },
   { pt-BR = "No Linux, a bolinha não toma mais o teclado ao abrir o app.", en = "On Linux, the orb no longer takes the keyboard at start." },
 ]
 
