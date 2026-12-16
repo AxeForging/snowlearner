@@ -1,6 +1,6 @@
 //! Subcommand implementations.
 
-use super::{AudioAction, Cli, Cmd, ConfigAction, ModelAction, RunArgs, ShortcutAction, VoicesAction};
+use super::{AudioAction, Cli, Cmd, ConfigAction, ModelAction, RunArgs, ShortcutAction, SkillAction, VoicesAction};
 use crate::app::flashcard;
 use crate::app::platform::{self, Session};
 use crate::app::release_notes::{ReleaseNotes, Version};
@@ -57,6 +57,7 @@ pub fn dispatch(cli: Cli) -> Result<()> {
         Cmd::Report { date, speak, answers } => report(&settings, &paths, date.as_deref(), speak, answers),
         Cmd::Decks => decks(&settings, &paths),
         Cmd::Pack { action } => super::pack::run(&settings, &paths, action),
+        Cmd::Skill { action: SkillAction::Install { dir } } => super::skill::install(&settings, dir.as_deref()),
         Cmd::Config { action: ConfigAction::Init { force } } => {
             let file = paths.config_file();
             Settings::write_default(&file, force)?;
@@ -846,6 +847,7 @@ fn doctor(settings: &Settings, paths: &Paths) -> Result<()> {
         if cfg.exists() { "" } else { " (defaults; `snowlearner config init`)" }
     );
     println!("{}commitment    {:?} ({})", ok(true), settings.commitment, settings.commitment.label(settings.native));
+    println!("{}", super::skill::doctor_line());
     if !hk {
         let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "snowlearner".into());
         let bindings = [

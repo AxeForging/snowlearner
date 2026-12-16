@@ -2,6 +2,7 @@
 
 pub(crate) mod commands;
 mod pack;
+mod skill;
 
 use crate::config::level::Commitment;
 use crate::config::settings::WindowMode;
@@ -106,6 +107,11 @@ pub enum Cmd {
     Pack {
         #[command(subcommand)]
         action: PackAction,
+    },
+    /// The /snowlearner-lessons interview for your agent (Claude Code): it makes lesson sets with you.
+    Skill {
+        #[command(subcommand)]
+        action: SkillAction,
     },
     /// Manage the config file.
     Config {
@@ -258,6 +264,16 @@ pub enum PackAction {
     Context {
         #[arg(long)]
         json: bool,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum SkillAction {
+    /// Write the skill where your agent finds it ($CLAUDE_CONFIG_DIR/skills, else ~/.claude/skills).
+    Install {
+        /// Your agent's skills folder, when it keeps them elsewhere.
+        #[arg(long)]
+        dir: Option<PathBuf>,
     },
 }
 

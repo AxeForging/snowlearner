@@ -407,6 +407,17 @@ texts! {
         "The translation server did not help this time ({0}).";
     AmbientWordsKnown => "{0} que você já sabe das lições ficaram de fora.",
         "{0} you already know from the lessons were left out.";
+    // lesson-set skill (#621)
+    SkillInstalled => "Pronto: a entrevista de lições está em {0}.",
+        "Done: the lessons interview is at {0}.";
+    SkillUpdated => "Atualizei a entrevista de lições em {0}.",
+        "Updated the lessons interview at {0}.";
+    SkillCurrent => "A entrevista de lições já está em {0}, atualizada.",
+        "The lessons interview is already at {0}, up to date.";
+    SkillNext => "No seu agente (Claude Code), digite /snowlearner-lessons e diga o que quer aprender.",
+        "In your agent (Claude Code), type /snowlearner-lessons and say what you want to learn.";
+    SkillNoHome => "Não achei sua pasta pessoal: use --dir <pasta das skills do seu agente>.",
+        "Could not find your home folder: use --dir <your agent's skills folder>.";
     // ---------------------------------------------------------------- word card (#464)
     CardWindow => "Snowlearner · Carta", "Snowlearner · Card";
     CardAsk => "Você conhece?", "Know this one?";
