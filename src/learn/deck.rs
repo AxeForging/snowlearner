@@ -13,6 +13,7 @@
 
 use super::cue::{self, Segment};
 use super::dialogue::{self, Dialogue, MIN_TURNS};
+use super::pack;
 use crate::lang::{Native, T};
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
@@ -345,6 +346,9 @@ pub struct Phrase {
     /// The learner's name, when this phrase was filled with it (#340): its
     /// words are never scored, so a misheard name fails nothing.
     pub learner_name: Option<String>,
+    /// The id of the learner's lesson set this phrase came from (#619);
+    /// None for the deck's own phrases.
+    pub set: Option<String>,
 }
 
 impl Phrase {
@@ -366,6 +370,7 @@ impl Phrase {
             family: None,
             former_asks: Vec::new(),
             learner_name: None,
+            set: None,
         }
     }
 
@@ -605,6 +610,7 @@ impl Deck {
                 family,
                 former_asks,
                 learner_name: None,
+                set: None,
             });
         }
         let language_name = file.language_name.unwrap_or_else(|| file.language.clone());
@@ -810,7 +816,24 @@ impl Deck {
     /// The deck for `language` in the learner's `native` language. A custom
     /// `<decks_dir>/<language>.toml` wins over the built-in deck; one written
     /// for another native is translated by `<decks_dir>/i18n/<language>.<native>.toml`.
+    /// The learner's lesson sets in `<decks_dir>/packs/` are then added on top
+    /// (#619); a set that cannot load is logged and left out, never an error.
     pub fn load(language: &str, native: Native, decks_dir: &Path) -> Result<Deck> {
+        let mut deck = Deck::load_base(language, native, decks_dir)?;
+        for report in pack::apply(&mut deck, native, &decks_dir.join(pack::DIR)) {
+            for f in &report.findings {
+                eprintln!("lesson set {}: {f}", report.file.display());
+            }
+            if !report.loaded {
+                eprintln!("lesson set {}: not loaded", report.file.display());
+            }
+        }
+        Ok(deck)
+    }
+
+    /// [`Deck::load`] before the learner's lesson sets (`<decks_dir>/packs/`)
+    /// are added on top.
+    fn load_base(language: &str, native: Native, decks_dir: &Path) -> Result<Deck> {
         if native.is(language) {
             bail!("{language:?} is your own language: choose another one to learn");
         }

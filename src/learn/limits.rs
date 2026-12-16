@@ -74,6 +74,8 @@ pub const QUESTION_CAPS: &[(&str, Caps)] = &[
 /// spoken turn and one caption (#618). Design judgment, set just above the
 /// longest built-in phrase of each level and field on 2026-12-16, so they
 /// stop a runaway lesson without touching the curated ones.
+/// Only ever loosen them: a learner's lesson set past a hard cap is refused
+/// whole (#619), so a tighter cap would make installed sets vanish.
 pub const HARD_CAPS: &[(&str, Caps)] = &[
     (PRE_A1, Caps::new(5, 3, 2, 8)),
     ("A1", Caps::new(6, 7, 5, 13)),
