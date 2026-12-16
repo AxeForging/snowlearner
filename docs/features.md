@@ -11,7 +11,8 @@ melts some of it; ignore him and it only gets worse.
 
 The **frost mage** patrols the bottom of the screen (with monitors side by side, all of them, edge
 to edge) throwing ice, even while he rides
-down a steep pile, standing on his **snowboard** every time (not only when you have been away), calls **icicle rain**,
+down a steep pile, standing on his **snowboard** every time (not only when you have been away), and
+**jumps** off a crest he reaches fast like the warrior does, calls **icicle rain**,
 and summons **snowmen** and **penguins** that burst into a spray of snow; once the snow
 is deep, an **ice owl** flies over dropping snowballs. He asks the questions — and taunts you.
 
@@ -66,7 +67,12 @@ overhead behind a burning trail of the cut) and puts it back after, meets each m
 coming with one arrow from his **bow** (off his back, an arrow from the quiver, aimed at it), takes a shot at the ice owl as it flies over, in a
 lesson too, when no monster is his to fight (it only startles it: the snowballs keep coming); a right answer lets him finish the
 monster he is fighting or shoot down one out of reach. He gives you tips (false friends,
-pronunciation traps), climbs a steep snow pile to its crest, skis down the other side on **two skis** with a **ski pole** in his hand (the pole drags behind him near the snow while the run is slow and is held back level once he is fast) and coasts up the next one as far as his speed carries him (when he is cold, the campfire waits for the end of the run) — and freezes
+pronunciation traps), climbs a steep snow pile to its crest, skis down the other side on **two skis** with a **ski pole** in his hand (the pole drags behind him near the snow while the run is slow and is held back level once he is fast) and coasts up the next one as far as his speed carries him (when he is cold, the campfire waits for the end of the run). Fast over a crest he **jumps**: he leaves the snow
+and flies in an arc that gravity pulls down, higher the faster he goes and the steeper the ramp he
+climbed (about half his height at top speed off a steep ramp, never more than 12 px of the 270-row view),
+and lands to carry on at the speed he had. A slow climb, a flat top or a single bump in the snow keeps
+him on it; a jump that meets the screen's edge ends the run as a crash; and the time in the air counts
+toward the run's 4 seconds, which end at his next landing, never in mid-air — and freezes
 solid if you ignore him. Monsters leave a frozen warrior alone: each one goes past him the way it was
 going and off the screen, and any still there when he thaws goes after him again. Slimes
 roll down steep snow, frozen warrior or not, and stop rolling to fight when they reach him. What the characters say on their own (tips, taunts, friends' shouts)
