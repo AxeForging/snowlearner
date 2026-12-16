@@ -840,6 +840,10 @@ impl App {
                     }
                 }
                 self.lesson.reload_deck(deck, scene);
+                // The topics may have changed with it (a set turned off or deleted): the lesson
+                // follows the settings, or it keeps picking from what is gone.
+                let topics = self.settings.topics.clone();
+                self.lesson.set_options(|o| o.topics = topics, scene);
                 scene.hud.toast(T::LessonsReloaded.get(n), 3.0);
             }
             Err(e) => scene.hud.toast(T::DeckUnavailable.fill(n, &[&format!("{e:#}")]), 5.0),
@@ -1365,7 +1369,7 @@ impl App {
                     .and_then(|f| std::fs::remove_file(f).map_err(|e| e.to_string()));
                 self.menu.sets_note = match removed {
                     Ok(()) => {
-                        self.settings.disabled_sets.retain(|d| *d != id);
+                        self.settings.forget_set(&id, &title);
                         if let Err(e) = self.settings.save(&self.paths.config_file()) {
                             eprintln!("could not save settings: {e:#}");
                         }

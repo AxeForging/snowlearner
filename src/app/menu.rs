@@ -745,8 +745,8 @@ impl Menu {
             }
             Outcome::Start => Action::CopyLessonsStart,
             Outcome::Toggle(id) => {
-                s.toggle_set(&id);
                 let title = self.sets.iter().find(|r| r.id == id).map_or(id.clone(), |r| r.title.clone());
+                s.toggle_set(&id, &title);
                 let on = !s.disabled_sets.contains(&id);
                 self.sets_note =
                     if on { T::MyLessonsTurnedOn } else { T::MyLessonsTurnedOff }.fill(s.native, &[&title]);
