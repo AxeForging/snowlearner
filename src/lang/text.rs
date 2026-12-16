@@ -374,6 +374,7 @@ texts! {
     PackTopicTooLong => "o tema \"{0}\" tem {1} letras; cabem {2}. Encurte.", "the topic \"{0}\" has {1} characters; {2} fit. Shorten it.";
     PackBuiltinTopic => "o tema \"{0}\" já existe no app: dê ao conjunto um tema próprio.", "the topic \"{0}\" already exists in the app: give the set its own.";
     PackMissingLevel => "falta o nível (level). Toda lição precisa de um.", "no level. Every lesson needs one.";
+    PackOversize => "`oversize` é só para lições do app. Encurte a lição.", "`oversize` is only for the app's own lessons. Shorten the lesson.";
     PackOverCap => "{0} tem {1} palavras; no {2} cabem {3}. Encurte.", "{0} has {1} words; {2} allows {3}. Shorten it.";
     PackGlyphs => "o campo {0} tem letras que o app não desenha. Use letras comuns.", "the field {0} has letters the app can't draw. Use plain letters.";
     PackForAnotherNative => "escrito para quem fala {0}: não aparece para você.", "written for {0} speakers: it won't show for you.";
@@ -395,6 +396,14 @@ texts! {
     PackRemoved => "Removido: {0}. Seu progresso fica guardado.", "Removed: {0}. Your progress is kept.";
     PackDraftRemoved => "Rascunho removido: {0}.", "Draft removed: {0}.";
     PackNotFound => "Nenhum conjunto \"{0}\". Veja os seus com: snowlearner pack list", "No set \"{0}\". See yours with: snowlearner pack list";
+    // pack from a link (#624)
+    PackLinkFound => "No link: {0} ({1} → {2}), {3} lições.", "At the link: {0} ({1} → {2}), {3} lessons.";
+    PackLinkNotHttps => "Só links https são aceitos: {0}", "Only https links are accepted: {0}";
+    PackLinkPrivateHost => "Esse link aponta para este computador ou a rede local ({0}); só links da internet são aceitos.", "That link points to this computer or the local network ({0}); only internet links are accepted.";
+    PackLinkTooManyRedirects => "O link redireciona vezes demais (mais de {0}).", "The link redirects too many times (more than {0}).";
+    PackLinkTooBig => "O arquivo do link passa de {0} KB; um conjunto é bem menor.", "The file at the link is over {0} KB; a set is much smaller.";
+    PackLinkNotText => "O link não traz um arquivo de texto.", "The link doesn't hold a text file.";
+    PackLinkFailed => "Não deu para baixar o link: {0}", "Couldn't download the link: {0}";
     PackDraftNotFound => "Nenhum rascunho \"{0}\". Veja os seus com: snowlearner pack list", "No draft \"{0}\". See yours with: snowlearner pack list";
     PackListNone => "Nenhum conjunto de lições ainda. Crie um com /snowlearner-lessons no seu agente.", "No lesson sets yet. Make one with /snowlearner-lessons in your agent.";
     PackListHeading => "Minhas lições:", "My lessons:";

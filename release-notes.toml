@@ -27,15 +27,16 @@ improvement = [
   { pt-BR = "O guerreiro e o mago do gelo provocam conforme quem venceu o último duelo.", en = "The warrior and the frost mage tease each other by who won the last duel." },
   { pt-BR = "A barrinha de raiva sobe aos poucos até o próximo duelo e só enche quando a briga vem.", en = "The anger meter now climbs slowly until the next duel and fills only when they are about to fight." },
   { pt-BR = "Suas próprias lições: um arquivo de lições do seu tema soma às do app, sem tirar nenhuma.", en = "Your own lessons: a lesson file on your theme adds to the app's lessons, taking none away." },
+  # lesson-set skill (#621)
+  { pt-BR = "Digite /snowlearner-lessons no seu agente: ele pergunta o que você quer aprender e cria as lições.", en = "Type /snowlearner-lessons in your agent: it asks what you want to learn and makes the lessons." },
+  { pt-BR = "Sem tema? Mostre suas anotações e ele sugere lições a partir delas.", en = "No theme? Show it your notes and it suggests lessons from them." },
   # new lessons card (#622)
   { pt-BR = "Lições suas novas aparecem num cartão: \"Praticar agora\" começa por elas.", en = "New lessons of your own show on a card: \"Practice now\" starts with them." },
   { pt-BR = "Depois, \"Meus temas\" devolve os temas que você tinha marcado.", en = "Then \"My topics\" gives back the topics you had ticked." },
   { pt-BR = "A lição de um conjunto seu mostra o nome dele no canto da legenda.", en = "A lesson from one of your sets shows its name in the caption's corner." },
+  { pt-BR = "Dá pra adicionar um conjunto de lições direto de um link https.", en = "You can add a lesson set straight from an https link." },
   # my lessons in the panel (#623)
   { pt-BR = "\"Minhas lições\" no painel: quanto aprendeu de cada conjunto; ligue, desligue, compartilhe ou apague.", en = "\"My lessons\" in the panel: how much of each set you learned; turn it on or off, share or delete it." },
-  # lesson-set skill (#621)
-  { pt-BR = "Digite /snowlearner-lessons no seu agente: ele pergunta o que você quer aprender e cria as lições.", en = "Type /snowlearner-lessons in your agent: it asks what you want to learn and makes the lessons." },
-  { pt-BR = "Sem tema? Mostre suas anotações e ele sugere lições a partir delas.", en = "No theme? Show it your notes and it suggests lessons from them." },
 ]
 fix = [
   { pt-BR = "Na raiva, a marca do guerreiro agora aparece do lado para onde ele olha.", en = "When angry, the warrior's mark now shows on the side he faces." },

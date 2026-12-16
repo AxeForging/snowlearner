@@ -106,15 +106,29 @@ pub fn caps_at(table: &[(&str, Caps)], level: &str) -> Option<Caps> {
 }
 
 /// Fields of `p` over the hard caps of its level (an unleveled phrase is
-/// measured at B1).
+/// measured at B1). Nothing for a phrase with an `oversize` reason (#628).
 pub fn over_hard_caps(p: &Phrase) -> Vec<Overflow> {
+    if p.oversize.is_some() { Vec::new() } else { hard(p) }
+}
+
+/// Fields of a question item over its level's question caps; nothing for a
+/// phrase without an `ask`, above B1, or with an `oversize` reason.
+pub fn over_question_caps(p: &Phrase) -> Vec<Overflow> {
+    if p.oversize.is_some() { Vec::new() } else { question(p) }
+}
+
+/// Whether `p` carries an `oversize` reason it no longer needs: within every
+/// cap of its level, so the exception must go.
+pub fn stale_oversize(p: &Phrase) -> bool {
+    p.oversize.is_some() && hard(p).is_empty() && question(p).is_empty()
+}
+
+fn hard(p: &Phrase) -> Vec<Overflow> {
     let level = p.level.as_deref().unwrap_or(UNLEVELED);
     caps_at(HARD_CAPS, level).map_or_else(Vec::new, |caps| over(p, caps))
 }
 
-/// Fields of a question item over its level's question caps; nothing for a
-/// phrase without an `ask`, or above B1.
-pub fn over_question_caps(p: &Phrase) -> Vec<Overflow> {
+fn question(p: &Phrase) -> Vec<Overflow> {
     if p.ask.is_none() {
         return Vec::new();
     }
@@ -218,6 +232,19 @@ mod tests {
         p.polished = Some(sized(9));
         let fields: Vec<Field> = over_hard_caps(&p).iter().map(|o| o.field).collect();
         assert_eq!(fields, Field::ALL);
+    }
+
+    #[test]
+    fn a_stated_reason_lets_a_curated_phrase_past_its_caps_and_goes_stale_when_unneeded() {
+        let mut long = phrase(Some("A1"), Some("Where do you live?"), &sized(9));
+        assert!(!over_hard_caps(&long).is_empty() && !over_question_caps(&long).is_empty());
+        long.oversize = Some("the full address is said as one block".into());
+        assert!(over_hard_caps(&long).is_empty() && over_question_caps(&long).is_empty());
+        assert!(!stale_oversize(&long), "still needed");
+        let mut short = phrase(Some("A1"), None, &sized(3));
+        short.oversize = Some("no longer long".into());
+        assert!(stale_oversize(&short), "within every cap: the reason must go");
+        assert!(!stale_oversize(&phrase(Some("A1"), None, &sized(9))), "no reason, nothing stale");
     }
 
     #[test]

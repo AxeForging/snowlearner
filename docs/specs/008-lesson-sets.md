@@ -35,8 +35,8 @@ meaning = "…"
   (bad TOML, an unknown field, no lessons); a bad `id` or a file named otherwise; a native the
   app does not speak, written for another native than the learner's, or teaching its own
   language; more than 120 lessons; a title or topic too long, or a built-in topic name; a lesson
-  without `level`, past its level's hard caps (`learn/limits.rs`), or with letters the
-  font cannot draw.
+  without `level`, past its level's hard caps (`learn/limits.rs`), with an `oversize` reason
+  (built-in decks only, #628), or with letters the font cannot draw.
 - **Only the lesson is dropped** (and reported) when the deck or an earlier set already teaches
   its `say` or asks its `ask`, when it repeats a lesson of its own set, or when a question item
   is past its level's question caps. So a release that grows the deck never makes a set vanish;
@@ -47,3 +47,13 @@ meaning = "…"
   (the path never gives a beginner phrases first).
 - A set for another learned language is left for that deck, without a note.
 - Sets load in file-name order; a broken one never stops the deck or the other sets.
+
+## From a link (#624)
+`pack add <https-url>` downloads the set and then treats it like a file: the same check, the
+same `--replace` rule, and the title, languages and lesson count shown before it is installed.
+The text is data only. The download is refused when the link is not https (including any
+redirect), redirects more than 3 times, is over 512 KB, or points to this machine or the local
+network (localhost names; private, loopback, link-local, shared and unspecified addresses, IPv4
+and IPv6, checked on what the name resolves to at every hop). The client resolves the name
+again to connect, so a name that changes its answer in between is not caught. Debug builds
+read `SNOWLEARNER_TEST_LOCAL_LINKS=1` so tests can serve a set locally; release builds ignore it.

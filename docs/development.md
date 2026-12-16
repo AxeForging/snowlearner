@@ -85,6 +85,12 @@ question items (`ask`) from pre-A1 to B1. The deck tests read the same constants
 learners will be checked against them too (#617). To change a cap, change it there: the tests check
 that the caps climb with the level and that the question caps fit inside the hard ones.
 
+A curated built-in phrase that has to be long (a full address said as one block) may carry
+`oversize = "<why>"`: it is then exempt from both caps. The deck tests allow at most `MAX_OVERSIZE`
+(5) per built-in deck and fail on a reason a phrase no longer needs. Lesson sets never get this:
+`pack check` refuses a set with `oversize`. Prefer that to loosening a cap, and loosen a hard cap
+only when a whole level needs it, never tighten one (installed sets would be refused).
+
 ## The clip of making your own lessons
 
 `docs/img/makelessons.webp` is the one README clip that is recorded, not rendered: it shows a real

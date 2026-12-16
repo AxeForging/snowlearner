@@ -1181,6 +1181,21 @@ fn pack_check_refuses_a_bad_set_and_lists_every_finding_as_json() {
 }
 
 #[test]
+fn pack_check_refuses_a_set_that_excuses_a_long_lesson() {
+    let home = pack_home("");
+    let long = ["word"; 9].join(" ");
+    let src = set_src("sre-on-call", &[("PRE-A1", "Pager"), ("A1", &long)])
+        .replace("say = \"word", "oversize = 'it must be long'\nsay = \"word");
+    let file = write(&home, "set.toml", &src);
+    let o = home.run(&["pack", "check", &file, "--json"]);
+    assert!(!o.status.success(), "`oversize` is for the app's own lessons");
+    let v: serde_json::Value = serde_json::from_str(&stdout(&o)).unwrap();
+    let f = v["findings"].as_array().unwrap().iter().find(|f| f["code"] == "oversize").expect("an oversize finding");
+    assert_eq!(f["phrase"].as_u64(), Some(2));
+    assert!(f["message"].as_str().unwrap().contains("Encurte a lição"), "{f}");
+}
+
+#[test]
 fn pack_check_passes_with_warnings_only_and_says_so_in_plain_words() {
     let home = pack_home("");
     let file =
@@ -1377,6 +1392,142 @@ fn pack_add_and_remove_tell_a_running_app_to_reload() {
     assert_eq!(rx.recv_timeout(Duration::from_secs(3)).unwrap(), Command::Reload);
     home.run(&["pack", "remove", "sre-on-call"]);
     assert_eq!(rx.recv_timeout(Duration::from_secs(3)).unwrap(), Command::Reload);
+}
+
+// pack from a link (#624)
+
+/// A local server for `pack add <link>`: `/set.toml` holds `set`, `/big` holds
+/// more than a set may take, `/hop/N` redirects N times before reaching the set.
+/// It counts what it was asked, to show a refused link is never fetched.
+struct SetServer {
+    base: String,
+    asked: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl SetServer {
+    fn start(set: String) -> SetServer {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let asked = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counter = asked.clone();
+        std::thread::spawn(move || {
+            for mut s in listener.incoming().flatten() {
+                counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let mut buf = [0u8; 2048];
+                let n = std::io::Read::read(&mut s, &mut buf).unwrap_or(0);
+                let head = String::from_utf8_lossy(&buf[..n]).into_owned();
+                let path = head.split_whitespace().nth(1).unwrap_or("/").to_string();
+                let reply = if path == "/set.toml" {
+                    ok(set.as_bytes())
+                } else if path == "/big" {
+                    ok(&vec![b'#'; 600 * 1024])
+                } else if let Some(left) = path.strip_prefix("/hop/").and_then(|n| n.parse::<u32>().ok()) {
+                    let next = if left <= 1 { "/set.toml".to_string() } else { format!("/hop/{}", left - 1) };
+                    format!("HTTP/1.1 302 Found\r\nLocation: {next}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                        .into_bytes()
+                } else {
+                    b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
+                };
+                let _ = std::io::Write::write_all(&mut s, &reply);
+            }
+        });
+        fn ok(body: &[u8]) -> Vec<u8> {
+            let mut r =
+                format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).into_bytes();
+            r.extend_from_slice(body);
+            r
+        }
+        SetServer { base, asked }
+    }
+
+    fn asked(&self) -> usize {
+        self.asked.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+/// `pack add` with the debug-only switch that lets a test serve a set locally.
+fn add_local(home: &Home, link: &str) -> Output {
+    Proc::new(env!("CARGO_BIN_EXE_snowlearner"))
+        .args(["pack", "add", link])
+        .env("SNOWLEARNER_HOME", home.dir.path())
+        .env("SNOWLEARNER_TEST_LOCAL_LINKS", "1")
+        .output()
+        .expect("running snowlearner")
+}
+
+fn link_set() -> String {
+    set_src("sre-on-call", &[("PRE-A1", "Pager"), ("A1", "The pager is ringing")])
+}
+
+#[test]
+fn pack_add_installs_a_set_from_a_link_and_says_what_it_holds_first() {
+    let home = pack_home("");
+    let server = SetServer::start(link_set());
+    let o = add_local(&home, &format!("{}/set.toml", server.base));
+    assert!(o.status.success(), "{}", stderr(&o));
+    let out = stdout(&o);
+    let found = out.find("No link: Plantão de SRE (português → inglês), 2 lições.").expect(&out);
+    assert!(found < out.find("Adicionado:").expect(&out), "what the link holds comes before installing: {out}");
+    assert_eq!(std::fs::read_to_string(installed(&home, "sre-on-call")).unwrap(), link_set(), "stored as fetched");
+
+    let again = add_local(&home, &format!("{}/set.toml", server.base));
+    assert!(!again.status.success(), "the --replace rule is the same as for a file");
+    assert!(stderr(&again).contains("--replace"), "{}", stderr(&again));
+}
+
+#[test]
+fn pack_add_refuses_a_link_that_is_not_https_without_asking_it() {
+    let home = pack_home("");
+    let server = SetServer::start(link_set());
+    let o = home.run(&["pack", "add", &format!("{}/set.toml", server.base)]);
+    assert!(!o.status.success());
+    assert!(stderr(&o).contains("Só links https são aceitos"), "{}", stderr(&o));
+    assert_eq!(server.asked(), 0, "nothing was downloaded");
+    assert!(!installed(&home, "sre-on-call").exists());
+}
+
+#[test]
+fn pack_add_refuses_a_link_to_this_machine_without_asking_it() {
+    let home = pack_home("");
+    let server = SetServer::start(link_set());
+    let port = server.base.rsplit(':').next().unwrap().to_string();
+    for link in [
+        format!("https://127.0.0.1:{port}/set.toml"),
+        format!("https://localhost:{port}/set.toml"),
+        format!("https://[::1]:{port}/x"),
+    ] {
+        let o = home.run(&["pack", "add", &link]);
+        assert!(!o.status.success(), "{link}");
+        assert!(stderr(&o).contains("aponta para este computador ou a rede local"), "{link}: {}", stderr(&o));
+    }
+    assert_eq!(server.asked(), 0, "a private host is never contacted");
+}
+
+#[test]
+fn pack_add_refuses_a_link_bigger_than_a_set_can_be() {
+    let home = pack_home("");
+    let server = SetServer::start(link_set());
+    let o = add_local(&home, &format!("{}/big", server.base));
+    assert!(!o.status.success());
+    assert!(stderr(&o).contains("O arquivo do link passa de 512 KB"), "{}", stderr(&o));
+    assert!(
+        !home.dir.path().join("config/decks/packs").exists()
+            || std::fs::read_dir(home.dir.path().join("config/decks/packs")).unwrap().next().is_none()
+    );
+}
+
+#[test]
+fn pack_add_follows_three_redirects_and_refuses_a_fourth() {
+    let home = pack_home("");
+    let server = SetServer::start(link_set());
+    let o = add_local(&home, &format!("{}/hop/3", server.base));
+    assert!(o.status.success(), "three hops reach the set: {}", stderr(&o));
+
+    let home = pack_home("");
+    let o = add_local(&home, &format!("{}/hop/4", server.base));
+    assert!(!o.status.success());
+    assert!(stderr(&o).contains("O link redireciona vezes demais (mais de 3)"), "{}", stderr(&o));
+    assert!(!installed(&home, "sre-on-call").exists());
 }
 
 /// `skill install` with a fake home and agent config dir, so nothing reaches the real ones.

@@ -5,13 +5,14 @@
 use super::PackAction;
 use crate::config::paths::Paths;
 use crate::config::settings::Settings;
+use crate::control::fetch::{self, Refusal};
 use crate::control::ipc::{self, Command};
 use crate::lang::text::{TOPICS, language_name};
 use crate::lang::{Native, T};
 use crate::learn::deck::{Deck, LEVELS};
 use crate::learn::limits::{self, Caps, Field};
 use crate::learn::pack::{self, Checked, Finding, Issue};
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -54,6 +55,11 @@ fn deck_with_sets(settings: &Settings, dirs: &Dirs, skip: Option<&str>) -> Resul
 
 fn check_file(settings: &Settings, dirs: &Dirs, file: &Path) -> Result<(String, Checked)> {
     let src = std::fs::read_to_string(file).with_context(|| format!("reading {}", file.display()))?;
+    check_text(settings, dirs, src)
+}
+
+/// Checks a set's text, from a file or a link: the same rules either way.
+fn check_text(settings: &Settings, dirs: &Dirs, src: String) -> Result<(String, Checked)> {
     let id = pack::about(&src).map(|a| a.id);
     let (base, _) = deck_with_sets(settings, dirs, id.as_deref())?;
     let checked = pack::check(&src, None, settings.native, &base);
@@ -86,13 +92,37 @@ fn check(settings: &Settings, dirs: &Dirs, file: &Path, as_json: bool) -> Result
     Ok(())
 }
 
+/// The text of a set at a link, refused in the learner's words when the link
+/// breaks one of `fetch`'s rules.
+fn download(n: Native, url: &str) -> Result<String> {
+    fetch::fetch(url).map_err(|refusal| {
+        let said = match refusal {
+            Refusal::NotHttps(u) => T::PackLinkNotHttps.fill(n, &[&u]),
+            Refusal::PrivateHost(h) => T::PackLinkPrivateHost.fill(n, &[&h]),
+            Refusal::TooManyRedirects => T::PackLinkTooManyRedirects.fill(n, &[&fetch::MAX_REDIRECTS]),
+            Refusal::TooBig => T::PackLinkTooBig.fill(n, &[&(fetch::MAX_BYTES / 1024)]),
+            Refusal::NotText => T::PackLinkNotText.get(n).to_string(),
+            Refusal::Failed(why) => T::PackLinkFailed.fill(n, &[&why]),
+        };
+        anyhow!("{said}")
+    })
+}
+
 fn add(settings: &Settings, dirs: &Dirs, file: &Path, replace: bool) -> Result<()> {
     let n = settings.native;
-    let (src, checked) = check_file(settings, dirs, file)?;
+    let link = file.to_str().filter(|s| fetch::is_link(s));
+    let (src, checked) = match link {
+        Some(url) => check_text(settings, dirs, download(n, url)?)?,
+        None => check_file(settings, dirs, file)?,
+    };
     for f in &checked.findings {
         println!("{}", message(f, n));
     }
     let Some(set) = checked.pack else { bail!("{}", T::PackRefused.get(n)) };
+    if link.is_some() {
+        let (language, native) = (language_name(n, &set.language), language_name(n, &set.native));
+        println!("{}", T::PackLinkFound.fill(n, &[&set.title, &native, &language, &set.deck.phrases.len()]));
+    }
     let dest = dirs.packs.join(format!("{}.toml", set.id));
     if dest.exists() && !replace {
         bail!("{}", T::PackAlreadyInstalled.fill(n, &[&set.title]));
@@ -329,6 +359,7 @@ pub(super) fn message(f: &Finding, n: Native) -> String {
         Issue::MissingLevel => T::PackMissingLevel.get(n).to_string(),
         Issue::OverCap(o) => T::PackOverCap.fill(n, &[&field_noun(o.field, n), &o.words, &level, &o.cap]),
         Issue::Glyphs { field } => T::PackGlyphs.fill(n, &[field]),
+        Issue::Oversize => T::PackOversize.get(n).to_string(),
         Issue::ForAnotherNative(x) => T::PackForAnotherNative.fill(n, &[&language_name(n, x)]),
         Issue::ForAnotherLanguage(x) => T::PackForAnotherLanguage.fill(n, &[&language_name(n, x)]),
         Issue::DuplicateInSet => T::PackDuplicateInSet.get(n).to_string(),
