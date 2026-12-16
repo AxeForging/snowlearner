@@ -1524,14 +1524,14 @@ mod tests {
         let mut script = Vec::new();
         let card = stage_new_lessons(&deck, &settings, &mut scene, &mut script).unwrap();
         let rows: Vec<String> = card.rows().into_iter().map(|r| r.0).collect();
-        assert_eq!(rows, ["Plantão de SRE", "3 lições · PRE-A1–A1"]);
+        assert_eq!(rows, ["★ Plantão de SRE", "3 lições · PRE-A1–A1"]);
         for (at, action) in &mut script {
             if *at <= STAGED_CARD_SECONDS + 0.2 {
                 action(&mut scene);
             }
         }
         let cap = scene.hud.caption.as_ref().expect("Practice now starts a lesson");
-        assert_eq!((cap.say.as_str(), cap.tag.as_str()), ("Pager", "suas lições: Plantão de SRE"));
+        assert_eq!((cap.say.as_str(), cap.tag.as_str()), ("Pager", "★ Plantão de SRE"));
     }
 
     #[test]

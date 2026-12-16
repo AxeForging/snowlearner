@@ -331,7 +331,7 @@ texts! {
     PracticingHint => "Só estas lições, até você voltar.", "Only these lessons, until you go back.";
     BackToMyTopics => "Meus temas", "My topics";
     BackToMyTopicsToast => "De volta aos seus temas.", "Back to your topics.";
-    SetTag => "suas lições: {0}", "your lessons: {0}";
+    YourLessons => "Suas lições", "Your lessons";
     SetNothingAtLevel => "Suas lições não têm nada no {0}: suba o nível no painel.", "Your lessons have nothing at {0}: raise the level in the panel.";
     // my lessons in the panel (#623)
     ItemMyLessons => "Minhas lições", "My lessons";
@@ -791,13 +791,23 @@ pub fn topic(native: Native, key: &str) -> String {
     }
 }
 
+/// The mark before the name of a lesson set the learner made (#651): the
+/// same in both languages and in every place their own lessons show.
+pub const MINE_MARK: &str = "★";
+
+/// A lesson set's name as every place shows it: "★ Plantão de SRE".
+pub fn mine(title: &str) -> String {
+    format!("{MINE_MARK} {title}")
+}
+
 /// Ticked topics as one short label: "trabalho", "trabalho + viagem",
-/// "3 temas". None when nothing is ticked (= every topic).
-pub fn topics_label(native: Native, topics: &[String]) -> Option<String> {
+/// "3 temas", each named by `name` (a set's topic by the set, #651).
+/// None when nothing is ticked (= every topic).
+pub fn topics_label(native: Native, topics: &[String], name: impl Fn(&str) -> String) -> Option<String> {
     match topics {
         [] => None,
-        [one] => Some(topic(native, one)),
-        [a, b] => Some(format!("{} + {}", topic(native, a), topic(native, b))),
+        [one] => Some(name(one)),
+        [a, b] => Some(format!("{} + {}", name(a), name(b))),
         many => Some(T::TopicsCount.fill(native, &[&many.len()])),
     }
 }
@@ -865,12 +875,24 @@ mod tests {
         assert_eq!(topic(Native::PtBr, "trabalho"), "trabalho");
         assert_eq!(topic(Native::En, "meu tema"), "meu tema");
         let t = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        assert_eq!(topics_label(Native::En, &[]), None, "nothing ticked = all topics");
-        assert_eq!(topics_label(Native::En, &t(&["trabalho"])).as_deref(), Some("work"));
-        assert_eq!(topics_label(Native::PtBr, &t(&["trabalho", "viagem"])).as_deref(), Some("trabalho + viagem"));
-        assert_eq!(topics_label(Native::En, &t(&["a", "b", "c"])).as_deref(), Some("3 topics"));
+        let en = |k: &str| topic(Native::En, k);
+        assert_eq!(topics_label(Native::En, &[], en), None, "nothing ticked = all topics");
+        assert_eq!(topics_label(Native::En, &t(&["trabalho"]), en).as_deref(), Some("work"));
+        let pt = |k: &str| topic(Native::PtBr, k);
+        assert_eq!(topics_label(Native::PtBr, &t(&["trabalho", "viagem"]), pt).as_deref(), Some("trabalho + viagem"));
+        assert_eq!(topics_label(Native::En, &t(&["a", "b", "c"]), en).as_deref(), Some("3 topics"));
         for (k, en) in TOPICS {
             assert!(font::supports(k) && font::supports(en), "{k}");
         }
+    }
+
+    #[test]
+    fn a_set_of_your_own_is_named_with_the_mark_the_font_draws() {
+        assert_eq!(mine("Plantão de SRE"), "★ Plantão de SRE");
+        assert!(font::supports(&mine("Plantão de SRE")), "the pixel font draws the mark");
+        let named = |k: &str| if k == "plantão de sre" { mine("Plantão de SRE") } else { topic(Native::PtBr, k) };
+        let t = ["trabalho".to_string(), "plantão de sre".to_string()];
+        assert_eq!(topics_label(Native::PtBr, &t[1..], named).as_deref(), Some("★ Plantão de SRE"));
+        assert_eq!(topics_label(Native::PtBr, &t, named).as_deref(), Some("trabalho + ★ Plantão de SRE"));
     }
 }

@@ -5,6 +5,7 @@
 //! the window, the settings and the mark of what was seen.
 
 use super::flashcard::{ACCENT, BUTTON_H, DIM, INK, button_box, centered, cut, frame};
+use crate::lang::text;
 use crate::lang::{Native, T};
 use crate::learn::deck::{Deck, LEVELS};
 use crate::render::canvas::{CLEAR, Canvas};
@@ -133,7 +134,7 @@ impl LessonsCard {
     fn title(&self) -> String {
         match &self.offer {
             Offer::New(_) => T::NewLessonsTitle.get(self.native).to_string(),
-            Offer::Back { title } => T::PracticingSet.fill(self.native, &[title]),
+            Offer::Back { title } => T::PracticingSet.fill(self.native, &[&text::mine(title)]),
         }
     }
 
@@ -149,7 +150,7 @@ impl LessonsCard {
                     } else {
                         format!("{}–{}", s.levels.0, s.levels.1)
                     };
-                    out.push((s.title.clone(), ACCENT, GAP));
+                    out.push((text::mine(&s.title), ACCENT, GAP));
                     out.push((T::NewLessonsCount.fill(n, &[&s.lessons, &levels]), DIM, 0));
                 }
                 if sets.len() > MOST {
@@ -275,7 +276,7 @@ mod tests {
         let mut card = LessonsCard::new(Offer::New(sets));
         card.open(Native::PtBr);
         let rows: Vec<String> = card.rows().into_iter().map(|r| r.0).collect();
-        assert_eq!(rows, ["Plantão de SRE", "2 lições · PRE-A1–A2"]);
+        assert_eq!(rows, ["★ Plantão de SRE", "2 lições · PRE-A1–A2"], "the set's name carries the mark");
         card.open(Native::En);
         assert_eq!(card.rows()[1].0, "2 lessons · PRE-A1–A2");
     }
@@ -327,8 +328,10 @@ mod tests {
         assert_eq!(card.enter(), Click::Practice, "and wraps back");
         card.step(false);
         assert_eq!(card.enter(), Click::Close, "← moves the other way");
-        let back = LessonsCard::new(Offer::Back { title: "SRE".into() });
+        let mut back = LessonsCard::new(Offer::Back { title: "SRE".into() });
         assert_eq!(back.enter(), Click::Back, "on the way back Enter gives the topics back");
+        back.open(Native::En);
+        assert_eq!(back.title(), "Practicing: ★ SRE", "the set being practiced carries the mark");
     }
 
     #[test]

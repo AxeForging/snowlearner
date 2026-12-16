@@ -266,8 +266,13 @@ from it; then the card offers **Meus temas** (*My topics*), which gives back exa
 ticked before (`practicing_set` and `topics_before_set` in the config keep them across restarts). The
 card also answers the keyboard: ← → or Tab pick a button, Enter presses it, Esc closes. Like the
 [card of what changed](#whats-new), it does not take the keyboard from the program you are using. A
-lesson from a set names it in the caption's corner ("suas lições: Plantão de SRE"). A set lesson added
-while you answer waits for that lesson to end; it never cuts the question on screen.
+set lesson added while you answer waits for that lesson to end; it never cuts the question on screen.
+
+Your own lessons carry one mark, a star before the set's name (**★ Plantão de SRE**), everywhere
+they show (#651): the caption's corner, the HUD line with the ticked topics, the card of new lessons,
+*Minhas lições*, the *Tema* row in JOGO and the questions per topic in PROGRESSO. In the topic checklist your
+sets come after the app's topics, under their own **Suas lições** (*Your lessons*) header, each named
+by the set (by the set and the topic when a set has two). The header is no row: the cursor skips it.
 
 ![the card of new lessons, Practice now, and a lesson from the set](img/newlessons.webp)
 

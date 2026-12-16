@@ -3,6 +3,7 @@
 //! yet, how to make some. Pure: the app reads the files and the history.
 
 use super::menu::Key;
+use crate::lang::text;
 use crate::lang::{Native, T};
 use crate::learn::deck::{Deck, Phrase, SetInfo};
 use crate::learn::path;
@@ -86,7 +87,7 @@ impl Browser {
     pub fn heading(&self, sets: &[SetRow], n: Native) -> String {
         match self.view {
             View::Sets => T::ItemMyLessons.get(n).to_string(),
-            View::Actions(i) => sets.get(i).map_or_else(String::new, |s| s.title.clone()),
+            View::Actions(i) => sets.get(i).map_or_else(String::new, |s| text::mine(&s.title)),
             View::Confirm(i) => T::MyLessonsDeleteAsk.fill(n, &[&sets.get(i).map_or("", |s| s.title.as_str())]),
         }
     }
@@ -108,7 +109,7 @@ impl Browser {
             View::Sets => sets
                 .iter()
                 .map(|s| Line {
-                    text: s.title.clone(),
+                    text: text::mine(&s.title),
                     right: format!("{}/{}", s.learned, s.lessons),
                     tick: Some(s.on),
                 })
@@ -265,7 +266,7 @@ mod tests {
     fn a_set_row_shows_its_tick_and_progress() {
         let sets = [set("sre", true, 4, 10), set("dba", false, 0, 6)];
         let lines = Browser::new().lines(&sets, Native::PtBr);
-        assert_eq!((lines[0].text.as_str(), lines[0].right.as_str(), lines[0].tick), ("SRE", "4/10", Some(true)));
+        assert_eq!((lines[0].text.as_str(), lines[0].right.as_str(), lines[0].tick), ("★ SRE", "4/10", Some(true)));
         assert_eq!(lines[1].tick, Some(false));
     }
 
@@ -284,7 +285,7 @@ mod tests {
         let mut b = Browser::new();
         assert_eq!(b.key(Key::Enter, &sets), Outcome::None);
         assert_eq!(b.view, View::Actions(0));
-        assert_eq!(b.heading(&sets, Native::En), "SRE");
+        assert_eq!(b.heading(&sets, Native::En), "★ SRE", "the set's own view carries the mark");
         assert_eq!(b.lines(&sets, Native::En)[0].text, T::MyLessonsTurnOff.get(Native::En));
         assert_eq!(b.key(Key::Enter, &sets), Outcome::Toggle("sre".into()));
         b.key(Key::Down, &sets);

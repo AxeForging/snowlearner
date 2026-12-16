@@ -320,6 +320,15 @@ impl List {
     }
 }
 
+/// A row of the topic checklist: "all topics", a topic (its place in
+/// `Menu::topics`), or the header over the learner's own sets (#651).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TopicRow {
+    All,
+    Topic(usize),
+    Yours,
+}
+
 /// Every value of one setting as the settings it would make, in order.
 fn each<V>(s: &Settings, values: impl IntoIterator<Item = V>, set: impl Fn(&mut Settings, V)) -> Vec<Settings> {
     values
@@ -446,7 +455,15 @@ fn meter(c: &mut Canvas, x: i32, y: i32, w: i32, t: Tally) {
 
 /// The question exercise's boxes per topic (#228), from `y` down: as many
 /// topics as fit above the footer, the rest counted in one line.
-fn draw_questions(c: &mut Canvas, p: &Progress, mut y: i32, n: Native, [ink, dim, accent]: [Rgba; 3]) -> i32 {
+/// Each topic is named by `name` (a set's with the mark, #651).
+fn draw_questions(
+    c: &mut Canvas,
+    p: &Progress,
+    mut y: i32,
+    n: Native,
+    name: impl Fn(&str) -> String,
+    [ink, dim, accent]: [Rgba; 3],
+) -> i32 {
     let all = p.questions_total();
     let head = T::QuestionsPanelHead.fill(n, &[&all.conquered, &all.review]);
     font::draw(c, 6, y - 2, &fit(&head, WIDTH - 12), hex(0xffd64a));
@@ -458,7 +475,7 @@ fn draw_questions(c: &mut Canvas, p: &Progress, mut y: i32, n: Native, [ink, dim
     let shown = if p.questions.len() > room { room.saturating_sub(1) } else { p.questions.len() };
     for (key, t) in p.questions.iter().take(shown) {
         y += ROW_H - 1;
-        font::draw(c, 10, y - 2, &fit(&topic(n, key), 110), ink);
+        font::draw(c, 10, y - 2, &fit(&name(key), 110), ink);
         meter(c, 124, y + 3, 56, t.as_tally());
         let num = format!("{}/{}", t.conquered, t.total);
         font::draw(c, WIDTH - font::text_width(&num) - 6, y - 2, &num, accent);
@@ -630,7 +647,7 @@ impl Menu {
             ),
             // ← → pick one topic at a time; the checklist ticks several.
             Item::Topic => {
-                let one = self.topics.iter().map(|t| vec![t.key.clone()]);
+                let one = self.topic_order().into_iter().map(|i| vec![self.topics[i].key.clone()]);
                 each(s, std::iter::once(Vec::new()).chain(one), |c, t| c.topics = t)
             }
             Item::Level => each(s, LEVELS, |c, l| c.max_level = l.to_string()),
@@ -767,13 +784,44 @@ impl Menu {
 
     /// Rows of an open list: "all topics" plus each topic, or every option.
     fn list_len(&self, item: Item, s: &Settings) -> usize {
-        if item == Item::Topic { self.topics.len() + 1 } else { self.choices(item, s).len() }
+        if item == Item::Topic { self.topic_rows().len() } else { self.choices(item, s).len() }
+    }
+
+    /// The topics in the order they are listed: the deck's own, then the
+    /// learner's sets (#651).
+    fn topic_order(&self) -> Vec<usize> {
+        let (yours, deck): (Vec<usize>, Vec<usize>) =
+            (0..self.topics.len()).partition(|&i| self.topics[i].set.is_some());
+        deck.into_iter().chain(yours).collect()
+    }
+
+    /// The checklist's rows: "all topics", the deck's topics, then, under
+    /// their header, the learner's own sets (#651).
+    fn topic_rows(&self) -> Vec<TopicRow> {
+        let order = self.topic_order();
+        let deck = order.iter().take_while(|&&i| self.topics[i].set.is_none()).count();
+        let mut rows = vec![TopicRow::All];
+        rows.extend(order[..deck].iter().map(|&i| TopicRow::Topic(i)));
+        if deck < order.len() {
+            rows.push(TopicRow::Yours);
+            rows.extend(order[deck..].iter().map(|&i| TopicRow::Topic(i)));
+        }
+        rows
+    }
+
+    /// A topic as the panel names it: a set's with the mark (#651).
+    fn topic_name(&self, n: Native, key: &str) -> String {
+        match self.topics.iter().find(|t| t.key == key).and_then(|t| t.set.as_deref()) {
+            Some(set) => text::mine(set),
+            None => topic(n, key),
+        }
     }
 
     /// Enter on a choice row: its list opens on the current option.
     fn open_list(&mut self, item: Item, s: &Settings) {
         let cursor = if item == Item::Topic {
-            s.topics.first().and_then(|t| self.topics.iter().position(|k| &k.key == t)).map_or(0, |i| i + 1)
+            let first = s.topics.first().and_then(|t| self.topics.iter().position(|k| &k.key == t));
+            first.and_then(|i| self.topic_rows().iter().position(|r| *r == TopicRow::Topic(i))).unwrap_or(0)
         } else {
             self.current(item, s, &self.choices(item, s)).unwrap_or(0)
         };
@@ -787,10 +835,12 @@ impl Menu {
     fn pick(&mut self, row: usize, s: &mut Settings) -> Action {
         let Some(list) = self.list else { return Action::None };
         if list.item == Item::Topic {
-            match row.checked_sub(1).and_then(|i| self.topics.get(i)) {
-                None => s.topics.clear(),
-                Some(clicked) => {
-                    let ticked = |t: &String| s.topics.contains(t) != (*t == clicked.key);
+            match self.topic_rows().get(row) {
+                Some(TopicRow::Yours) | None => return Action::None,
+                Some(TopicRow::All) => s.topics.clear(),
+                Some(TopicRow::Topic(i)) => {
+                    let clicked = &self.topics[*i].key;
+                    let ticked = |t: &String| s.topics.contains(t) != (t == clicked);
                     s.topics = self.topics.iter().map(|t| &t.key).filter(|t| ticked(t)).cloned().collect();
                 }
             }
@@ -816,8 +866,14 @@ impl Menu {
             return Action::None;
         }
         match key {
-            Key::Up => list.cursor = (list.cursor.min(n - 1) + n - 1) % n,
-            Key::Down => list.cursor = (list.cursor + 1) % n,
+            Key::Up | Key::Down => {
+                let step = if key == Key::Up { n - 1 } else { 1 };
+                list.cursor = (list.cursor.min(n - 1) + step) % n;
+                // The header over the learner's sets is no row to stop on (#651).
+                if list.item == Item::Topic && self.topic_rows().get(list.cursor) == Some(&TopicRow::Yours) {
+                    list.cursor = (list.cursor + step) % n;
+                }
+            }
             Key::Enter => return self.pick(list.cursor.min(n - 1), s),
             Key::Esc | Key::Tab => {
                 self.list = None;
@@ -986,6 +1042,9 @@ impl Menu {
             let Some(row) = shown.map(|r| list.top + r).filter(|r| *r < self.list_len(list.item, s)) else {
                 return Action::None;
             };
+            if list.item == Item::Topic && self.topic_rows().get(row) == Some(&TopicRow::Yours) {
+                return Action::None;
+            }
             self.list = Some(List { cursor: row, ..list });
             return self.pick(row, s);
         }
@@ -1076,10 +1135,12 @@ impl Menu {
             Item::Native => language_name(n, n.code()),
             Item::Language => language_name(n, &s.learning),
             Item::Commitment => s.commitment.label(n).into(),
-            Item::Topic => topics_label(n, &s.topics).unwrap_or_else(|| T::AllTopicsShort.get(n).into()),
+            Item::Topic => {
+                topics_label(n, &s.topics, |k| self.topic_name(n, k)).unwrap_or_else(|| T::AllTopicsShort.get(n).into())
+            }
             Item::MyLessons => match self.sets.as_slice() {
                 [] => T::MyLessonsNone.get(n).into(),
-                [one] => one.title.clone(),
+                [one] => text::mine(&one.title),
                 all => T::MyLessonsCount.fill(n, &[&all.len()]),
             },
             Item::Level if s.max_level == PRE_A1 => T::LevelBeginner.get(n).into(),
@@ -1240,7 +1301,7 @@ impl Menu {
         if p.questions.is_empty() {
             return y - 2 + font::LINE_H;
         }
-        draw_questions(c, p, y + ROW_H + 1, n, [ink, dim, accent])
+        draw_questions(c, p, y + ROW_H + 1, n, |k| self.topic_name(n, k), [ink, dim, accent])
     }
 
     /// Row `row` of an open list: its text, whether it is the current option
@@ -1262,12 +1323,16 @@ impl Menu {
         if item != Item::Topic {
             return (self.value(item, &options[row]), Some(row) == self.current(item, s, options), None);
         }
-        match row.checked_sub(1).and_then(|i| self.topics.get(i)) {
-            None => {
+        match self.topic_rows().get(row).copied().unwrap_or(TopicRow::All) {
+            TopicRow::All => {
                 let sum = self.topics.iter().fold((0, 0), |(p, q), t| (p + t.phrases, q + t.questions));
                 (T::AllTopics.get(n).into(), s.topics.is_empty(), Some(sum))
             }
-            Some(t) => (topic(n, &t.key), s.topics.contains(&t.key), Some((t.phrases, t.questions))),
+            TopicRow::Yours => (T::YourLessons.get(n).into(), false, None),
+            TopicRow::Topic(i) => {
+                let t = &self.topics[i];
+                (self.topic_name(n, &t.key), s.topics.contains(&t.key), Some((t.phrases, t.questions)))
+            }
         }
     }
 
@@ -1405,8 +1470,17 @@ impl Menu {
                 font::draw(c, x, TOP - 2, &hint, dim);
             }
         }
+        let rows = if checklist { self.topic_rows() } else { Vec::new() };
         for row in list.top..(list.top + LIST_ROWS).min(len) {
             let y = LIST_TOP + (row - list.top) as i32 * ROW_H;
+            if rows.get(row) == Some(&TopicRow::Yours) {
+                // The header over the learner's own sets (#651): a label and a rule, no box.
+                let head = T::YourLessons.get(n);
+                font::draw(c, 10, y - 2, head, gold);
+                let x = 10 + font::text_width(head) + 6;
+                c.rect(x, y + ROW_H / 2, right - 4 - x, 1, dim);
+                continue;
+            }
             let here = row == list.cursor;
             if here {
                 c.rect(2, y, right - 1, ROW_H, sel_bg);
@@ -1603,7 +1677,12 @@ mod tests {
     use super::*;
 
     fn count(key: &str, phrases: usize, questions: usize) -> TopicCount {
-        TopicCount { key: key.into(), phrases, questions }
+        TopicCount { key: key.into(), phrases, questions, set: None }
+    }
+
+    /// A topic from one of the learner's own sets, named `title` (#651).
+    fn yours(key: &str, title: &str, phrases: usize) -> TopicCount {
+        TopicCount { set: Some(title.into()), ..count(key, phrases, 0) }
     }
 
     fn menu() -> Menu {
@@ -2742,6 +2821,49 @@ mod tests {
         s.validate().unwrap();
     }
 
+    /// #651: the learner's own sets come after the deck's topics, under
+    /// their own header, each named by the set with the mark. The header is
+    /// no topic: the cursor skips it and a click on it ticks nothing.
+    #[test]
+    fn your_own_lessons_are_listed_apart_under_their_header_with_the_mark() {
+        let mut m = menu();
+        m.topics.insert(1, yours("plantão de sre", "Plantão de SRE", 6));
+        let mut s = Settings::default();
+        select(&mut m, Item::Topic);
+        m.key(Key::Enter, &mut s);
+        assert_eq!(list_texts(&m, &s), ["todos os temas", "trabalho", "viagem", "Suas lições", "★ Plantão de SRE"]);
+        assert_eq!(m.list_row(Item::Topic, 4, &s, &[]).2, Some((6, 0)), "the set's counts as any topic's");
+        for _ in 0..3 {
+            m.key(Key::Down, &mut s);
+        }
+        assert_eq!(m.list.unwrap().cursor, 4, "Down from the last topic skips the header to the set");
+        assert_eq!(m.key(Key::Enter, &mut s), Action::Changed(Item::Topic));
+        assert_eq!(s.topics, ["plantão de sre"], "the tick goes to the set's topic");
+        assert_eq!(m.value(Item::Topic, &s), "★ Plantão de SRE", "the topic row names the set too");
+        m.key(Key::Up, &mut s);
+        assert_eq!(m.list.unwrap().cursor, 2, "Up skips the header back");
+        assert_eq!(m.click(60, LIST_TOP + 3 * ROW_H + 4, &mut s), Action::None, "the header ticks nothing");
+        assert_eq!(s.topics, ["plantão de sre"]);
+        assert_eq!(m.list.unwrap().cursor, 2, "and the cursor stays where it was");
+        s.native = Native::En;
+        assert_eq!(list_texts(&m, &s)[3], "Your lessons");
+        m.key(Key::Esc, &mut s);
+        s.topics.clear();
+        m.key(Key::Right, &mut s);
+        m.key(Key::Right, &mut s);
+        m.key(Key::Right, &mut s);
+        assert_eq!(s.topics, ["plantão de sre"], "← → go through the deck's topics, then yours");
+        let canvas = render(&m, &s);
+        m.key(Key::Enter, &mut s);
+        let open = render(&m, &s);
+        assert_ne!(canvas.bytes(), open.bytes());
+        if let Ok(dir) = std::env::var("SNOWLEARNER_PANEL_PNG") {
+            let dir = std::path::Path::new(&dir);
+            crate::render::png_out::write(&open, 3, &dir.join("panel-topics-yours.png")).unwrap();
+            crate::render::png_out::write(&canvas, 3, &dir.join("panel-game-yours.png")).unwrap();
+        }
+    }
+
     #[test]
     fn checklist_ticks_by_click_keep_deck_order_and_drop_topics_not_offered() {
         let mut m = menu();
@@ -3020,7 +3142,7 @@ mod tests {
         let s = Settings::default();
         assert_eq!(m.value(Item::MyLessons, &s), "nenhuma");
         m.sets = vec![set("sre", true)];
-        assert_eq!(m.value(Item::MyLessons, &s), "SRE");
+        assert_eq!(m.value(Item::MyLessons, &s), "★ SRE", "one set: its name, with the mark");
         m.sets.push(set("dba", false));
         assert_eq!(m.value(Item::MyLessons, &s), "2 conjuntos");
     }

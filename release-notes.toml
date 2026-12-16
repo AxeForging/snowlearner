@@ -17,6 +17,9 @@
 # How to write one, with a bad example: docs/development.md#release-notes
 
 ["0.1.122"]
+improvement = [
+  { pt-BR = "Suas lições levam a marca ★ em todo lugar e ficam juntas na lista de temas.", en = "Your own lessons carry a ★ mark everywhere and sit together in the topic list." },
+]
 fix = [
   { pt-BR = "No GNOME, a bolinha e os cartões voltam a aparecer por cima das janelas.", en = "On GNOME, the orb and the cards show above other windows again." },
   { pt-BR = "No Wayland, os cartões do app não roubam mais seu teclado: esperam você voltar ao app.", en = "On Wayland, the app's cards no longer take your keyboard: they wait until you come back." },
