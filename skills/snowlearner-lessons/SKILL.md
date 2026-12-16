@@ -14,7 +14,7 @@ a file, never sees TOML, ids or paths, and never needs to know the word "pack". 
 
 - Talk in the learner's **native** language (`native` from `pack context`: `pt-BR` or `en`),
   **every line you write to them**, including short status lines between steps ("Instalando…",
-  "Pronto"). Lesson text in the target language stays in the target language.
+  "Pronto") and the one-line description you give each command you run (the learner sees it). Lesson text in the target language stays in the target language.
 - Ask **one question at a time**. When there is a choice, offer it as options (use your
   ask-question tool if you have one), plus a free answer.
 - At most **8 interview questions** in total. Never ask what `pack context` already says
