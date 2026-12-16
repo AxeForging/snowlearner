@@ -436,10 +436,15 @@ impl Mage {
         if (self.t * 8.0) as i32 % 2 == 0 { 0.0 } else { 2.0 }
     }
 
+    /// On his snowboard: the ride after the away nudge, and every slide down a steep pile (#658).
+    fn on_board(&self) -> bool {
+        self.sliding || self.act == Act::Board
+    }
+
     fn origin(&self, feet_y: f32) -> (f32, f32) {
         let bob = match self.act {
-            Act::Walk if !self.sliding && (self.walk_t * 6.0).sin() < 0.0 => 1.0,
-            Act::Board => -2.0, // standing on the board
+            _ if self.on_board() => -2.0, // standing on the board
+            Act::Walk if (self.walk_t * 6.0).sin() < 0.0 => 1.0,
             _ => 0.0,
         };
         (self.x.round(), (feet_y - HEIGHT as f32 + bob).round())
@@ -502,7 +507,7 @@ impl Mage {
         let stagger_x = if self.act == Act::Stagger { ((time * 40.0).sin() * 1.5).round() } else { 0.0 };
         let bx = (ox + stagger_x) as i32;
         c.sprite(BODY, PAL, bx, oy as i32, flip);
-        let feet = if self.sliding || self.act == Act::Board {
+        let feet = if self.on_board() {
             FEET_SLIDE
         } else if self.act == Act::Walk || self.moving {
             FEET[1 + ((self.walk_t * 6.0) as usize % 2)]
@@ -510,7 +515,7 @@ impl Mage {
             FEET[0]
         };
         c.sprite(&[feet], PAL, bx, oy as i32 + 21, flip);
-        if self.act == Act::Board {
+        if self.on_board() {
             draw_board(c, bx, oy as i32 + 22, flip);
         }
         if self.blink > 0.0 || self.act == Act::Stagger {
@@ -761,6 +766,29 @@ mod tests {
         assert!(c.bytes().chunks(4).all(|p| p[3] == 0 || p[3] == 255), "1-bit alpha");
         assert!(c.opaque_in(8, 30, 24, 2) >= 16, "a deck under the boots, wider than him");
         assert_eq!(c.opaque_in(0, 32, 40, 8), 0, "on the snow, not in it");
+    }
+
+    #[test]
+    fn he_stands_on_the_snowboard_on_every_frame_of_a_slide() {
+        let draw = |m: &Mage, t: f32| {
+            let mut c = Canvas::new(40, 40);
+            m.draw(&mut c, 32.0, t);
+            c
+        };
+        let mut m = Mage::new(10.0);
+        m.sliding = true;
+        for act in [Act::Walk, Act::Charge, Act::Throw] {
+            m.act = act;
+            for t in [0.0, 0.1, 0.2, 0.3] {
+                let c = draw(&m, t);
+                assert!(c.opaque_in(8, 30, 24, 2) >= 16, "{act:?} at {t}: a deck under the boots");
+                assert_eq!(c.opaque_in(0, 32, 40, 8), 0, "on the snow, not in it");
+            }
+        }
+        m.act = Act::Walk;
+        let on_board = draw(&m, 0.0).opaque_in(8, 30, 24, 3);
+        m.sliding = false;
+        assert!(draw(&m, 0.0).opaque_in(8, 30, 24, 3) + 8 <= on_board, "walking: no board");
     }
 
     /// #598: the throw of each spell size, and of each form.
