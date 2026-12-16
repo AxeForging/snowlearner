@@ -5,6 +5,9 @@
 //! A slide is a run with momentum (#384): it gains speed going down, keeps
 //! it on the flat and climbs the next relief as far as that speed carries,
 //! never above where it started. The frost mage's snowboard rides the same way.
+//!
+//! Fast over a crest, a rider leaves the snow (#660): he flies in one arc
+//! under `JUMP_GRAVITY` and lands to carry on at the speed he had.
 
 use super::snow::Snow;
 
@@ -32,6 +35,21 @@ pub const MAX_RUN_S: f32 = 4.0;
 /// A run ending at least this fast (px/s) ends fast; into the screen's edge,
 /// half as fast is enough (a crash).
 const FAST_END: f32 = 30.0;
+/// The jump (#660), all design judgment. Speed (px/s) a rider needs at a crest
+/// to leave the snow: a little under half the top speed, so a slow climb over
+/// a crest stays on the snow and a fast run off a ramp flies.
+pub const JUMP_SPEED: f32 = 28.0;
+/// The jump's gravity (px/s²), close to the scene's other arcs but floatier:
+/// off a ramp of `SLOPE` at `V_MAX` he rises 7.5 px, about half his height.
+pub const JUMP_GRAVITY: f32 = 60.0;
+/// The highest a jump rises above its crest (px): a steep ramp at top speed
+/// would throw him off the screen's scale.
+pub const MAX_JUMP: f32 = 12.0;
+/// A lift under this (px) would not be seen: he stays on the snow.
+const MIN_JUMP: f32 = 1.0;
+/// A ramp must climb more than this (px/px) over `REACH`: one pixel up is a
+/// bump in the snow (a flake that settled), not a ramp, and throws nobody.
+const MIN_RAMP: f32 = 1.0 / REACH;
 
 /// A rider's run: where it heads, its momentum and the height it started at.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -43,6 +61,20 @@ pub struct Run {
     /// The last frame turned back without moving: a second turn in a row
     /// means both ways climb above the start, and the run is over (#453).
     turned: bool,
+    /// How far (px of the view) he has gone on the snow since the run
+    /// started, turned or landed: a ramp he never rode up throws nobody.
+    travelled: f32,
+    /// In the air after a crest, `None` on the snow.
+    air: Option<Air>,
+}
+
+/// A rider in the air: his height above the ground line and how fast it
+/// rises (px and px/s of the view), and how high above the snow that is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Air {
+    y: f32,
+    climb: f32,
+    above: f32,
 }
 
 /// How a run ended: `fast` when still quick, or stopped by the screen's edge.
@@ -60,7 +92,18 @@ impl Run {
             start,
             t: 0.0,
             turned: false,
+            travelled: 0.0,
+            air: None,
         }
+    }
+
+    /// How high above the snow he is (px of the view): 0 on the snow.
+    pub fn air(&self) -> f32 {
+        self.air.map_or(0.0, |a| a.above)
+    }
+
+    pub fn airborne(&self) -> bool {
+        self.air.is_some()
     }
 
     pub fn speed(&self) -> f32 {
@@ -71,18 +114,28 @@ impl Run {
     /// next, or how the run ended. Going down adds momentum, every px costs
     /// some; a step that would rise above the start turns them back (they
     /// coast back down), so they never end up higher than they began.
+    /// Fast over a crest, they jump (`take_off`); in the air nothing slows
+    /// them, and the run's clock runs on but ends it only on the snow.
     /// `view` is how many scene pixels make one pixel of the 270-row view
     /// the numbers here are tuned on: a run looks the same at any
     /// `pixel_scale` (#181), as fast on screen and as far up the next pile.
     pub fn step(&mut self, snow: &Snow, x: f32, lo: f32, hi: f32, dt: f32, view: f32) -> Result<f32, End> {
         self.t += dt;
         let speed = self.speed();
-        if self.t > MAX_RUN_S || speed < V_STOP {
+        if self.air.is_none() && (self.t > MAX_RUN_S || speed < V_STOP) {
             return Err(End { fast: speed >= FAST_END });
         }
         let to = x + self.dir * speed * view * dt;
         if to < lo || to > hi {
             return Err(End { fast: speed >= FAST_END / 2.0 }); // into the screen's edge: a crash
+        }
+        if let Some(a) = self.air {
+            // One parabola: exact for any `dt`, so the arc never drifts.
+            let y = a.y + a.climb * dt - JUMP_GRAVITY * dt * dt / 2.0;
+            let above = y - snow.height_at(to) / view;
+            // Feet on the snow again: he lands at the speed he had.
+            self.air = (above > 0.0).then_some(Air { y, climb: a.climb - JUMP_GRAVITY * dt, above });
+            return Ok(to);
         }
         let (here, there) = (snow.height_at(x), snow.height_at(to));
         if there > self.start {
@@ -92,12 +145,43 @@ impl Run {
             }
             self.turned = true;
             self.dir = -self.dir;
+            self.travelled = 0.0;
             return Ok(x);
         }
         self.turned = false;
         let (drop, went) = ((here - there) / view, (to - x).abs() / view);
         self.momentum = (self.momentum + GRAVITY * drop - FRICTION * went).min(V_MAX * V_MAX / 2.0);
+        self.travelled += went;
+        self.air = self.take_off(snow, x, to, speed, view);
+        if self.air.is_some() {
+            self.travelled = 0.0;
+        }
         Ok(to)
+    }
+
+    /// The jump off a crest this frame went over, if any: the highest column
+    /// between `x` and `to` with no higher snow `REACH` px ahead, reached up a
+    /// ramp he rode. He leaves it at `speed` times the ramp's slope, measured
+    /// over `REACH` px behind it (never over one bumpy column) and steeper
+    /// than `MIN_RAMP`.
+    fn take_off(&self, snow: &Snow, x: f32, to: f32, speed: f32, view: f32) -> Option<Air> {
+        let reach = REACH * view;
+        if speed < JUMP_SPEED || self.travelled < REACH {
+            return None;
+        }
+        let went = (to - x).abs();
+        let top = (1..=went.ceil() as i32)
+            .map(|i| x + self.dir * (i as f32).min(went))
+            .reduce(|best, c| if snow.height_at(c) > snow.height_at(best) { c } else { best })?;
+        let peak = snow.height_at(top);
+        let crest = (1..=reach.round() as i32).all(|i| snow.height_at(top + self.dir * i as f32) <= peak);
+        let ramp = (peak - snow.height_at(top - self.dir * reach)) / reach;
+        let climb = (speed * ramp).min((2.0 * JUMP_GRAVITY * MAX_JUMP).sqrt());
+        (crest && ramp > MIN_RAMP && climb * climb / (2.0 * JUMP_GRAVITY) >= MIN_JUMP).then(|| Air {
+            y: peak / view,
+            climb,
+            above: (peak - snow.height_at(to)) / view,
+        })
     }
 }
 
@@ -266,6 +350,135 @@ mod tests {
                 assert!(line.len() <= 24, "{line}");
             }
         }
+    }
+
+    /// #660: a run at `speed` whose feet are one column before the crest of a
+    /// ramp rising `slope` px per column to 40 px deep at column 100; past it,
+    /// a flat 30 px deep to land on. Every frame until the run ends: (x,
+    /// height of the feet above the ground line, in the air), and the end.
+    fn off_a_crest(speed: f32, slope: f32, mut run: Run) -> (Vec<(f32, f32, bool)>, End) {
+        let s = pile(400, 80.0, |i| if i <= 100.0 { 40.0 - (100.0 - i) * slope } else { 30.0 });
+        run.momentum = speed * speed / 2.0;
+        run.start = 40.0;
+        let (mut x, mut path) = (99.0, vec![]);
+        loop {
+            match run.step(&s, x, 0.0, 399.0, 1.0 / 30.0, 1.0) {
+                Ok(to) => {
+                    x = to;
+                    path.push((x, s.height_at(x) + run.air(), run.airborne()));
+                }
+                Err(end) => return (path, end),
+            }
+        }
+    }
+
+    /// A run that rode up the ramp before reaching it.
+    fn riding(dir: f32) -> Run {
+        Run { travelled: REACH, ..Run::new(dir, V_MAX, 40.0) }
+    }
+
+    /// How high above the crest the jump went (px), 0 when it never left the snow.
+    fn jump(speed: f32, slope: f32) -> f32 {
+        let (path, _) = off_a_crest(speed, slope, riding(1.0));
+        path.iter().filter(|p| p.2).map(|p| p.1 - 40.0).fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn at_top_speed_off_a_steep_ramp_he_jumps_about_half_his_height() {
+        let high = jump(V_MAX, SLOPE);
+        assert!((6.0..=12.0).contains(&high), "{high} px");
+        assert!(high * 2.0 <= crate::scene::warrior::HEIGHT as f32 * 1.5, "about half the warrior: {high}");
+    }
+
+    #[test]
+    fn slower_jumps_lower_and_below_the_take_off_speed_not_at_all() {
+        let (fast, half) = (jump(V_MAX, SLOPE), jump(V_MAX / 2.0, SLOPE));
+        assert!(half > 0.0 && half < fast, "half speed {half}, top speed {fast}");
+        assert_eq!(jump(JUMP_SPEED - 1.0, SLOPE), 0.0, "too slow to leave the snow");
+        assert_eq!(jump(V_MAX, MIN_RAMP), 0.0, "one pixel up is a bump, not a ramp");
+    }
+
+    #[test]
+    fn a_steeper_ramp_never_throws_him_above_the_highest_jump() {
+        let high = jump(V_MAX, 1.0);
+        assert!(high > jump(V_MAX, SLOPE) && high <= MAX_JUMP, "{high} px");
+    }
+
+    #[test]
+    fn over_a_flat_crest_nobody_leaves_the_snow() {
+        assert_eq!(jump(V_MAX, 0.0), 0.0, "flat up to the edge");
+        let flat = pile(200, 40.0, |_| 10.0);
+        let (mut run, mut x, mut frames) = (Run { travelled: REACH, ..Run::new(1.0, V_MAX, 10.0) }, 20.0, 0);
+        while let Ok(to) = run.step(&flat, x, 0.0, 199.0, 1.0 / 30.0, 1.0) {
+            assert!(!run.airborne(), "in the air at {to}");
+            (x, frames) = (to, frames + 1);
+        }
+        assert!(frames > 10, "a run on the flat: {frames} frames");
+    }
+
+    #[test]
+    fn a_ramp_he_never_rode_up_throws_nobody() {
+        // A snowboard kick right below the crest: no run up the ramp yet.
+        let (path, _) = off_a_crest(V_MAX, SLOPE, Run::new(1.0, V_MAX, 40.0));
+        assert!(path.iter().all(|p| !p.2), "{path:?}");
+    }
+
+    #[test]
+    fn in_the_air_his_height_follows_one_parabola_under_the_jump_gravity() {
+        let (path, _) = off_a_crest(V_MAX, SLOPE, riding(1.0));
+        let flight: Vec<f32> = path.iter().take_while(|p| p.2).map(|p| p.1).collect();
+        assert!(flight.len() >= 10, "{} frames in the air", flight.len());
+        let dt = 1.0 / 30.0;
+        for w in flight.windows(3) {
+            let curve = w[0] - 2.0 * w[1] + w[2];
+            assert!((curve + JUMP_GRAVITY * dt * dt).abs() < 1e-3, "{curve} in {flight:?}");
+        }
+        assert!(path.iter().all(|p| p.1 >= 30.0), "never below the snow");
+    }
+
+    /// #384 and #453 still end the run on the snow, and a landing below the
+    /// start is no turn back: the rule holds on the ground only.
+    #[test]
+    fn he_lands_below_where_he_started_and_the_run_goes_on_and_ends() {
+        let (path, end) = off_a_crest(V_MAX, SLOPE, riding(1.0));
+        let landed = path.iter().position(|p| !p.2).expect("lands");
+        assert!(landed > 0, "took off first");
+        let after = &path[landed..];
+        assert!(after.len() > 10 && after.iter().all(|p| !p.2), "rides on, on the snow");
+        assert!(after.windows(2).all(|w| w[1].0 > w[0].0), "the same way, never turned back");
+        assert!(after.iter().all(|p| p.1 == 30.0), "on the snow below the start of 40");
+        assert!(!end.fast, "coasts to a stop on the flat");
+        // Facing the other way, off the same ramp mirrored: the same jump.
+        let s = pile(400, 80.0, |i| if i >= 300.0 { 40.0 - (i - 300.0) * SLOPE } else { 30.0 });
+        let (mut run, mut x, mut high) = (riding(-1.0), 301.0, 0.0_f32);
+        while let Ok(to) = run.step(&s, x, 0.0, 399.0, 1.0 / 30.0, 1.0) {
+            x = to;
+            high = high.max(run.air() + s.height_at(x) - 40.0);
+        }
+        assert!((high - jump(V_MAX, SLOPE)).abs() < 0.5, "{high}");
+    }
+
+    #[test]
+    fn the_time_in_the_air_counts_and_ends_the_run_once_he_lands() {
+        let late = Run { t: MAX_RUN_S - 0.1, ..riding(1.0) };
+        let (path, end) = off_a_crest(V_MAX, SLOPE, late);
+        let flight = path.iter().filter(|p| p.2).count();
+        assert!(flight > 3, "the jump still happens");
+        assert_eq!(path.len(), flight + 1, "ends at the first frame on the snow, never in the air");
+        assert!(end.fast);
+    }
+
+    #[test]
+    fn a_jump_into_the_screen_s_edge_ends_as_a_crash() {
+        let s = pile(130, 80.0, |i| if i <= 100.0 { 40.0 - (100.0 - i) * SLOPE } else { 30.0 });
+        let (mut run, mut x) = (riding(1.0), 99.0);
+        let end = loop {
+            match run.step(&s, x, 0.0, 129.0, 1.0 / 30.0, 1.0) {
+                Ok(to) => x = to,
+                Err(end) => break end,
+            }
+        };
+        assert!(end.fast && x <= 129.0, "a crash at {x}");
     }
 
     /// #453: in a dip, the next column is higher than the start whichever

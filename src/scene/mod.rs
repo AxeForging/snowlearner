@@ -255,13 +255,15 @@ pub struct Tally {
     pub mage_wins: u32,
     /// Angry meetings in the truce between duels (#600).
     pub angry: u32,
+    /// Riders who left the snow off a crest (#660).
+    pub jumps: u32,
 }
 
 impl std::fmt::Display for Tally {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(
             f,
-            "owl arrows {} (startled {}), right-answer arrows {}, opening arrows {}, duels {} (warrior {}, mage {}), angry meetings {}",
+            "owl arrows {} (startled {}), right-answer arrows {}, opening arrows {}, duels {} (warrior {}, mage {}), angry meetings {}, jumps {}",
             self.owl_arrows,
             self.owl_startled,
             self.answer_arrows,
@@ -269,7 +271,8 @@ impl std::fmt::Display for Tally {
             self.duels,
             self.warrior_wins,
             self.mage_wins,
-            self.angry
+            self.angry,
+            self.jumps
         )
     }
 }
@@ -799,7 +802,7 @@ impl Scene {
     }
 
     /// Where `who`'s feet are: held by the hand or falling from it, thrown by
-    /// a duel, or on the snow.
+    /// a duel, in the air off a crest (#660), or on the snow.
     fn feet_of(&self, who: hand::Who) -> f32 {
         let (lift, center) = match who {
             hand::Who::Mage => (self.lift_mage, self.mage.x + mage::WIDTH as f32 / 2.0),
@@ -812,7 +815,16 @@ impl Scene {
         lift.map(|l| l.y)
             .or_else(|| self.duel.feet(who, |x| self.feet_y(x)))
             .or(thrown)
-            .unwrap_or_else(|| self.feet_y(center))
+            .unwrap_or_else(|| self.feet_y(center) - self.air_of(who))
+    }
+
+    /// How high above the snow `who` is, in the air off a crest (#660).
+    fn air_of(&self, who: hand::Who) -> f32 {
+        let run = match who {
+            hand::Who::Mage => self.mage_run,
+            hand::Who::Warrior => self.warrior_run,
+        };
+        run.map_or(0.0, |r| r.air()) * view_scale(self.h)
     }
 
     /// Both are on their own, anywhere on the row (#604), with nothing else
@@ -1778,7 +1790,7 @@ impl Scene {
         };
         match mage_event {
             Some(mage::Event::Release { x, y }) => {
-                let feet = self.feet_y(self.mage.x + mage::WIDTH as f32 / 2.0);
+                let feet = self.feet_of(hand::Who::Mage); // in the air too (#660)
                 let (hx, hy) = (x, feet + y);
                 let n = if self.mage.volley { 3 } else { 1 };
                 for i in 0..n {
@@ -1832,7 +1844,7 @@ impl Scene {
         self.mage.sliding = !boarding && matches!(ride, Ride::At(_));
         let charge = self.mage.charge_level();
         if charge > 0.0 && self.rng.chance(0.8) {
-            let feet = self.feet_y(self.mage.x + mage::WIDTH as f32 / 2.0);
+            let feet = self.feet_y(self.mage.x + mage::WIDTH as f32 / 2.0) - self.air_of(hand::Who::Mage);
             let (hx, hy) = self.mage.hand(feet);
             let (a, r) = (self.rng.range(0.0, std::f32::consts::TAU), self.rng.range(8.0, 12.0) + charge * 3.0);
             let col = if self.rng.chance(0.5) { hex(0xffffff) } else { hex(0x9be8ff) };
@@ -2255,8 +2267,9 @@ impl Scene {
 
     /// One frame of `who`, standing at `x`: a run starts where the pile ahead
     /// is steep (`slide::steep`) and carries on with its momentum
-    /// (`slide::Run`, #384), kicking up a little snow. `can` false (lifted,
-    /// busy with something he does not do on the move) drops the run. Riding moves no snow.
+    /// (`slide::Run`, #384), kicking up a little snow while on it; fast over a
+    /// crest it jumps (#660). `can` false (lifted, busy with something he does
+    /// not do on the move) drops the run. Riding moves no snow.
     fn ride(&mut self, who: hand::Who, can: bool, x: f32, dt: f32) -> Ride {
         let (width, dir, margin, mut run) = match who {
             hand::Who::Mage => (mage::WIDTH, self.mage.dir, 2.0, self.mage_run.take()),
@@ -2272,8 +2285,14 @@ impl Scene {
             run = Some(slide::Run::new(dir, slide::V_START, self.snow.height_at(feet)));
             self.ambient_sound(Sound::Slide);
         }
+        let flying = run.is_some_and(|r| r.airborne());
         let ride = match run.as_mut() {
             Some(r) if can => match r.step(&self.snow, feet, lo, hi, dt, view_scale(self.h)) {
+                // In the air: no snow to kick up.
+                Ok(to) if r.airborne() => {
+                    self.tally.jumps += u32::from(!flying);
+                    Ride::At(to - half)
+                }
                 Ok(to) => {
                     let back = -r.dir;
                     if self.rng.chance(0.5) {
@@ -4921,6 +4940,76 @@ mod tests {
         }
         assert!(rode);
         assert_eq!(s.snow.total(), before);
+    }
+
+    /// #660: steps going down both ways from a plateau at column 120: a steep
+    /// drop, a kicker 2 px up, then a long gentle run-out to land on.
+    fn on_steps(seed: u64) -> Scene {
+        let mut s = Scene::new(240, 135, seed, Commitment::Steady.pace(), true);
+        (s.next_throw, s.next_summon, s.next_icicles, s.next_owl) = (1e6, 1e6, 1e6, 1e6);
+        for f in &mut s.flakes {
+            f.falling = false;
+        }
+        let (mut profile, mut top) = (vec![], 60.0_f32);
+        for (columns, slope) in [(15, 0.0), (20, 1.0), (4, -0.5), (60, 0.3), (40, 0.0)] {
+            for _ in 0..columns {
+                profile.push(top);
+                top -= slope;
+            }
+        }
+        s.snow = Snow::new(240, s.snow.cap());
+        for x in 0..240 {
+            let away = ((x as f32 - 120.0).abs() as usize).min(profile.len() - 1);
+            for _ in 0..profile[away].round() as i32 {
+                s.snow.add_grain(x as f32);
+            }
+        }
+        s
+    }
+
+    #[test]
+    fn both_riders_jump_off_a_crest_and_are_drawn_in_the_air() {
+        let mut s = on_steps(18);
+        let (mc, wc) = (130.0, 110.0);
+        s.mage.x = mc - mage::WIDTH as f32 / 2.0;
+        s.warrior.x = wc - warrior::WIDTH as f32 / 2.0;
+        s.mage_run = Some(slide::Run::new(1.0, slide::V_START, s.snow.height_at(mc)));
+        s.warrior_run = Some(slide::Run::new(-1.0, slide::V_START, s.snow.height_at(wc)));
+        let (mut mage_up, mut warrior_up) = (0.0_f32, 0.0_f32);
+        for _ in 0..(slide::MAX_RUN_S * 30.0) as i32 {
+            s.step(1.0 / 30.0);
+            let riders = [
+                (hand::Who::Mage, s.mage_run, s.mage.x + mage::WIDTH as f32 / 2.0),
+                (hand::Who::Warrior, s.warrior_run, s.warrior.x + warrior::WIDTH as f32 / 2.0),
+            ];
+            for (who, run, center) in riders {
+                let air = run.map_or(0.0, |r| r.air());
+                assert_eq!(s.feet_of(who), s.feet_y(center) - air, "{who:?} drawn at his height");
+                match who {
+                    hand::Who::Mage => mage_up = mage_up.max(air),
+                    hand::Who::Warrior => warrior_up = warrior_up.max(air),
+                }
+            }
+        }
+        assert!(mage_up > 3.0 && warrior_up > 3.0, "both flew: mage {mage_up}, warrior {warrior_up}");
+        assert_eq!(s.tally.jumps, 2, "one jump each");
+        assert!(s.mage_run.is_none() && s.warrior_run.is_none(), "both runs ended");
+    }
+
+    /// #660: every change a jump brings waits for someone in the air, so a
+    /// day without one is the day it was.
+    #[test]
+    fn without_a_crest_taken_at_speed_nobody_leaves_the_snow() {
+        for seed in [3, 18, 40] {
+            let mut s = snowed(seed, 0.8);
+            s.next_owl = 1e6;
+            for _ in 0..(60 * 30) {
+                s.step(1.0 / 30.0);
+                let flying = [s.mage_run, s.warrior_run].iter().flatten().any(|r| r.airborne());
+                assert!(!flying, "seed {seed}: in the air at {}", s.time);
+            }
+            assert_eq!(s.tally.jumps, 0);
+        }
     }
 
     #[test]
