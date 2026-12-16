@@ -20,6 +20,9 @@
 improvement = [
   { pt-BR = "Suas lições levam a marca ★ em todo lugar e ficam juntas na lista de temas.", en = "Your own lessons carry a ★ mark everywhere and sit together in the topic list." },
 ]
+fix = [
+  { pt-BR = "No GNOME, a bolinha e os cartões voltam a aparecer por cima das janelas.", en = "On GNOME, the orb and the cards show above other windows again." },
+]
 
 ["0.1.121"]
 improvement = [
