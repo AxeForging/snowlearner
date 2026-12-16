@@ -226,6 +226,25 @@ Dialogues are written in the decks as `[[dialogue]]` entries naming question fam
 order; English has the two interview ones and the daily stand-up (what you do today, any
 blockers, is it live yet).
 
+## Your own lessons
+
+Lessons on your own theme (your job, a hobby, a trip) come as a **lesson set**: one file that adds to
+the app's lessons under its own topic, never in their place. A set is written for one language and
+one native language, and goes through the same path as everything else: single words first.
+
+```sh
+snowlearner pack check sre.toml     # what is wrong, lesson by lesson; nothing is installed
+snowlearner pack add sre.toml       # check and add it; the running app shows it at once
+snowlearner pack list               # your sets, how many lessons per level, unfinished interviews
+snowlearner pack remove sre-on-call # delete it; your progress is kept if it comes back
+```
+
+`pack add` refuses a set it cannot show right (a lesson too long for its level, letters the app cannot
+draw, a built-in topic name…) and says what to change; a lesson the app or another set already teaches
+is only left out. Adding a set you already have needs `--replace`. To share a set, send the file:
+`pack add` prints the line to give a friend who speaks the same language. The format and the rules are
+in [spec 008](specs/008-lesson-sets.md).
+
 ## Your name
 
 **Your name**: on the first start the panel asks your first name (Esc skips it; the

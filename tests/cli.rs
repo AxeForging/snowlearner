@@ -1129,3 +1129,239 @@ fn a_new_version_that_does_not_start_is_replaced_by_the_previous_one() {
     left.sort();
     assert_eq!(left, ["snowlearner"]);
 }
+
+// ---------------------------------------------------------------- lesson sets (#620)
+
+/// A home whose config points `ipc_port` at a closed port: a `pack` command
+/// never reaches an app the developer has running.
+fn pack_home(extra: &str) -> Home {
+    let home = Home::new();
+    home.config(&format!("ipc_port = {}\n{extra}", free_port()));
+    home
+}
+
+fn set_src(id: &str, says: &[(&str, &str)]) -> String {
+    let mut src = format!("[pack]\nid = '{id}'\ntitle = 'Plantão de SRE'\nlanguage = 'en'\nnative = 'pt-BR'\n");
+    for (level, say) in says {
+        src.push_str(&format!(
+            "\n[[phrase]]\ntopic = 'plantão de sre'\nlevel = '{level}'\nsituation = 'O alarme toca.'\nsay = \"{say}\"\nmeaning = 'significado'\n"
+        ));
+    }
+    src
+}
+
+fn write(home: &Home, name: &str, src: &str) -> String {
+    let path = home.dir.path().join(name);
+    std::fs::write(&path, src).unwrap();
+    path.display().to_string()
+}
+
+fn installed(home: &Home, id: &str) -> std::path::PathBuf {
+    home.dir.path().join(format!("config/decks/packs/{id}.toml"))
+}
+
+#[test]
+fn pack_check_refuses_a_bad_set_and_lists_every_finding_as_json() {
+    let home = pack_home("");
+    let long = ["word"; 8].join(" ");
+    let file = write(
+        &home,
+        "set.toml",
+        &set_src("sre-on-call", &[("PRE-A1", "Pager"), ("A1", &long), ("A2", "Is breakfast included?")]),
+    );
+    let o = home.run(&["pack", "check", &file, "--json"]);
+    assert!(!o.status.success(), "a refusal exits non-zero");
+    let v: serde_json::Value = serde_json::from_str(&stdout(&o)).unwrap();
+    assert_eq!(v["ok"], false);
+    let codes: Vec<&str> = v["findings"].as_array().unwrap().iter().map(|f| f["code"].as_str().unwrap()).collect();
+    assert_eq!(codes, ["over_cap"], "a refused set stops at its refusals");
+    let f = &v["findings"][0];
+    assert_eq!((f["phrase"].as_u64(), f["field"].as_str(), f["refuses"].as_bool()), (Some(2), Some("say"), Some(true)));
+    assert!(f["message"].as_str().unwrap().contains("no A1 cabem 7"), "{f}");
+}
+
+#[test]
+fn pack_check_passes_with_warnings_only_and_says_so_in_plain_words() {
+    let home = pack_home("");
+    let file =
+        write(&home, "set.toml", &set_src("sre-on-call", &[("PRE-A1", "Pager"), ("A2", "Is breakfast included?")]));
+    let o = home.run(&["pack", "check", &file]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let out = stdout(&o);
+    assert!(out.contains("Lição 2 (Is breakfast included?): as lições do app já ensinam isso"), "{out}");
+    assert!(out.contains("Tudo certo: 1 lições prontas."), "{out}");
+    let json = home.run(&["pack", "check", &file, "--json"]);
+    let v: serde_json::Value = serde_json::from_str(&stdout(&json)).unwrap();
+    assert_eq!((v["ok"].as_bool(), v["lessons"].as_u64()), (Some(true), Some(1)));
+    assert_eq!(v["findings"][0]["code"], "duplicate_of_deck");
+    assert_eq!(v["findings"][0]["drops_lesson"], true);
+    assert!(!installed(&home, "sre-on-call").exists(), "check never installs");
+}
+
+#[test]
+fn pack_add_installs_a_set_that_list_and_decks_then_show() {
+    let home = pack_home("");
+    let file = write(&home, "set.toml", &set_src("sre-on-call", &[("PRE-A1", "Pager"), ("A1", "The pager went off")]));
+    let o = home.run(&["pack", "add", &file]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let out = stdout(&o);
+    assert!(out.contains("Adicionado: Plantão de SRE (português → inglês), 2 lições."), "{out}");
+    let dest = installed(&home, "sre-on-call");
+    assert!(
+        out.contains(&format!("snowlearner pack add {}", dest.display())),
+        "the share line names the installed file: {out}"
+    );
+    assert!(out.contains("O app não está aberto"), "no app running is not an error: {out}");
+    assert!(dest.exists());
+    let list = stdout(&home.run(&["pack", "list"]));
+    assert!(list.contains("Plantão de SRE [sre-on-call]") && list.contains("2 lições (PRE-A1 1 · A1 1)"), "{list}");
+    assert!(stdout(&home.run(&["decks"])).contains("The pager went off"));
+}
+
+#[test]
+fn a_set_whose_topic_the_app_took_later_still_loads_and_list_says_where_it_went() {
+    // Installed before a release brought a built-in topic of the same name: it must not vanish.
+    let home = pack_home("");
+    let src = set_src("sre-on-call", &[("PRE-A1", "Pager"), ("A1", "The pager went off")])
+        .replace("plantão de sre", "trabalho");
+    let dest = installed(&home, "sre-on-call");
+    std::fs::create_dir_all(dest.parent().unwrap()).unwrap();
+    std::fs::write(&dest, &src).unwrap();
+    assert!(
+        !home.run(&["pack", "check", &dest.display().to_string()]).status.success(),
+        "new sets still pick their own topic"
+    );
+    let list = stdout(&home.run(&["pack", "list"]));
+    assert!(list.contains("Plantão de SRE [sre-on-call]") && list.contains("2 lições"), "{list}");
+    assert!(list.contains("\"trabalho\" agora é um tema do app") && list.contains("\"plantão de sre\""), "{list}");
+    assert!(stdout(&home.run(&["decks"])).contains("The pager went off"));
+}
+
+#[test]
+fn pack_add_refuses_a_bad_set_and_writes_nothing() {
+    let home = pack_home("");
+    let src = set_src("sre-on-call", &[("PRE-A1", "Pager")]).replace("plantão de sre", "trabalho");
+    let o = home.run(&["pack", "add", &write(&home, "set.toml", &src)]);
+    assert!(!o.status.success());
+    assert!(stdout(&o).contains("o tema \"trabalho\" já existe no app"), "{}", stdout(&o));
+    assert!(stderr(&o).contains("O conjunto não foi adicionado"), "{}", stderr(&o));
+    assert!(!installed(&home, "sre-on-call").exists());
+}
+
+#[test]
+fn adding_the_same_set_again_needs_replace_and_keeps_the_old_one_until_then() {
+    let home = pack_home("");
+    home.run(&["pack", "add", &write(&home, "v1.toml", &set_src("sre-on-call", &[("PRE-A1", "Pager")]))]);
+    let v2 = write(&home, "v2.toml", &set_src("sre-on-call", &[("PRE-A1", "Pager"), ("PRE-A1", "Outage")]));
+    let o = home.run(&["pack", "add", &v2]);
+    assert!(!o.status.success());
+    assert!(stderr(&o).contains("--replace"), "{}", stderr(&o));
+    assert!(!std::fs::read_to_string(installed(&home, "sre-on-call")).unwrap().contains("Outage"), "unchanged");
+    let o = home.run(&["pack", "add", &v2, "--replace"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    assert!(stdout(&o).contains("2 lições"), "its own old lessons are no repeats: {}", stdout(&o));
+    assert!(std::fs::read_to_string(installed(&home, "sre-on-call")).unwrap().contains("Outage"));
+}
+
+#[test]
+fn removing_a_set_keeps_the_learners_history_for_when_it_comes_back() {
+    let home = pack_home("");
+    let file = write(&home, "set.toml", &set_src("sre-on-call", &[("PRE-A1", "Pager")]));
+    home.run(&["pack", "add", &file]);
+    home.history()
+        .record(&Attempt {
+            at: Local::now(),
+            language: "en".into(),
+            say: "Pager".into(),
+            meaning: "m".into(),
+            heard: "pager".into(),
+            score: 1.0,
+            success: true,
+        })
+        .unwrap();
+    let o = home.run(&["pack", "remove", "sre-on-call"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    assert!(stdout(&o).contains("Removido: Plantão de SRE. Seu progresso fica guardado."), "{}", stdout(&o));
+    assert!(!installed(&home, "sre-on-call").exists());
+    assert!(home.history().stats("en", Local::now().date_naive()).unwrap().contains_key("Pager"));
+    assert!(home.run(&["pack", "add", &file]).status.success(), "it can come back");
+    let gone = home.run(&["pack", "remove", "sre-on-call-2"]);
+    assert!(!gone.status.success() && stderr(&gone).contains("snowlearner pack list"), "{}", stderr(&gone));
+}
+
+#[test]
+fn an_unfinished_interview_is_listed_with_its_stage_and_can_be_deleted() {
+    let home = pack_home("");
+    let drafts = home.dir.path().join("config/decks/drafts");
+    std::fs::create_dir_all(&drafts).unwrap();
+    std::fs::write(drafts.join("climbing.interview.toml"), "stage = 'proposal'\ntheme = 'escalada'\n").unwrap();
+    std::fs::write(drafts.join("climbing.toml"), "[pack]\n").unwrap();
+    std::fs::write(drafts.join("broken.interview.toml"), "[[[").unwrap();
+    let list = stdout(&home.run(&["pack", "list"]));
+    assert!(list.contains("climbing: escalada (parou em: proposal)"), "{list}");
+    assert!(list.contains("broken: rascunho ilegível"), "a broken draft is listed, never fatal: {list}");
+    let o = home.run(&["pack", "remove", "climbing", "--draft"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    assert!(!drafts.join("climbing.toml").exists() && !drafts.join("climbing.interview.toml").exists());
+    assert!(!home.run(&["pack", "remove", "climbing", "--draft"]).status.success(), "nothing left to delete");
+}
+
+#[test]
+fn pack_context_makes_the_drafts_folder_an_agent_writes_into() {
+    // Found live (#621): the skill's first draft save failed on a fresh install.
+    let home = pack_home("");
+    let o = home.run(&["pack", "context", "--json"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let v: serde_json::Value = serde_json::from_str(&stdout(&o)).unwrap();
+    let drafts = std::path::PathBuf::from(v["drafts_dir"].as_str().unwrap());
+    assert!(drafts.is_dir(), "{} must exist before the agent saves a draft", drafts.display());
+}
+
+#[test]
+fn pack_context_gives_an_agent_what_it_needs_and_no_lesson_text() {
+    let home = pack_home("max_level = 'A2'\n");
+    home.run(&["pack", "add", &write(&home, "set.toml", &set_src("sre-on-call", &[("PRE-A1", "Zebracorn pager")]))]);
+    let o = home.run(&["pack", "context", "--json"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let out = stdout(&o);
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        (v["learning"].as_str(), v["native"].as_str(), v["max_level"].as_str()),
+        (Some("en"), Some("pt-BR"), Some("A2"))
+    );
+    assert_eq!(v["caps"]["hard"]["A1"]["say"], 7);
+    assert_eq!(v["caps"]["question"]["PRE-A1"]["ask"], 5);
+    let in_use: Vec<&str> = v["topics_in_use"].as_array().unwrap().iter().map(|t| t.as_str().unwrap()).collect();
+    assert!(in_use.contains(&"trabalho") && in_use.contains(&"work") && in_use.contains(&"plantão de sre"));
+    assert_eq!(v["sets"][0]["id"], "sre-on-call");
+    assert_eq!(v["sets"][0]["lessons"], 1);
+    assert!(
+        v["packs_dir"].as_str().unwrap().ends_with("packs") && v["drafts_dir"].as_str().unwrap().ends_with("drafts")
+    );
+    assert!(!out.contains("Zebracorn"), "no lesson text reaches the agent");
+    assert!(!out.contains("Sorry, you're on mute"), "nor the deck's");
+}
+
+#[test]
+fn pack_messages_follow_the_learners_own_language() {
+    let home = pack_home("native = 'en'\nlearning = 'pt-BR'\n");
+    let src = "[pack]\nid = 'surf'\ntitle = 'Surf trip'\nlanguage = 'pt-BR'\nnative = 'en'\n\n[[phrase]]\ntopic = 'surf'\n\
+               situation = 'At the beach.'\nsay = 'Prancha'\nmeaning = 'Board'\n";
+    let o = home.run(&["pack", "check", &write(&home, "surf.toml", src)]);
+    assert!(!o.status.success());
+    assert!(stdout(&o).contains("Lesson 1 (Prancha): no level. Every lesson needs one."), "{}", stdout(&o));
+    assert!(stderr(&o).contains("As it is, the set won't load"), "{}", stderr(&o));
+}
+
+#[test]
+fn pack_add_and_remove_tell_a_running_app_to_reload() {
+    let home = Home::new();
+    let (tx, rx) = mpsc::channel();
+    let addr = ipc::serve(0, move |c| tx.send(c).unwrap()).unwrap();
+    home.config(&format!("ipc_port = {}\n", addr.port()));
+    let o = home.run(&["pack", "add", &write(&home, "set.toml", &set_src("sre-on-call", &[("PRE-A1", "Pager")]))]);
+    assert!(stdout(&o).contains("O app já mostra as lições."), "{}", stdout(&o));
+    assert_eq!(rx.recv_timeout(Duration::from_secs(3)).unwrap(), Command::Reload);
+    home.run(&["pack", "remove", "sre-on-call"]);
+    assert_eq!(rx.recv_timeout(Duration::from_secs(3)).unwrap(), Command::Reload);
+}

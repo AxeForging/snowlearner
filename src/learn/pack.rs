@@ -102,21 +102,66 @@ pub enum Issue {
     },
 }
 
+impl Issue {
+    /// A stable name for the skill and `--json` (never translated).
+    pub fn code(&self) -> &'static str {
+        match self {
+            Issue::Format(_) => "format",
+            Issue::BadId(_) => "bad_id",
+            Issue::FileName { .. } => "file_name",
+            Issue::NotANative(_) => "not_a_native",
+            Issue::OwnLanguage => "own_language",
+            Issue::TooMany(_) => "too_many",
+            Issue::TitleTooLong(_) => "title_too_long",
+            Issue::TopicTooLong { .. } => "topic_too_long",
+            Issue::BuiltinTopic(_) => "builtin_topic",
+            Issue::MissingLevel => "missing_level",
+            Issue::OverCap(_) => "over_cap",
+            Issue::Glyphs { .. } => "glyphs",
+            Issue::ForAnotherNative(_) => "for_another_native",
+            Issue::ForAnotherLanguage(_) => "for_another_language",
+            Issue::DuplicateInSet => "duplicate_in_set",
+            Issue::DuplicateOfDeck => "duplicate_of_deck",
+            Issue::DuplicateOfSet(_) => "duplicate_of_set",
+            Issue::OverQuestionCap(_) => "over_question_cap",
+            Issue::NoFirstWords => "no_first_words",
+            Issue::TopicRenamed { .. } => "topic_renamed",
+        }
+    }
+
+    /// The field of the lesson (or header) the issue is about, when one is.
+    pub fn field(&self) -> Option<&'static str> {
+        match self {
+            Issue::OverCap(o) | Issue::OverQuestionCap(o) => Some(o.field.name()),
+            Issue::Glyphs { field } => Some(field),
+            Issue::MissingLevel => Some("level"),
+            Issue::TopicTooLong { .. } | Issue::BuiltinTopic(_) => Some("topic"),
+            Issue::TitleTooLong(_) => Some("title"),
+            Issue::BadId(_) | Issue::FileName { .. } => Some("id"),
+            Issue::NotANative(_) | Issue::ForAnotherNative(_) => Some("native"),
+            Issue::OwnLanguage | Issue::ForAnotherLanguage(_) => Some("language"),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Finding {
     /// 1-based lesson number in the file, when the issue is one lesson's.
     pub phrase: Option<usize>,
     pub say: Option<String>,
+    /// That lesson's CEFR level, when it has one.
+    pub level: Option<String>,
     pub issue: Issue,
 }
 
 impl Finding {
     fn set(issue: Issue) -> Finding {
-        Finding { phrase: None, say: None, issue }
+        Finding { phrase: None, say: None, level: None, issue }
     }
 
     fn lesson(n: usize, p: &Phrase, issue: Issue) -> Finding {
-        Finding { phrase: Some(n), say: Some(p.say.clone()), issue }
+        Finding { phrase: Some(n), say: Some(p.say.clone()), level: p.level.clone(), issue }
     }
 
     /// Whether this keeps the whole set out.
@@ -348,6 +393,30 @@ fn without_repeats(mut deck: Deck, base: &Deck) -> (Deck, Vec<Finding>) {
     (deck, findings)
 }
 
+/// The header of a set, read alone (for listing sets of every language).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct About {
+    pub id: String,
+    pub title: String,
+    pub language: String,
+    pub native: String,
+}
+
+/// The header of the set in `src`, or None when it is not a set.
+pub fn about(src: &str) -> Option<About> {
+    let h = toml::from_str::<PackFile>(src).ok()?.pack;
+    Some(About { id: h.id, title: h.title, language: h.language, native: h.native })
+}
+
+/// The `.toml` files of `dir`, by name.
+pub fn files(dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    let mut files: Vec<PathBuf> =
+        entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml")).collect();
+    files.sort();
+    files
+}
+
 /// One file of [`DIR`] and what became of it.
 #[derive(Debug, Clone)]
 pub struct Report {
@@ -364,10 +433,13 @@ pub struct Report {
 /// another learned language are left alone without a report: they belong to
 /// another deck. Every other file gets a report, loaded or not.
 pub fn apply(deck: &mut Deck, learner: Native, dir: &Path) -> Vec<Report> {
-    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
-    let mut files: Vec<PathBuf> =
-        entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml")).collect();
-    files.sort();
+    apply_except(deck, learner, dir, None)
+}
+
+/// [`apply`] leaving out the installed set `skip` (by id): checking a new
+/// version of a set must not find its lessons already taught by the old one.
+pub fn apply_except(deck: &mut Deck, learner: Native, dir: &Path, skip: Option<&str>) -> Vec<Report> {
+    let files = files(dir);
     let mut out = Vec::new();
     for file in files {
         let src = match std::fs::read_to_string(&file) {
@@ -378,6 +450,9 @@ pub fn apply(deck: &mut Deck, learner: Native, dir: &Path) -> Vec<Report> {
                 continue;
             }
         };
+        if skip.is_some() && about(&src).is_some_and(|a| Some(a.id.as_str()) == skip) {
+            continue;
+        }
         let stem = file.file_stem().and_then(|s| s.to_str()).map(str::to_string);
         let mut checked = check(&src, stem.as_deref(), learner, deck);
         if checked.findings.iter().filter(|f| f.refuses()).all(|f| matches!(f.issue, Issue::BuiltinTopic(_)))
@@ -688,7 +763,7 @@ mod tests {
     fn a_set_with_no_first_words_says_so_and_still_loads() {
         let c = check(&set(&[lesson("A1", "The pager went off")]), None, Native::PtBr, &base());
         assert!(c.pack.is_some());
-        assert_eq!(c.findings, vec![Finding { phrase: None, say: None, issue: Issue::NoFirstWords }]);
+        assert_eq!(c.findings, vec![Finding { phrase: None, say: None, level: None, issue: Issue::NoFirstWords }]);
         assert!(issues(&valid()).is_empty(), "a set with pre-A1 lessons has nothing to say");
     }
 

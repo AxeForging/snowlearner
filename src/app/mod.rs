@@ -775,6 +775,7 @@ impl App {
             Command::Pause => self.toggle_pause(),
             Command::Ambient => self.toggle_ambient(),
             Command::Flashcard => self.want_card = true,
+            Command::Reload => self.reload_deck(),
             Command::Grab => {
                 self.hand_until = match self.hand_until {
                     Some(_) => None,
@@ -782,6 +783,24 @@ impl App {
                 };
             }
             Command::Quit => el.exit(),
+        }
+    }
+
+    /// The deck read again, with the learner's lesson sets (#620): `pack add`
+    /// and `pack remove` ask for it, so a set shows without a restart.
+    fn reload_deck(&mut self) {
+        let n = self.settings.native;
+        let Some(scene) = &mut self.scene else { return };
+        match self.settings.deck(&self.paths.decks_dir()) {
+            Ok(deck) => {
+                self.menu.topics = deck.topic_counts(&self.settings.max_level);
+                self.menu.levels = deck.topic_levels();
+                let known = deck.topics();
+                self.settings.topics.retain(|t| known.contains(t));
+                self.lesson.set_deck(deck, scene);
+                scene.hud.toast(T::LessonsReloaded.get(n), 3.0);
+            }
+            Err(e) => scene.hud.toast(T::DeckUnavailable.fill(n, &[&format!("{e:#}")]), 5.0),
         }
     }
 

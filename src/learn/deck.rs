@@ -833,7 +833,7 @@ impl Deck {
 
     /// [`Deck::load`] before the learner's lesson sets (`<decks_dir>/packs/`)
     /// are added on top.
-    fn load_base(language: &str, native: Native, decks_dir: &Path) -> Result<Deck> {
+    pub fn load_base(language: &str, native: Native, decks_dir: &Path) -> Result<Deck> {
         if native.is(language) {
             bail!("{language:?} is your own language: choose another one to learn");
         }

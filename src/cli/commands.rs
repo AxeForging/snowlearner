@@ -56,6 +56,7 @@ pub fn dispatch(cli: Cli) -> Result<()> {
         Cmd::Progress { .. } => progress(&settings, &paths),
         Cmd::Report { date, speak, answers } => report(&settings, &paths, date.as_deref(), speak, answers),
         Cmd::Decks => decks(&settings, &paths),
+        Cmd::Pack { action } => super::pack::run(&settings, &paths, action),
         Cmd::Config { action: ConfigAction::Init { force } } => {
             let file = paths.config_file();
             Settings::write_default(&file, force)?;
