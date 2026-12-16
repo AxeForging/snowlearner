@@ -1,5 +1,6 @@
 pub mod away;
 pub mod console;
+pub mod fetch;
 pub mod gnome;
 pub mod hotkeys;
 pub mod ipc;

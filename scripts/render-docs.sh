@@ -91,6 +91,13 @@ clip blackhole blackhole 150 80 relentless
 clip question question 120 75 committed
 clip assist assist 120 135 committed
 clip flashcard flashcard 60 142 steady
+clip newlessons new-lessons 30 78 steady
+
+# "Minhas lições" open in the panel, one still at its own size (#623).
+if wanted mylessons; then
+  "$bin" snapshot docs/img/mylessons.png --scenario my-lessons --scale 2 >/dev/null
+  echo "docs/img/mylessons.png ($(du -h docs/img/mylessons.png | cut -f1))"
+fi
 
 # The PROGRESSO tab is one still at the panel's own size (#271).
 if wanted progress; then

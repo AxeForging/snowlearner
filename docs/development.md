@@ -75,6 +75,40 @@ release workflow on every `v*` tag (CI itself runs on Linux: `gh workflow run ci
 Linux and Windows are built; the macOS archive joins it when its runner frees up, and until then the
 installer on a Mac says to try again in a few minutes.
 
+## How long a lesson may be
+
+`src/learn/limits.rs` holds the word caps per CEFR level and field (`ask`, `say`, `short`,
+`polished`; `accept` is never capped). `HARD_CAPS` hold for every phrase at every level: past them an
+answer no longer fits one spoken turn and one caption. `QUESTION_CAPS` are tighter and judge the
+question items (`ask`) from pre-A1 to B1. The deck tests read the same constants
+(`every_builtin_phrase_fits_its_level`, `questions_grow_with_the_level`), and lesson sets made by
+learners will be checked against them too (#617). To change a cap, change it there: the tests check
+that the caps climb with the level and that the question caps fit inside the hard ones.
+
+A curated built-in phrase that has to be long (a full address said as one block) may carry
+`oversize = "<why>"`: it is then exempt from both caps. The deck tests allow at most `MAX_OVERSIZE`
+(5) per built-in deck and fail on a reason a phrase no longer needs. Lesson sets never get this:
+`pack check` refuses a set with `oversize`. Prefer that to loosening a cap, and loosen a hard cap
+only when a whole level needs it, never tighten one (installed sets would be refused).
+
+## The clip of making your own lessons
+
+`docs/img/makelessons.webp` is the one README clip that is recorded, not rendered: it shows a real
+agent session of `/snowlearner-lessons`, which cannot be replayed. Nothing in it is real.
+
+1. A fake Claude Code folder: `scripts/lessons-clip/fake-sessions.py <dir>` writes three made-up
+   sessions; link your `.credentials.json` into `<dir>` so the agent can log in, and start it once
+   to pass its first screens. The skill then sees only those sessions.
+2. A fresh `SNOWLEARNER_HOME` (`ipc_port` of its own) and a project folder with the skill
+   (`snowlearner skill install --dir <project>/.claude/skills`).
+3. Record a 110x34 terminal: `asciinema rec -c 'claude …' interview.cast` with
+   `CLAUDE_CONFIG_DIR=<dir>`, and answer like a person (typing pauses, one typed answer).
+4. The app on a hidden display (`Xvfb :97`, `DISPLAY=:97`), so no real screen is filmed: shots of
+   the card and of a lesson from the set, composited over `scripts/docs-backdrop.html`.
+5. `scripts/lessons-clip/make.sh <interview.cast> <card.png> <listen.png> <speak.png>`. The parts
+   in `scripts/lessons-clip/cut.py` fit the recording they were cut from: a new recording needs
+   new ones.
+
 ## Release notes
 
 `release-notes.toml` has what changed in each version, in Portuguese and in English. It is inside the
