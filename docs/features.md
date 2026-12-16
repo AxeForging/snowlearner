@@ -267,6 +267,15 @@ while you answer waits for that lesson to end; it never cuts the question on scr
 
 ![the card of new lessons, Practice now, and a lesson from the set](img/newlessons.webp)
 
+**Minhas lições** (*My lessons*) in the panel's JOGO tab lists your sets, each with how many of its
+lessons you have learned. ← → turns the one under the cursor off or on (`disabled_sets` in the config):
+an off set is kept, but out of every lesson. Enter opens a set: **Compartilhar** (*Share*) copies its
+file's path, to send the file; **Apagar** (*Delete*) asks first, and your progress comes back if you add
+the set again. With no sets yet, Enter copies `/snowlearner-lessons` to paste into your agent, or
+`snowlearner skill install` when the skill is not installed yet.
+
+![Minhas lições in the panel: three sets, one off](img/mylessons.png)
+
 ## Your name
 
 **Your name**: on the first start the panel asks your first name (Esc skips it; the

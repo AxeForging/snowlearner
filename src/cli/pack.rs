@@ -128,11 +128,7 @@ fn remove(settings: &Settings, dirs: &Dirs, id: &str, draft: bool) -> Result<()>
         println!("{}", T::PackDraftRemoved.fill(n, &[&id]));
         return Ok(());
     }
-    let file = pack::files(&dirs.packs).into_iter().find(|f| {
-        f.file_stem().is_some_and(|s| s == id)
-            || std::fs::read_to_string(f).ok().and_then(|src| pack::about(&src)).is_some_and(|a| a.id == id)
-    });
-    let Some(file) = file else { bail!("{}", T::PackNotFound.fill(n, &[&id])) };
+    let Some(file) = pack::file_of(&dirs.packs, id) else { bail!("{}", T::PackNotFound.fill(n, &[&id])) };
     let title =
         std::fs::read_to_string(&file).ok().and_then(|src| pack::about(&src)).map_or(id.to_string(), |a| a.title);
     std::fs::remove_file(&file).with_context(|| format!("removing {}", file.display()))?;
@@ -204,7 +200,9 @@ fn list(settings: &Settings, dirs: &Dirs) -> Result<()> {
         let title = r.title.clone().unwrap_or_else(|| id.clone());
         let (native, language) = (language_name(n, n.code()), language_name(n, &settings.learning));
         let count = lessons_of(&deck, &id);
-        println!("  {}", T::PackListLine.fill(n, &[&title, &id, &native, &language, &count, &per_level(&deck, &id)]));
+        let line = T::PackListLine.fill(n, &[&title, &id, &native, &language, &count, &per_level(&deck, &id)]);
+        let off = if settings.disabled_sets.contains(&id) { T::PackListOff.get(n) } else { "" };
+        println!("  {line}{off}");
         if !r.loaded {
             let why = r.findings.iter().filter(|f| f.refuses()).map(|f| message(f, n)).collect::<Vec<_>>().join(" ");
             println!("    {}", T::PackListNotLoaded.fill(n, &[&why]));

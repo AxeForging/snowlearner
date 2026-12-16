@@ -506,6 +506,10 @@ pub struct Deck {
     /// The learner's lesson sets added on top (#619), in load order: what a
     /// set lesson's `Phrase::set` names, and what the New lessons card shows (#622).
     pub sets: Vec<SetInfo>,
+    /// Sets the learner turned off in the panel (#623, `disabled_sets`), and
+    /// their lessons, kept aside: never practiced, still counted.
+    pub sets_off: Vec<SetInfo>,
+    pub set_aside: Vec<Phrase>,
 }
 
 /// A lesson set added to the deck: its id and the title the learner gave it.
@@ -635,7 +639,22 @@ impl Deck {
             tips,
             dialogues,
             sets: Vec::new(),
+            sets_off: Vec::new(),
+            set_aside: Vec::new(),
         })
+    }
+
+    /// This deck with the sets in `off` (by id) turned off (#623): their
+    /// lessons move to [`Deck::set_aside`], out of every lesson.
+    pub fn turning_off(mut self, off: &[String]) -> Deck {
+        let is_off = |set: &Option<String>| set.as_ref().is_some_and(|id| off.contains(id));
+        let (aside, kept) = std::mem::take(&mut self.phrases).into_iter().partition(|p| is_off(&p.set));
+        self.phrases = kept;
+        self.set_aside = aside;
+        let (sets_off, sets) = std::mem::take(&mut self.sets).into_iter().partition(|s| off.contains(&s.id));
+        self.sets = sets;
+        self.sets_off = sets_off;
+        self
     }
 
     /// This deck for a learner called `name` (#340): [`NAME_SLOT`] becomes
@@ -2243,6 +2262,40 @@ mod tests {
 
         let typo = Deck::parse(&format!("{HEAD}[[phrase]]\nsay='Hi'\nmeening='Oi'"));
         assert!(typo.is_err(), "unknown fields must not be silently ignored");
+    }
+
+    /// A deck with two sets of two lessons each, as `pack::apply` leaves it.
+    fn with_two_sets() -> Deck {
+        let mut d = Deck::parse(&format!("{HEAD}[[phrase]]\nsay='Hi'\nmeaning='Oi'")).unwrap();
+        for id in ["sre", "dba"] {
+            d.sets.push(SetInfo { id: id.into(), title: id.to_uppercase() });
+            for i in 0..2 {
+                let mut p = Phrase::new(&format!("{id} {i}"), "m");
+                p.set = Some(id.into());
+                d.phrases.push(p);
+            }
+        }
+        d
+    }
+
+    #[test]
+    fn a_set_turned_off_leaves_the_lessons_and_is_kept_aside() {
+        let d = with_two_sets().turning_off(&["sre".to_string()]);
+        let says: Vec<&str> = d.phrases.iter().map(|p| p.say.as_str()).collect();
+        assert_eq!(says, ["Hi", "dba 0", "dba 1"], "the deck and the other set stay");
+        assert_eq!(d.sets.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["dba"]);
+        assert_eq!(d.sets_off.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(), ["SRE"]);
+        assert_eq!(d.set_aside.len(), 2, "its lessons wait aside, for the panel to count");
+    }
+
+    #[test]
+    fn turning_off_an_unknown_or_no_set_changes_nothing() {
+        let all = with_two_sets();
+        for off in [vec![], vec!["gone".to_string()]] {
+            let d = with_two_sets().turning_off(&off);
+            assert_eq!(d.phrases.len(), all.phrases.len());
+            assert!(d.sets_off.is_empty() && d.set_aside.is_empty());
+        }
     }
 
     #[test]
