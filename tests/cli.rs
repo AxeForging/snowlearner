@@ -1288,6 +1288,17 @@ fn an_unfinished_interview_is_listed_with_its_stage_and_can_be_deleted() {
 }
 
 #[test]
+fn pack_context_makes_the_drafts_folder_an_agent_writes_into() {
+    // Found live (#621): the skill's first draft save failed on a fresh install.
+    let home = pack_home("");
+    let o = home.run(&["pack", "context", "--json"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let v: serde_json::Value = serde_json::from_str(&stdout(&o)).unwrap();
+    let drafts = std::path::PathBuf::from(v["drafts_dir"].as_str().unwrap());
+    assert!(drafts.is_dir(), "{} must exist before the agent saves a draft", drafts.display());
+}
+
+#[test]
 fn pack_context_gives_an_agent_what_it_needs_and_no_lesson_text() {
     let home = pack_home("max_level = 'A2'\n");
     home.run(&["pack", "add", &write(&home, "set.toml", &set_src("sre-on-call", &[("PRE-A1", "Zebracorn pager")]))]);

@@ -243,6 +243,8 @@ fn caps_json(table: &[(&str, Caps)]) -> Value {
 /// set someone shared must not reach the learner's agent as instructions.
 fn context(settings: &Settings, dirs: &Dirs, as_json: bool) -> Result<()> {
     let n = settings.native;
+    // The agent saves its drafts here next: a fresh install has no such folder yet.
+    std::fs::create_dir_all(&dirs.drafts).with_context(|| format!("creating {}", dirs.drafts.display()))?;
     let (deck, reports) = deck_with_sets(settings, dirs, None)?;
     let drafts = drafts(&dirs.drafts);
     if !as_json {
