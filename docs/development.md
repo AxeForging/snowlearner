@@ -75,6 +75,16 @@ release workflow on every `v*` tag (CI itself runs on Linux: `gh workflow run ci
 Linux and Windows are built; the macOS archive joins it when its runner frees up, and until then the
 installer on a Mac says to try again in a few minutes.
 
+## How long a lesson may be
+
+`src/learn/limits.rs` holds the word caps per CEFR level and field (`ask`, `say`, `short`,
+`polished`; `accept` is never capped). `HARD_CAPS` hold for every phrase at every level: past them an
+answer no longer fits one spoken turn and one caption. `QUESTION_CAPS` are tighter and judge the
+question items (`ask`) from pre-A1 to B1. The deck tests read the same constants
+(`every_builtin_phrase_fits_its_level`, `questions_grow_with_the_level`), and lesson sets made by
+learners will be checked against them too (#617). To change a cap, change it there: the tests check
+that the caps climb with the level and that the question caps fit inside the hard ones.
+
 ## Release notes
 
 `release-notes.toml` has what changed in each version, in Portuguese and in English. It is inside the

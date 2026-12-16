@@ -4,6 +4,7 @@ pub mod dialogue;
 pub mod flashcards;
 pub mod glossary;
 pub mod heard;
+pub mod limits;
 pub mod path;
 pub mod picker;
 pub mod progress;
