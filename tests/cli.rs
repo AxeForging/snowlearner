@@ -73,6 +73,23 @@ fn decks_lists_english_by_default_and_spanish_on_request() {
 }
 
 #[test]
+fn a_lesson_set_adds_to_the_deck_and_a_broken_one_is_logged_not_fatal() {
+    let home = Home::new();
+    let packs = home.dir.path().join("config/decks/packs");
+    std::fs::create_dir_all(&packs).unwrap();
+    let set = "[pack]\nid = 'sre-on-call'\ntitle = 'Plantão de SRE'\nlanguage = 'en'\nnative = 'pt-BR'\n\
+               [[phrase]]\ntopic = 'plantão de sre'\nlevel = 'PRE-A1'\nsituation = 'O alarme toca.'\n\
+               say = 'Pager'\nmeaning = 'Bipe de plantão'\n";
+    std::fs::write(packs.join("sre-on-call.toml"), set).unwrap();
+    std::fs::write(packs.join("broken.toml"), "not a set [[").unwrap();
+    let o = home.run(&["decks"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    assert!(stdout(&o).contains("Bipe de plantão"), "the set's lesson is in the deck");
+    assert!(stdout(&o).contains("Sorry, you're on mute"), "the built-in deck is still there");
+    assert!(stderr(&o).contains("broken.toml") && stderr(&o).contains("not loaded"), "{}", stderr(&o));
+}
+
+#[test]
 fn unknown_deck_fails_with_a_hint() {
     let o = Home::new().run(&["decks", "--learning", "fr"]);
     assert!(!o.status.success());

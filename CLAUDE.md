@@ -1,6 +1,6 @@
 # snowlearner — working notes
 
-Pixel-art desktop language-practice app (Rust). Specs: `docs/specs/` (001 MVP, 002 fight/lessons/orb, 003 audio/voices/listening, 007 question and answer).
+Pixel-art desktop language-practice app (Rust). Specs: `docs/specs/` (001 MVP, 002 fight/lessons/orb, 003 audio/voices/listening, 007 question and answer, 008 lesson sets).
 
 ## Layout — one domain per directory, one concept per file
 
@@ -48,6 +48,7 @@ src/
                      flashcards.rs (heard words → word cards; which one comes next),
                      schedule.rs (question boxes: spaced reinforcement for `exercise = "questions"`)
                      limits.rs (word caps per level and field: every phrase, and question items)
+                     pack.rs (the learner's lesson sets in decks/packs/: checked, added on top of the deck)
   control/           hotkeys.rs, ipc.rs (localhost commands + single instance), gnome.rs (shortcuts),
                      console.rs (Windows: frees the console, logs to snowlearner.log),
                      launcher.rs (Linux app-menu entry),

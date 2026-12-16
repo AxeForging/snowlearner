@@ -197,6 +197,11 @@ meaning = "Vamos marcar uma reunião"
 tip = "Schedule: 'skédjul' no americano."
 ```
 
+A deck dropped there replaces the built-in one. To **add** lessons instead, keep the built-in deck
+and put a lesson set in `<config>/decks/packs/<id>.toml`: its lessons join the deck under their own
+topic. The format, and what makes a set refused or a lesson dropped, are in
+[spec 008](specs/008-lesson-sets.md); problems are written to the log (`snowlearner.log` on Windows).
+
 A phrase may also carry a `respelling` (`"gud mórnin."` for `"Good morning."`): roughly how
 `say` sounds, written in the learner's own spelling. Only
 the [help card](features.md#asking-for-help) shows it, always with the audio. It belongs to one
