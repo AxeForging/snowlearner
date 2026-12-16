@@ -16,6 +16,11 @@
 # are mandatory. A version with nothing to tell says so instead: `quiet = true`.
 # How to write one, with a bad example: docs/development.md#release-notes
 
+["0.1.122"]
+fix = [
+  { pt-BR = "No Linux com Wayland, o cartão de novidades e o aviso de versão nova não roubam mais o teclado: esperam você voltar ao app.", en = "On Linux with Wayland, the what's-new card and the new-version notice no longer take your keyboard: they wait until you are back in the app." },
+]
+
 ["0.1.121"]
 improvement = [
   { pt-BR = "Suas próprias lições: um arquivo de lições do seu tema soma às do app, sem tirar nenhuma.", en = "Your own lessons: a lesson file on your theme adds to the app's lessons, taking none away." },
