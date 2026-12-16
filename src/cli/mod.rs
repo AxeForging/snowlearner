@@ -249,6 +249,7 @@ pub enum PackAction {
     },
     /// Check a lesson set and add it; the running app shows it at once.
     Add {
+        /// The set's file, or an https link to it.
         file: PathBuf,
         /// Swap an installed set of the same id for this one (your progress is kept).
         #[arg(long)]
