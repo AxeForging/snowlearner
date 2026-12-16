@@ -350,6 +350,7 @@ texts! {
     PackTopicTooLong => "o tema \"{0}\" tem {1} letras; cabem {2}. Encurte.", "the topic \"{0}\" has {1} characters; {2} fit. Shorten it.";
     PackBuiltinTopic => "o tema \"{0}\" já existe no app: dê ao conjunto um tema próprio.", "the topic \"{0}\" already exists in the app: give the set its own.";
     PackMissingLevel => "falta o nível (level). Toda lição precisa de um.", "no level. Every lesson needs one.";
+    PackOversize => "`oversize` é só para lições do app. Encurte a lição.", "`oversize` is only for the app's own lessons. Shorten the lesson.";
     PackOverCap => "{0} tem {1} palavras; no {2} cabem {3}. Encurte.", "{0} has {1} words; {2} allows {3}. Shorten it.";
     PackGlyphs => "o campo {0} tem letras que o app não desenha. Use letras comuns.", "the field {0} has letters the app can't draw. Use plain letters.";
     PackForAnotherNative => "escrito para quem fala {0}: não aparece para você.", "written for {0} speakers: it won't show for you.";
@@ -419,6 +420,17 @@ texts! {
         "The translation server did not help this time ({0}).";
     AmbientWordsKnown => "{0} que você já sabe das lições ficaram de fora.",
         "{0} you already know from the lessons were left out.";
+    // lesson-set skill (#621)
+    SkillInstalled => "Pronto: a entrevista de lições está em {0}.",
+        "Done: the lessons interview is at {0}.";
+    SkillUpdated => "Atualizei a entrevista de lições em {0}.",
+        "Updated the lessons interview at {0}.";
+    SkillCurrent => "A entrevista de lições já está em {0}, atualizada.",
+        "The lessons interview is already at {0}, up to date.";
+    SkillNext => "No seu agente (Claude Code), digite /snowlearner-lessons e diga o que quer aprender.",
+        "In your agent (Claude Code), type /snowlearner-lessons and say what you want to learn.";
+    SkillNoHome => "Não achei sua pasta pessoal: use --dir <pasta das skills do seu agente>.",
+        "Could not find your home folder: use --dir <your agent's skills folder>.";
     // ---------------------------------------------------------------- word card (#464)
     CardWindow => "Snowlearner · Carta", "Snowlearner · Card";
     CardAsk => "Você conhece?", "Know this one?";

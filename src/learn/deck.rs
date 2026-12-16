@@ -158,6 +158,10 @@ struct PhraseFile {
     /// Wordings this `ask` shipped with before, so their answers keep counting (#331).
     #[serde(default)]
     former_asks: Vec<String>,
+    /// Why this curated phrase may go past its level's word caps (#628).
+    /// Built-in decks only: a learner's lesson set with it is refused.
+    #[serde(default)]
+    oversize: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -349,6 +353,8 @@ pub struct Phrase {
     /// The id of the learner's lesson set this phrase came from (#619);
     /// None for the deck's own phrases.
     pub set: Option<String>,
+    /// Why this curated phrase is exempt from its level's word caps (#628).
+    pub oversize: Option<String>,
 }
 
 impl Phrase {
@@ -371,6 +377,7 @@ impl Phrase {
             former_asks: Vec::new(),
             learner_name: None,
             set: None,
+            oversize: None,
         }
     }
 
@@ -565,6 +572,12 @@ impl Deck {
             {
                 bail!("phrase #{} ({say:?}) asks {a:?}, which another phrase already asks", i + 1);
             }
+            let oversize = match p.oversize.map(|r| r.trim().to_string()) {
+                Some(r) if r.is_empty() => {
+                    bail!("phrase #{} ({say:?}) has an empty `oversize`: say why it is long", i + 1)
+                }
+                other => other,
+            };
             let family = p.family.map(|f| f.trim().to_string()).filter(|f| !f.is_empty());
             if let Some(f) = &family
                 && !f.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
@@ -621,6 +634,7 @@ impl Deck {
                 former_asks,
                 learner_name: None,
                 set: None,
+                oversize,
             });
         }
         let language_name = file.language_name.unwrap_or_else(|| file.language.clone());
@@ -1844,6 +1858,57 @@ mod tests {
             }
         }
         assert!(over.is_empty(), "{} over the hard caps (learn/limits.rs):\n{}", over.len(), over.join("\n"));
+    }
+
+    /// Most curated phrases one built-in deck may excuse from its caps with
+    /// `oversize` (#628): an exception, reviewed like any deck entry.
+    const MAX_OVERSIZE: usize = 5;
+
+    /// What is wrong with a deck's `oversize` reasons: too many, or one a
+    /// phrase no longer needs.
+    fn oversize_problems(lang: &str, deck: &Deck) -> Vec<String> {
+        let excused: Vec<&Phrase> = deck.phrases.iter().filter(|p| p.oversize.is_some()).collect();
+        let mut out: Vec<String> = excused
+            .iter()
+            .filter(|p| limits::stale_oversize(p))
+            .map(|p| format!("{lang} {:?}: fits its caps now, remove its `oversize`", p.say))
+            .collect();
+        if excused.len() > MAX_OVERSIZE {
+            out.push(format!("{lang}: {} phrases with `oversize`, at most {MAX_OVERSIZE}", excused.len()));
+        }
+        out
+    }
+
+    #[test]
+    fn builtin_oversize_reasons_are_few_and_still_needed() {
+        let problems: Vec<String> = Deck::builtin_languages()
+            .iter()
+            .flat_map(|lang| oversize_problems(lang, &Deck::builtin(lang).unwrap()))
+            .collect();
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
+    }
+
+    #[test]
+    fn an_oversize_reason_excuses_a_long_phrase_and_must_be_needed_and_rare() {
+        let long = ["word"; 9].join(" ");
+        let row = |say: &str, why: &str| format!("[[phrase]]\nsay='{say}'\nmeaning='m'\nlevel='A1'\n{why}");
+        let without = Deck::parse(&format!("{HEAD}{}", row(&long, ""))).unwrap();
+        assert!(!limits::over_hard_caps(&without.phrases[0]).is_empty(), "a long A1 phrase is over its cap");
+        let excused = Deck::parse(&format!("{HEAD}{}", row(&long, "oversize='a full address'\n"))).unwrap();
+        assert_eq!(excused.phrases[0].oversize.as_deref(), Some("a full address"));
+        assert!(limits::over_hard_caps(&excused.phrases[0]).is_empty());
+        assert!(oversize_problems("t", &excused).is_empty());
+        let stale = Deck::parse(&format!("{HEAD}{}", row("Short one", "oversize='was long once'\n"))).unwrap();
+        assert_eq!(oversize_problems("t", &stale).len(), 1, "a reason no longer needed must go");
+        let many: String = (0..=MAX_OVERSIZE).map(|i| row(&format!("{long} {i}"), "oversize='why'\n")).collect();
+        let over_budget = Deck::parse(&format!("{HEAD}{many}")).unwrap();
+        assert!(oversize_problems("t", &over_budget).iter().any(|e| e.contains("at most")));
+    }
+
+    #[test]
+    fn an_oversize_without_a_reason_is_a_deck_error() {
+        let err = Deck::parse(&format!("{HEAD}[[phrase]]\nsay='Hi'\nmeaning='m'\noversize='  '\n")).unwrap_err();
+        assert!(format!("{err:#}").contains("empty `oversize`"), "{err:#}");
     }
 
     /// The first-words decks, where the learning path starts.

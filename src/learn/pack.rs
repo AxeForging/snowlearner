@@ -83,6 +83,8 @@ pub enum Issue {
     Glyphs {
         field: &'static str,
     },
+    /// `oversize` is for curated built-in lessons only (#628).
+    Oversize,
     /// Written for speakers of another language than the learner's.
     ForAnotherNative(String),
     /// Teaches another language than the one being learned.
@@ -118,6 +120,7 @@ impl Issue {
             Issue::MissingLevel => "missing_level",
             Issue::OverCap(_) => "over_cap",
             Issue::Glyphs { .. } => "glyphs",
+            Issue::Oversize => "oversize",
             Issue::ForAnotherNative(_) => "for_another_native",
             Issue::ForAnotherLanguage(_) => "for_another_language",
             Issue::DuplicateInSet => "duplicate_in_set",
@@ -204,6 +207,7 @@ impl fmt::Display for Finding {
             Issue::MissingLevel => write!(f, "no `level`; every lesson of a set needs one"),
             Issue::OverCap(o) => write!(f, "`{}` has {} words; its level allows {}", o.field.name(), o.words, o.cap),
             Issue::Glyphs { field } => write!(f, "`{field}` has letters the app cannot draw"),
+            Issue::Oversize => write!(f, "`oversize` is for built-in lessons; shorten the lesson instead"),
             Issue::ForAnotherNative(n) => write!(f, "written for {n} speakers"),
             Issue::ForAnotherLanguage(l) => write!(f, "teaches {l:?}, not the language being learned"),
             Issue::DuplicateInSet => write!(f, "repeats an earlier lesson of this set; dropped"),
@@ -326,6 +330,9 @@ fn lesson_refusals(p: &Phrase, builtin: &HashSet<String>) -> Vec<Issue> {
         None => out.push(Issue::MissingLevel),
         Some(l) if LEVELS.contains(&l) => out.extend(limits::over_hard_caps(p).into_iter().map(Issue::OverCap)),
         Some(_) => {}
+    }
+    if p.oversize.is_some() {
+        out.push(Issue::Oversize);
     }
     let chars = p.topic.chars().count();
     if chars > MAX_TOPIC_CHARS {
@@ -703,6 +710,14 @@ mod tests {
         assert_eq!(f.phrase, Some(2));
         assert!(matches!(&f.issue, Issue::OverCap(o) if o.field.name() == "say" && o.words == 8 && o.cap == 7));
         assert!(f.to_string().starts_with("lesson 2 (\"word word"), "{f}");
+    }
+
+    #[test]
+    fn a_set_cannot_excuse_a_long_lesson() {
+        let long = ["word"; 9].join(" ");
+        let excused = lesson("A1", &long).replace("say =", "oversize = 'it must be long'\nsay =");
+        let issues = refused(&set(&[lesson("PRE-A1", "Pager"), excused]));
+        assert!(issues.contains(&Issue::Oversize), "{issues:?}");
     }
 
     #[test]
