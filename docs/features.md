@@ -227,6 +227,57 @@ Dialogues are written in the decks as `[[dialogue]]` entries naming question fam
 order; English has the two interview ones and the daily stand-up (what you do today, any
 blockers, is it live yet).
 
+## Your own lessons
+
+**Made with your agent.** Run `snowlearner skill install` once: it puts the `/snowlearner-lessons`
+skill where Claude Code finds it (`$CLAUDE_CONFIG_DIR/skills`, else `~/.claude/skills`, or `--dir`).
+In your agent, type `/snowlearner-lessons` and say what you want to learn. It asks a few questions
+(one at a time, with choices), searches the web when it can, and shows one line per lesson
+to confirm, change or extend. Big sets (30, 60, 100 lessons) come in parts of up to 15, each
+confirmed and added before the next. Instead of naming a theme you can hand it your notes, a diary,
+a chat export or pick your recent Claude Code sessions: it suggests themes from what you actually do, before writing anything, and keeps
+names and private details out of the lessons. Then it adds the set, and the running app shows it at once. An
+interview you stop is kept: the next `/snowlearner-lessons` offers to continue or delete it.
+`snowlearner doctor` says whether the skill is installed. An example set:
+[`docs/examples/sre-on-call.toml`](examples/sre-on-call.toml).
+
+Lessons on your own theme (your job, a hobby, a trip) come as a **lesson set**: one file that adds to
+the app's lessons under its own topic, never in their place. A set is written for one language and
+one native language, and goes through the same path as everything else: single words first.
+
+```sh
+snowlearner pack check sre.toml     # what is wrong, lesson by lesson; nothing is installed
+snowlearner pack add sre.toml       # check and add it; the running app shows it at once
+snowlearner pack add https://…/sre.toml  # the same from a link: https only, up to 512 KB
+snowlearner pack list               # your sets, how many lessons per level, unfinished interviews
+snowlearner pack remove sre-on-call # delete it; your progress is kept if it comes back
+```
+
+`pack add` refuses a set it cannot show right (a lesson too long for its level, letters the app cannot
+draw, a built-in topic name…) and says what to change; a lesson the app or another set already teaches
+is only left out. Adding a set you already have needs `--replace`. To share a set, send the file:
+`pack add` prints the line to give a friend who speaks the same language. The format and the rules are
+in [spec 008](specs/008-lesson-sets.md).
+
+When a set appears or grows, a **card of new lessons** beside the orb names it, with how many lessons
+and which levels, once. **Praticar agora** (*Practice now*) ticks only that set's topic and starts a lesson
+from it; then the card offers **Meus temas** (*My topics*), which gives back exactly the topics you had
+ticked before (`practicing_set` and `topics_before_set` in the config keep them across restarts). The
+card also answers the keyboard: ← → or Tab pick a button, Enter presses it, Esc closes. A
+lesson from a set names it in the caption's corner ("suas lições: Plantão de SRE"). A set lesson added
+while you answer waits for that lesson to end; it never cuts the question on screen.
+
+![the card of new lessons, Practice now, and a lesson from the set](img/newlessons.webp)
+
+**Minhas lições** (*My lessons*) in the panel's JOGO tab lists your sets, each with how many of its
+lessons you have learned. ← → turns the one under the cursor off or on (`disabled_sets` in the config):
+an off set is kept, but out of every lesson. Enter opens a set: **Compartilhar** (*Share*) copies its
+file's path, to send the file; **Apagar** (*Delete*) asks first, and your progress comes back if you add
+the set again. With no sets yet, Enter copies `/snowlearner-lessons` to paste into your agent, or
+`snowlearner skill install` when the skill is not installed yet.
+
+![Minhas lições in the panel: three sets, one off](img/mylessons.png)
+
 ## Your name
 
 **Your name**: on the first start the panel asks your first name (Esc skips it; the

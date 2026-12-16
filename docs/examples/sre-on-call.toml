@@ -1,0 +1,122 @@
+# A lesson set made with /snowlearner-lessons (#621), for a Brazilian SRE learning English at A2.
+# Add it with: snowlearner pack add docs/examples/sre-on-call.toml
+[pack]
+id = "sre-on-call"
+title = "Plantão de SRE"
+language = "en"
+native = "pt-BR"
+sources = [
+  "https://sre.google/sre-book/being-on-call/",
+  "https://sre.google/sre-book/postmortem-culture/",
+  "https://kubernetes.io/docs/reference/kubectl/",
+]
+
+[[phrase]]
+topic = "plantão de sre"
+level = "PRE-A1"
+situation = "O celular toca de madrugada: é o alerta do plantão. Você conta pro time no chat."
+say = "Pager."
+polished = "The pager went off."
+meaning = "O bipe do plantão."
+respelling = "pêidjer."
+accept = ["Pager alert", "Page"]
+tip = "Em inglês o alerta do plantão é 'page': 'I got paged' = 'fui acionado'."
+
+[[phrase]]
+topic = "plantão de sre"
+level = "PRE-A1"
+situation = "Um colega pergunta quem está de plantão esta semana. É você."
+ask = "Who's on call?"
+say = "Me."
+polished = "I'm on call."
+meaning = "Eu."
+accept = ["I am", "Me, this week"]
+
+[[phrase]]
+topic = "plantão de sre"
+level = "PRE-A1"
+situation = "O deploy quebrou o login e você quer voltar para a versão anterior."
+say = "Rollback."
+polished = "Let's roll back the deploy."
+meaning = "Voltar a versão."
+respelling = "rôul bék."
+accept = ["Roll back"]
+
+[[phrase]]
+topic = "plantão de sre"
+level = "A1"
+situation = "No canal de incidentes, alguém pede ajuda com um alerta que acabou de disparar."
+ask = "Can someone look at this alert?"
+say = "I'm on it."
+short = "On it."
+polished = "I'm on it, checking now."
+meaning = "Estou cuidando disso."
+accept = ["I'm on it now", "I'll check it"]
+
+[[phrase]]
+topic = "plantão de sre"
+level = "A1"
+situation = "Você percebe que o site parou e avisa o time no chat."
+say = "The site is down."
+short = "Site's down."
+polished = "Heads up, the site is down right now."
+meaning = "O site caiu."
+tip = "'Heads up' abre um aviso rápido, como 'atenção, pessoal'."
+
+[[phrase]]
+topic = "plantão de sre"
+level = "A1"
+situation = "Um colega pergunta que ferramenta você usou para ver os pods com erro."
+ask = "What did you use?"
+say = "I used kubectl."
+polished = "I checked the pods with kubectl."
+meaning = "Usei o kubectl."
+respelling = "ai iuzd kiub cântrol."
+accept = ["I used kube control", "I used kube C T L", "I used kube cuddle", "Kubectl", "Kube control"]
+tip = "kubectl se fala 'kube control' ou 'kube C-T-L'; as duas formas são comuns."
+
+[[phrase]]
+topic = "plantão de sre"
+level = "A2"
+situation = "O gerente pergunta no canal o que você está fazendo para resolver o incidente."
+say = "I'm restarting the pods now."
+short = "Restarting the pods."
+polished = "I'm restarting the pods now, I'll update you in five minutes."
+meaning = "Estou reiniciando os pods agora."
+accept = ["I'm restarting the pods", "Restarting the pods now"]
+
+[[phrase]]
+topic = "plantão de sre"
+level = "A2"
+situation = "Um colega pergunta se a produção caiu inteira. Só a região da Europa foi afetada."
+ask = "Is prod down?"
+say = "Only the EU region is affected."
+short = "Just the EU."
+polished = "No, only the EU region is affected right now."
+meaning = "Só a região da Europa foi afetada."
+respelling = "ônli dhi í iú ríjon iz aféktid."
+accept = ["Only the EU region", "Just the EU region is down"]
+tip = "'Prod' é como todo mundo chama a produção."
+
+[[phrase]]
+topic = "plantão de sre"
+level = "A2"
+situation = "O erro começou logo depois do deploy das duas da tarde. Você propõe voltar a versão."
+say = "Can we roll back the deploy?"
+short = "Roll back?"
+polished = "Could we roll back the last deploy to be safe?"
+meaning = "Podemos voltar o deploy?"
+accept = ["Should we roll back the deploy?", "Can we roll back?"]
+
+[[phrase]]
+topic = "plantão de sre"
+level = "A2"
+situation = "O incidente foi resolvido e o time pergunta quem escreve o relatório do que aconteceu."
+ask = "Who's writing the postmortem?"
+say = "I'll write the postmortem."
+short = "I'll do it."
+polished = "I'll write the postmortem by tomorrow."
+meaning = "Eu escrevo o relatório do incidente."
+respelling = "ail ráit dhe pôust mórtem."
+accept = ["I can write it", "I'll write it"]
+tip = "Postmortem é o relatório sem culpados: o que houve, por quê e o que muda."

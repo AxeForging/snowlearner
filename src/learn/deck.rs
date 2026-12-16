@@ -13,6 +13,7 @@
 
 use super::cue::{self, Segment};
 use super::dialogue::{self, Dialogue, MIN_TURNS};
+use super::pack;
 use crate::lang::{Native, T};
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
@@ -157,6 +158,10 @@ struct PhraseFile {
     /// Wordings this `ask` shipped with before, so their answers keep counting (#331).
     #[serde(default)]
     former_asks: Vec<String>,
+    /// Why this curated phrase may go past its level's word caps (#628).
+    /// Built-in decks only: a learner's lesson set with it is refused.
+    #[serde(default)]
+    oversize: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -345,6 +350,11 @@ pub struct Phrase {
     /// The learner's name, when this phrase was filled with it (#340): its
     /// words are never scored, so a misheard name fails nothing.
     pub learner_name: Option<String>,
+    /// The id of the learner's lesson set this phrase came from (#619);
+    /// None for the deck's own phrases.
+    pub set: Option<String>,
+    /// Why this curated phrase is exempt from its level's word caps (#628).
+    pub oversize: Option<String>,
 }
 
 impl Phrase {
@@ -366,6 +376,8 @@ impl Phrase {
             family: None,
             former_asks: Vec::new(),
             learner_name: None,
+            set: None,
+            oversize: None,
         }
     }
 
@@ -498,6 +510,20 @@ pub struct Deck {
     pub tips: Vec<String>,
     /// Checked against the phrases once the deck's sources are merged.
     pub dialogues: Vec<Dialogue>,
+    /// The learner's lesson sets added on top (#619), in load order: what a
+    /// set lesson's `Phrase::set` names, and what the New lessons card shows (#622).
+    pub sets: Vec<SetInfo>,
+    /// Sets the learner turned off in the panel (#623, `disabled_sets`), and
+    /// their lessons, kept aside: never practiced, still counted.
+    pub sets_off: Vec<SetInfo>,
+    pub set_aside: Vec<Phrase>,
+}
+
+/// A lesson set added to the deck: its id and the title the learner gave it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetInfo {
+    pub id: String,
+    pub title: String,
 }
 
 /// `[[dialogue]]` entries as written: an id, a topic, a situation and at
@@ -550,6 +576,12 @@ impl Deck {
             {
                 bail!("phrase #{} ({say:?}) asks {a:?}, which another phrase already asks", i + 1);
             }
+            let oversize = match p.oversize.map(|r| r.trim().to_string()) {
+                Some(r) if r.is_empty() => {
+                    bail!("phrase #{} ({say:?}) has an empty `oversize`: say why it is long", i + 1)
+                }
+                other => other,
+            };
             let family = p.family.map(|f| f.trim().to_string()).filter(|f| !f.is_empty());
             if let Some(f) = &family
                 && !f.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
@@ -605,6 +637,8 @@ impl Deck {
                 family,
                 former_asks,
                 learner_name: None,
+                set: None,
+                oversize,
             });
         }
         let language_name = file.language_name.unwrap_or_else(|| file.language.clone());
@@ -618,7 +652,23 @@ impl Deck {
             phrases,
             tips,
             dialogues,
+            sets: Vec::new(),
+            sets_off: Vec::new(),
+            set_aside: Vec::new(),
         })
+    }
+
+    /// This deck with the sets in `off` (by id) turned off (#623): their
+    /// lessons move to [`Deck::set_aside`], out of every lesson.
+    pub fn turning_off(mut self, off: &[String]) -> Deck {
+        let is_off = |set: &Option<String>| set.as_ref().is_some_and(|id| off.contains(id));
+        let (aside, kept) = std::mem::take(&mut self.phrases).into_iter().partition(|p| is_off(&p.set));
+        self.phrases = kept;
+        self.set_aside = aside;
+        let (sets_off, sets) = std::mem::take(&mut self.sets).into_iter().partition(|s| off.contains(&s.id));
+        self.sets = sets;
+        self.sets_off = sets_off;
+        self
     }
 
     /// This deck for a learner called `name` (#340): [`NAME_SLOT`] becomes
@@ -810,7 +860,24 @@ impl Deck {
     /// The deck for `language` in the learner's `native` language. A custom
     /// `<decks_dir>/<language>.toml` wins over the built-in deck; one written
     /// for another native is translated by `<decks_dir>/i18n/<language>.<native>.toml`.
+    /// The learner's lesson sets in `<decks_dir>/packs/` are then added on top
+    /// (#619); a set that cannot load is logged and left out, never an error.
     pub fn load(language: &str, native: Native, decks_dir: &Path) -> Result<Deck> {
+        let mut deck = Deck::load_base(language, native, decks_dir)?;
+        for report in pack::apply(&mut deck, native, &decks_dir.join(pack::DIR)) {
+            for f in &report.findings {
+                eprintln!("lesson set {}: {f}", report.file.display());
+            }
+            if !report.loaded {
+                eprintln!("lesson set {}: not loaded", report.file.display());
+            }
+        }
+        Ok(deck)
+    }
+
+    /// [`Deck::load`] before the learner's lesson sets (`<decks_dir>/packs/`)
+    /// are added on top.
+    pub fn load_base(language: &str, native: Native, decks_dir: &Path) -> Result<Deck> {
         if native.is(language) {
             bail!("{language:?} is your own language: choose another one to learn");
         }
@@ -832,6 +899,11 @@ impl Deck {
             );
         };
         deck.localize(native, &builtin_overlays(language, native))
+    }
+
+    /// The title of the lesson set `id`, when it is one of this deck's.
+    pub fn set_title(&self, id: &str) -> Option<&str> {
+        self.sets.iter().find(|s| s.id == id).map(|s| s.title.as_str())
     }
 
     /// Topics with something to practice at `max_level`, in deck order.
@@ -900,6 +972,7 @@ fn builtin_overlays(language: &str, native: Native) -> Vec<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::learn::limits;
 
     const HEAD: &str = "language='en'\nnative='pt-BR'\ntitle='t'\n";
     /// Built-in decks written for pt-BR speakers.
@@ -1760,7 +1833,8 @@ mod tests {
             assert!(tiered.len() >= 40, "{lang}: only {} phrases with tiers", tiered.len());
             for p in tiered {
                 if p.level.as_deref() == Some(PRE_A1) {
-                    assert!(words(&p.say) <= 3, "{lang}: pre-A1 {:?} is asked as a word or set expression", p.say);
+                    let cap = limits::caps_at(limits::HARD_CAPS, PRE_A1).unwrap().say;
+                    assert!(words(&p.say) <= cap, "{lang}: pre-A1 {:?} is asked as a word or set expression", p.say);
                 }
                 if let Some(s) = &p.short {
                     assert!(words(s) <= words(&p.say), "{lang}: short {s:?} longer than {:?}", p.say);
@@ -1775,33 +1849,15 @@ mod tests {
         }
     }
 
-    /// Most words a question item may have per level, as
-    /// `(level, ask, say, short, polished)`: a beginner hears small questions and
-    /// gives smaller answers, and both grow with the level (#322). `accept` is
-    /// not capped: a longer accepted answer only means fewer unfair misses.
-    const QUESTION_CAPS: &[(&str, usize, usize, usize, usize)] =
-        &[(PRE_A1, 5, 3, 2, 5), ("A1", 6, 5, 3, 8), ("A2", 8, 8, 5, 12), ("B1", 10, 12, 8, 15)];
-
     #[test]
     fn questions_grow_with_the_level() {
-        let words = |s: &str| s.split_whitespace().count();
         let mut over = Vec::new();
         for lang in Deck::builtin_languages() {
             let deck = Deck::builtin(lang).unwrap();
-            for p in deck.phrases.iter() {
-                let Some(ask) = &p.ask else { continue };
-                let level = p.level.as_deref().unwrap_or_default();
-                let Some(&(_, a, s, sh, pol)) = QUESTION_CAPS.iter().find(|c| c.0 == level) else { continue };
-                let fields = [
-                    (Some(ask), a, "ask"),
-                    (Some(&p.say), s, "say"),
-                    (p.short.as_ref(), sh, "short"),
-                    (p.polished.as_ref(), pol, "polished"),
-                ];
-                for (text, cap, field) in fields {
-                    if let Some(t) = text.filter(|t| words(t) > cap) {
-                        over.push(format!("{lang} {level} {field} {t:?}: {} > {cap}", words(t)));
-                    }
+            for p in &deck.phrases {
+                for o in limits::over_question_caps(p) {
+                    let level = p.level.as_deref().unwrap_or_default();
+                    over.push(format!("{lang} {level} {} {:?}: {} > {}", o.field.name(), p.say, o.words, o.cap));
                 }
             }
         }
@@ -1809,15 +1865,69 @@ mod tests {
     }
 
     #[test]
-    fn question_caps_climb_and_nest() {
-        for pair in QUESTION_CAPS.windows(2) {
-            let ((l, a, s, sh, pol), (m, a2, s2, sh2, pol2)) = (pair[0], pair[1]);
-            assert!(a < a2 && s < s2 && sh < sh2 && pol < pol2, "{m} must allow more than {l} in every field");
-            assert!(sh2 <= s, "{m}'s short answer is no longer than {l}'s complete one");
-            assert!(pol <= s2, "{l}'s polished answer is no longer than {m}'s complete one");
+    fn every_builtin_phrase_fits_its_level() {
+        let mut over = Vec::new();
+        for lang in Deck::builtin_languages() {
+            let deck = Deck::builtin(lang).unwrap();
+            for p in &deck.phrases {
+                for o in limits::over_hard_caps(p) {
+                    let level = p.level.as_deref().unwrap_or("-");
+                    over.push(format!("{lang} {level} {} {:?}: {} > {}", o.field.name(), p.say, o.words, o.cap));
+                }
+            }
         }
-        let levels: Vec<&str> = QUESTION_CAPS.iter().map(|c| c.0).collect();
-        assert_eq!(levels, LEVELS[..4], "every question level up to B1 has caps");
+        assert!(over.is_empty(), "{} over the hard caps (learn/limits.rs):\n{}", over.len(), over.join("\n"));
+    }
+
+    /// Most curated phrases one built-in deck may excuse from its caps with
+    /// `oversize` (#628): an exception, reviewed like any deck entry.
+    const MAX_OVERSIZE: usize = 5;
+
+    /// What is wrong with a deck's `oversize` reasons: too many, or one a
+    /// phrase no longer needs.
+    fn oversize_problems(lang: &str, deck: &Deck) -> Vec<String> {
+        let excused: Vec<&Phrase> = deck.phrases.iter().filter(|p| p.oversize.is_some()).collect();
+        let mut out: Vec<String> = excused
+            .iter()
+            .filter(|p| limits::stale_oversize(p))
+            .map(|p| format!("{lang} {:?}: fits its caps now, remove its `oversize`", p.say))
+            .collect();
+        if excused.len() > MAX_OVERSIZE {
+            out.push(format!("{lang}: {} phrases with `oversize`, at most {MAX_OVERSIZE}", excused.len()));
+        }
+        out
+    }
+
+    #[test]
+    fn builtin_oversize_reasons_are_few_and_still_needed() {
+        let problems: Vec<String> = Deck::builtin_languages()
+            .iter()
+            .flat_map(|lang| oversize_problems(lang, &Deck::builtin(lang).unwrap()))
+            .collect();
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
+    }
+
+    #[test]
+    fn an_oversize_reason_excuses_a_long_phrase_and_must_be_needed_and_rare() {
+        let long = ["word"; 9].join(" ");
+        let row = |say: &str, why: &str| format!("[[phrase]]\nsay='{say}'\nmeaning='m'\nlevel='A1'\n{why}");
+        let without = Deck::parse(&format!("{HEAD}{}", row(&long, ""))).unwrap();
+        assert!(!limits::over_hard_caps(&without.phrases[0]).is_empty(), "a long A1 phrase is over its cap");
+        let excused = Deck::parse(&format!("{HEAD}{}", row(&long, "oversize='a full address'\n"))).unwrap();
+        assert_eq!(excused.phrases[0].oversize.as_deref(), Some("a full address"));
+        assert!(limits::over_hard_caps(&excused.phrases[0]).is_empty());
+        assert!(oversize_problems("t", &excused).is_empty());
+        let stale = Deck::parse(&format!("{HEAD}{}", row("Short one", "oversize='was long once'\n"))).unwrap();
+        assert_eq!(oversize_problems("t", &stale).len(), 1, "a reason no longer needed must go");
+        let many: String = (0..=MAX_OVERSIZE).map(|i| row(&format!("{long} {i}"), "oversize='why'\n")).collect();
+        let over_budget = Deck::parse(&format!("{HEAD}{many}")).unwrap();
+        assert!(oversize_problems("t", &over_budget).iter().any(|e| e.contains("at most")));
+    }
+
+    #[test]
+    fn an_oversize_without_a_reason_is_a_deck_error() {
+        let err = Deck::parse(&format!("{HEAD}[[phrase]]\nsay='Hi'\nmeaning='m'\noversize='  '\n")).unwrap_err();
+        assert!(format!("{err:#}").contains("empty `oversize`"), "{err:#}");
     }
 
     /// The first-words decks, where the learning path starts.
@@ -2217,6 +2327,40 @@ mod tests {
 
         let typo = Deck::parse(&format!("{HEAD}[[phrase]]\nsay='Hi'\nmeening='Oi'"));
         assert!(typo.is_err(), "unknown fields must not be silently ignored");
+    }
+
+    /// A deck with two sets of two lessons each, as `pack::apply` leaves it.
+    fn with_two_sets() -> Deck {
+        let mut d = Deck::parse(&format!("{HEAD}[[phrase]]\nsay='Hi'\nmeaning='Oi'")).unwrap();
+        for id in ["sre", "dba"] {
+            d.sets.push(SetInfo { id: id.into(), title: id.to_uppercase() });
+            for i in 0..2 {
+                let mut p = Phrase::new(&format!("{id} {i}"), "m");
+                p.set = Some(id.into());
+                d.phrases.push(p);
+            }
+        }
+        d
+    }
+
+    #[test]
+    fn a_set_turned_off_leaves_the_lessons_and_is_kept_aside() {
+        let d = with_two_sets().turning_off(&["sre".to_string()]);
+        let says: Vec<&str> = d.phrases.iter().map(|p| p.say.as_str()).collect();
+        assert_eq!(says, ["Hi", "dba 0", "dba 1"], "the deck and the other set stay");
+        assert_eq!(d.sets.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["dba"]);
+        assert_eq!(d.sets_off.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(), ["SRE"]);
+        assert_eq!(d.set_aside.len(), 2, "its lessons wait aside, for the panel to count");
+    }
+
+    #[test]
+    fn turning_off_an_unknown_or_no_set_changes_nothing() {
+        let all = with_two_sets();
+        for off in [vec![], vec!["gone".to_string()]] {
+            let d = with_two_sets().turning_off(&off);
+            assert_eq!(d.phrases.len(), all.phrases.len());
+            assert!(d.sets_off.is_empty() && d.set_aside.is_empty());
+        }
     }
 
     #[test]
