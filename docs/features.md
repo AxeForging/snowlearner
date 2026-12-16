@@ -233,8 +233,8 @@ skill where Claude Code finds it (`$CLAUDE_CONFIG_DIR/skills`, else `~/.claude/s
 In your agent, type `/snowlearner-lessons` and say what you want to learn. It asks a few questions
 (one at a time, with choices), searches the web when it can, and shows one line per lesson
 to confirm, change or extend. Big sets (30, 60, 100 lessons) come in parts of up to 15, each
-confirmed and added before the next. Instead of naming a theme you can hand it your notes, a diary
-or a chat export: it suggests themes from what you actually do, before writing anything, and keeps
+confirmed and added before the next. Instead of naming a theme you can hand it your notes, a diary,
+a chat export or pick your recent Claude Code sessions: it suggests themes from what you actually do, before writing anything, and keeps
 names and private details out of the lessons. Then it adds the set, and the running app shows it at once. An
 interview you stop is kept: the next `/snowlearner-lessons` offers to continue or delete it.
 `snowlearner doctor` says whether the skill is installed. An example set:
