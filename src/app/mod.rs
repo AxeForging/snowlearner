@@ -1850,10 +1850,30 @@ impl App {
     }
 
     fn sets_event(&mut self, event: WindowEvent) {
-        let (Some(w), Some(card)) = (&mut self.news_win, &self.sets_card) else { return };
+        let (Some(w), Some(card)) = (&mut self.news_win, &mut self.sets_card) else { return };
         if let Some(click) = w.mouse(&event).and_then(|at| card.click_at(at)) {
             self.sets_click(click);
             return;
+        }
+        if let WindowEvent::KeyboardInput {
+            event: KeyEvent { logical_key: Key::Named(key), state: ElementState::Pressed, .. },
+            is_synthetic: false,
+            ..
+        } = &event
+        {
+            match key {
+                NamedKey::Enter => {
+                    let click = card.enter();
+                    self.sets_click(click);
+                    return;
+                }
+                NamedKey::ArrowLeft | NamedKey::ArrowRight | NamedKey::Tab => {
+                    card.step(*key != NamedKey::ArrowLeft);
+                    w.surface.window.request_redraw();
+                    return;
+                }
+                _ => {}
+            }
         }
         match event {
             WindowEvent::CloseRequested => self.sets_click(SetsClick::Close),

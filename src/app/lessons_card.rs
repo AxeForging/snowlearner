@@ -112,11 +112,13 @@ pub enum Click {
 pub struct LessonsCard {
     offer: Offer,
     native: Native,
+    /// The button the keyboard is on: 0 the main one, 1 Fechar.
+    focus: usize,
 }
 
 impl LessonsCard {
     pub fn new(offer: Offer) -> LessonsCard {
-        LessonsCard { offer, native: Native::default() }
+        LessonsCard { offer, native: Native::default(), focus: 0 }
     }
 
     pub fn offer(&self) -> &Offer {
@@ -177,6 +179,16 @@ impl LessonsCard {
         ]
     }
 
+    /// ← → (and Tab) move the keyboard between the two buttons.
+    pub fn step(&mut self, _forward: bool) {
+        self.focus = 1 - self.focus;
+    }
+
+    /// What Enter presses: the button the keyboard is on.
+    pub fn enter(&self) -> Click {
+        self.buttons()[self.focus].0
+    }
+
     /// The button under a click at art coordinates.
     pub fn click_at(&self, (x, y): (i32, i32)) -> Option<Click> {
         self.buttons()
@@ -201,7 +213,8 @@ impl LessonsCard {
         }
         let hover = cursor.and_then(|p| self.click_at(p));
         for (i, (click, label, at)) in self.buttons().into_iter().enumerate() {
-            button_box(c, at, i == 0, hover == Some(click));
+            let lit = hover.map_or(i == self.focus, |h| h == click);
+            button_box(c, at, i == 0, lit);
             let label = cut(label, at.2 - 4);
             font::draw(c, at.0 + (at.2 - font::text_width(&label)) / 2, at.1, &label, INK);
         }
@@ -302,5 +315,35 @@ mod tests {
     fn practicing_one_set_ticks_its_topics_once() {
         let sets = summaries(&deck_with(&[("sre", "SRE", &["A1"]), ("dba", "DBA", &["A1"])]));
         assert_eq!(topics_of(&sets), ["sre topic", "dba topic"]);
+    }
+
+    #[test]
+    fn the_keyboard_answers_like_the_mouse() {
+        let mut card = LessonsCard::new(Offer::New(Vec::new()));
+        assert_eq!(card.enter(), Click::Practice, "Enter takes the main button first");
+        card.step(true);
+        assert_eq!(card.enter(), Click::Close, "→ moves to Fechar");
+        card.step(true);
+        assert_eq!(card.enter(), Click::Practice, "and wraps back");
+        card.step(false);
+        assert_eq!(card.enter(), Click::Close, "← moves the other way");
+        let back = LessonsCard::new(Offer::Back { title: "SRE".into() });
+        assert_eq!(back.enter(), Click::Back, "on the way back Enter gives the topics back");
+    }
+
+    #[test]
+    fn the_button_the_keyboard_is_on_is_drawn_lit() {
+        let mut card = LessonsCard::new(Offer::New(Vec::new()));
+        card.open(Native::PtBr);
+        let (w, h) = card.size();
+        let lit = |card: &LessonsCard| {
+            let mut c = Canvas::new(w, h);
+            card.draw(&mut c, None);
+            c
+        };
+        let first = lit(&card);
+        card.step(true);
+        let second = lit(&card);
+        assert_ne!(first.bytes(), second.bytes(), "moving the keyboard focus changes what is lit");
     }
 }

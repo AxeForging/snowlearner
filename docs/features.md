@@ -248,7 +248,8 @@ in [spec 008](specs/008-lesson-sets.md).
 When a set appears or grows, a **card of new lessons** beside the orb names it, with how many lessons
 and which levels, once. **Praticar agora** (*Practice now*) ticks only that set's topic and starts a lesson
 from it; then the card offers **Meus temas** (*My topics*), which gives back exactly the topics you had
-ticked before (`practicing_set` and `topics_before_set` in the config keep them across restarts). A
+ticked before (`practicing_set` and `topics_before_set` in the config keep them across restarts). The
+card also answers the keyboard: ← → or Tab pick a button, Enter presses it, Esc closes. A
 lesson from a set names it in the caption's corner ("suas lições: Plantão de SRE"). A set lesson added
 while you answer waits for that lesson to end; it never cuts the question on screen.
 
