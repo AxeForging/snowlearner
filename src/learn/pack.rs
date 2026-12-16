@@ -94,6 +94,12 @@ pub enum Issue {
     OverQuestionCap(Overflow),
     /// Nothing at pre-A1: a learner who starts from zero gets nothing from it.
     NoFirstWords,
+    /// At load only: the app now has a topic of this name, so the set's lessons went under
+    /// another (its title, else its id) rather than the set being refused.
+    TopicRenamed {
+        from: String,
+        to: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -122,6 +128,7 @@ impl Finding {
                 | Issue::DuplicateOfSet(_)
                 | Issue::OverQuestionCap(_)
                 | Issue::NoFirstWords
+                | Issue::TopicRenamed { .. }
         )
     }
 
@@ -167,6 +174,9 @@ impl fmt::Display for Finding {
                 )
             }
             Issue::NoFirstWords => write!(f, "no PRE-A1 lessons: a learner starting from zero gets none of it"),
+            Issue::TopicRenamed { from, to } => {
+                write!(f, "topic {from:?} is now built in; the set's lessons are under {to:?}")
+            }
         }
     }
 }
@@ -369,7 +379,16 @@ pub fn apply(deck: &mut Deck, learner: Native, dir: &Path) -> Vec<Report> {
             }
         };
         let stem = file.file_stem().and_then(|s| s.to_str()).map(str::to_string);
-        let checked = check(&src, stem.as_deref(), learner, deck);
+        let mut checked = check(&src, stem.as_deref(), learner, deck);
+        if checked.findings.iter().filter(|f| f.refuses()).all(|f| matches!(f.issue, Issue::BuiltinTopic(_)))
+            && let Some((renamed_src, notes)) = away_from_builtin_topics(&src, deck)
+        {
+            let again = check(&renamed_src, stem.as_deref(), learner, deck);
+            if again.pack.is_some() {
+                checked = again;
+                checked.findings.extend(notes.into_iter().map(Finding::set));
+            }
+        }
         if checked.findings.iter().any(|f| matches!(f.issue, Issue::ForAnotherLanguage(_))) {
             continue;
         }
@@ -386,6 +405,35 @@ pub fn apply(deck: &mut Deck, learner: Native, dir: &Path) -> Vec<Report> {
         out.push(Report { file, id, title, loaded, findings: checked.findings });
     }
     out
+}
+
+/// An installed set whose topic the app has since taken as a built-in one: the same set with its
+/// clashing topics moved under its title (lowercase), or its id when the title is taken too.
+/// `None` when nothing clashes or the file does not parse; `pack check` refuses such a set anyway.
+fn away_from_builtin_topics(src: &str, base: &Deck) -> Option<(String, Vec<Issue>)> {
+    let mut file: toml::Table = toml::from_str(src).ok()?;
+    let builtin = builtin_topics(base);
+    let header = file.get("pack")?.as_table()?;
+    let short = |s: &str| s.chars().take(MAX_TOPIC_CHARS).collect::<String>().trim().to_string();
+    let title = short(&header.get("title")?.as_str()?.to_lowercase());
+    let id = short(header.get("id")?.as_str()?);
+    let to = [title, id].into_iter().find(|t| !t.is_empty() && !builtin.contains(t))?;
+    let mut notes = Vec::new();
+    for phrase in file.get_mut("phrase")?.as_array_mut()? {
+        let topic = phrase.get_mut("topic")?;
+        let from = topic.as_str()?.to_string();
+        if builtin.contains(&from) {
+            *topic = to.clone().into();
+            let note = Issue::TopicRenamed { from, to: to.clone() };
+            if !notes.contains(&note) {
+                notes.push(note);
+            }
+        }
+    }
+    if notes.is_empty() {
+        return None;
+    }
+    toml::to_string(&file).ok().map(|s| (s, notes))
 }
 
 #[cfg(test)]
@@ -528,6 +576,37 @@ mod tests {
             let src = valid().replace("plantão de sre", name);
             assert!(refused(&src).contains(&Issue::BuiltinTopic(name.into())), "{name}");
         }
+    }
+
+    #[test]
+    fn an_installed_set_whose_topic_became_built_in_still_loads_under_its_title() {
+        // A newer app may bring a built-in topic with the set's name. `pack check` still refuses
+        // that (the author picks another), but a set already installed must not vanish.
+        let dir = tempfile::tempdir().unwrap();
+        install(dir.path(), "sre-on-call.toml", &valid().replace("plantão de sre", "trabalho"));
+        let reports = apply(&mut base(), Native::PtBr, &dir.path().join(DIR));
+        assert!(reports[0].loaded, "{:?}", reports[0].findings);
+        let renamed = Issue::TopicRenamed { from: "trabalho".into(), to: "plantão de sre".into() };
+        assert!(reports[0].findings.iter().any(|f| f.issue == renamed && !f.refuses()), "{:?}", reports[0].findings);
+        let deck = Deck::load("en", Native::PtBr, dir.path()).unwrap();
+        let mine: Vec<&Phrase> = deck.phrases.iter().filter(|p| p.set.is_some()).collect();
+        assert_eq!(mine.len(), 3);
+        assert!(
+            mine.iter().all(|p| p.topic == "plantão de sre"),
+            "the set's lessons stay apart from the built-in topic"
+        );
+    }
+
+    #[test]
+    fn a_renamed_topic_falls_back_to_the_id_when_the_title_is_taken_too() {
+        let dir = tempfile::tempdir().unwrap();
+        let src =
+            valid().replace("plantão de sre", "trabalho").replace("title = 'Plantão de SRE'", "title = 'Trabalho'");
+        install(dir.path(), "sre-on-call.toml", &src);
+        let reports = apply(&mut base(), Native::PtBr, &dir.path().join(DIR));
+        assert!(reports[0].loaded, "{:?}", reports[0].findings);
+        let deck = Deck::load("en", Native::PtBr, dir.path()).unwrap();
+        assert!(deck.phrases.iter().filter(|p| p.set.is_some()).all(|p| p.topic == "sre-on-call"));
     }
 
     #[test]

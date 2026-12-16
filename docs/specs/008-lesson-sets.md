@@ -40,7 +40,9 @@ meaning = "…"
 - **Only the lesson is dropped** (and reported) when the deck or an earlier set already teaches
   its `say` or asks its `ask`, when it repeats a lesson of its own set, or when a question item
   is past its level's question caps. So a release that grows the deck never makes a set vanish;
-  for the same reason the hard caps only ever loosen.
+  for the same reason the hard caps only ever loosen. A release that brings a built-in topic of
+  the set's name moves an installed set's lessons under its title (else its id), with a note;
+  `pack check` still refuses that name, so new sets pick their own.
 - A set with no pre-A1 lesson loads, with a note: a learner starting from zero gets none of it
   (the path never gives a beginner phrases first).
 - A set for another learned language is left for that deck, without a note.
