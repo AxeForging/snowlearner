@@ -35,8 +35,8 @@ meaning = "…"
   (bad TOML, an unknown field, no lessons); a bad `id` or a file named otherwise; a native the
   app does not speak, written for another native than the learner's, or teaching its own
   language; more than 120 lessons; a title or topic too long, or a built-in topic name; a lesson
-  without `level`, past its level's hard caps (`learn/limits.rs`), or with letters the
-  font cannot draw.
+  without `level`, past its level's hard caps (`learn/limits.rs`), with an `oversize` reason
+  (built-in decks only, #628), or with letters the font cannot draw.
 - **Only the lesson is dropped** (and reported) when the deck or an earlier set already teaches
   its `say` or asks its `ask`, when it repeats a lesson of its own set, or when a question item
   is past its level's question caps. So a release that grows the deck never makes a set vanish;

@@ -1181,6 +1181,21 @@ fn pack_check_refuses_a_bad_set_and_lists_every_finding_as_json() {
 }
 
 #[test]
+fn pack_check_refuses_a_set_that_excuses_a_long_lesson() {
+    let home = pack_home("");
+    let long = ["word"; 9].join(" ");
+    let src = set_src("sre-on-call", &[("PRE-A1", "Pager"), ("A1", &long)])
+        .replace("say = \"word", "oversize = 'it must be long'\nsay = \"word");
+    let file = write(&home, "set.toml", &src);
+    let o = home.run(&["pack", "check", &file, "--json"]);
+    assert!(!o.status.success(), "`oversize` is for the app's own lessons");
+    let v: serde_json::Value = serde_json::from_str(&stdout(&o)).unwrap();
+    let f = v["findings"].as_array().unwrap().iter().find(|f| f["code"] == "oversize").expect("an oversize finding");
+    assert_eq!(f["phrase"].as_u64(), Some(2));
+    assert!(f["message"].as_str().unwrap().contains("Encurte a lição"), "{f}");
+}
+
+#[test]
 fn pack_check_passes_with_warnings_only_and_says_so_in_plain_words() {
     let home = pack_home("");
     let file =
