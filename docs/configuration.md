@@ -13,6 +13,9 @@ commitment = "steady"    # chill | steady | committed | relentless
 practice = "auto"        # auto | repeat | recall
 exercise = "phrases"     # phrases | questions (asked in the language, spaced like flashcards)
 topics = []              # [] = all, or e.g. ["trabalho", "viagem"] (old `topic = "x"` still works)
+practicing_set = ""      # the lesson set "Practice now" ticked alone; "" = none (the card of new lessons)
+topics_before_set = []   # your topics from before it, given back by "Back to my topics"
+disabled_sets = []       # ids of your lesson sets turned off in "Minhas lições" (kept, never practiced)
 max_level = "B2"         # PRE-A1 | A1..C2
 daily_goal = 10
 listen_seconds = 6.0     # time to start answering (recall and the help card get +4)
@@ -196,6 +199,16 @@ accept = ["Let's set up a meeting"]
 meaning = "Vamos marcar uma reunião"
 tip = "Schedule: 'skédjul' no americano."
 ```
+
+A deck dropped there replaces the built-in one. To **add** lessons instead, keep the built-in deck
+and put a lesson set in `<config>/decks/packs/<id>.toml`: its lessons join the deck under their own
+topic. The format, and what makes a set refused or a lesson dropped, are in
+[spec 008](specs/008-lesson-sets.md); problems are written to the log (`snowlearner.log` on Windows).
+`snowlearner pack check | add | list | remove` manage them (see [Your own lessons](features.md#your-own-lessons));
+`pack context --json` is what an agent reads to write lessons for you (your languages, level, word caps and
+the topics already in use, never a lesson's text). Unfinished interviews of that agent are kept in
+`<config>/decks/drafts/` (`<id>.toml` and `<id>.interview.toml`), listed by `pack list` and deleted with
+`pack remove <id> --draft`.
 
 A phrase may also carry a `respelling` (`"gud mórnin."` for `"Good morning."`): roughly how
 `say` sounds, written in the learner's own spelling. Only

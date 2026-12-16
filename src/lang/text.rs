@@ -320,6 +320,101 @@ texts! {
     PauseOn => "Mago pausado. Bom foco!", "Mage paused. Stay focused!";
     PauseOff => "O mago voltou!", "The mage is back!";
     DeckUnavailable => "Deck indisponível: {0}", "Deck unavailable: {0}";
+    LessonsReloaded => "Lições recarregadas.", "Lessons reloaded.";
+    // new lessons card (#622)
+    NewLessonsWindow => "Snowlearner · Lições novas", "Snowlearner · New lessons";
+    NewLessonsTitle => "LIÇÕES NOVAS", "NEW LESSONS";
+    NewLessonsCount => "{0} lições · {1}", "{0} lessons · {1}";
+    NewLessonsMore => "e mais {0} conjuntos", "and {0} more sets";
+    NewLessonsPractice => "Praticar agora", "Practice now";
+    PracticingSet => "Praticando: {0}", "Practicing: {0}";
+    PracticingHint => "Só estas lições, até você voltar.", "Only these lessons, until you go back.";
+    BackToMyTopics => "Meus temas", "My topics";
+    BackToMyTopicsToast => "De volta aos seus temas.", "Back to your topics.";
+    SetTag => "suas lições: {0}", "your lessons: {0}";
+    SetNothingAtLevel => "Suas lições não têm nada no {0}: suba o nível no painel.", "Your lessons have nothing at {0}: raise the level in the panel.";
+    // my lessons in the panel (#623)
+    ItemMyLessons => "Minhas lições", "My lessons";
+    MyLessonsNone => "nenhuma", "none";
+    MyLessonsCount => "{0} conjuntos", "{0} sets";
+    MyLessonsStart => "Copiar o comando que cria lições", "Copy the command that makes lessons";
+    MyLessonsEmpty => "Lições do tema que você quiser, feitas pelo seu agente de IA: cole o comando nele.", "Lessons on any theme you like, made by your AI agent: paste the command into it.";
+    MyLessonsHint => "Os números: aprendidas/lições. Desligado fica guardado, fora das lições.", "The numbers: learned/lessons. Off is kept, out of your lessons.";
+    MyLessonsFooter => "Enter: abrir  ←→: ligar  Esc: voltar", "Enter: open  ←→: on/off  Esc: back";
+    MyLessonsTurnOff => "Desligar", "Turn off";
+    MyLessonsTurnOn => "Ligar", "Turn on";
+    MyLessonsShare => "Compartilhar", "Share";
+    MyLessonsDelete => "Apagar", "Delete";
+    MyLessonsShareHint => "Compartilhar copia o caminho do arquivo: envie o arquivo a quem quiser.", "Share copies the file's path: send the file to anyone.";
+    MyLessonsShared => "Caminho copiado. Envie o arquivo; quem recebe roda: snowlearner pack add <arquivo>", "Path copied. Send the file; whoever gets it runs: snowlearner pack add <file>";
+    MyLessonsDeleteAsk => "Apagar {0}?", "Delete {0}?";
+    MyLessonsDeleteYes => "Sim, apagar", "Yes, delete";
+    MyLessonsDeleteNo => "Não", "No";
+    MyLessonsDeleteHint => "O que você aprendeu fica: se adicionar de novo, o progresso volta.", "What you learned stays: add it again and your progress is back.";
+    MyLessonsDeleted => "{0}: apagado.", "{0}: deleted.";
+    MyLessonsTurnedOff => "{0}: desligado.", "{0}: off.";
+    MyLessonsTurnedOn => "{0}: ligado.", "{0}: on.";
+    MyLessonsPasteInAgent => "Copiado: /snowlearner-lessons. Cole no seu agente de IA (Claude Code) e responda.", "Copied: /snowlearner-lessons. Paste it into your AI agent (Claude Code) and answer.";
+    MyLessonsInstallFirst => "Copiado: snowlearner skill install. Rode no terminal; depois digite /snowlearner-lessons no seu agente.", "Copied: snowlearner skill install. Run it in a terminal; then type /snowlearner-lessons in your agent.";
+    MyLessonsFailed => "Não deu: {0}", "That failed: {0}";
+
+    // ---------------------------------------------------------------- lesson sets (#620)
+    PackLessonPrefix => "Lição {0} ({1}): ", "Lesson {0} ({1}): ";
+    PackFieldAsk => "a pergunta", "the question";
+    PackFieldSay => "a resposta", "the answer";
+    PackFieldShort => "a forma curta", "the short form";
+    PackFieldPolished => "a forma educada", "the polished form";
+    PackFormat => "não é um conjunto de lições válido: {0}", "not a valid lesson set: {0}";
+    PackBadId => "o id \"{0}\" não serve: use letras minúsculas sem acento, números e '-'.", "the id \"{0}\" won't do: use lowercase letters, digits and '-'.";
+    PackFileName => "o arquivo precisa se chamar {0}.", "the file must be named {0}.";
+    PackNotANative => "\"{0}\" não é uma língua do app: use native = \"pt-BR\" ou \"en\".", "\"{0}\" is not a language of the app: use native = \"pt-BR\" or \"en\".";
+    PackOwnLanguage => "o conjunto ensina a língua em que está escrito.", "the set teaches the language it is written in.";
+    PackTooMany => "{0} lições: um conjunto tem no máximo {1}. Divida em dois.", "{0} lessons: a set holds at most {1}. Split it in two.";
+    PackTitleTooLong => "o título tem {0} letras; cabem {1}. Encurte.", "the title has {0} characters; {1} fit. Shorten it.";
+    PackTopicTooLong => "o tema \"{0}\" tem {1} letras; cabem {2}. Encurte.", "the topic \"{0}\" has {1} characters; {2} fit. Shorten it.";
+    PackBuiltinTopic => "o tema \"{0}\" já existe no app: dê ao conjunto um tema próprio.", "the topic \"{0}\" already exists in the app: give the set its own.";
+    PackMissingLevel => "falta o nível (level). Toda lição precisa de um.", "no level. Every lesson needs one.";
+    PackOversize => "`oversize` é só para lições do app. Encurte a lição.", "`oversize` is only for the app's own lessons. Shorten the lesson.";
+    PackOverCap => "{0} tem {1} palavras; no {2} cabem {3}. Encurte.", "{0} has {1} words; {2} allows {3}. Shorten it.";
+    PackGlyphs => "o campo {0} tem letras que o app não desenha. Use letras comuns.", "the field {0} has letters the app can't draw. Use plain letters.";
+    PackForAnotherNative => "escrito para quem fala {0}: não aparece para você.", "written for {0} speakers: it won't show for you.";
+    PackForAnotherLanguage => "ensina {0}, não o idioma que você está aprendendo.", "teaches {0}, not the language you're learning.";
+    PackDuplicateInSet => "repete uma lição anterior deste conjunto; fica de fora.", "repeats an earlier lesson of this set; left out.";
+    PackDuplicateOfDeck => "as lições do app já ensinam isso; fica de fora.", "the app's lessons already teach it; left out.";
+    PackDuplicateOfSet => "o conjunto \"{0}\" já ensina isso; fica de fora.", "the set \"{0}\" already teaches it; left out.";
+    PackOverQuestionCap => "{0} tem {1} palavras; numa pergunta do {2} cabem {3}. Fica de fora.", "{0} has {1} words; a question at {2} allows {3}. Left out.";
+    PackTopicRenamed => "\"{0}\" agora é um tema do app: as lições deste conjunto estão em \"{1}\".", "\"{0}\" is now one of the app's topics: this set's lessons are under \"{1}\".";
+    PackNoFirstWords => "nenhuma lição PRE-A1: quem começa do zero não recebe nada deste conjunto.", "no PRE-A1 lessons: someone starting from zero gets none of it.";
+    PackCheckOk => "Tudo certo: {0} lições prontas.", "All good: {0} lessons ready.";
+    PackCheckRefused => "Assim o conjunto não entra. Corrija os pontos acima.", "As it is, the set won't load. Fix the points above.";
+    PackRefused => "O conjunto não foi adicionado. Corrija os pontos acima e tente de novo.", "The set was not added. Fix the points above and try again.";
+    PackAlreadyInstalled => "Você já tem o conjunto \"{0}\". Para trocar pelo novo, rode de novo com --replace.", "You already have the set \"{0}\". To swap in the new one, run again with --replace.";
+    PackAdded => "Adicionado: {0} ({1} → {2}), {3} lições.", "Added: {0} ({1} → {2}), {3} lessons.";
+    PackShare => "Para compartilhar: snowlearner pack add {0}", "To share: snowlearner pack add {0}";
+    PackAppReloaded => "O app já mostra as lições.", "The app already shows the lessons.";
+    PackAppNotRunning => "O app não está aberto: as lições aparecem quando ele abrir.", "The app isn't open: the lessons show when it starts.";
+    PackRemoved => "Removido: {0}. Seu progresso fica guardado.", "Removed: {0}. Your progress is kept.";
+    PackDraftRemoved => "Rascunho removido: {0}.", "Draft removed: {0}.";
+    PackNotFound => "Nenhum conjunto \"{0}\". Veja os seus com: snowlearner pack list", "No set \"{0}\". See yours with: snowlearner pack list";
+    // pack from a link (#624)
+    PackLinkFound => "No link: {0} ({1} → {2}), {3} lições.", "At the link: {0} ({1} → {2}), {3} lessons.";
+    PackLinkNotHttps => "Só links https são aceitos: {0}", "Only https links are accepted: {0}";
+    PackLinkPrivateHost => "Esse link aponta para este computador ou a rede local ({0}); só links da internet são aceitos.", "That link points to this computer or the local network ({0}); only internet links are accepted.";
+    PackLinkTooManyRedirects => "O link redireciona vezes demais (mais de {0}).", "The link redirects too many times (more than {0}).";
+    PackLinkTooBig => "O arquivo do link passa de {0} KB; um conjunto é bem menor.", "The file at the link is over {0} KB; a set is much smaller.";
+    PackLinkNotText => "O link não traz um arquivo de texto.", "The link doesn't hold a text file.";
+    PackLinkFailed => "Não deu para baixar o link: {0}", "Couldn't download the link: {0}";
+    PackDraftNotFound => "Nenhum rascunho \"{0}\". Veja os seus com: snowlearner pack list", "No draft \"{0}\". See yours with: snowlearner pack list";
+    PackListNone => "Nenhum conjunto de lições ainda. Crie um com /snowlearner-lessons no seu agente.", "No lesson sets yet. Make one with /snowlearner-lessons in your agent.";
+    PackListHeading => "Minhas lições:", "My lessons:";
+    PackListOff => " · desligado no painel", " · off in the panel";
+    PackListLine => "{0} [{1}] {2} → {3}: {4} lições ({5})", "{0} [{1}] {2} → {3}: {4} lessons ({5})";
+    PackListNotLoaded => "não carregado: {0}", "not loaded: {0}";
+    PackListOther => "Para outros idiomas:", "For other languages:";
+    PackListDrafts => "Rascunhos:", "Drafts:";
+    PackListDraft => "{0}: {1} (parou em: {2})", "{0}: {1} (stopped at: {2})";
+    PackDraftBroken => "{0}: rascunho ilegível", "{0}: unreadable draft";
+    PackContext => "Aprendendo {0}, sua língua {1}, até {2}. Conjuntos: {3}. Rascunhos: {4}. Detalhes: --json", "Learning {0}, your language {1}, up to {2}. Sets: {3}. Drafts: {4}. Details: --json";
     CommitmentToast => "Compromisso: {0}", "Commitment: {0}";
     ModeRestart => "Modo de tela muda ao reiniciar o Snowlearner", "The screen mode changes when Snowlearner restarts";
     VoiceToast => "Voz: {0}", "Voice: {0}";
@@ -358,6 +453,17 @@ texts! {
         "The translation server did not help this time ({0}).";
     AmbientWordsKnown => "{0} que você já sabe das lições ficaram de fora.",
         "{0} you already know from the lessons were left out.";
+    // lesson-set skill (#621)
+    SkillInstalled => "Pronto: a entrevista de lições está em {0}.",
+        "Done: the lessons interview is at {0}.";
+    SkillUpdated => "Atualizei a entrevista de lições em {0}.",
+        "Updated the lessons interview at {0}.";
+    SkillCurrent => "A entrevista de lições já está em {0}, atualizada.",
+        "The lessons interview is already at {0}, up to date.";
+    SkillNext => "No seu agente (Claude Code), digite /snowlearner-lessons e diga o que quer aprender.",
+        "In your agent (Claude Code), type /snowlearner-lessons and say what you want to learn.";
+    SkillNoHome => "Não achei sua pasta pessoal: use --dir <pasta das skills do seu agente>.",
+        "Could not find your home folder: use --dir <your agent's skills folder>.";
     // ---------------------------------------------------------------- word card (#464)
     CardWindow => "Snowlearner · Carta", "Snowlearner · Card";
     CardAsk => "Você conhece?", "Know this one?";

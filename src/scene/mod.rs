@@ -55,6 +55,9 @@ use warrior::Warrior;
 
 /// Radius of the in-scene orb (window mode), art pixels.
 pub const ORB_R: f32 = 6.0;
+/// How far the orb's sparks and glow reach from its center, in the orb's own pixels: half its
+/// window's art (`ORB_ART` in app/mod.rs). The HUD keeps clear of that square (#636).
+const ORB_REACH: f32 = 11.0;
 
 const ICE_COLORS: [u32; 4] = [0xffffff, 0xc8f4ff, 0x8ad8f5, 0x4ea2d8];
 const GRAVITY: f32 = 130.0;
@@ -947,6 +950,15 @@ impl Scene {
     /// Fully swallowed (nothing of the world on screen).
     pub fn swallowed(&self) -> bool {
         self.vortex == vortex::Phase::Closed
+    }
+
+    /// The square the orb takes (x, y, w, h), in scene pixels: its window over the overlay, or
+    /// its glow in window mode.
+    pub fn orb_rect(&self) -> (i32, i32, i32, i32) {
+        let half = self.orb_r * ORB_REACH / ORB_R;
+        let (x, y) = ((self.hole.0 - half).round() as i32, (self.hole.1 - half).round() as i32);
+        let side = (2.0 * half).round() as i32;
+        (x, y, side, side)
     }
 
     /// On the orb: drawn in-scene (window mode) or its own window over the
@@ -2706,10 +2718,11 @@ impl Scene {
                     *hud = Canvas::new(w, c.h);
                 }
                 hud.clear(CLEAR);
-                self.hud.draw(&mut hud, gy as i32, self.time);
+                let (ox, oy, ow, oh) = self.orb_rect();
+                self.hud.draw(&mut hud, gy as i32, self.time, Some((ox - x0, oy, ow, oh)));
                 c.blit(&hud, x0, 0);
             }
-            None => self.hud.draw(c, gy as i32, self.time),
+            None => self.hud.draw(c, gy as i32, self.time, Some(self.orb_rect())),
         }
         // The orb is on top of everything: snow, characters, bubbles, HUD.
         if self.show_orb && self.vortex == vortex::Phase::Open {
@@ -4427,6 +4440,32 @@ mod tests {
         assert_eq!(cw.opaque_in(150, 60, 80, 70), 0, "the panel on another monitor stays clear too");
         s.keep_clear = Some((-20, 120, 80, 80)); // partly off screen
         s.draw(&mut c);
+    }
+
+    /// #636: 3840x2400 puts a scale-4 orb window over a scale-2 overlay, at the top-right corner.
+    #[test]
+    fn the_status_line_drawn_by_the_scene_stays_out_of_the_orb_window() {
+        let mut s = Scene::new(1920, 1200, 17, Commitment::Steady.pace(), true);
+        s.orb_r = ORB_R * 4.0 / 2.0;
+        s.hole = (1886.0, 46.0); // the window at (3728, 48), 88 px, in scene pixels
+        assert_eq!(s.orb_rect(), (1864, 24, 44, 44));
+        s.hud.stats = Some(hud::Stats {
+            done: 0,
+            goal: 10,
+            combo: 0,
+            label: "EN · todos os temas".into(),
+            to_reward: 3,
+            reward: hud::Reward::Sun,
+            streak: None,
+        });
+        let mut c = Canvas::new(1920, 1200);
+        s.draw(&mut c);
+        let mut bare = Canvas::new(1920, 1200);
+        s.hud.stats = None;
+        s.draw(&mut bare);
+        let (x, y, w, h) = s.orb_rect();
+        assert_eq!(c.opaque_in(x, y, w, h), bare.opaque_in(x, y, w, h), "the status line under the orb window");
+        assert!(c.opaque_in(1600, 0, 264, 60) > bare.opaque_in(1600, 0, 264, 60), "it is drawn left of the orb");
     }
 
     #[test]

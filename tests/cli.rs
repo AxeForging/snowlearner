@@ -73,6 +73,23 @@ fn decks_lists_english_by_default_and_spanish_on_request() {
 }
 
 #[test]
+fn a_lesson_set_adds_to_the_deck_and_a_broken_one_is_logged_not_fatal() {
+    let home = Home::new();
+    let packs = home.dir.path().join("config/decks/packs");
+    std::fs::create_dir_all(&packs).unwrap();
+    let set = "[pack]\nid = 'sre-on-call'\ntitle = 'Plantão de SRE'\nlanguage = 'en'\nnative = 'pt-BR'\n\
+               [[phrase]]\ntopic = 'plantão de sre'\nlevel = 'PRE-A1'\nsituation = 'O alarme toca.'\n\
+               say = 'Pager'\nmeaning = 'Bipe de plantão'\n";
+    std::fs::write(packs.join("sre-on-call.toml"), set).unwrap();
+    std::fs::write(packs.join("broken.toml"), "not a set [[").unwrap();
+    let o = home.run(&["decks"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    assert!(stdout(&o).contains("Bipe de plantão"), "the set's lesson is in the deck");
+    assert!(stdout(&o).contains("Sorry, you're on mute"), "the built-in deck is still there");
+    assert!(stderr(&o).contains("broken.toml") && stderr(&o).contains("not loaded"), "{}", stderr(&o));
+}
+
+#[test]
 fn unknown_deck_fails_with_a_hint() {
     let o = Home::new().run(&["decks", "--learning", "fr"]);
     assert!(!o.status.success());
@@ -1111,4 +1128,484 @@ fn a_new_version_that_does_not_start_is_replaced_by_the_previous_one() {
         std::fs::read_dir(&bin).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
     left.sort();
     assert_eq!(left, ["snowlearner"]);
+}
+
+// ---------------------------------------------------------------- lesson sets (#620)
+
+/// A home whose config points `ipc_port` at a closed port: a `pack` command
+/// never reaches an app the developer has running.
+fn pack_home(extra: &str) -> Home {
+    let home = Home::new();
+    home.config(&format!("ipc_port = {}\n{extra}", free_port()));
+    home
+}
+
+fn set_src(id: &str, says: &[(&str, &str)]) -> String {
+    let mut src = format!("[pack]\nid = '{id}'\ntitle = 'Plantão de SRE'\nlanguage = 'en'\nnative = 'pt-BR'\n");
+    for (level, say) in says {
+        src.push_str(&format!(
+            "\n[[phrase]]\ntopic = 'plantão de sre'\nlevel = '{level}'\nsituation = 'O alarme toca.'\nsay = \"{say}\"\nmeaning = 'significado'\n"
+        ));
+    }
+    src
+}
+
+fn write(home: &Home, name: &str, src: &str) -> String {
+    let path = home.dir.path().join(name);
+    std::fs::write(&path, src).unwrap();
+    path.display().to_string()
+}
+
+fn installed(home: &Home, id: &str) -> std::path::PathBuf {
+    home.dir.path().join(format!("config/decks/packs/{id}.toml"))
+}
+
+#[test]
+fn pack_check_refuses_a_bad_set_and_lists_every_finding_as_json() {
+    let home = pack_home("");
+    let long = ["word"; 8].join(" ");
+    let file = write(
+        &home,
+        "set.toml",
+        &set_src("sre-on-call", &[("PRE-A1", "Pager"), ("A1", &long), ("A2", "Is breakfast included?")]),
+    );
+    let o = home.run(&["pack", "check", &file, "--json"]);
+    assert!(!o.status.success(), "a refusal exits non-zero");
+    let v: serde_json::Value = serde_json::from_str(&stdout(&o)).unwrap();
+    assert_eq!(v["ok"], false);
+    let codes: Vec<&str> = v["findings"].as_array().unwrap().iter().map(|f| f["code"].as_str().unwrap()).collect();
+    assert_eq!(codes, ["over_cap"], "a refused set stops at its refusals");
+    let f = &v["findings"][0];
+    assert_eq!((f["phrase"].as_u64(), f["field"].as_str(), f["refuses"].as_bool()), (Some(2), Some("say"), Some(true)));
+    assert!(f["message"].as_str().unwrap().contains("no A1 cabem 7"), "{f}");
+}
+
+#[test]
+fn pack_check_refuses_a_set_that_excuses_a_long_lesson() {
+    let home = pack_home("");
+    let long = ["word"; 9].join(" ");
+    let src = set_src("sre-on-call", &[("PRE-A1", "Pager"), ("A1", &long)])
+        .replace("say = \"word", "oversize = 'it must be long'\nsay = \"word");
+    let file = write(&home, "set.toml", &src);
+    let o = home.run(&["pack", "check", &file, "--json"]);
+    assert!(!o.status.success(), "`oversize` is for the app's own lessons");
+    let v: serde_json::Value = serde_json::from_str(&stdout(&o)).unwrap();
+    let f = v["findings"].as_array().unwrap().iter().find(|f| f["code"] == "oversize").expect("an oversize finding");
+    assert_eq!(f["phrase"].as_u64(), Some(2));
+    assert!(f["message"].as_str().unwrap().contains("Encurte a lição"), "{f}");
+}
+
+#[test]
+fn pack_check_passes_with_warnings_only_and_says_so_in_plain_words() {
+    let home = pack_home("");
+    let file =
+        write(&home, "set.toml", &set_src("sre-on-call", &[("PRE-A1", "Pager"), ("A2", "Is breakfast included?")]));
+    let o = home.run(&["pack", "check", &file]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let out = stdout(&o);
+    assert!(out.contains("Lição 2 (Is breakfast included?): as lições do app já ensinam isso"), "{out}");
+    assert!(out.contains("Tudo certo: 1 lições prontas."), "{out}");
+    let json = home.run(&["pack", "check", &file, "--json"]);
+    let v: serde_json::Value = serde_json::from_str(&stdout(&json)).unwrap();
+    assert_eq!((v["ok"].as_bool(), v["lessons"].as_u64()), (Some(true), Some(1)));
+    assert_eq!(v["findings"][0]["code"], "duplicate_of_deck");
+    assert_eq!(v["findings"][0]["drops_lesson"], true);
+    assert!(!installed(&home, "sre-on-call").exists(), "check never installs");
+}
+
+#[test]
+fn pack_add_installs_a_set_that_list_and_decks_then_show() {
+    let home = pack_home("");
+    let file = write(&home, "set.toml", &set_src("sre-on-call", &[("PRE-A1", "Pager"), ("A1", "The pager went off")]));
+    let o = home.run(&["pack", "add", &file]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let out = stdout(&o);
+    assert!(out.contains("Adicionado: Plantão de SRE (português → inglês), 2 lições."), "{out}");
+    let dest = installed(&home, "sre-on-call");
+    assert!(
+        out.contains(&format!("snowlearner pack add {}", dest.display())),
+        "the share line names the installed file: {out}"
+    );
+    assert!(out.contains("O app não está aberto"), "no app running is not an error: {out}");
+    assert!(dest.exists());
+    let list = stdout(&home.run(&["pack", "list"]));
+    assert!(list.contains("Plantão de SRE [sre-on-call]") && list.contains("2 lições (PRE-A1 1 · A1 1)"), "{list}");
+    assert!(stdout(&home.run(&["decks"])).contains("The pager went off"));
+}
+
+#[test]
+fn a_set_whose_topic_the_app_took_later_still_loads_and_list_says_where_it_went() {
+    // Installed before a release brought a built-in topic of the same name: it must not vanish.
+    let home = pack_home("");
+    let src = set_src("sre-on-call", &[("PRE-A1", "Pager"), ("A1", "The pager went off")])
+        .replace("plantão de sre", "trabalho");
+    let dest = installed(&home, "sre-on-call");
+    std::fs::create_dir_all(dest.parent().unwrap()).unwrap();
+    std::fs::write(&dest, &src).unwrap();
+    assert!(
+        !home.run(&["pack", "check", &dest.display().to_string()]).status.success(),
+        "new sets still pick their own topic"
+    );
+    let list = stdout(&home.run(&["pack", "list"]));
+    assert!(list.contains("Plantão de SRE [sre-on-call]") && list.contains("2 lições"), "{list}");
+    assert!(list.contains("\"trabalho\" agora é um tema do app") && list.contains("\"plantão de sre\""), "{list}");
+    assert!(stdout(&home.run(&["decks"])).contains("The pager went off"));
+}
+
+#[test]
+fn a_set_turned_off_leaves_the_lessons_and_list_says_so_and_on_brings_it_back() {
+    let home = pack_home("disabled_sets = [\"sre-on-call\"]\n");
+    let file = write(&home, "set.toml", &set_src("sre-on-call", &[("PRE-A1", "Pager"), ("A1", "The pager went off")]));
+    assert!(home.run(&["pack", "add", &file]).status.success());
+    assert!(!stdout(&home.run(&["decks"])).contains("The pager went off"), "off: out of the lessons");
+    let list = stdout(&home.run(&["pack", "list"]));
+    assert!(list.contains("2 lições (PRE-A1 1 · A1 1)") && list.contains("desligado"), "still listed, marked: {list}");
+    home.config(&format!("ipc_port = {}\n", free_port()));
+    assert!(stdout(&home.run(&["decks"])).contains("The pager went off"), "on again");
+    assert!(!stdout(&home.run(&["pack", "list"])).contains("desligado"));
+}
+
+#[test]
+fn pack_add_refuses_a_bad_set_and_writes_nothing() {
+    let home = pack_home("");
+    let src = set_src("sre-on-call", &[("PRE-A1", "Pager")]).replace("plantão de sre", "trabalho");
+    let o = home.run(&["pack", "add", &write(&home, "set.toml", &src)]);
+    assert!(!o.status.success());
+    assert!(stdout(&o).contains("o tema \"trabalho\" já existe no app"), "{}", stdout(&o));
+    assert!(stderr(&o).contains("O conjunto não foi adicionado"), "{}", stderr(&o));
+    assert!(!installed(&home, "sre-on-call").exists());
+}
+
+#[test]
+fn adding_the_same_set_again_needs_replace_and_keeps_the_old_one_until_then() {
+    let home = pack_home("");
+    home.run(&["pack", "add", &write(&home, "v1.toml", &set_src("sre-on-call", &[("PRE-A1", "Pager")]))]);
+    let v2 = write(&home, "v2.toml", &set_src("sre-on-call", &[("PRE-A1", "Pager"), ("PRE-A1", "Outage")]));
+    let o = home.run(&["pack", "add", &v2]);
+    assert!(!o.status.success());
+    assert!(stderr(&o).contains("--replace"), "{}", stderr(&o));
+    assert!(!std::fs::read_to_string(installed(&home, "sre-on-call")).unwrap().contains("Outage"), "unchanged");
+    let o = home.run(&["pack", "add", &v2, "--replace"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    assert!(stdout(&o).contains("2 lições"), "its own old lessons are no repeats: {}", stdout(&o));
+    assert!(std::fs::read_to_string(installed(&home, "sre-on-call")).unwrap().contains("Outage"));
+}
+
+#[test]
+fn removing_a_set_keeps_the_learners_history_for_when_it_comes_back() {
+    let home = pack_home("");
+    let file = write(&home, "set.toml", &set_src("sre-on-call", &[("PRE-A1", "Pager")]));
+    home.run(&["pack", "add", &file]);
+    home.history()
+        .record(&Attempt {
+            at: Local::now(),
+            language: "en".into(),
+            say: "Pager".into(),
+            meaning: "m".into(),
+            heard: "pager".into(),
+            score: 1.0,
+            success: true,
+        })
+        .unwrap();
+    let o = home.run(&["pack", "remove", "sre-on-call"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    assert!(stdout(&o).contains("Removido: Plantão de SRE. Seu progresso fica guardado."), "{}", stdout(&o));
+    assert!(!installed(&home, "sre-on-call").exists());
+    assert!(home.history().stats("en", Local::now().date_naive()).unwrap().contains_key("Pager"));
+    assert!(home.run(&["pack", "add", &file]).status.success(), "it can come back");
+    let gone = home.run(&["pack", "remove", "sre-on-call-2"]);
+    assert!(!gone.status.success() && stderr(&gone).contains("snowlearner pack list"), "{}", stderr(&gone));
+}
+
+#[test]
+fn an_unfinished_interview_is_listed_with_its_stage_and_can_be_deleted() {
+    let home = pack_home("");
+    let drafts = home.dir.path().join("config/decks/drafts");
+    std::fs::create_dir_all(&drafts).unwrap();
+    std::fs::write(drafts.join("climbing.interview.toml"), "stage = 'proposal'\ntheme = 'escalada'\n").unwrap();
+    std::fs::write(drafts.join("climbing.toml"), "[pack]\n").unwrap();
+    std::fs::write(drafts.join("broken.interview.toml"), "[[[").unwrap();
+    let list = stdout(&home.run(&["pack", "list"]));
+    assert!(list.contains("climbing: escalada (parou em: proposal)"), "{list}");
+    assert!(list.contains("broken: rascunho ilegível"), "a broken draft is listed, never fatal: {list}");
+    let o = home.run(&["pack", "remove", "climbing", "--draft"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    assert!(!drafts.join("climbing.toml").exists() && !drafts.join("climbing.interview.toml").exists());
+    assert!(!home.run(&["pack", "remove", "climbing", "--draft"]).status.success(), "nothing left to delete");
+}
+
+#[test]
+fn pack_context_makes_the_drafts_folder_an_agent_writes_into() {
+    // Found live (#621): the skill's first draft save failed on a fresh install.
+    let home = pack_home("");
+    let o = home.run(&["pack", "context", "--json"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let v: serde_json::Value = serde_json::from_str(&stdout(&o)).unwrap();
+    let drafts = std::path::PathBuf::from(v["drafts_dir"].as_str().unwrap());
+    assert!(drafts.is_dir(), "{} must exist before the agent saves a draft", drafts.display());
+}
+
+#[test]
+fn pack_context_gives_an_agent_what_it_needs_and_no_lesson_text() {
+    let home = pack_home("max_level = 'A2'\n");
+    home.run(&["pack", "add", &write(&home, "set.toml", &set_src("sre-on-call", &[("PRE-A1", "Zebracorn pager")]))]);
+    let o = home.run(&["pack", "context", "--json"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let out = stdout(&o);
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        (v["learning"].as_str(), v["native"].as_str(), v["max_level"].as_str()),
+        (Some("en"), Some("pt-BR"), Some("A2"))
+    );
+    assert_eq!(v["caps"]["hard"]["A1"]["say"], 7);
+    assert_eq!(v["caps"]["question"]["PRE-A1"]["ask"], 5);
+    let in_use: Vec<&str> = v["topics_in_use"].as_array().unwrap().iter().map(|t| t.as_str().unwrap()).collect();
+    assert!(in_use.contains(&"trabalho") && in_use.contains(&"work") && in_use.contains(&"plantão de sre"));
+    assert_eq!(v["sets"][0]["id"], "sre-on-call");
+    assert_eq!(v["sets"][0]["lessons"], 1);
+    assert!(
+        v["packs_dir"].as_str().unwrap().ends_with("packs") && v["drafts_dir"].as_str().unwrap().ends_with("drafts")
+    );
+    assert!(!out.contains("Zebracorn"), "no lesson text reaches the agent");
+    assert!(!out.contains("Sorry, you're on mute"), "nor the deck's");
+}
+
+#[test]
+fn pack_messages_follow_the_learners_own_language() {
+    let home = pack_home("native = 'en'\nlearning = 'pt-BR'\n");
+    let src = "[pack]\nid = 'surf'\ntitle = 'Surf trip'\nlanguage = 'pt-BR'\nnative = 'en'\n\n[[phrase]]\ntopic = 'surf'\n\
+               situation = 'At the beach.'\nsay = 'Prancha'\nmeaning = 'Board'\n";
+    let o = home.run(&["pack", "check", &write(&home, "surf.toml", src)]);
+    assert!(!o.status.success());
+    assert!(stdout(&o).contains("Lesson 1 (Prancha): no level. Every lesson needs one."), "{}", stdout(&o));
+    assert!(stderr(&o).contains("As it is, the set won't load"), "{}", stderr(&o));
+}
+
+#[test]
+fn pack_add_and_remove_tell_a_running_app_to_reload() {
+    let home = Home::new();
+    let (tx, rx) = mpsc::channel();
+    let addr = ipc::serve(0, move |c| tx.send(c).unwrap()).unwrap();
+    home.config(&format!("ipc_port = {}\n", addr.port()));
+    let o = home.run(&["pack", "add", &write(&home, "set.toml", &set_src("sre-on-call", &[("PRE-A1", "Pager")]))]);
+    assert!(stdout(&o).contains("O app já mostra as lições."), "{}", stdout(&o));
+    assert_eq!(rx.recv_timeout(Duration::from_secs(3)).unwrap(), Command::Reload);
+    home.run(&["pack", "remove", "sre-on-call"]);
+    assert_eq!(rx.recv_timeout(Duration::from_secs(3)).unwrap(), Command::Reload);
+}
+
+// pack from a link (#624)
+
+/// A local server for `pack add <link>`: `/set.toml` holds `set`, `/big` holds
+/// more than a set may take, `/hop/N` redirects N times before reaching the set.
+/// It counts what it was asked, to show a refused link is never fetched.
+struct SetServer {
+    base: String,
+    asked: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl SetServer {
+    fn start(set: String) -> SetServer {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let asked = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counter = asked.clone();
+        std::thread::spawn(move || {
+            for mut s in listener.incoming().flatten() {
+                counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let mut buf = [0u8; 2048];
+                let n = std::io::Read::read(&mut s, &mut buf).unwrap_or(0);
+                let head = String::from_utf8_lossy(&buf[..n]).into_owned();
+                let path = head.split_whitespace().nth(1).unwrap_or("/").to_string();
+                let reply = if path == "/set.toml" {
+                    ok(set.as_bytes())
+                } else if path == "/big" {
+                    ok(&vec![b'#'; 600 * 1024])
+                } else if let Some(left) = path.strip_prefix("/hop/").and_then(|n| n.parse::<u32>().ok()) {
+                    let next = if left <= 1 { "/set.toml".to_string() } else { format!("/hop/{}", left - 1) };
+                    format!("HTTP/1.1 302 Found\r\nLocation: {next}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                        .into_bytes()
+                } else {
+                    b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec()
+                };
+                let _ = std::io::Write::write_all(&mut s, &reply);
+            }
+        });
+        fn ok(body: &[u8]) -> Vec<u8> {
+            let mut r =
+                format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).into_bytes();
+            r.extend_from_slice(body);
+            r
+        }
+        SetServer { base, asked }
+    }
+
+    fn asked(&self) -> usize {
+        self.asked.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+/// `pack add` with the debug-only switch that lets a test serve a set locally.
+fn add_local(home: &Home, link: &str) -> Output {
+    Proc::new(env!("CARGO_BIN_EXE_snowlearner"))
+        .args(["pack", "add", link])
+        .env("SNOWLEARNER_HOME", home.dir.path())
+        .env("SNOWLEARNER_TEST_LOCAL_LINKS", "1")
+        .output()
+        .expect("running snowlearner")
+}
+
+fn link_set() -> String {
+    set_src("sre-on-call", &[("PRE-A1", "Pager"), ("A1", "The pager is ringing")])
+}
+
+#[test]
+fn pack_add_installs_a_set_from_a_link_and_says_what_it_holds_first() {
+    let home = pack_home("");
+    let server = SetServer::start(link_set());
+    let o = add_local(&home, &format!("{}/set.toml", server.base));
+    assert!(o.status.success(), "{}", stderr(&o));
+    let out = stdout(&o);
+    let found = out.find("No link: Plantão de SRE (português → inglês), 2 lições.").expect(&out);
+    assert!(found < out.find("Adicionado:").expect(&out), "what the link holds comes before installing: {out}");
+    assert_eq!(std::fs::read_to_string(installed(&home, "sre-on-call")).unwrap(), link_set(), "stored as fetched");
+
+    let again = add_local(&home, &format!("{}/set.toml", server.base));
+    assert!(!again.status.success(), "the --replace rule is the same as for a file");
+    assert!(stderr(&again).contains("--replace"), "{}", stderr(&again));
+}
+
+#[test]
+fn pack_add_refuses_a_link_that_is_not_https_without_asking_it() {
+    let home = pack_home("");
+    let server = SetServer::start(link_set());
+    let o = home.run(&["pack", "add", &format!("{}/set.toml", server.base)]);
+    assert!(!o.status.success());
+    assert!(stderr(&o).contains("Só links https são aceitos"), "{}", stderr(&o));
+    assert_eq!(server.asked(), 0, "nothing was downloaded");
+    assert!(!installed(&home, "sre-on-call").exists());
+}
+
+#[test]
+fn pack_add_refuses_a_link_to_this_machine_without_asking_it() {
+    let home = pack_home("");
+    let server = SetServer::start(link_set());
+    let port = server.base.rsplit(':').next().unwrap().to_string();
+    for link in [
+        format!("https://127.0.0.1:{port}/set.toml"),
+        format!("https://localhost:{port}/set.toml"),
+        format!("https://[::1]:{port}/x"),
+    ] {
+        let o = home.run(&["pack", "add", &link]);
+        assert!(!o.status.success(), "{link}");
+        assert!(stderr(&o).contains("aponta para este computador ou a rede local"), "{link}: {}", stderr(&o));
+    }
+    assert_eq!(server.asked(), 0, "a private host is never contacted");
+}
+
+#[test]
+fn pack_add_refuses_a_link_bigger_than_a_set_can_be() {
+    let home = pack_home("");
+    let server = SetServer::start(link_set());
+    let o = add_local(&home, &format!("{}/big", server.base));
+    assert!(!o.status.success());
+    assert!(stderr(&o).contains("O arquivo do link passa de 512 KB"), "{}", stderr(&o));
+    assert!(
+        !home.dir.path().join("config/decks/packs").exists()
+            || std::fs::read_dir(home.dir.path().join("config/decks/packs")).unwrap().next().is_none()
+    );
+}
+
+#[test]
+fn pack_add_follows_three_redirects_and_refuses_a_fourth() {
+    let home = pack_home("");
+    let server = SetServer::start(link_set());
+    let o = add_local(&home, &format!("{}/hop/3", server.base));
+    assert!(o.status.success(), "three hops reach the set: {}", stderr(&o));
+
+    let home = pack_home("");
+    let o = add_local(&home, &format!("{}/hop/4", server.base));
+    assert!(!o.status.success());
+    assert!(stderr(&o).contains("O link redireciona vezes demais (mais de 3)"), "{}", stderr(&o));
+    assert!(!installed(&home, "sre-on-call").exists());
+}
+
+/// `skill install` with a fake home and agent config dir, so nothing reaches the real ones.
+fn skill_install(
+    home: &Home,
+    fake_home: &std::path::Path,
+    claude_dir: Option<&std::path::Path>,
+    args: &[&str],
+) -> Output {
+    let mut cmd = Proc::new(env!("CARGO_BIN_EXE_snowlearner"));
+    cmd.args(["skill", "install"]).args(args).env("SNOWLEARNER_HOME", home.dir.path()).env("HOME", fake_home);
+    match claude_dir {
+        Some(d) => cmd.env("CLAUDE_CONFIG_DIR", d),
+        None => cmd.env_remove("CLAUDE_CONFIG_DIR"),
+    };
+    cmd.output().expect("running snowlearner")
+}
+
+const SKILL: &str = include_str!("../skills/snowlearner-lessons/SKILL.md");
+
+#[test]
+fn skill_install_writes_the_embedded_skill_into_the_dir_asked() {
+    let (home, fake) = (Home::new(), tempfile::tempdir().unwrap());
+    let dir = fake.path().join("my-agent-skills");
+    let o = skill_install(&home, fake.path(), None, &["--dir", dir.to_str().unwrap()]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let file = dir.join("snowlearner-lessons/SKILL.md");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), SKILL, "the file is the skill this binary embeds");
+    assert!(stdout(&o).contains("/snowlearner-lessons"), "it says what to type next: {}", stdout(&o));
+    assert!(!fake.path().join(".claude").exists(), "--dir writes nowhere else");
+}
+
+#[test]
+fn skill_install_follows_the_agents_config_dir_then_falls_back_to_home() {
+    let (home, fake) = (Home::new(), tempfile::tempdir().unwrap());
+    let claude = fake.path().join(".claude-personal");
+    assert!(skill_install(&home, fake.path(), Some(&claude), &[]).status.success());
+    assert!(claude.join("skills/snowlearner-lessons/SKILL.md").exists(), "CLAUDE_CONFIG_DIR wins");
+    assert!(!fake.path().join(".claude").exists());
+    assert!(skill_install(&home, fake.path(), None, &[]).status.success());
+    assert!(fake.path().join(".claude/skills/snowlearner-lessons/SKILL.md").exists(), "else ~/.claude/skills");
+}
+
+#[test]
+fn skill_install_replaces_an_older_copy_and_says_when_nothing_changed() {
+    let (home, fake) = (Home::new(), tempfile::tempdir().unwrap());
+    let dir = fake.path().join("skills");
+    let file = dir.join("snowlearner-lessons/SKILL.md");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, "an old skill").unwrap();
+    let o = skill_install(&home, fake.path(), None, &["--dir", dir.to_str().unwrap()]);
+    assert!(stdout(&o).contains("Atualizei"), "{}", stdout(&o));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), SKILL);
+    let again = skill_install(&home, fake.path(), None, &["--dir", dir.to_str().unwrap()]);
+    assert!(stdout(&again).contains("atualizada"), "{}", stdout(&again));
+}
+
+#[test]
+fn skill_install_speaks_the_learners_language() {
+    let (home, fake) = (Home::new(), tempfile::tempdir().unwrap());
+    home.config("native = \"en\"\nlearning = \"es\"\n");
+    let o = skill_install(&home, fake.path(), None, &["--dir", fake.path().to_str().unwrap()]);
+    assert!(stdout(&o).contains("Done: the lessons interview is at"), "{}", stdout(&o));
+}
+
+#[test]
+fn doctor_says_whether_the_lessons_skill_is_installed() {
+    let (home, fake) = (Home::new(), tempfile::tempdir().unwrap());
+    let doctor = || {
+        Proc::new(env!("CARGO_BIN_EXE_snowlearner"))
+            .arg("doctor")
+            .env("SNOWLEARNER_HOME", home.dir.path())
+            .env("HOME", fake.path())
+            .env_remove("CLAUDE_CONFIG_DIR")
+            .output()
+            .unwrap()
+    };
+    assert!(stdout(&doctor()).contains("skill         not installed"), "{}", stdout(&doctor()));
+    skill_install(&home, fake.path(), None, &[]);
+    assert!(stdout(&doctor()).contains("ok skill"), "{}", stdout(&doctor()));
 }

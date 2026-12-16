@@ -4,7 +4,9 @@
 pub mod ambient;
 pub mod flashcard;
 pub mod lesson;
+pub mod lessons_card;
 pub mod menu;
+pub mod my_lessons;
 pub mod platform;
 pub mod release_notes;
 pub mod update_notice;
@@ -35,6 +37,7 @@ use anyhow::{Context, Result};
 use chrono::NaiveDate;
 use flashcard::{Button, FlashcardView};
 use lesson::{Input, Lesson, Options};
+use lessons_card::{Click as SetsClick, LessonsCard, Offer};
 use menu::{Action, Item, Menu};
 use platform::{Rect, Resolved, Session};
 use release_notes::{Due, LAST_SEEN_KEY, ReleaseNotes, Version};
@@ -146,6 +149,7 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>, update_f
     let deck = settings.deck(&paths.decks_dir())?;
     let history = History::open(&paths.db_file())?;
     let news = whats_new(&history, &ReleaseNotes::built_in(), Version::running());
+    let sets_card = lessons_offer(&history, &deck, &settings);
     let update_marks = update_marks(&history);
     let update_files = Files::here();
     let event_loop = build_event_loop(&resolved)?;
@@ -258,6 +262,8 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>, update_f
         card_job: None,
         news,
         news_win: None,
+        sets_card,
+        news_of: CardOf::News,
         update: None,
         update_marks,
         update_asked: None,
@@ -315,6 +321,29 @@ fn record_seen(history: &History, version: Version) {
     if let Err(e) = history.set_meta(LAST_SEEN_KEY, &version.to_string()) {
         eprintln!("could not keep the last version seen: {e:#}");
     }
+}
+
+/// Which card the window beside the orb holds: one at a time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CardOf {
+    News,
+    Sets,
+    Update,
+}
+
+/// The card of new lessons when a set appeared or grew (#622), or the way
+/// back while one is practiced alone; nothing otherwise.
+fn lessons_offer(history: &History, deck: &crate::learn::deck::Deck, settings: &Settings) -> Option<LessonsCard> {
+    let seen = history.meta(lessons_card::SEEN_KEY).unwrap_or_else(|e| {
+        eprintln!("could not read the lesson sets seen: {e:#}");
+        None
+    });
+    let due = lessons_card::due(&lessons_card::summaries(deck), seen.as_deref());
+    if !due.is_empty() {
+        return Some(LessonsCard::new(Offer::New(due)));
+    }
+    (!settings.practicing_set.is_empty())
+        .then(|| LessonsCard::new(Offer::Back { title: settings.practicing_set.clone() }))
 }
 
 /// The days kept about the notice of a newer version (#571).
@@ -580,6 +609,10 @@ struct App {
     /// What changed since the version the learner had (#570), until they close
     /// the card.
     news: Option<WhatsNew>,
+    /// The card of new lessons, or the way back to the learner's topics (#622).
+    sets_card: Option<LessonsCard>,
+    /// Which card `news_win` holds.
+    news_of: CardOf,
     /// Its window, or the one of `update`: the same place, one at a time.
     news_win: Option<CardWindow>,
     /// The newer version that is out (#571), until the learner answers.
@@ -777,6 +810,10 @@ impl App {
             Command::Pause => self.toggle_pause(),
             Command::Ambient => self.toggle_ambient(),
             Command::Flashcard => self.want_card = true,
+            Command::Reload => {
+                self.reload_deck();
+                self.refresh_sets();
+            }
             Command::Grab => {
                 self.hand_until = match self.hand_until {
                     Some(_) => None,
@@ -784,6 +821,34 @@ impl App {
                 };
             }
             Command::Quit => el.exit(),
+        }
+    }
+
+    /// The deck read again, with the learner's lesson sets (#620): `pack add`
+    /// and `pack remove` ask for it, so a set shows without a restart.
+    fn reload_deck(&mut self) {
+        let n = self.settings.native;
+        let Some(scene) = &mut self.scene else { return };
+        match self.settings.deck(&self.paths.decks_dir()) {
+            Ok(deck) => {
+                self.menu.topics = deck.topic_counts(&self.settings.max_level);
+                self.menu.levels = deck.topic_levels();
+                let known = deck.topics();
+                self.settings.topics.retain(|t| known.contains(t));
+                if let Ok(history) = History::open(&self.paths.db_file()) {
+                    self.sets_card = lessons_offer(&history, &deck, &self.settings);
+                    if self.news_of == CardOf::Sets {
+                        self.news_win = None; // opens again with what changed
+                    }
+                }
+                self.lesson.reload_deck(deck, scene);
+                // The topics may have changed with it (a set turned off or deleted): the lesson
+                // follows the settings, or it keeps picking from what is gone.
+                let topics = self.settings.topics.clone();
+                self.lesson.set_options(|o| o.topics = topics, scene);
+                scene.hud.toast(T::LessonsReloaded.get(n), 3.0);
+            }
+            Err(e) => scene.hud.toast(T::DeckUnavailable.fill(n, &[&format!("{e:#}")]), 5.0),
         }
     }
 
@@ -1228,6 +1293,10 @@ impl App {
             Action::None => {}
             Action::Changed(item) => {
                 self.apply(item);
+                if item == Item::MyLessons {
+                    self.reload_deck();
+                    self.refresh_sets();
+                }
                 self.refresh_level_offer();
             }
             Action::LevelStay => {
@@ -1268,9 +1337,68 @@ impl App {
                 ];
                 self.speech.send(Job::Speak { id: self.test_id, parts });
             }
+            Action::CopyLessonsStart => {
+                use crate::cli::skill;
+                let installed =
+                    skill::skills_dir(None).is_some_and(|d| skill::state(&skill::file(&d)) != skill::State::Missing);
+                let (text, note) = if installed {
+                    ("/snowlearner-lessons", T::MyLessonsPasteInAgent)
+                } else {
+                    ("snowlearner skill install", T::MyLessonsInstallFirst)
+                };
+                self.menu.sets_note = match self.copy(text) {
+                    Ok(()) => note.get(self.settings.native).into(),
+                    Err(e) => T::MyLessonsFailed.fill(self.settings.native, &[&e]),
+                };
+            }
+            Action::ShareSet(id) => {
+                let n = self.settings.native;
+                let packs = self.paths.decks_dir().join(crate::learn::pack::DIR);
+                self.menu.sets_note = match crate::learn::pack::file_of(&packs, &id) {
+                    Some(file) => match self.copy(&file.display().to_string()) {
+                        Ok(()) => T::MyLessonsShared.get(n).into(),
+                        Err(e) => T::MyLessonsFailed.fill(n, &[&e]),
+                    },
+                    None => T::PackNotFound.fill(n, &[&id]),
+                };
+            }
+            Action::DeleteSet(id) => {
+                let n = self.settings.native;
+                let packs = self.paths.decks_dir().join(crate::learn::pack::DIR);
+                let title = self.menu.sets.iter().find(|r| r.id == id).map_or(id.clone(), |r| r.title.clone());
+                let removed = crate::learn::pack::file_of(&packs, &id)
+                    .ok_or_else(|| T::PackNotFound.fill(n, &[&id]))
+                    .and_then(|f| std::fs::remove_file(f).map_err(|e| e.to_string()));
+                self.menu.sets_note = match removed {
+                    Ok(()) => {
+                        self.settings.forget_set(&id, &title);
+                        if let Err(e) = self.settings.save(&self.paths.config_file()) {
+                            eprintln!("could not save settings: {e:#}");
+                        }
+                        self.reload_deck();
+                        T::MyLessonsDeleted.fill(n, &[&title])
+                    }
+                    Err(e) => T::MyLessonsFailed.fill(n, &[&e]),
+                };
+                self.refresh_sets();
+            }
             Action::Quit => el.exit(),
             Action::Close => self.menu_win = None,
         }
+    }
+
+    /// Text on the clipboard, kept by this app until something else is copied.
+    fn copy(&mut self, text: &str) -> Result<(), String> {
+        let owner = self.clipboard.take().map_or_else(arboard::Clipboard::new, Ok);
+        let owner = owner.and_then(|mut o| o.set_text(text).map(|()| o)).map_err(|e| e.to_string())?;
+        self.clipboard = Some(owner);
+        Ok(())
+    }
+
+    /// "Minhas lições" from the deck the lessons use, or will once this one ends.
+    fn refresh_sets(&mut self) {
+        self.menu.sets = self.lesson.my_sets();
+        self.menu.sets_changed();
     }
 
     /// Reloads the ÁUDIO tab lists (voices depend on the engine and language)
@@ -1410,6 +1538,7 @@ impl App {
         self.card_win = None;
         self.refresh_audio_lists();
         self.menu.close_list(); // a fresh panel opens on its rows
+        self.refresh_sets();
         self.refresh_level_offer();
         let scale = menu_scale(self.screen.h);
         let size = PhysicalSize::new(menu::WIDTH as u32 * scale, menu::HEIGHT as u32 * scale);
@@ -1505,19 +1634,25 @@ impl App {
             return;
         }
         let n = self.settings.native;
-        let (title, size) = if let Some(news) = &mut self.news {
+        let (of, title, size) = if let Some(news) = &mut self.news {
             news.open(n);
-            (T::NewsWindow, news.size())
+            (CardOf::News, T::NewsWindow, news.size())
+        } else if let Some(card) = &mut self.sets_card {
+            card.open(n);
+            (CardOf::Sets, T::NewLessonsWindow, card.size())
         } else if let Some(update) = &mut self.update {
             update.open(n);
-            (T::UpdateWindow, update.size())
+            (CardOf::Update, T::UpdateWindow, update.size())
         } else {
             return;
         };
         self.news_win = self.open_card(el, title.get(n), size, false);
+        self.news_of = of;
         if self.news_win.is_none() {
-            (self.news, self.update) = (None, None); // no window here: the next start tries again
-        } else if self.news.is_none() {
+            (self.news, self.sets_card, self.update) = (None, None, None); // no window here: the next start tries again
+        } else if of == CardOf::Sets {
+            self.sets_noticed();
+        } else if of == CardOf::Update {
             self.update_noticed();
         }
     }
@@ -1769,6 +1904,96 @@ impl App {
                 ..
             } => self.close_news(),
             _ => {}
+        }
+    }
+
+    /// The card of new lessons was shown: it is not news again at this size.
+    fn sets_noticed(&mut self) {
+        if !matches!(self.sets_card.as_ref().map(LessonsCard::offer), Some(Offer::New(_))) {
+            return;
+        }
+        let mark = lessons_card::seen_mark(&lessons_card::summaries(self.lesson.deck()));
+        match History::open(&self.paths.db_file()) {
+            Ok(history) => {
+                if let Err(e) = history.set_meta(lessons_card::SEEN_KEY, &mark) {
+                    eprintln!("could not keep the lesson sets seen: {e:#}");
+                }
+            }
+            Err(e) => eprintln!("could not keep the lesson sets seen: {e:#}"),
+        }
+    }
+
+    fn sets_event(&mut self, event: WindowEvent) {
+        let (Some(w), Some(card)) = (&mut self.news_win, &mut self.sets_card) else { return };
+        if let Some(click) = w.mouse(&event).and_then(|at| card.click_at(at)) {
+            self.sets_click(click);
+            return;
+        }
+        if let WindowEvent::KeyboardInput {
+            event: KeyEvent { logical_key: Key::Named(key), state: ElementState::Pressed, .. },
+            is_synthetic: false,
+            ..
+        } = &event
+        {
+            match key {
+                NamedKey::Enter => {
+                    let click = card.enter();
+                    self.sets_click(click);
+                    return;
+                }
+                NamedKey::ArrowLeft | NamedKey::ArrowRight | NamedKey::Tab => {
+                    card.step(*key != NamedKey::ArrowLeft);
+                    w.surface.window.request_redraw();
+                    return;
+                }
+                _ => {}
+            }
+        }
+        match event {
+            WindowEvent::CloseRequested => self.sets_click(SetsClick::Close),
+            WindowEvent::RedrawRequested => {
+                let cursor = w.art_cursor();
+                card.draw(&mut w.surface.canvas, cursor);
+                w.surface.screen.present(&w.surface.canvas, w.surface.scale);
+            }
+            WindowEvent::KeyboardInput {
+                event: KeyEvent { logical_key: Key::Named(NamedKey::Escape), state: ElementState::Pressed, .. },
+                is_synthetic: false,
+                ..
+            } => self.sets_click(SetsClick::Close),
+            _ => {}
+        }
+    }
+
+    /// "Practice now" ticks the new sets alone and starts a lesson from them;
+    /// "My topics" gives the learner's topics back (#622).
+    fn sets_click(&mut self, click: SetsClick) {
+        self.news_win = None;
+        let n = self.settings.native;
+        let Some(card) = self.sets_card.take() else { return };
+        match (click, card.offer()) {
+            (SetsClick::Practice, Offer::New(sets)) => {
+                let topics = lessons_card::topics_of(sets);
+                if self.lesson.deck().selection(&topics, &self.settings.max_level).is_empty() {
+                    if let Some(scene) = &mut self.scene {
+                        scene.hud.toast(T::SetNothingAtLevel.fill(n, &[&self.settings.max_level]), 5.0);
+                    }
+                    return;
+                }
+                let title = sets.first().map(|s| s.title.clone()).unwrap_or_default();
+                self.settings.practice_set(&title, topics);
+                self.sets_card = Some(LessonsCard::new(Offer::Back { title }));
+                self.apply(Item::Topic);
+                self.input(Input::Primary);
+            }
+            (SetsClick::Back, Offer::Back { .. }) => {
+                self.settings.back_to_my_topics();
+                self.apply(Item::Topic);
+                if let Some(scene) = &mut self.scene {
+                    scene.hud.toast(T::BackToMyTopicsToast.get(n), 3.0);
+                }
+            }
+            _ => {} // closed: back next start while practicing alone, never again for these new lessons
         }
     }
 
@@ -2165,10 +2390,10 @@ impl ApplicationHandler<UserEvent> for App {
             return;
         }
         if self.news_win.as_ref().is_some_and(|w| w.surface.window.id() == id) {
-            if self.news.is_some() {
-                self.news_event(event);
-            } else {
-                self.update_event(event);
+            match self.news_of {
+                CardOf::News => self.news_event(event),
+                CardOf::Sets => self.sets_event(event),
+                CardOf::Update => self.update_event(event),
             }
             return;
         }

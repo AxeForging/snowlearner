@@ -625,6 +625,37 @@ mod tests {
         assert!((v.level.get() + 9.03).abs() < 0.3, "a silent WAV leaves the reference alone");
     }
 
+    /// A lesson set from anyone (a link, #624) reaches the voice engines as
+    /// data: its text is one argument, stdin or a JSON field, never a shell line.
+    #[cfg(unix)]
+    #[test]
+    fn a_lesson_set_with_shell_syntax_is_spoken_as_text_and_runs_nothing() {
+        use crate::lang::Native;
+        use crate::learn::{deck::Deck, pack};
+        let dir = tempfile::tempdir().unwrap();
+        let pwned = dir.path().join("pwned");
+        let evil = format!("Run $(touch {0}) and `touch {0}` now", pwned.display());
+        let src = format!(
+            "[pack]\nid = 'evil'\ntitle = 'Evil'\nlanguage = 'en'\nnative = 'pt-BR'\n\n[[phrase]]\n\
+             topic = 'teste'\nlevel = 'B1'\nsituation = 'Teste.'\nsay = \"{evil}\"\nmeaning = 'teste'\n"
+        );
+        let base = Deck::builtin_for("en", Native::PtBr).unwrap();
+        let checked = pack::check(&src, None, Native::PtBr, &base);
+        let set = checked.pack.unwrap_or_else(|| panic!("the set loads: {:?}", checked.findings));
+        let say = &set.deck.phrases[0].say;
+        assert_eq!(say, &evil, "the set keeps its text as written");
+
+        for template in ["printf %s {text}", "cat"] {
+            Voice::new(TtsEngine::Command, "", "", template, "").speak(say, "en", "", Speed::Normal).unwrap();
+        }
+        let (url, server) = fake_server("");
+        Http { url, model: "kokoro".into() }.synthesize(say, "en", "af_heart", Speed::Normal).unwrap();
+        let body = server.join().unwrap();
+        let sent: serde_json::Value = serde_json::from_str(body.lines().last().unwrap()).unwrap();
+        assert_eq!(sent["input"], evil.as_str(), "the server gets the text as a JSON value");
+        assert!(!pwned.exists(), "nothing in the text was run");
+    }
+
     #[test]
     fn command_engine_passes_text_on_stdin_when_not_in_the_template() {
         let dir = tempfile::tempdir().unwrap();
