@@ -338,6 +338,7 @@ texts! {
     PackTopicTooLong => "o tema \"{0}\" tem {1} letras; cabem {2}. Encurte.", "the topic \"{0}\" has {1} characters; {2} fit. Shorten it.";
     PackBuiltinTopic => "o tema \"{0}\" já existe no app: dê ao conjunto um tema próprio.", "the topic \"{0}\" already exists in the app: give the set its own.";
     PackMissingLevel => "falta o nível (level). Toda lição precisa de um.", "no level. Every lesson needs one.";
+    PackOversize => "`oversize` é só para lições do app. Encurte a lição.", "`oversize` is only for the app's own lessons. Shorten the lesson.";
     PackOverCap => "{0} tem {1} palavras; no {2} cabem {3}. Encurte.", "{0} has {1} words; {2} allows {3}. Shorten it.";
     PackGlyphs => "o campo {0} tem letras que o app não desenha. Use letras comuns.", "the field {0} has letters the app can't draw. Use plain letters.";
     PackForAnotherNative => "escrito para quem fala {0}: não aparece para você.", "written for {0} speakers: it won't show for you.";
