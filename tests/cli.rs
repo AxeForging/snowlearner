@@ -1365,3 +1365,83 @@ fn pack_add_and_remove_tell_a_running_app_to_reload() {
     home.run(&["pack", "remove", "sre-on-call"]);
     assert_eq!(rx.recv_timeout(Duration::from_secs(3)).unwrap(), Command::Reload);
 }
+
+/// `skill install` with a fake home and agent config dir, so nothing reaches the real ones.
+fn skill_install(
+    home: &Home,
+    fake_home: &std::path::Path,
+    claude_dir: Option<&std::path::Path>,
+    args: &[&str],
+) -> Output {
+    let mut cmd = Proc::new(env!("CARGO_BIN_EXE_snowlearner"));
+    cmd.args(["skill", "install"]).args(args).env("SNOWLEARNER_HOME", home.dir.path()).env("HOME", fake_home);
+    match claude_dir {
+        Some(d) => cmd.env("CLAUDE_CONFIG_DIR", d),
+        None => cmd.env_remove("CLAUDE_CONFIG_DIR"),
+    };
+    cmd.output().expect("running snowlearner")
+}
+
+const SKILL: &str = include_str!("../skills/snowlearner-lessons/SKILL.md");
+
+#[test]
+fn skill_install_writes_the_embedded_skill_into_the_dir_asked() {
+    let (home, fake) = (Home::new(), tempfile::tempdir().unwrap());
+    let dir = fake.path().join("my-agent-skills");
+    let o = skill_install(&home, fake.path(), None, &["--dir", dir.to_str().unwrap()]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let file = dir.join("snowlearner-lessons/SKILL.md");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), SKILL, "the file is the skill this binary embeds");
+    assert!(stdout(&o).contains("/snowlearner-lessons"), "it says what to type next: {}", stdout(&o));
+    assert!(!fake.path().join(".claude").exists(), "--dir writes nowhere else");
+}
+
+#[test]
+fn skill_install_follows_the_agents_config_dir_then_falls_back_to_home() {
+    let (home, fake) = (Home::new(), tempfile::tempdir().unwrap());
+    let claude = fake.path().join(".claude-personal");
+    assert!(skill_install(&home, fake.path(), Some(&claude), &[]).status.success());
+    assert!(claude.join("skills/snowlearner-lessons/SKILL.md").exists(), "CLAUDE_CONFIG_DIR wins");
+    assert!(!fake.path().join(".claude").exists());
+    assert!(skill_install(&home, fake.path(), None, &[]).status.success());
+    assert!(fake.path().join(".claude/skills/snowlearner-lessons/SKILL.md").exists(), "else ~/.claude/skills");
+}
+
+#[test]
+fn skill_install_replaces_an_older_copy_and_says_when_nothing_changed() {
+    let (home, fake) = (Home::new(), tempfile::tempdir().unwrap());
+    let dir = fake.path().join("skills");
+    let file = dir.join("snowlearner-lessons/SKILL.md");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, "an old skill").unwrap();
+    let o = skill_install(&home, fake.path(), None, &["--dir", dir.to_str().unwrap()]);
+    assert!(stdout(&o).contains("Atualizei"), "{}", stdout(&o));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), SKILL);
+    let again = skill_install(&home, fake.path(), None, &["--dir", dir.to_str().unwrap()]);
+    assert!(stdout(&again).contains("atualizada"), "{}", stdout(&again));
+}
+
+#[test]
+fn skill_install_speaks_the_learners_language() {
+    let (home, fake) = (Home::new(), tempfile::tempdir().unwrap());
+    home.config("native = \"en\"\nlearning = \"es\"\n");
+    let o = skill_install(&home, fake.path(), None, &["--dir", fake.path().to_str().unwrap()]);
+    assert!(stdout(&o).contains("Done: the lessons interview is at"), "{}", stdout(&o));
+}
+
+#[test]
+fn doctor_says_whether_the_lessons_skill_is_installed() {
+    let (home, fake) = (Home::new(), tempfile::tempdir().unwrap());
+    let doctor = || {
+        Proc::new(env!("CARGO_BIN_EXE_snowlearner"))
+            .arg("doctor")
+            .env("SNOWLEARNER_HOME", home.dir.path())
+            .env("HOME", fake.path())
+            .env_remove("CLAUDE_CONFIG_DIR")
+            .output()
+            .unwrap()
+    };
+    assert!(stdout(&doctor()).contains("skill         not installed"), "{}", stdout(&doctor()));
+    skill_install(&home, fake.path(), None, &[]);
+    assert!(stdout(&doctor()).contains("ok skill"), "{}", stdout(&doctor()));
+}

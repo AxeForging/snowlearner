@@ -25,6 +25,7 @@ a file, never sees TOML, ids or paths, and never needs to know the word "pack". 
   - `snowlearner pack context --json`
   - `snowlearner pack check <file> --json`
   - `snowlearner pack add <file>`
+  - `snowlearner pack add <file> --replace`
   - `snowlearner pack list`
   - `snowlearner pack remove <id> [--draft]`
   - `snowlearner skill install`
@@ -33,13 +34,16 @@ a file, never sees TOML, ids or paths, and never needs to know the word "pack". 
 
 ## 0. Context and resume
 
-Run `snowlearner pack context --json`. It gives:
-- the learner's `learning`, `native`, `max_level` and stage;
-- `caps`, the word caps per level and field;
-- the topic names already in use;
-- the config folder;
-- unfinished drafts with their stage;
-- installed sets.
+Run `snowlearner pack context --json`. It gives, and never any lesson text:
+- `learning` (the language they learn), `native` (their own: `pt-BR` or `en`), `max_level`, and
+  `topics` (the topics they ticked; empty = all);
+- `decks_dir`, `packs_dir` (installed sets) and `drafts_dir` (where you keep drafts);
+- `caps`: `caps.hard[level]` holds `ask`, `say`, `short` and `polished`, the most words each
+  field may have at that level, for every lesson; `caps.question[level]` holds tighter ones for
+  lessons with an `ask`, from PRE-A1 to B1 only;
+- `topics_in_use`: every topic name a new set may not take;
+- `drafts`: unfinished interviews, each `{id, theme, stage}`;
+- `sets`: installed sets, each `{id, title, file, lessons, loaded}`.
 
 Say once, in one line, what you will write for, e.g. "Lessons in English for a Portuguese
 speaker, up to A2."
@@ -99,10 +103,21 @@ Offer four choices: **Create these · Change some · Remove some · Add more**. 
 
 ## 4. Write the set
 
-Write `<config>/decks/drafts/<id>.toml`, then run `snowlearner pack check <file> --json`. Fix
-every refusal and warning it lists, and run it again until there are none. Then run
-`snowlearner pack add <file>`. The running app reloads by itself: tell the learner to look for
-the "New lessons" card or the new topic in the panel.
+Write `<drafts_dir>/<id>.toml`, then run `snowlearner pack check <file> --json`. It answers
+`{ok, lessons, findings}`; each finding has `phrase` (the lesson number, or null for the whole
+set), `say`, `field`, `code`, `refuses`, `drops_lesson` and `message` (already in the learner's
+language).
+- `refuses: true` keeps the whole set out (`format`, `bad_id`, `file_name`, `not_a_native`,
+  `own_language`, `too_many`, `title_too_long`, `topic_too_long`, `builtin_topic`,
+  `missing_level`, `over_cap`, `glyphs`, `for_another_native`, `for_another_language`).
+- `drops_lesson: true` leaves only that lesson out (`duplicate_in_set`, `duplicate_of_deck`,
+  `duplicate_of_set`, `over_question_cap`).
+- `no_first_words` is a note: the set has no PRE-A1 lesson.
+
+Fix every finding (rewrite or remove the lesson), and run it again until `findings` is empty, or
+holds only `no_first_words` for a learner above pre-A1. Then run `snowlearner pack add <file>`.
+It prints the path of the installed file: keep it for sharing. The running app reloads by itself:
+tell the learner the new topic is ready in the panel.
 
 ### The file
 
@@ -155,14 +170,15 @@ tip = "'prod' é como todo mundo chama a produção."         # optional, native
 
 After `pack add`, ask whether they want another batch.
 - **Yes:** go back to step 3 with the same set. Add the new lessons to the same file, check it and
-  add it again; the app replaces the set and keeps their progress.
+  add it with `snowlearner pack add <file> --replace` (without `--replace` an installed set is
+  never overwritten). Their progress is kept.
 - **No:** tell them how to share it, in one line they can copy:
-  `snowlearner pack add <path of the installed file>`. Anyone learning the same language from the
+  `snowlearner pack add <path that pack add printed>`. Anyone learning the same language from the
   same native language can run it, or ask their own agent to add the file.
 
 ## Drafts
 
-Keep two files per interview in `<config>/decks/drafts/`:
+Keep two files per interview in `drafts_dir`:
 - `<id>.toml`: the set so far (the format above).
 - `<id>.interview.toml`: the answers and the stage, for resuming. It never goes into a shared set.
 
