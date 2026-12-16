@@ -394,10 +394,13 @@ pub struct Scene {
     /// so drawing there would cover the panel.
     pub keep_clear: Option<(i32, i32, i32, i32)>,
     /// Where the primary monitor's slice is when the scene spans several
-    /// monitors (#423): its left column and width. The mage, the fire mage
-    /// and the HUD stay there; the warrior, the mobs and the snow use it all.
+    /// monitors (#423): its left column and width. Only the HUD stays there;
+    /// everyone else uses the whole row (#604).
     /// None: the scene is one monitor, all of it the stage.
     stage: Option<(i32, i32)>,
+    /// Every monitor's slice of the row, left to right: its left column and
+    /// width (#604). Empty: the scene is one monitor.
+    slices: Vec<(i32, i32)>,
     /// The HUD drawn on its own, then placed over the stage.
     hud_frame: RefCell<Canvas>,
     practicing: bool,
@@ -501,6 +504,7 @@ impl Scene {
             orb_rng: Rng::new(seed ^ 0x7u64.rotate_left(56)),
             keep_clear: None,
             stage: None,
+            slices: Vec::new(),
             hud_frame: RefCell::new(Canvas::new(1, 1)),
             practicing: false,
             throws: 0,
@@ -555,18 +559,21 @@ impl Scene {
         self.fit_pool();
     }
 
-    /// The primary monitor's slice of a scene that spans several (#423), or
-    /// None for one monitor. The mage and the fire mage are brought onto it.
-    pub fn set_stage(&mut self, stage: Option<(i32, i32)>) {
-        let stage = stage.filter(|&(x0, w)| x0 > 0 || w < self.w);
+    /// The monitors a scene spans side by side (#423): each one's slice, its
+    /// left column and width, left to right, and which one is the primary,
+    /// where the HUD is drawn. Both mages walk the whole row (#604): a new
+    /// layout only keeps them inside it.
+    pub fn set_monitors(&mut self, slices: &[(i32, i32)], primary: usize) {
+        let slices = if slices.len() > 1 { slices.to_vec() } else { Vec::new() };
+        let stage = slices.get(primary).copied().filter(|&(x0, w)| x0 > 0 || w < self.w);
         if stage != self.stage {
             self.end_duel();
         }
         self.stage = stage;
-        let (lo, hi) = self.stage_span();
-        let room = (hi - mage::WIDTH as f32).max(lo);
-        self.mage.x = self.mage.x.clamp(lo, room);
-        self.pyro.x = self.pyro.x.clamp(lo, room);
+        self.slices = slices;
+        let room = (self.w - mage::WIDTH).max(0) as f32;
+        self.mage.x = self.mage.x.clamp(0.0, room);
+        self.pyro.x = self.pyro.x.clamp(0.0, room);
     }
 
     /// Sends the wandering warrior toward `x` (a staged scene, #423).
@@ -580,6 +587,47 @@ impl Scene {
             Some((x0, w)) => (x0 as f32, (x0 + w).min(self.w) as f32),
             None => (0.0, self.w as f32),
         }
+    }
+
+    /// The whole row of monitors, `lo..hi`: where both mages walk and the
+    /// duel is fought (#604).
+    fn row_span(&self) -> (f32, f32) {
+        (0.0, self.w as f32)
+    }
+
+    /// Each monitor's columns, `lo..hi`, left to right: the row itself on one.
+    fn monitors(&self) -> Vec<(f32, f32)> {
+        if self.slices.is_empty() {
+            return vec![self.row_span()];
+        }
+        self.slices.iter().map(|&(x0, w)| (x0 as f32, (x0 + w).min(self.w) as f32)).collect()
+    }
+
+    /// Where the fire mage teleports in (#604): on the monitor holding the
+    /// frost mage's center `mx`, across from him, at 18% or 72% of that
+    /// monitor's width, his whole body inside it and clear of the panel's
+    /// spot. Without room there, the nearest such spot on the row.
+    fn pyro_spot(&self, mx: f32) -> f32 {
+        let pw = mage::WIDTH as f32;
+        let monitors = self.monitors();
+        let own = monitors.iter().copied().find(|&(_, hi)| mx < hi).unwrap_or(self.row_span());
+        let (lo, hi) = own;
+        let w = hi - lo;
+        let want = (lo + if mx - lo < w / 2.0 { w * 0.72 } else { w * 0.18 }).min(hi - pw - 2.0);
+        let fits = |x: f32, (lo, hi): (f32, f32)| x >= lo && x + pw <= hi && !self.near_panel(x);
+        let nearest =
+            |ok: &dyn Fn(f32) -> bool| (0..=self.w).flat_map(|d| [want - d as f32, want + d as f32]).find(|&x| ok(x));
+        nearest(&|x| fits(x, own)).or_else(|| nearest(&|x| monitors.iter().any(|&m| fits(x, m)))).unwrap_or(want)
+    }
+
+    /// Whether the fire mage at `x`, his teleport pillar included, would be
+    /// drawn where the panel window sits over the desktop.
+    fn near_panel(&self, x: f32) -> bool {
+        let Some((kx, ky, kw, kh)) = self.keep_clear.filter(|_| self.transparent) else { return false };
+        let pw = mage::WIDTH as f32;
+        let feet = self.feet_y(x + pw / 2.0);
+        let top = feet - mage::HEIGHT as f32 - 12.0;
+        x < (kx + kw) as f32 && x + pw > kx as f32 && top < (ky + kh) as f32 && feet > ky as f32
     }
 
     pub fn set_pace(&mut self, pace: Pace) {
@@ -665,11 +713,8 @@ impl Scene {
             self.end_duel();
             self.warrior.say(T::WarriorCheer.get(self.native), 3.0);
             let mx = self.mage.x + mage::WIDTH as f32 / 2.0;
-            // On the stage, across from the frost mage (#423).
-            let (lo, hi) = self.stage_span();
-            let w = hi - lo;
-            let x = lo + if mx - lo < w / 2.0 { w * 0.72 } else { w * 0.18 };
-            self.pyro.arrive(x.min(hi - mage::WIDTH as f32 - 2.0), mx);
+            // On the frost mage's monitor, across from him (#604).
+            self.pyro.arrive(self.pyro_spot(mx), mx);
         }
         if !on {
             // A held spell goes now, so its melt lands with this lesson (#252).
@@ -770,10 +815,10 @@ impl Scene {
             .unwrap_or_else(|| self.feet_y(center))
     }
 
-    /// Both are on their own, on the stage, with nothing else going on: only
-    /// then do they stop for each other (#495).
+    /// Both are on their own, anywhere on the row (#604), with nothing else
+    /// going on: only then do they stop for each other (#495).
     fn both_idle(&self) -> bool {
-        let (lo, hi) = self.stage_span();
+        let (lo, hi) = self.row_span();
         let weather = self.sun_t > 0.0 || self.comet.is_some() || self.stun_t > 0.0;
         let lesson = self.practicing || self.paused || self.pyro.visible() || !self.fireballs.is_empty();
         let moving = self.mage_run.is_some()
@@ -813,7 +858,7 @@ impl Scene {
             }
             None => {}
         }
-        let (span, ground, snow) = (self.stage_span(), self.ground_y(), &self.snow);
+        let (span, ground, snow) = (self.row_span(), self.ground_y(), &self.snow);
         match self.duel.step(dt, &mut self.mage, &mut self.warrior, |x| ground - snow.height_at(x), span) {
             Some(hand::Who::Mage) => self.tally.mage_wins += 1,
             Some(hand::Who::Warrior) => self.tally.warrior_wins += 1,
@@ -1289,7 +1334,7 @@ impl Scene {
     }
 
     /// A spell's `throw` sends the frost mage away from `from`, the column it
-    /// came from (#598): he lands on his patrol, inside the stage, and goes
+    /// came from (#598): he lands on his patrol, inside the row (#604), and goes
     /// straight up when there is no room behind him. Held by the magic hand
     /// or in a duel, he only staggers, as before.
     fn throw_mage(&mut self, throw: Throw, from: f32) {
@@ -1297,7 +1342,7 @@ impl Scene {
             self.mage.stagger();
             return;
         }
-        let (lo, hi) = self.stage_span();
+        let (lo, hi) = self.row_span();
         let (min, max) = (lo + 2.0, hi - mage::WIDTH as f32 - 2.0);
         let x = self.mage.x;
         let center = x + mage::WIDTH as f32 / 2.0;
@@ -1727,7 +1772,8 @@ impl Scene {
             self.mage.tick_bubble(dt);
             None
         } else {
-            let (lo, hi) = self.stage_span();
+            // His patrol is the whole row of monitors (#604).
+            let (lo, hi) = self.row_span();
             self.mage.step(dt, self.pace.walk_speed, lo + 2.0, hi - mage::WIDTH as f32 - 2.0, roll)
         };
         match mage_event {
@@ -6568,8 +6614,15 @@ mod tests {
     const W: i32 = 240;
 
     fn two_monitors(seed: u64, stage_x0: i32) -> Scene {
-        let mut s = Scene::new(2 * W, 135, seed, Commitment::Steady.pace(), true);
-        s.set_stage(Some((stage_x0, W)));
+        monitors(seed, 2, (stage_x0 / W) as usize)
+    }
+
+    /// A scene over `n` monitors side by side, `W` columns each, the
+    /// `primary`-th of them holding the HUD.
+    fn monitors(seed: u64, n: i32, primary: usize) -> Scene {
+        let mut s = Scene::new(n * W, 135, seed, Commitment::Steady.pace(), true);
+        let slices: Vec<(i32, i32)> = (0..n).map(|i| (i * W, W)).collect();
+        s.set_monitors(&slices, primary);
         s
     }
 
@@ -6624,17 +6677,96 @@ mod tests {
         assert_eq!(seen, [true, true], "mobs on both monitors");
     }
 
+    /// The frost mage on his own, with nothing to stop his walk: no lesson,
+    /// no throws, no monsters, no duel.
+    fn patrol(n: i32, seed: u64) -> Scene {
+        let mut s = monitors(seed, n, 0);
+        (s.next_throw, s.next_summon, s.next_icicles) = (f32::MAX, f32::MAX, f32::MAX);
+        (s.next_mobs, s.next_owl) = (f32::MAX, f32::MAX);
+        s.warrior.x = -1000.0;
+        s
+    }
+
     #[test]
-    fn the_mage_the_fire_mage_and_the_hud_stay_on_the_primary_monitor() {
+    fn the_frost_mage_patrols_every_monitor_of_the_row_and_turns_only_at_its_outer_edges() {
+        for n in [2, 3] {
+            for seed in 0..4 {
+                let mut s = patrol(n, seed);
+                let (min, max) = (2.0, (n * W - mage::WIDTH) as f32 - 2.0);
+                let mut seen = vec![false; n as usize];
+                for _ in 0..(300.0 * 10.0) as i32 {
+                    let (was, dir) = (s.mage.x, s.mage.dir);
+                    // Sliding down a pile turns him on its own (#117).
+                    let walking = |s: &Scene| s.mage.act == mage::Act::Walk && s.mage_run.is_none() && !s.duel.on();
+                    let walked = walking(&s);
+                    s.step(0.1);
+                    let x = s.mage.x + mage::WIDTH as f32 / 2.0;
+                    seen[((x / W as f32) as usize).min(n as usize - 1)] = true;
+                    if s.mage.dir != dir && walked && walking(&s) {
+                        let at = s.mage.x;
+                        assert!(at == min || at == max, "{n} monitors, seed {seed}: turned at {at} (was {was})");
+                    }
+                }
+                assert!(seen.iter().all(|&m| m), "{n} monitors, seed {seed}: stood on {seen:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_fire_mage_arrives_on_the_frost_mages_monitor_across_from_him_clear_of_the_panel() {
+        let panel = (W + 150, 60, 80, 70); // over the middle monitor's right side
+        for n in [2, 3] {
+            for seed in 0..6 {
+                for step in 0..(n * W / 7) {
+                    let mut s = monitors(seed, n, 0);
+                    s.keep_clear = Some(panel);
+                    s.mage.x = (step * 7) as f32 - mage::WIDTH as f32 / 2.0;
+                    s.mage.x = s.mage.x.clamp(2.0, (n * W - mage::WIDTH) as f32 - 2.0);
+                    let mx = s.mage.x + mage::WIDTH as f32 / 2.0;
+                    let on = (mx / W as f32) as i32;
+                    s.set_practicing(true);
+                    let x = s.pyro.x;
+                    let (lo, hi) = ((on * W) as f32, ((on + 1) * W) as f32);
+                    let at = format!("{n} monitors, seed {seed}, frost mage at {mx}: fire mage at {x}");
+                    assert!(x >= lo && x + mage::WIDTH as f32 <= hi, "{at}: whole, on his monitor");
+                    assert!(!s.near_panel(x), "{at}: inside the panel's spot");
+                    let across = (x + mage::WIDTH as f32 / 2.0 - mx).signum();
+                    let roomier = if mx - lo < (hi - lo) / 2.0 { 1.0 } else { -1.0 };
+                    assert_eq!(across, roomier, "{at}: across from him, on the side with room");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn by_the_edge_between_two_monitors_the_fire_mage_stays_on_the_frost_mages_side() {
+        for seed in 0..6 {
+            for (mx, lo, hi) in [(W as f32 - 4.0, 0.0, W as f32), (W as f32 + 4.0, W as f32, 2.0 * W as f32)] {
+                let mut s = two_monitors(seed, 0);
+                s.mage.x = mx - mage::WIDTH as f32 / 2.0;
+                s.set_practicing(true);
+                let x = s.pyro.x;
+                assert!(x >= lo && x + mage::WIDTH as f32 <= hi, "seed {seed}, frost mage at {mx}: fire mage at {x}");
+                assert!((x - mx).abs() > 40.0, "seed {seed}: on the side with room, {x} for {mx}");
+            }
+        }
+    }
+
+    #[test]
+    fn with_no_room_on_his_monitor_the_fire_mage_takes_the_nearest_spot_on_the_row() {
+        let mut s = two_monitors(2, 0);
+        s.keep_clear = Some((W, 0, W, 135)); // the panel covers the whole second monitor
+        s.mage.x = W as f32 + 100.0;
+        s.set_practicing(true);
+        let x = s.pyro.x;
+        assert!(x + mage::WIDTH as f32 <= W as f32, "on the first monitor, the nearest with room: {x}");
+        assert!(x > W as f32 - mage::WIDTH as f32 - 3.0, "as near as it gets: {x}");
+    }
+
+    #[test]
+    fn the_toast_and_the_hud_stay_on_the_primary_monitor() {
         // The primary is the right monitor.
         let mut s = two_monitors(3, W);
-        assert!(s.mage.x >= W as f32, "brought onto the stage: {}", s.mage.x);
-        s.set_practicing(true);
-        for _ in 0..(300.0 * 10.0) as i32 {
-            s.step(0.1);
-            assert!(s.mage.x >= W as f32 && s.mage.x + mage::WIDTH as f32 <= (2 * W) as f32, "mage at {}", s.mage.x);
-        }
-        assert!(s.pyro.x >= W as f32, "the fire mage arrives on the stage: {}", s.pyro.x);
         s.hud.toast("hello there", 5.0);
         let mut c = Canvas::new(2 * W, 135);
         s.draw(&mut c);
@@ -6652,12 +6784,20 @@ mod tests {
     }
 
     #[test]
+    fn a_new_layout_keeps_the_frost_mage_where_he_is_on_the_row() {
+        let mut s = two_monitors(3, 0);
+        s.mage.x = W as f32 + 60.0;
+        s.set_monitors(&[(0, W), (W, W)], 1);
+        assert_eq!(s.mage.x, W as f32 + 60.0, "not pulled onto the primary");
+    }
+
+    #[test]
     fn with_one_monitor_the_scene_is_what_it_always_was() {
         let (mut a, mut b) = (
             Scene::new(W, 135, 8, Commitment::Steady.pace(), true),
             Scene::new(W, 135, 8, Commitment::Steady.pace(), true),
         );
-        b.set_stage(Some((0, W)));
+        b.set_monitors(&[(0, W)], 0);
         assert_eq!(b.stage, None, "the whole scene is the stage");
         let (mut ca, mut cb) = (Canvas::new(W, 135), Canvas::new(W, 135));
         for _ in 0..300 {
@@ -6670,11 +6810,24 @@ mod tests {
     }
 
     #[test]
+    fn with_one_monitor_the_fire_mage_arrives_where_he_always_did() {
+        for x in [10.0, 60.0, 150.0, 200.0] {
+            let mut s = Scene::new(W, 135, 1, Commitment::Steady.pace(), true);
+            s.mage.x = x;
+            let mx = x + mage::WIDTH as f32 / 2.0;
+            let before = if mx < W as f32 / 2.0 { W as f32 * 0.72 } else { W as f32 * 0.18 };
+            s.set_practicing(true);
+            assert_eq!(s.pyro.x, before.min((W - mage::WIDTH) as f32 - 2.0), "frost mage at {x}");
+        }
+    }
+
+    #[test]
     fn unplugging_the_second_monitor_brings_everyone_back_onto_the_first() {
         let mut s = two_monitors(6, 0);
         s.warrior.x = W as f32 + 100.0;
+        s.mage.x = W as f32 + 150.0; // the frost mage stood on the unplugged one
         s.resize(W, 135);
-        s.set_stage(None);
+        s.set_monitors(&[(0, W)], 0);
         assert!(s.warrior.x + warrior::WIDTH as f32 <= W as f32, "the warrior is back: {}", s.warrior.x);
         assert!(s.mage.x + mage::WIDTH as f32 <= W as f32);
         run(&mut s, 2.0);
