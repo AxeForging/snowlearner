@@ -26,6 +26,7 @@ Speech is recognized offline, on your machine. English, Spanish, Dutch or Brazil
 - 🎙️ **Listens like a patient teacher**: time to think, room to hesitate, judged by how it sounds.
 - 🔥 **Spells**: right answers cast fireballs, fire people, a sun, a comet; ignore the mage and it gets worse.
 - ⚔️ **A warrior** fights the frost mage's monsters, gives tips and skis down the snow.
+- 🧩 **Your own lessons**: `/snowlearner-lessons` in your agent interviews you and adds lessons on any theme.
 - 📈 **Progress and streak**: what you know, what you're learning, what comes next.
 - 🌎 Speaks **Portuguese or English** as your own language; voices from your OS or a TTS server.
 
@@ -42,6 +43,10 @@ Every mechanic in detail: [docs/features.md](docs/features.md).
 | Questions: an interview question, your answer, its box | Progress: stages, streak, conquered questions | The spell's other forms: pillar, phoenix, flame wave, meteor rain |
 |---|---|---|
 | ![a question](docs/img/question.webp) | ![progress](docs/img/progress.png) | ![spell forms](docs/img/forms.webp) |
+
+| Your own lessons: ask your agent; it suggests, you confirm (sped-up parts say so) | Then the app offers them: Practice now, a lesson from the set |
+|---|---|
+| ![making your own lessons](docs/img/makelessons.webp) | ![your own lessons](docs/img/newlessons.webp) |
 
 **Private and light**: no cloud, no LLM, no GPU. About 2–3% of one CPU core and ~30 MB RAM.
 
