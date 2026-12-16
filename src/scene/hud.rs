@@ -229,10 +229,12 @@ impl Hud {
         self.toast = Some(Toast { text: text.into(), left: seconds });
     }
 
-    pub fn draw(&self, c: &mut Canvas, ground_y: i32, time: f32) {
+    /// `orb`: where the orb sits over this canvas (x, y, w, h), when it does: the corner's lines
+    /// end before it rather than under it (#636).
+    pub fn draw(&self, c: &mut Canvas, ground_y: i32, time: f32, orb: Option<(i32, i32, i32, i32)>) {
         // Under the lesson's card where they meet: meanwhile nothing is heard anyway.
         if let Some(sign) = &self.ambient {
-            draw_ambient(c, sign, time);
+            draw_ambient(c, sign, time, orb);
         }
         if let Some(cap) = &self.caption {
             draw_caption(c, cap, self.native, ground_y, time);
@@ -241,7 +243,7 @@ impl Hud {
             draw_summary(c, s, time);
         }
         if let Some(st) = &self.stats {
-            draw_stats(c, st);
+            draw_stats(c, st, orb);
         }
         if let Some(lines) = &self.help {
             draw_help(c, lines);
@@ -256,13 +258,25 @@ impl Hud {
     }
 }
 
+/// Where a right-aligned line of the corner ends: 6 px from the edge, or before the orb when the
+/// line's band (`top`..`bottom`) and span (`width` back from that edge) would meet it (#636).
+fn right_edge(c: &Canvas, orb: Option<(i32, i32, i32, i32)>, top: i32, bottom: i32, width: i32) -> i32 {
+    let edge = c.w - 6;
+    match orb {
+        Some((x, y, w, h)) if y < bottom && y + h > top && x < edge && x + w > edge - width => x - 4,
+        _ => edge,
+    }
+}
+
 /// Under the stats, on the right: an ear with waves coming in, the output
 /// heard and, in a warmer color, that the audio leaves the machine.
-fn draw_ambient(c: &mut Canvas, sign: &AmbientSign, time: f32) {
+fn draw_ambient(c: &mut Canvas, sign: &AmbientSign, time: f32, orb: Option<(i32, i32, i32, i32)>) {
     let outline = hex(0x1b1942);
     let y = 4 + 2 * font::LINE_H + 6;
     let ink = if sign.failing { MISS } else { TARGET };
-    let x = c.w - font::text_width(&sign.text) - 6;
+    let widest = font::text_width(&sign.text).max(sign.leaves.as_deref().map_or(0, font::text_width)) + 16;
+    let right = right_edge(c, orb, y, y + 2 * font::LINE_H, widest);
+    let x = right - font::text_width(&sign.text);
     font::draw_outlined(c, x, y, &sign.text, ink, outline);
     let (ex, ey) = (x - 14, y + 1);
     c.rect(ex - 1, ey - 1, 13, 10, outline);
@@ -272,12 +286,12 @@ fn draw_ambient(c: &mut Canvas, sign: &AmbientSign, time: f32) {
         c.rect(ex + 3 - i * 3, ey + 3 - i, 1, 2 + i * 2, ink);
     }
     if let Some(leaves) = &sign.leaves {
-        let x = c.w - font::text_width(leaves) - 6;
+        let x = right - font::text_width(leaves);
         font::draw_outlined(c, x, y + font::LINE_H, leaves, ADVICE, outline);
     }
 }
 
-fn draw_stats(c: &mut Canvas, st: &Stats) {
+fn draw_stats(c: &mut Canvas, st: &Stats, orb: Option<(i32, i32, i32, i32)>) {
     let outline = hex(0x1b1942);
     let goal = format!("{}/{}", st.done, st.goal);
     let mut text = format!("{} · {goal}", st.label);
@@ -288,7 +302,9 @@ fn draw_stats(c: &mut Canvas, st: &Stats) {
         text.push_str(&format!(" · {days}"));
     }
     let w = font::text_width(&text);
-    let (x, y) = (c.w - w - 6, 4 + font::LINE_H);
+    // The line, its goal bar and the pips under it.
+    let y = 4 + font::LINE_H;
+    let x = right_edge(c, orb, y, y + font::LINE_H + 5, w) - w;
     font::draw_outlined(c, x, y, &text, hex(0xe6ecff), outline);
     // Goal bar under the text.
     let bar_w = w.min(60);
@@ -734,7 +750,7 @@ mod tests {
                 ..Default::default()
             };
             let mut c = Canvas::new(320, 180);
-            hud.draw(&mut c, 180, 0.0);
+            hud.draw(&mut c, 180, 0.0, None);
             let total = c.opaque_in(0, 0, 320, 180);
             assert!(total > 0);
             let far = if anchor.0 > 160.0 { c.opaque_in(0, 0, 80, 180) } else { c.opaque_in(240, 0, 80, 180) };
@@ -748,16 +764,52 @@ mod tests {
             Stats { done: 3, goal: 10, combo: 0, label: "EN".into(), to_reward: 3, reward: Reward::Sun, streak: None };
         let mut hud = Hud { stats: Some(stats), ..Default::default() };
         let mut plain = Canvas::new(200, 60);
-        hud.draw(&mut plain, 60, 0.0);
+        hud.draw(&mut plain, 60, 0.0, None);
         hud.stats.as_mut().unwrap().combo = 4;
         let mut combo = Canvas::new(200, 60);
-        hud.draw(&mut combo, 60, 0.0);
+        hud.draw(&mut combo, 60, 0.0, None);
         assert!(plain.opaque_in(100, 0, 100, 40) > 0);
         assert!(combo.opaque_in(0, 0, 200, 60) > plain.opaque_in(0, 0, 200, 60), "combo adds 'x4'");
         hud.stats.as_mut().unwrap().streak = Some("3 dias".into());
         let mut streak = Canvas::new(200, 60);
-        hud.draw(&mut streak, 60, 0.0);
+        hud.draw(&mut streak, 60, 0.0, None);
         assert!(streak.opaque_in(0, 0, 200, 60) > combo.opaque_in(0, 0, 200, 60), "the streak adds '3 dias'");
+    }
+
+    /// #636: at its default corner the orb covered the end of the line ("EN · todos os temas · (").
+    #[test]
+    fn the_status_line_ends_before_the_orb_and_keeps_its_place_when_the_orb_is_away() {
+        let stats = Stats {
+            done: 0,
+            goal: 10,
+            combo: 3,
+            label: "EN · todos os temas".into(),
+            to_reward: 3,
+            reward: Reward::Sun,
+            streak: Some("3 dias".into()),
+        };
+        let hud = Hud { stats: Some(stats), ..Default::default() };
+        let corner = |orb| {
+            let mut c = Canvas::new(1920, 120);
+            hud.draw(&mut c, 120, 0.0, orb);
+            c
+        };
+        // The orb window in scene pixels: 3840x2400 (orb scale 4 over a scale-2 overlay) puts it
+        // at (1864, 24) 44x44; a 1920x1200 screen at scale 1 puts a 44 px orb at (1852, 48).
+        for (x, y, w, h) in [(1864, 24, 44, 44), (1852, 48, 44, 44), (1800, 0, 44, 44)] {
+            let c = corner(Some((x, y, w, h)));
+            assert_eq!(c.opaque_in(x, y, w, h), 0, "nothing of the line under the orb at ({x}, {y})");
+            let all = corner(None);
+            assert_eq!(
+                c.opaque_in(0, 0, 1920, 120),
+                all.opaque_in(0, 0, 1920, 120),
+                "the whole line is still drawn beside the orb at ({x}, {y})"
+            );
+        }
+        // An orb dragged away from the corner leaves the line where it always was.
+        let away = corner(Some((900, 600, 44, 44)));
+        let usual = corner(None);
+        assert!((0..120).all(|y| (0..1920).all(|x| away.get(x, y) == usual.get(x, y))));
     }
 
     #[test]
@@ -766,7 +818,7 @@ mod tests {
             let stats = Stats { done: 3, goal: 10, combo: 0, label: "EN".into(), to_reward, reward, streak: None };
             let hud = Hud { stats: Some(stats), ..Default::default() };
             let mut c = Canvas::new(200, 60);
-            hud.draw(&mut c, 60, 0.0);
+            hud.draw(&mut c, 60, 0.0, None);
             c
         };
         let count = |c: &Canvas, rgb: Rgba| {
@@ -789,7 +841,7 @@ mod tests {
         let alt_px = |alts: Vec<String>| {
             let hud = Hud { caption: Some(Caption { alts, ..caption(None) }), ..Default::default() };
             let mut c = Canvas::new(320, 180);
-            hud.draw(&mut c, 170, 0.0);
+            hud.draw(&mut c, 170, 0.0, None);
             (0..180).flat_map(|y| (0..320).map(move |x| (x, y))).filter(|&(x, y)| c.get(x, y) == Some(ALT)).count()
         };
         assert_eq!(alt_px(Vec::new()), 0, "a single tier shows no extra lines");
@@ -806,7 +858,7 @@ mod tests {
         let cap = Caption { footer, status: Status::Silent, tag: String::new(), ..caption(None) };
         let hud = Hud { caption: Some(cap), ..Default::default() };
         let mut c = Canvas::new(320, 180);
-        hud.draw(&mut c, 170, 0.0);
+        hud.draw(&mut c, 170, 0.0, None);
         let ink = Some(hex(0x6e74b8));
         let mut xs = Vec::new();
         for y in 0..180 {
@@ -838,7 +890,7 @@ mod tests {
             assert!(font::text_width(&T::TipPrefix.fill(native, &[&tip])) > 300 - 12, "the tip needs two lines");
             let hud = Hud { caption: Some(cap), ..Default::default() };
             let mut c = Canvas::new(320, 240);
-            hud.draw(&mut c, 230, 0.0);
+            hud.draw(&mut c, 230, 0.0, None);
             let mut xs = Vec::new();
             for y in 0..240 {
                 for x in 0..320 {
@@ -863,7 +915,7 @@ mod tests {
                 Some(Stats { done: 4, goal: 10, combo: 2, label, to_reward: 1, reward: Reward::Sun, streak: None });
             let hud = Hud { caption, stats, ..Default::default() };
             let mut c = Canvas::new(320, 180);
-            hud.draw(&mut c, 170, 0.0);
+            hud.draw(&mut c, 170, 0.0, None);
             c
         };
         let (alone, both) = (draw(None), draw(Some(cap)));
@@ -882,7 +934,7 @@ mod tests {
             let cap = Caption { alts, counted, status: Status::Passed, ..caption(None) };
             let hud = Hud { caption: Some(cap), ..Default::default() };
             let mut c = Canvas::new(320, 180);
-            hud.draw(&mut c, 170, 0.0);
+            hud.draw(&mut c, 170, 0.0, None);
             let pass = Status::Passed.color();
             (0..180).flat_map(|y| (0..320).map(move |x| (x, y))).filter(|&(x, y)| c.get(x, y) == Some(pass)).count()
         };
@@ -901,7 +953,7 @@ mod tests {
             footer: "40 frases".into(),
         });
         let mut c = Canvas::new(200, 120);
-        hud.draw(&mut c, 120, 0.0);
+        hud.draw(&mut c, 120, 0.0, None);
         assert!(c.opaque_in(0, 0, 200, 120) > 500);
     }
 
