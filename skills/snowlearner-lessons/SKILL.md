@@ -72,14 +72,15 @@ Ask only what you still need, in this order:
      in the app's panel, or the lessons will not show.
    - For a pre-A1 learner, say that the set will start with single words.
 5. **Mix:** words and short chunks, questions someone asks them (Q&A), or both.
-6. **How many lessons this round:** offer options that say what each costs in waiting, plus a free
-   number (1 to 15). More lessons take longer to research, write and check. Rough times from real
-   runs, research included:
-   - **5:** a quick taste, about 2–3 min;
+6. **How many lessons:** offer these options, each with its rough wait (from real runs, research
+   included), plus a free answer (any number from 1 to 120 minus what the set already has):
    - **10 (recommended):** about 4 min;
-   - **15:** the most per round, about 6 min.
+   - **30:** about 12 min, in 2 parts;
+   - **60:** about 25 min, in 4 parts;
+   - **100:** about 40 min, in 7 parts.
 
-   Say once that more can be added later in another round, so they need not ask for a lot now.
+   More lessons take longer to research, write and check. Above 15 they come in **parts of up to
+   15** (see "Parts" in step 3). Say that more can always be added later, so a small start is fine.
 
 Use the remaining questions only to clear real doubts. Save the answers to the interview draft.
 
@@ -112,6 +113,17 @@ see every lesson they are confirming. After each change, ask again with the upda
 
 Offer four choices: **Create these · Change some · Remove some · Add more**. Loop until they pick
 "Create these". Nothing is installed before that. Save the list to the draft after every round.
+
+### Parts
+
+When they asked for more than 15, plan the whole set first: split it into parts of up to 15, each
+around one group of situations, the easier lessons in the earlier parts. Show the plan in one
+question, one line per part ("Parte 1 · ordens do chef · 15 lições"), and let them change it.
+Then for each part: propose its list (the question above), write and check it (step 4), and
+install it (`pack add`, then `pack add … --replace` from the second part on). After each part, say
+how many are installed and how many remain, and offer **Continue · Stop here**: the lessons
+installed so far can be practiced already. Never repeat a lesson from an earlier part. Save the
+part reached to the draft (`part = 2`) so an interrupted run resumes there.
 
 ## 4. Write the set
 
@@ -175,7 +187,8 @@ tip = "'prod' é como todo mundo chama a produção."         # optional, native
 - **Privacy:** no names of people, employers, clients, or anything personal from the interview.
   The set can be shared.
 - **Topic:** one topic per set (two at most). Never a topic name already in use (`pack context`).
-- **Size of a set:** 10 lessons per round by default, at most 15; at most 120 in a set.
+- **Size of a set:** 10 lessons by default; up to 15 per part (bigger requests come in parts); at most
+  120 in a set.
 - Every phrase needs a `level`. Keep `ask` unique within the set.
 
 ## 5. More and share
@@ -200,7 +213,8 @@ Keep two files per interview in `drafts_dir`:
 ```toml
 stage = "proposal"            # interview | research | proposal | written | added
 theme = "SRE on call"
-answers = { situations = "…", knows = "…", level = "A2", mix = "both", batch = 10 }
+answers = { situations = "…", knows = "…", level = "A2", mix = "both", total = 30 }
+part = 1                      # the part being proposed, when the set comes in parts
 proposal = ["A1 · The on-call alert wakes you up → I'm on it.", "…"]
 ```
 
