@@ -87,6 +87,7 @@ clip blackhole blackhole 150 80 relentless
 clip question question 120 75 committed
 clip assist assist 120 135 committed
 clip flashcard flashcard 60 142 steady
+clip newlessons new-lessons 30 78 steady
 
 # The PROGRESSO tab is one still at the panel's own size (#271).
 if wanted progress; then

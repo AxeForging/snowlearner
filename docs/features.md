@@ -245,6 +245,15 @@ is only left out. Adding a set you already have needs `--replace`. To share a se
 `pack add` prints the line to give a friend who speaks the same language. The format and the rules are
 in [spec 008](specs/008-lesson-sets.md).
 
+When a set appears or grows, a **card of new lessons** beside the orb names it, with how many lessons
+and which levels, once. **Praticar agora** (*Practice now*) ticks only that set's topic and starts a lesson
+from it; then the card offers **Meus temas** (*My topics*), which gives back exactly the topics you had
+ticked before (`practicing_set` and `topics_before_set` in the config keep them across restarts). A
+lesson from a set names it in the caption's corner ("suas lições: Plantão de SRE"). A set lesson added
+while you answer waits for that lesson to end; it never cuts the question on screen.
+
+![the card of new lessons, Practice now, and a lesson from the set](img/newlessons.webp)
+
 ## Your name
 
 **Your name**: on the first start the panel asks your first name (Esc skips it; the

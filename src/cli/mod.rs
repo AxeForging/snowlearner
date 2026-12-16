@@ -227,6 +227,9 @@ pub enum Scenario {
     Flashcard,
     /// The control panel on its PROGRESSO tab, at the panel's own size (one frame).
     Progress,
+    /// A lesson set the learner made: the card of new lessons, "Practice now",
+    /// and a lesson whose caption names the set (#622).
+    NewLessons,
 }
 
 #[derive(Subcommand, Debug)]

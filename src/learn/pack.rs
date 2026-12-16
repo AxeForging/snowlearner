@@ -476,6 +476,7 @@ pub fn apply_except(deck: &mut Deck, learner: Native, dir: &Path, skip: Option<&
                 p.set = Some(pack.id.clone());
             }
             deck.phrases.extend(phrases);
+            deck.sets.push(super::deck::SetInfo { id: pack.id, title: pack.title });
         }
         out.push(Report { file, id, title, loaded, findings: checked.findings });
     }

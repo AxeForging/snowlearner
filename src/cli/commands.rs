@@ -930,10 +930,9 @@ fn staged_card(deck: &Deck, settings: &Settings) -> flashcard::FlashcardView {
 /// memory, "Help" heard, the card, then the phrase said right. Its history
 /// lives in memory, never in the learner's.
 fn stage_assist(deck: &Deck, settings: &Settings, scene: &mut Scene, script: &mut Vec<Cue>) -> Result<()> {
-    use crate::app::lesson::{Input, Lesson, Options};
-    use crate::learn::picker::{Exercise, Practice};
-    use crate::speech::worker::{Job, SpeechEvent};
-    use std::{cell::RefCell, rc::Rc};
+    use crate::app::lesson::{Input, Lesson};
+    use crate::learn::picker::Practice;
+    use crate::speech::worker::SpeechEvent;
     let mut deck = deck.clone();
     let full = |p: &&crate::learn::deck::Phrase| p.respelling.is_some() && p.tip.is_some() && p.situation.is_some();
     let phrase = deck.phrases.iter().find(full).unwrap_or(&deck.phrases[0]).clone();
@@ -941,7 +940,27 @@ fn stage_assist(deck: &Deck, settings: &Settings, scene: &mut Scene, script: &mu
     let help = crate::speech::matcher::assist_phrases(&deck.language).first().copied().unwrap_or_default();
     deck.phrases = vec![phrase];
     deck.dialogues.clear();
-    let opts = Options {
+    let opts = staged_options(settings, Practice::Recall, Vec::new())?;
+    let mut at =
+        staged_lesson(Lesson::new(deck, opts, History::open(std::path::Path::new(":memory:"))?), scene, script);
+    let hear =
+        |text: String| move |id| Input::Speech(SpeechEvent::Heard { id, text: text.clone(), replay_seconds: 0.0 });
+    at(0.0, Box::new(|_| Input::Primary));
+    at(0.8, Box::new(|id| Input::Speech(SpeechEvent::Spoken { id })));
+    at(2.0, Box::new(hear(help.to_string())));
+    at(4.5, Box::new(|id| Input::Speech(SpeechEvent::Spoken { id })));
+    at(7.0, Box::new(hear(say)));
+    tick_lesson(&mut at, 0.0, 150);
+    Ok(())
+}
+
+/// A staged lesson's options: an A1 learner, nothing asked by itself.
+fn staged_options(
+    settings: &Settings,
+    practice: crate::learn::picker::Practice,
+    topics: Vec<String>,
+) -> Result<crate::app::lesson::Options> {
+    Ok(crate::app::lesson::Options {
         native: settings.native,
         threshold: settings.match_threshold,
         can_listen: true,
@@ -952,19 +971,30 @@ fn stage_assist(deck: &Deck, settings: &Settings, scene: &mut Scene, script: &mu
         assist_hotkey: Some(settings.hotkey_assist.clone()),
         summary_at: settings.summary_at()?,
         ask_every: f32::MAX,
-        practice: Practice::Recall,
-        exercise: Exercise::Phrases,
+        practice,
+        exercise: crate::learn::picker::Exercise::Phrases,
         answer: settings.answer,
-        topics: Vec::new(),
+        topics,
         max_level: "A1".into(),
         daily_goal: settings.daily_goal,
         replay_voice: false,
-    };
-    let lesson = Lesson::new(deck, opts, History::open(std::path::Path::new(":memory:"))?);
+    })
+}
+
+type StagedInput = Box<dyn Fn(u64) -> crate::app::lesson::Input>;
+
+/// `lesson` on the scene, and a way to script what it hears at a time in
+/// the clip; each event gets the speech job the lesson last asked for.
+fn staged_lesson<'a>(
+    lesson: crate::app::lesson::Lesson,
+    scene: &mut Scene,
+    script: &'a mut Vec<Cue>,
+) -> impl FnMut(f32, StagedInput) + 'a {
+    use crate::speech::worker::Job;
+    use std::{cell::RefCell, rc::Rc};
     lesson.attach(scene);
-    // The lesson and the speech job it waits for.
     let stage = Rc::new(RefCell::new((lesson, 0u64)));
-    let mut at = |t: f32, event: Box<dyn Fn(u64) -> Input>| {
+    move |t: f32, event: StagedInput| {
         let stage = stage.clone();
         script.push((
             t,
@@ -977,20 +1007,93 @@ fn stage_assist(deck: &Deck, settings: &Settings, scene: &mut Scene, script: &mu
                 }
             }),
         ));
-    };
-    let hear =
-        |text: String| move |id| Input::Speech(SpeechEvent::Heard { id, text: text.clone(), replay_seconds: 0.0 });
-    at(0.0, Box::new(|_| Input::Primary));
-    at(0.8, Box::new(|id| Input::Speech(SpeechEvent::Spoken { id })));
-    at(2.0, Box::new(hear(help.to_string())));
-    at(4.5, Box::new(|id| Input::Speech(SpeechEvent::Spoken { id })));
-    at(7.0, Box::new(hear(say)));
-    let tick = 1.0 / 15.0;
-    for i in 0..150 {
-        let now = chrono::Local::now();
-        at(i as f32 * tick, Box::new(move |_| Input::Tick { dt: tick, now }));
     }
-    Ok(())
+}
+
+/// `frames` ticks of a 15 fps clip from `from` seconds, so the lesson's clock runs.
+fn tick_lesson(at: &mut impl FnMut(f32, StagedInput), from: f32, frames: usize) {
+    let tick = 1.0 / 15.0;
+    for i in 0..frames {
+        let now = chrono::Local::now();
+        at(from + i as f32 * tick, Box::new(move |_| crate::app::lesson::Input::Tick { dt: tick, now }));
+    }
+}
+
+/// The lesson set the new-lessons clip shows (#622), for a Portuguese
+/// speaker learning English: checked by the same code as a real one.
+const STAGED_SET: &str = r#"[pack]
+id = "sre-on-call"
+title = "Plantão de SRE"
+language = "en"
+native = "pt-BR"
+
+[[phrase]]
+topic = "plantão de sre"
+level = "PRE-A1"
+situation = "O celular apita de madrugada: é o alerta do plantão."
+say = "Pager"
+meaning = "Bipe de plantão"
+
+[[phrase]]
+topic = "plantão de sre"
+level = "A1"
+situation = "Você abre o painel e nada responde."
+say = "The site is down"
+meaning = "O site caiu"
+
+[[phrase]]
+topic = "plantão de sre"
+level = "A1"
+situation = "O alarme do plantão tocou e o time quer saber por quê."
+say = "The pager went off"
+meaning = "O bipe de plantão tocou"
+"#;
+
+/// Seconds the card of new lessons stays in the clip before "Practice now".
+const STAGED_CARD_SECONDS: f32 = 1.8;
+
+/// The new-lessons clip (#622): the card offering the staged set, its
+/// "Practice now" lit, then the first lesson of the set, answered right.
+fn stage_new_lessons(
+    deck: &Deck,
+    settings: &Settings,
+    scene: &mut Scene,
+    script: &mut Vec<Cue>,
+) -> Result<crate::app::lessons_card::LessonsCard> {
+    use crate::app::lesson::{Input, Lesson};
+    use crate::app::lessons_card::{LessonsCard, Offer, summaries, topics_of};
+    use crate::learn::deck::SetInfo;
+    use crate::learn::picker::Practice;
+    use crate::speech::worker::SpeechEvent;
+    if deck.language != "en" || settings.native != crate::lang::Native::PtBr {
+        bail!("the new-lessons scenario is staged for Portuguese speakers learning English");
+    }
+    let checked = crate::learn::pack::check(STAGED_SET, None, settings.native, deck);
+    let dropped: Vec<_> = checked.findings.iter().filter(|f| f.drops_lesson()).collect();
+    let Some(set) = checked.pack.filter(|_| dropped.is_empty()) else {
+        bail!("the staged set no longer passes whole: {:?}", checked.findings)
+    };
+    let mut deck = deck.clone();
+    deck.dialogues.clear();
+    for mut p in set.deck.phrases {
+        p.set = Some(set.id.clone());
+        deck.phrases.push(p);
+    }
+    deck.sets.push(SetInfo { id: set.id, title: set.title });
+    let sets = summaries(&deck);
+    let first = deck.phrases.iter().find(|p| p.set.is_some()).map(|p| p.say.clone()).unwrap_or_default();
+    let opts = staged_options(settings, Practice::Repeat, topics_of(&sets))?;
+    let mut card = LessonsCard::new(Offer::New(sets));
+    card.open(settings.native);
+    let start = STAGED_CARD_SECONDS + 0.1;
+    let mut at =
+        staged_lesson(Lesson::new(deck, opts, History::open(std::path::Path::new(":memory:"))?), scene, script);
+    at(start, Box::new(|_| Input::Primary));
+    at(start + 0.9, Box::new(|id| Input::Speech(SpeechEvent::Spoken { id })));
+    let heard = move |id| Input::Speech(SpeechEvent::Heard { id, text: first.clone(), replay_seconds: 0.0 });
+    at(start + 2.4, Box::new(heard));
+    tick_lesson(&mut at, 0.0, 90);
+    Ok(card)
 }
 
 /// The control panel on its PROGRESSO tab (#271), drawn by the app's own
@@ -1065,6 +1168,7 @@ fn snapshot(
     // Scripted events at a given frame time (seconds into the clip).
     let mut script: Vec<Cue> = Vec::new();
     let mut card = None;
+    let mut sets_card = None;
     match scenario {
         Scenario::Idle => {
             if caption {
@@ -1307,6 +1411,7 @@ fn snapshot(
             script.push((2.0, Box::new(server)));
         }
         Scenario::Flashcard => card = Some(staged_card(&deck, settings)),
+        Scenario::NewLessons => sets_card = Some(stage_new_lessons(&deck, settings, &mut scene, &mut script)?),
         Scenario::Progress => unreachable!("drawn by snapshot_progress"),
     }
     // The tally says what the clip shows, not the warm-up before it (#429).
@@ -1333,6 +1438,14 @@ fn snapshot(
             card.tick(frame_dt);
             canvas.blit(&art, 22, 14); // beside the orb
         }
+        if let Some(sets) = sets_card.as_ref().filter(|_| t < STAGED_CARD_SECONDS) {
+            let (w, h) = sets.size();
+            let mut art = Canvas::new(w, h);
+            // The pointer rests on "Practice now" for the last half of the card's time.
+            let lit = (t > STAGED_CARD_SECONDS / 2.0).then_some((20, h - 12));
+            sets.draw(&mut art, lit);
+            canvas.blit(&art, 22, 14); // beside the orb
+        }
         let path = if frames == 1 {
             out.to_path_buf()
         } else {
@@ -1357,4 +1470,35 @@ fn snapshot(
     }
     println!("tally: {}", scene.tally);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_new_lessons_clip_stages_a_set_that_passes_whole_and_starts_with_its_first_word() {
+        let settings = Settings::default();
+        let deck = Deck::builtin_for("en", settings.native).unwrap();
+        let mut scene = Scene::new(320, 180, 11, settings.commitment.pace(), false);
+        let mut script = Vec::new();
+        let card = stage_new_lessons(&deck, &settings, &mut scene, &mut script).unwrap();
+        let rows: Vec<String> = card.rows().into_iter().map(|r| r.0).collect();
+        assert_eq!(rows, ["Plantão de SRE", "3 lições · PRE-A1–A1"]);
+        for (at, action) in &mut script {
+            if *at <= STAGED_CARD_SECONDS + 0.2 {
+                action(&mut scene);
+            }
+        }
+        let cap = scene.hud.caption.as_ref().expect("Practice now starts a lesson");
+        assert_eq!((cap.say.as_str(), cap.tag.as_str()), ("Pager", "suas lições: Plantão de SRE"));
+    }
+
+    #[test]
+    fn the_new_lessons_clip_refuses_a_learner_it_was_not_staged_for() {
+        let settings = Settings { native: crate::lang::Native::En, learning: "es".into(), ..Settings::default() };
+        let deck = Deck::builtin_for("es", settings.native).unwrap();
+        let mut scene = Scene::new(320, 180, 11, settings.commitment.pace(), false);
+        assert!(stage_new_lessons(&deck, &settings, &mut scene, &mut Vec::new()).is_err());
+    }
 }

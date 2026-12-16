@@ -503,6 +503,16 @@ pub struct Deck {
     pub tips: Vec<String>,
     /// Checked against the phrases once the deck's sources are merged.
     pub dialogues: Vec<Dialogue>,
+    /// The learner's lesson sets added on top (#619), in load order: what a
+    /// set lesson's `Phrase::set` names, and what the New lessons card shows (#622).
+    pub sets: Vec<SetInfo>,
+}
+
+/// A lesson set added to the deck: its id and the title the learner gave it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetInfo {
+    pub id: String,
+    pub title: String,
 }
 
 /// `[[dialogue]]` entries as written: an id, a topic, a situation and at
@@ -624,6 +634,7 @@ impl Deck {
             phrases,
             tips,
             dialogues,
+            sets: Vec::new(),
         })
     }
 
@@ -855,6 +866,11 @@ impl Deck {
             );
         };
         deck.localize(native, &builtin_overlays(language, native))
+    }
+
+    /// The title of the lesson set `id`, when it is one of this deck's.
+    pub fn set_title(&self, id: &str) -> Option<&str> {
+        self.sets.iter().find(|s| s.id == id).map(|s| s.title.as_str())
     }
 
     /// Topics with something to practice at `max_level`, in deck order.

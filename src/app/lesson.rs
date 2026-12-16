@@ -16,6 +16,7 @@ use crate::learn::path;
 use crate::learn::picker::{self, Exercise, Mode, Practice};
 use crate::learn::schedule::{self, CONQUERED, Card};
 use crate::learn::streak::{self, Streak};
+use crate::render::font;
 use crate::scene::Scene;
 use crate::scene::hud::{self, Caption, Meter, Reward, Stats, Status, SummaryLine, SummaryPanel};
 use crate::scene::pyro::Spell;
@@ -28,6 +29,8 @@ use crate::store::history::{Answered, Attempt, History};
 use chrono::{DateTime, Local, NaiveDate, NaiveTime};
 
 pub const MAX_TRIES: u32 = 3;
+/// Widest caption tag that still fits beside the status, in art pixels (#622).
+const TAG_MAX: i32 = 200;
 /// Correct answers in a row that call the sun.
 pub const SUN_COMBO: u32 = 3;
 /// Right answers in a row that call the comet instead of the sun (#114).
@@ -275,6 +278,8 @@ pub struct Lesson {
     /// Which expressions have a meaning, for what is heard on the computer
     /// (#533). Read once, when the first words are heard with this deck.
     glossary: Option<Glossary>,
+    /// A deck read again during a lesson, put in once it ends (#622).
+    pending_deck: Option<Deck>,
 }
 
 impl Lesson {
@@ -334,6 +339,7 @@ impl Lesson {
             dialogue: None,
             dialogue_offered: false,
             glossary: None,
+            pending_deck: None,
         }
     }
 
@@ -362,6 +368,7 @@ impl Lesson {
 
     /// Switches language (deck) live. Cancels whatever is on screen.
     pub fn set_deck(&mut self, deck: Deck, scene: &mut Scene) {
+        self.pending_deck = None;
         self.close(scene);
         let today = Local::now().date_naive();
         self.done_today = self
@@ -380,6 +387,33 @@ impl Lesson {
         self.combo = 0;
         scene.tips = self.tips();
         self.refresh_stats(scene);
+    }
+
+    /// The same language's deck read again (#620: a lesson set added or
+    /// removed). Never cuts what is on screen (#622): during a lesson or a
+    /// dialogue it waits, and is put in as soon as the learner is free.
+    pub fn reload_deck(&mut self, deck: Deck, scene: &mut Scene) {
+        if self.is_idle() && self.dialogue.is_none() {
+            let combo = self.combo;
+            let same = deck.language == self.deck.language;
+            self.set_deck(deck, scene);
+            if same {
+                self.combo = combo;
+            }
+        } else {
+            self.pending_deck = Some(deck);
+        }
+    }
+
+    /// What to say when nothing can be asked: when only the learner's own
+    /// sets are ticked, that they have nothing at this level (#622).
+    fn nothing_to_ask(&self) -> String {
+        let n = self.opts.native;
+        let from_sets = |t: &String| self.deck.phrases.iter().any(|p| p.set.is_some() && &p.topic == t);
+        if !self.opts.topics.is_empty() && self.opts.topics.iter().all(from_sets) {
+            return T::SetNothingAtLevel.fill(n, &[&self.opts.max_level]);
+        }
+        T::NoPhrases.get(n).to_string()
     }
 
     /// Topics with something at the current level and how many items each
@@ -579,9 +613,14 @@ impl Lesson {
     fn tag(&self, p: &Phrase, mode: Mode) -> String {
         let n = self.opts.native;
         // In a dialogue, where it stands: short enough to fit beside the status (#446).
+        // A lesson from the learner's own set names it, where the topic goes (#622).
+        let topic = match p.set.as_deref().and_then(|id| self.deck.set_title(id)) {
+            Some(title) => T::SetTag.fill(n, &[&title]),
+            None => text::topic(n, &p.topic),
+        };
         if let Some(d) = &self.dialogue {
             let turn = T::DialogueTag.fill(n, &[&(d.at + 1), &d.turns.len()]);
-            return format!("{turn} · {}", text::topic(n, &p.topic));
+            return format!("{turn} · {topic}");
         }
         let mode = match mode {
             Mode::Repeat => T::TagRepeat,
@@ -592,7 +631,12 @@ impl Lesson {
         } else {
             path::Stage::of(p).singular(n)
         };
-        format!("{} · {} · {}", kind, text::topic(n, &p.topic), mode.get(n))
+        let full = format!("{kind} · {topic} · {}", mode.get(n));
+        if p.set.is_none() || font::text_width(&full) <= TAG_MAX {
+            return full;
+        }
+        // A set's long title: its name matters more than the kind and the mode.
+        super::flashcard::cut(&topic, TAG_MAX)
     }
 
     fn refresh_stats(&self, scene: &mut Scene) {
@@ -635,6 +679,12 @@ impl Lesson {
 
     pub fn handle(&mut self, input: Input, scene: &mut Scene) -> Vec<Job> {
         let mut jobs = Vec::new();
+        if self.is_idle()
+            && self.dialogue.is_none()
+            && let Some(deck) = self.pending_deck.take()
+        {
+            self.reload_deck(deck, scene);
+        }
         if self.paused {
             match input {
                 Input::Tick { dt, .. } => self.clock += dt,
@@ -773,7 +823,7 @@ impl Lesson {
         // The path opens words first, then chunks, then phrases.
         let open = path::unlocked(&self.deck.phrases, &self.selection(), &stats);
         let Some(i) = picker::pick(&self.deck.phrases, &open, &stats, self.last_phrase.as_deref(), roll) else {
-            scene.hud.toast(T::NoPhrases.get(self.opts.native), 4.0);
+            scene.hud.toast(self.nothing_to_ask(), 4.0);
             return;
         };
         let p = self.phrase(i).clone();
@@ -1881,6 +1931,84 @@ mod tests {
         fn finish(&mut self) {
             self.tick(RESULT_SECONDS + 0.2);
         }
+    }
+
+    /// The deck with one more lesson, as a set added while the app runs would make it.
+    fn grown_deck() -> Deck {
+        let mut deck = Deck::parse(DECK).unwrap();
+        let mut extra = Phrase::new("Pager", "Bipe");
+        extra.level = Some("A1".into());
+        extra.topic = "plantão".into();
+        extra.set = Some("sre-on-call".into());
+        deck.phrases.push(extra);
+        deck
+    }
+
+    #[test]
+    fn a_reload_never_cuts_the_lesson_being_answered() {
+        let mut f = fixture(true);
+        let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
+        let say = f.current_say();
+        f.lesson.reload_deck(grown_deck(), &mut f.scene);
+        assert!(!f.lesson.is_idle(), "the lesson goes on");
+        assert_eq!(f.current_say(), say, "the same question stays on screen");
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        f.send(Input::Speech(SpeechEvent::Heard { id, text: say.clone(), replay_seconds: 0.0 }));
+        assert_eq!(f.lesson.combo(), 1, "and its answer counts");
+        assert_eq!(f.lesson.deck().phrases.len(), 3, "the new deck waits for the lesson to end");
+        f.finish();
+        assert!(f.lesson.is_idle());
+        f.tick(0.2);
+        assert_eq!(f.lesson.deck().phrases.len(), 4, "then it is in");
+        assert_eq!(f.lesson.combo(), 1, "a reload of the same language keeps the streak of right answers");
+    }
+
+    #[test]
+    fn a_reload_between_lessons_is_in_at_once() {
+        let mut f = fixture(true);
+        f.lesson.reload_deck(grown_deck(), &mut f.scene);
+        assert_eq!(f.lesson.deck().phrases.len(), 4);
+    }
+
+    #[test]
+    fn a_lesson_from_a_set_names_the_set_where_the_topic_goes() {
+        let mut deck = grown_deck();
+        deck.sets.push(crate::learn::deck::SetInfo { id: "sre-on-call".into(), title: "Plantão de SRE".into() });
+        let mut f = fixture(true);
+        f.lesson.set_deck(deck, &mut f.scene);
+        f.lesson.set_options(|o| o.topics = vec!["plantão".into()], &mut f.scene);
+        f.send(Input::Primary);
+        let cap = f.scene.hud.caption.as_ref().unwrap();
+        assert_eq!(cap.say, "Pager");
+        assert_eq!(cap.tag, "suas lições: Plantão de SRE", "the set's name comes before the kind and mode");
+        assert!(font::text_width(&cap.tag) <= TAG_MAX, "the tag fits beside the status");
+    }
+
+    #[test]
+    fn a_long_set_title_keeps_its_name_in_the_tag_and_still_fits() {
+        let mut deck = grown_deck();
+        let title = "Plantão de SRE e bancos de dados";
+        deck.sets.push(crate::learn::deck::SetInfo { id: "sre-on-call".into(), title: title.into() });
+        let mut f = fixture(true);
+        f.lesson.set_deck(deck, &mut f.scene);
+        f.lesson.set_options(|o| o.topics = vec!["plantão".into()], &mut f.scene);
+        f.send(Input::Primary);
+        let tag = &f.scene.hud.caption.as_ref().unwrap().tag;
+        assert!(tag.starts_with("suas lições: Plantão de SRE"), "{tag}");
+        assert!(font::text_width(tag) <= TAG_MAX, "{tag}");
+    }
+
+    #[test]
+    fn a_ticked_set_with_nothing_at_the_level_says_so() {
+        let mut deck = grown_deck();
+        deck.phrases.last_mut().unwrap().level = Some("B2".into());
+        let mut f = fixture(true);
+        f.lesson.set_deck(deck, &mut f.scene);
+        f.lesson.set_options(|o| o.topics = vec!["plantão".into()], &mut f.scene);
+        f.send(Input::Primary);
+        assert!(f.lesson.is_idle());
+        let toast = f.scene.hud.toast.as_ref().map(|t| t.text.clone()).unwrap_or_default();
+        assert_eq!(toast, "Suas lições não têm nada no B1: suba o nível no painel.");
     }
 
     const TIER_DECK: &str = "language='en'\nnative='pt-BR'\ntitle='t'\n\
