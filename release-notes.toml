@@ -18,7 +18,7 @@
 
 ["0.1.122"]
 fix = [
-  { pt-BR = "No Linux com Wayland, o cartão de novidades e o aviso de versão nova não roubam mais o teclado: esperam você voltar ao app.", en = "On Linux with Wayland, the what's-new card and the new-version notice no longer take your keyboard: they wait until you are back in the app." },
+  { pt-BR = "No Wayland, os cartões do app não roubam mais seu teclado: esperam você voltar ao app.", en = "On Wayland, the app's cards no longer take your keyboard: they wait until you come back." },
 ]
 
 ["0.1.121"]
