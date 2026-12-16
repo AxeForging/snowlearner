@@ -12,6 +12,9 @@ The person giving feedback is a student. They can tell you how something felt (h
 boring, missing). They cannot tell you whether the English is correct, and you must not ask them
 to. Decide who should judge, and hand it over.
 
+Each language has its own learner (`CLAUDE.md`, "Learners per language"). When the feedback
+needs more practice data in a language, your report names that learner, to be mentioned on the item.
+
 You never edit a file and never create an issue. You return a report; the main session turns
 accepted proposals into backlog items.
 

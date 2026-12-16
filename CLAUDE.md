@@ -140,6 +140,18 @@ New actors go in `scene/<actor>.rs`; new platform integrations in the matching d
   `makelessons.webp` is a recorded agent session, cut by `scripts/lessons-clip/make.sh` (how:
   `docs/development.md`); its sessions and notes are made up.
 
+## Learners per language
+
+Each target language has its own learner in the team. When an item waits on real practice in a
+language (history, kept recordings, how a lesson felt), mention that person on the issue; it is
+their pending test, not the maintainer's.
+
+| Language | Learner | GitHub |
+|---|---|---|
+| English | Diego Silva (maintainer) | `didevlab` |
+| Dutch | Murilo Machado | `murilopmachado` |
+| Spanish | Lucas Machado | `machado144` |
+
 ## Agents
 
 Specialists in `.claude/agents/`. They advise and never edit: what they propose becomes a backlog
