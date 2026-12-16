@@ -900,6 +900,7 @@ fn builtin_overlays(language: &str, native: Native) -> Vec<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::learn::limits;
 
     const HEAD: &str = "language='en'\nnative='pt-BR'\ntitle='t'\n";
     /// Built-in decks written for pt-BR speakers.
@@ -1760,7 +1761,8 @@ mod tests {
             assert!(tiered.len() >= 40, "{lang}: only {} phrases with tiers", tiered.len());
             for p in tiered {
                 if p.level.as_deref() == Some(PRE_A1) {
-                    assert!(words(&p.say) <= 3, "{lang}: pre-A1 {:?} is asked as a word or set expression", p.say);
+                    let cap = limits::caps_at(limits::HARD_CAPS, PRE_A1).unwrap().say;
+                    assert!(words(&p.say) <= cap, "{lang}: pre-A1 {:?} is asked as a word or set expression", p.say);
                 }
                 if let Some(s) = &p.short {
                     assert!(words(s) <= words(&p.say), "{lang}: short {s:?} longer than {:?}", p.say);
@@ -1775,33 +1777,15 @@ mod tests {
         }
     }
 
-    /// Most words a question item may have per level, as
-    /// `(level, ask, say, short, polished)`: a beginner hears small questions and
-    /// gives smaller answers, and both grow with the level (#322). `accept` is
-    /// not capped: a longer accepted answer only means fewer unfair misses.
-    const QUESTION_CAPS: &[(&str, usize, usize, usize, usize)] =
-        &[(PRE_A1, 5, 3, 2, 5), ("A1", 6, 5, 3, 8), ("A2", 8, 8, 5, 12), ("B1", 10, 12, 8, 15)];
-
     #[test]
     fn questions_grow_with_the_level() {
-        let words = |s: &str| s.split_whitespace().count();
         let mut over = Vec::new();
         for lang in Deck::builtin_languages() {
             let deck = Deck::builtin(lang).unwrap();
-            for p in deck.phrases.iter() {
-                let Some(ask) = &p.ask else { continue };
-                let level = p.level.as_deref().unwrap_or_default();
-                let Some(&(_, a, s, sh, pol)) = QUESTION_CAPS.iter().find(|c| c.0 == level) else { continue };
-                let fields = [
-                    (Some(ask), a, "ask"),
-                    (Some(&p.say), s, "say"),
-                    (p.short.as_ref(), sh, "short"),
-                    (p.polished.as_ref(), pol, "polished"),
-                ];
-                for (text, cap, field) in fields {
-                    if let Some(t) = text.filter(|t| words(t) > cap) {
-                        over.push(format!("{lang} {level} {field} {t:?}: {} > {cap}", words(t)));
-                    }
+            for p in &deck.phrases {
+                for o in limits::over_question_caps(p) {
+                    let level = p.level.as_deref().unwrap_or_default();
+                    over.push(format!("{lang} {level} {} {:?}: {} > {}", o.field.name(), p.say, o.words, o.cap));
                 }
             }
         }
@@ -1809,15 +1793,18 @@ mod tests {
     }
 
     #[test]
-    fn question_caps_climb_and_nest() {
-        for pair in QUESTION_CAPS.windows(2) {
-            let ((l, a, s, sh, pol), (m, a2, s2, sh2, pol2)) = (pair[0], pair[1]);
-            assert!(a < a2 && s < s2 && sh < sh2 && pol < pol2, "{m} must allow more than {l} in every field");
-            assert!(sh2 <= s, "{m}'s short answer is no longer than {l}'s complete one");
-            assert!(pol <= s2, "{l}'s polished answer is no longer than {m}'s complete one");
+    fn every_builtin_phrase_fits_its_level() {
+        let mut over = Vec::new();
+        for lang in Deck::builtin_languages() {
+            let deck = Deck::builtin(lang).unwrap();
+            for p in &deck.phrases {
+                for o in limits::over_hard_caps(p) {
+                    let level = p.level.as_deref().unwrap_or("-");
+                    over.push(format!("{lang} {level} {} {:?}: {} > {}", o.field.name(), p.say, o.words, o.cap));
+                }
+            }
         }
-        let levels: Vec<&str> = QUESTION_CAPS.iter().map(|c| c.0).collect();
-        assert_eq!(levels, LEVELS[..4], "every question level up to B1 has caps");
+        assert!(over.is_empty(), "{} over the hard caps (learn/limits.rs):\n{}", over.len(), over.join("\n"));
     }
 
     /// The first-words decks, where the learning path starts.

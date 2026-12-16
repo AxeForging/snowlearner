@@ -47,6 +47,7 @@ src/
                      glossary.rs (what a heard word means, offline: deck → curated → list → base form),
                      flashcards.rs (heard words → word cards; which one comes next),
                      schedule.rs (question boxes: spaced reinforcement for `exercise = "questions"`)
+                     limits.rs (word caps per level and field: every phrase, and question items)
   control/           hotkeys.rs, ipc.rs (localhost commands + single instance), gnome.rs (shortcuts),
                      console.rs (Windows: frees the console, logs to snowlearner.log),
                      launcher.rs (Linux app-menu entry),
