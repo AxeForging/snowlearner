@@ -2794,9 +2794,14 @@ impl Scene {
         for f in &self.friends {
             f.draw_speech(c, self.feet_y(f.x + f.kind.width() as f32 / 2.0), self.time);
         }
-        self.warrior.draw_speech(c, warrior.0, warrior.1, self.time);
+        // In the angry stop a line goes over the meter, never on it (#615).
+        // lean: on a pile so high the bubble no longer fits over the meter,
+        // `draw_bubble` keeps it on screen and it covers the meter -> move the
+        // meter when a duel can start that close to the top.
+        let ceiling = self.duel.meter_top().map_or(i32::MAX, |y| y - 1);
+        self.warrior.draw_speech(c, warrior.0, warrior.1, self.time, ceiling);
         if let Some(b) = &self.mage.bubble {
-            let top = mage.1 as i32 - mage::HEIGHT - 8;
+            let top = (mage.1 as i32 - mage::HEIGHT - 8).min(ceiling);
             warrior::draw_bubble(c, mage.0 as i32, top, &b.text);
         }
     }
@@ -3064,7 +3069,7 @@ mod tests {
         let (s, with) = shot(true);
         let (_, without) = shot(false);
         let mut alone = Canvas::new(240, 135);
-        s.warrior.draw_speech(&mut alone, s.warrior.x, s.feet_y(s.warrior.x + 6.0), s.time);
+        s.warrior.draw_speech(&mut alone, s.warrior.x, s.feet_y(s.warrior.x + 6.0), s.time, i32::MAX);
         let mut flame = Canvas::new(240, 135);
         s.pyro.draw(&mut flame, s.feet_y(124.0 + mage::WIDTH as f32 / 2.0), s.time);
         let (_, crossing) = under(&flame, &alone);
@@ -6874,5 +6879,110 @@ mod tests {
             s.step(1.0 / 30.0);
             assert!(s.mage.thrown().is_none(), "nothing threw him");
         }
+    }
+
+    /// The longest thing `who` may say in an angry meeting, in either language.
+    fn longest_rival_line(who: hand::Who) -> &'static str {
+        let sets = match who {
+            hand::Who::Mage => [Lines::MageRival, Lines::MageRivalWon, Lines::MageRivalLost],
+            hand::Who::Warrior => [Lines::WarriorRival, Lines::WarriorRivalWon, Lines::WarriorRivalLost],
+        };
+        sets.iter()
+            .flat_map(|l| [Native::PtBr, Native::En].map(|n| l.get(n)))
+            .flatten()
+            .copied()
+            .max_by_key(|l| crate::render::font::text_width(l))
+            .unwrap()
+    }
+
+    /// #615: a line said in the angry stop never covers a pixel of the anger
+    /// meter, whoever says it: the meter drawn with the bubbles is the meter
+    /// drawn without them.
+    #[test]
+    fn a_line_said_in_the_angry_stop_never_covers_the_anger_meter() {
+        for who in [hand::Who::Mage, hand::Who::Warrior] {
+            let line = longest_rival_line(who);
+            for (w, h) in [(320, 180), (480, 270)] {
+                for seed in 0..6 {
+                    let mut s = Scene::new(w, h, seed, Commitment::Steady.pace(), true);
+                    s.snow.dust(h as f32 * ICE_LINE * 0.3);
+                    s.stage_duel(true);
+                    let mut frames = 0;
+                    for _ in 0..(20.0 * 30.0) as i32 {
+                        s.step(1.0 / 30.0);
+                        if !s.duel.on() {
+                            if frames > 0 {
+                                break;
+                            }
+                            continue;
+                        }
+                        if frames == 0 {
+                            // Only `who` speaks, so a covered meter is his doing.
+                            (s.mage.bubble, s.warrior.bubble) = (None, None);
+                            match who {
+                                hand::Who::Mage => s.mage.say(line, duel::LINE_S),
+                                hand::Who::Warrior => s.warrior.say(line, duel::LINE_S),
+                            }
+                        }
+                        frames += 1;
+                        let mut meter = Canvas::new(w, h);
+                        s.duel.draw(&mut meter);
+                        let mut spoken = Canvas::new(w, h);
+                        s.draw(&mut spoken);
+                        let bubbles = (s.mage.bubble.take(), s.warrior.bubble.take());
+                        let mut silent = Canvas::new(w, h);
+                        s.draw(&mut silent);
+                        (s.mage.bubble, s.warrior.bubble) = bubbles;
+                        let covered = (0..h)
+                            .flat_map(|y| (0..w).map(move |x| (x, y)))
+                            .filter(|&(x, y)| meter.opaque_in(x, y, 1, 1) == 1)
+                            .filter(|&(x, y)| spoken.get(x, y) != silent.get(x, y))
+                            .count();
+                        assert_eq!(covered, 0, "{who:?} {w}x{h} seed {seed}, frame {frames}: \"{line}\"");
+                    }
+                    assert!(frames > 0, "{who:?} {w}x{h} seed {seed}: they met in anger");
+                }
+            }
+        }
+    }
+
+    /// The lowest row the bubbles take: where `s` drawn with them differs from
+    /// `s` drawn without them.
+    fn bubbles_bottom(s: &mut Scene) -> Option<i32> {
+        let mut spoken = Canvas::new(s.w, s.h);
+        s.draw(&mut spoken);
+        let bubbles = (s.mage.bubble.take(), s.warrior.bubble.take());
+        let mut silent = Canvas::new(s.w, s.h);
+        s.draw(&mut silent);
+        (s.mage.bubble, s.warrior.bubble) = bubbles;
+        (0..s.h).rev().find(|&y| (0..s.w).any(|x| spoken.get(x, y) != silent.get(x, y)))
+    }
+
+    /// #615: the line said in the angry stop outlasts it, and stays where it
+    /// was when the meter goes: it does not drop onto the speaker's head.
+    #[test]
+    fn a_line_said_in_the_angry_stop_stays_put_when_the_stop_ends() {
+        let mut checked = 0;
+        for seed in 0..20 {
+            let mut s = Scene::new(320, 180, seed, Commitment::Steady.pace(), true);
+            s.snow.dust(180.0 * ICE_LINE * 0.3);
+            s.stage_duel(true);
+            let mut before = None;
+            for _ in 0..(20.0 * 30.0) as i32 {
+                let was_on = s.duel.on();
+                s.step(1.0 / 30.0);
+                let talking = s.mage.bubble.is_some() || s.warrior.bubble.is_some();
+                if s.duel.on() && talking {
+                    before = bubbles_bottom(&mut s);
+                } else if was_on && !s.duel.on() {
+                    if talking && before.is_some() {
+                        assert_eq!(bubbles_bottom(&mut s), before, "seed {seed}");
+                        checked += 1;
+                    }
+                    break;
+                }
+            }
+        }
+        assert!(checked >= 3, "only {checked} lines outlasted the stop");
     }
 }

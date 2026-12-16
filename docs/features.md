@@ -96,7 +96,8 @@ During that stop a **meter of five segments** over their heads shows how angry t
 red mark by each face grows in three sizes with it. Now and then one of them has something to say, and it depends on **who won the last duel**: the winner teases ("Still
 sore?", "Mind the floor, huh."), the loser has his excuse ("I didn't forget.", "I let you win.").
 Those lines follow the same rule as their other ones: only while you are away from mouse and
-keyboard, at most two between duels. The meter and the mark show while you work too.
+keyboard, at most two between duels. A line said in that stop sits above the meter, never on it, and
+stays at that height until it is gone. The meter and the mark show while you work too.
 
 ![the warrior and the frost mage stop in anger: the meter shows three of five segments and a red mark grows by each face](img/truce.webp)
 
