@@ -514,6 +514,16 @@ struct Weather {
     last: Instant,
 }
 
+/// Shows a window created hidden so it does not take the keyboard (#581), on top of the others.
+/// Its "always on top" was asked while it was not on screen, and GNOME ignores that for an
+/// unmapped window: it then opens behind the program in use (#648). Asked again once shown.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn shown_unfocused_on_x11(window: &Window) {
+    unfocused_on_x11(window);
+    window.set_visible(true);
+    window.set_window_level(WindowLevel::AlwaysOnTop);
+}
+
 /// Tells the X11 window manager that nobody asked for this window, so it does
 /// not get the keyboard when it shows: `_NET_WM_USER_TIME` 0 (EWMH). Nothing
 /// on Wayland, where the compositor decides.
@@ -941,10 +951,7 @@ impl App {
             return;
         };
         #[cfg(all(unix, not(target_os = "macos")))]
-        {
-            unfocused_on_x11(&window);
-            window.set_visible(true);
-        }
+        shown_unfocused_on_x11(&window);
         match Screen::new(window.clone(), true) {
             Ok(screen) => {
                 self.orb = Some(Surface { window, screen, canvas: Canvas::new(ORB_ART, ORB_ART), scale });
@@ -1653,8 +1660,7 @@ impl App {
         };
         #[cfg(all(unix, not(target_os = "macos")))]
         if !active {
-            unfocused_on_x11(&window);
-            window.set_visible(true);
+            shown_unfocused_on_x11(&window);
         }
         match Screen::new(window.clone(), true) {
             Ok(screen) => {
