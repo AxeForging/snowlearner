@@ -15,6 +15,7 @@ src/
                      machine (pure), menu.rs = control panel (pure), ambient.rs = the ambient listening
                      sign (pure), flashcard.rs = the word card: its faces, buttons and drawing (pure),
                      whats_new.rs = the card of what changed in a new version (pure),
+                     lessons_card.rs = the card of new lessons: Practice now / My topics (pure),
                      release_notes.rs = release-notes.toml: which notes are due, the GitHub text (pure),
                      update_notice.rs = the notice of a newer version and the days it stays away (pure),
                      platform.rs = session decisions

@@ -321,6 +321,18 @@ texts! {
     PauseOff => "O mago voltou!", "The mage is back!";
     DeckUnavailable => "Deck indisponível: {0}", "Deck unavailable: {0}";
     LessonsReloaded => "Lições recarregadas.", "Lessons reloaded.";
+    // new lessons card (#622)
+    NewLessonsWindow => "Snowlearner · Lições novas", "Snowlearner · New lessons";
+    NewLessonsTitle => "LIÇÕES NOVAS", "NEW LESSONS";
+    NewLessonsCount => "{0} lições · {1}", "{0} lessons · {1}";
+    NewLessonsMore => "e mais {0} conjuntos", "and {0} more sets";
+    NewLessonsPractice => "Praticar agora", "Practice now";
+    PracticingSet => "Praticando: {0}", "Practicing: {0}";
+    PracticingHint => "Só estas lições, até você voltar.", "Only these lessons, until you go back.";
+    BackToMyTopics => "Meus temas", "My topics";
+    BackToMyTopicsToast => "De volta aos seus temas.", "Back to your topics.";
+    SetTag => "suas lições: {0}", "your lessons: {0}";
+    SetNothingAtLevel => "Suas lições não têm nada no {0}: suba o nível no painel.", "Your lessons have nothing at {0}: raise the level in the panel.";
 
     // ---------------------------------------------------------------- lesson sets (#620)
     PackLessonPrefix => "Lição {0} ({1}): ", "Lesson {0} ({1}): ";
