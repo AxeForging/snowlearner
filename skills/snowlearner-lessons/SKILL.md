@@ -72,7 +72,14 @@ Ask only what you still need, in this order:
      in the app's panel, or the lessons will not show.
    - For a pre-A1 learner, say that the set will start with single words.
 5. **Mix:** words and short chunks, questions someone asks them (Q&A), or both.
-6. **Batch size:** 10 (default), or up to 15 for this round.
+6. **How many lessons this round:** offer options that say what each costs in waiting, plus a free
+   number (1 to 15). More lessons take longer to research, write and check. Rough times from real
+   runs, research included:
+   - **5:** a quick taste, about 2–3 min;
+   - **10 (recommended):** about 4 min;
+   - **15:** the most per round, about 6 min.
+
+   Say once that more can be added later in another round, so they need not ask for a lot now.
 
 Use the remaining questions only to clear real doubts. Save the answers to the interview draft.
 
