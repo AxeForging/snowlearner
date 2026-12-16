@@ -212,11 +212,14 @@ program that exits at once added no detection and no event.
 `scripts/render-docs.sh` draws every frame from the real scene with a fixed seed, so the frames are the
 same on every machine and every run. Two things are not, and the bytes of a clip depend on them (#616):
 
-- **The encoder.** ImageMagick and each libwebp version pack the same frames into different bytes. The
-  committed clips were encoded by the static ffmpeg n8.0.1-48-g0592be14ff (what the `static-ffmpeg`
-  Python package installs). Debian bookworm's ffmpeg 5.1 draws the same pixels but writes other bytes,
-  so with another encoder every WebP clip shows in `git status` even when nothing in it changed.
-  Commit only the clips your change meant to change.
+- **The encoder.** ImageMagick and each libwebp version pack the same frames into different bytes
+  (Debian bookworm's ffmpeg 5.1 draws the same pixels but writes other bytes for every clip). So the
+  script pins one: the static ffmpeg n8.0.1-48-g0592be14ff, the build the `static-ffmpeg` Python
+  package installs, downloaded once from a fixed commit of `zackees/ffmpeg_bins` (142 MB), checked by
+  SHA-256 and cached in `~/.cache/snowlearner/ffmpeg-n8.0.1/` (#644). It needs Linux x86_64 (WSL and
+  a container count), `curl` and `unzip`. Elsewhere, `FFMPEG=/path/to/ffmpeg` picks another ffmpeg
+  with libwebp; its clips are fine to look at but will not match the committed bytes, so do not
+  commit them.
 - **The overlay backdrop.** Chromium draws the fonts of `scripts/docs-backdrop.html` differently on
   each machine, so the page is rendered once to the committed `scripts/docs-backdrop.png` (Chromium
   156 on Debian bookworm, `fonts-dejavu-core`) and the overlay clip uses that PNG. After a change to
@@ -226,8 +229,13 @@ same on every machine and every run. Two things are not, and the bytes of a clip
 
 A clip goes stale when a scene change touches what it shows, even through the random numbers: most
 actors share the scene's one seeded generator, so a new draw moves the stars and snowflakes after it.
-The check: run the script twice with the committed encoder. The second run changes no file, and the
-files the first run changed are the clips your change touched.
+The check, on a clean tree: `scripts/render-docs.sh && git status --short docs/img`. The files it lists
+are the clips your change touched (or that were already stale); a second run changes nothing more. A
+machine without Rust passes a Linux release binary built elsewhere (`cargo build --release
+--no-default-features` is enough for the clips) as `SNOWLEARNER_BIN`.
+
+There is no CI job for it: `ci.yml` runs only by hand, so a job would be the same command on
+someone's click, plus a release build and the 142 MB download each run.
 
 ## Commands
 

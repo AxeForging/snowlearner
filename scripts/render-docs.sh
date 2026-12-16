@@ -2,8 +2,11 @@
 # Renders the README clips (animated WebP) from the real scene, no window needed.
 #   scripts/render-docs.sh            # every clip
 #   scripts/render-docs.sh comet      # only the clips named
-# Needs ImageMagick 7 (`magick`) with WebP, or ffmpeg with libwebp. SNOWLEARNER_BIN
-# picks the binary (a release one, on a machine without Rust); else it is built.
+# SNOWLEARNER_BIN picks the binary (a release one, on a machine without Rust); else it is built.
+# The encoder is pinned (#644): the frames are the same everywhere, but each libwebp packs them
+# into other bytes, so the script downloads one static ffmpeg build once (Linux x86_64, needs
+# curl and unzip), checks its SHA-256 and caches it. FFMPEG picks another ffmpeg with libwebp
+# for a one-off; its clips will not match the committed bytes.
 # The overlay clip's backdrop is the committed scripts/docs-backdrop.png (800x450),
 # so every machine renders the same bytes; BACKDROP_PNG picks another one.
 #   scripts/render-docs.sh backdrop   # re-render that PNG from scripts/docs-backdrop.html
@@ -12,14 +15,24 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 bin=${SNOWLEARNER_BIN:-target/release/snowlearner}
 [ -x "$bin" ] || cargo build --release --quiet
-if command -v magick >/dev/null; then
-  tool=magick
-elif command -v ffmpeg >/dev/null && [[ $(ffmpeg -hide_banner -encoders 2>/dev/null) == *libwebp_anim* ]]; then
-  tool=ffmpeg
-else
-  echo "render-docs needs ImageMagick 7 (magick) or ffmpeg with libwebp" >&2
-  exit 1
+
+# ffmpeg n8.0.1-48-g0592be14ff, the build the `static-ffmpeg` Python package installs, pinned
+# to a commit of its binaries repository (a Git LFS file: the SHA-256 is the one its pointer names).
+ffmpeg_zip=https://github.com/zackees/ffmpeg_bins/raw/df95abcb0ce6efff710dda5ef28a2f6f1dc21493/v8.0/linux.zip
+ffmpeg_sha=ca75b05e887c7a97676632f673031875847be83daa9794298fed9cef8cac14ad
+ffmpeg=${FFMPEG:-${XDG_CACHE_HOME:-$HOME/.cache}/snowlearner/ffmpeg-n8.0.1/ffmpeg}
+if [ ! -x "$ffmpeg" ]; then
+  [ -z "${FFMPEG:-}" ] || { echo "FFMPEG=$FFMPEG is not an executable" >&2; exit 1; }
+  [ "$(uname -sm)" = "Linux x86_64" ] || { echo "the pinned ffmpeg is Linux x86_64 only; set FFMPEG" >&2; exit 1; }
+  part=$(dirname "$ffmpeg")/part   # an interrupted download never leaves a half ffmpeg in place
+  rm -rf "$part" && mkdir -p "$part"
+  echo "downloading the pinned ffmpeg (142 MB, once) into $(dirname "$ffmpeg")"
+  curl -fsSL -o "$part/linux.zip" "$ffmpeg_zip"
+  echo "$ffmpeg_sha  $part/linux.zip" | sha256sum -c --quiet -
+  unzip -q -j "$part/linux.zip" linux/ffmpeg -d "$part"
+  mv "$part/ffmpeg" "$ffmpeg" && rm -rf "$part"
 fi
+[[ $("$ffmpeg" -hide_banner -encoders 2>/dev/null) == *libwebp_anim* ]] || { echo "$ffmpeg has no libwebp" >&2; exit 1; }
 only=("$@")
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -35,12 +48,8 @@ wanted() { # name: on the command line, or nothing named
 # Frames "$1"-*.png → docs/img/$2.webp. Pixel art: no smoothing, lossless, loop
 # forever. 15 fps = 7/100 s per frame.
 animate() { # frames-prefix name
-  if [ "$tool" = magick ]; then
-    magick -delay 7 -loop 0 "$1"-*.png -define webp:lossless=true -define webp:method=6 "docs/img/$2.webp"
-  else
-    ffmpeg -loglevel error -y -framerate 100/7 -pattern_type glob -i "$1-*.png" \
-      -c:v libwebp_anim -lossless 1 -compression_level 6 -loop 0 "docs/img/$2.webp"
-  fi
+  "$ffmpeg" -loglevel error -y -framerate 100/7 -pattern_type glob -i "$1-*.png" \
+    -c:v libwebp_anim -lossless 1 -compression_level 6 -loop 0 "docs/img/$2.webp"
   echo "docs/img/$2.webp ($(du -h "docs/img/$2.webp" | cut -f1))"
 }
 
@@ -69,11 +78,7 @@ overlay_clip() { # name scenario seconds-before frames level
   "$bin" --level "$5" snapshot "$tmp/$1.png" --overlay --scenario "$2" --seconds "$3" --frames "$4" --fps 15 \
     --width 400 --height 225 --scale 2 --seed 11 >/dev/null
   for f in "$tmp/$1"-*.png; do
-    if [ "$tool" = magick ]; then
-      magick "$tmp/backdrop.png" "$f" -composite "$f"
-    else
-      ffmpeg -loglevel error -y -i "$tmp/backdrop.png" -i "$f" -filter_complex overlay "$f.tmp.png" && mv "$f.tmp.png" "$f"
-    fi
+    "$ffmpeg" -loglevel error -y -i "$tmp/backdrop.png" -i "$f" -filter_complex overlay "$f.tmp.png" && mv "$f.tmp.png" "$f"
   done
   animate "$tmp/$1" "$1"
 }
