@@ -16,6 +16,11 @@
 # are mandatory. A version with nothing to tell says so instead: `quiet = true`.
 # How to write one, with a bad example: docs/development.md#release-notes
 
+["0.1.122"]
+fix = [
+  { pt-BR = "No GNOME, a bolinha e os cartões voltam a aparecer por cima das janelas.", en = "On GNOME, the orb and the cards show above other windows again." },
+]
+
 ["0.1.121"]
 improvement = [
   { pt-BR = "Suas próprias lições: um arquivo de lições do seu tema soma às do app, sem tirar nenhuma.", en = "Your own lessons: a lesson file on your theme adds to the app's lessons, taking none away." },

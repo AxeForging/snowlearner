@@ -89,6 +89,8 @@ tests/docs.rs        README size, first screen, links and clips (#442)
 tests/cli.rs         drives the built binary (CARGO_BIN_EXE_snowlearner) with SNOWLEARNER_HOME
 tests/install.rs     install.sh end to end against a local fake release (real script, real binary)
 tests/speech_e2e.rs  real whisper run on synthesized speech (#[ignore], needs a model)
+tests/windows_e2e.rs the app on a headless GNOME (mutter + XWayland): orb and cards on top, keyboard kept
+                     (#[ignore], `make test-windows`; run it after touching how windows open)
 install.sh / install.ps1  one-command installers (download release, verify SHA-256, `setup`)
 .github/workflows/   ci.yml Linux-only (free-tier minutes); release.yml builds all OSes on `v*` tags
                      (run by hand it builds the same archives as artifacts and publishes nothing)
@@ -158,7 +160,7 @@ investigation (`src/speech/matcher.rs`, `src/speech/endpoint.rs`).
 ## Commands
 
 ```sh
-make test / make lint / make test-speech / scripts/render-docs.sh
+make test / make lint / make test-speech / make test-windows / scripts/render-docs.sh
 scripts/evidence.sh <scenario> <out.gif>   # staged scene as a GIF + tally: evidence for a scene PR
 cargo run -- --mode window        # run from source
 cargo run -- doctor

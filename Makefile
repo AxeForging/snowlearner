@@ -1,6 +1,6 @@
 MODEL ?= $(HOME)/.local/share/snowlearner/models/ggml-base.bin
 
-.PHONY: build release test test-speech lint fmt snapshot docs
+.PHONY: build release test test-speech test-windows lint fmt snapshot docs
 
 build:
 	cargo build
@@ -14,6 +14,10 @@ test:
 
 test-speech:
 	SNOWLEARNER_TEST_MODEL=$(MODEL) cargo test --test speech_e2e -- --ignored
+
+# The app's windows on a headless GNOME (needs mutter, Xwayland, zenity, xprop, xdotool).
+test-windows:
+	cargo test --test windows_e2e -- --ignored
 
 lint:
 	cargo fmt --check

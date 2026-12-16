@@ -242,6 +242,7 @@ someone's click, plus a release build and the 142 MB download each run.
 ```sh
 make test               # unit + binary tests
 make test-speech        # real speech recognition end-to-end (needs model + espeak-ng)
+make test-windows       # orb and cards on top, keyboard kept, on a headless GNOME (needs mutter, zenity, xprop, xdotool)
 make lint               # rustfmt --check + clippy -D warnings (all feature sets)
 gh workflow run release --ref <branch>  # build the three OS archives and the release text as artifacts, without publishing
 cargo run -- release-notes  # the text of this version's GitHub release
