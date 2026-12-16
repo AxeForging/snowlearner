@@ -173,6 +173,28 @@ before and after a run: the renames of a running program and the helper are what
 On 2026-12-14 (definitions 1.465.89.0), an update from 0.1.118 to 0.1.119, a wrong SHA-256 and a new
 program that exits at once added no detection and no event.
 
+## Clips
+
+`scripts/render-docs.sh` draws every frame from the real scene with a fixed seed, so the frames are the
+same on every machine and every run. Two things are not, and the bytes of a clip depend on them (#616):
+
+- **The encoder.** ImageMagick and each libwebp version pack the same frames into different bytes. The
+  committed clips were encoded by the static ffmpeg n8.0.1-48-g0592be14ff (what the `static-ffmpeg`
+  Python package installs). Debian bookworm's ffmpeg 5.1 draws the same pixels but writes other bytes,
+  so with another encoder every WebP clip shows in `git status` even when nothing in it changed.
+  Commit only the clips your change meant to change.
+- **The overlay backdrop.** Chromium draws the fonts of `scripts/docs-backdrop.html` differently on
+  each machine, so the page is rendered once to the committed `scripts/docs-backdrop.png` (Chromium
+  156 on Debian bookworm, `fonts-dejavu-core`) and the overlay clip uses that PNG. After a change to
+  the page, run `scripts/render-docs.sh backdrop` and commit the new PNG with the clip. It needs
+  Chromium; in a container, Chromium may also need `--no-sandbox` (a wrapper script named `chromium`
+  first in `PATH`). `BACKDROP_PNG` still picks another backdrop for a one-off.
+
+A clip goes stale when a scene change touches what it shows, even through the random numbers: most
+actors share the scene's one seeded generator, so a new draw moves the stars and snowflakes after it.
+The check: run the script twice with the committed encoder. The second run changes no file, and the
+files the first run changed are the clips your change touched.
+
 ## Commands
 
 ```sh

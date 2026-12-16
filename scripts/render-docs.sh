@@ -4,8 +4,10 @@
 #   scripts/render-docs.sh comet      # only the clips named
 # Needs ImageMagick 7 (`magick`) with WebP, or ffmpeg with libwebp. SNOWLEARNER_BIN
 # picks the binary (a release one, on a machine without Rust); else it is built.
-# BACKDROP_PNG is the overlay clip's backdrop already rendered (800x450, from
-# scripts/docs-backdrop.html), for a machine without Chromium.
+# The overlay clip's backdrop is the committed scripts/docs-backdrop.png (800x450),
+# so every machine renders the same bytes; BACKDROP_PNG picks another one.
+#   scripts/render-docs.sh backdrop   # re-render that PNG from scripts/docs-backdrop.html
+#                                     # (needs Chromium; only when named, never by default)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 bin=${SNOWLEARNER_BIN:-target/release/snowlearner}
@@ -49,18 +51,21 @@ clip() { # name scenario seconds-before frames level [seed, 11 by default]
 }
 
 # The overlay as people really use it: transparent frames composited over a
-# neutral work screen (a local fake editor page, rendered with a throwaway
-# Chromium profile — nothing from this machine ends up in the image).
+# neutral work screen (a local fake editor page). The page is rendered once to a
+# committed PNG: Chromium draws its fonts differently on each machine (#616).
+backdrop=scripts/docs-backdrop.png
+if [[ " ${only[*]} " == *" backdrop "* ]]; then
+  # A throwaway Chromium profile: nothing from this machine ends up in the image.
+  chrome=$(command -v chromium-browser || command -v chromium || command -v google-chrome) || { echo "backdrop needs Chromium" >&2; exit 1; }
+  "$chrome" --headless=new --disable-gpu --no-first-run --user-data-dir="$tmp/chrome" --hide-scrollbars \
+    --window-size=800,450 --screenshot="$tmp/backdrop.png" "file://$PWD/scripts/docs-backdrop.html" 2>/dev/null || true
+  [ -s "$tmp/backdrop.png" ] || { echo "Chromium wrote no backdrop (in a container it may need --no-sandbox)" >&2; exit 1; }
+  mv "$tmp/backdrop.png" "$backdrop"
+  echo "$backdrop ($(du -h "$backdrop" | cut -f1))"
+fi
 overlay_clip() { # name scenario seconds-before frames level
   wanted "$1" || return 0
-  if [ -n "${BACKDROP_PNG:-}" ]; then
-    cp "$BACKDROP_PNG" "$tmp/backdrop.png"
-  else
-    local chrome
-    chrome=$(command -v chromium-browser || command -v chromium || command -v google-chrome) || { echo "overlay clip needs Chromium or BACKDROP_PNG" >&2; return 1; }
-    "$chrome" --headless=new --disable-gpu --no-first-run --user-data-dir="$tmp/chrome" --hide-scrollbars \
-      --window-size=800,450 --screenshot="$tmp/backdrop.png" "file://$PWD/scripts/docs-backdrop.html" 2>/dev/null
-  fi
+  cp "${BACKDROP_PNG:-$backdrop}" "$tmp/backdrop.png"
   "$bin" --level "$5" snapshot "$tmp/$1.png" --overlay --scenario "$2" --seconds "$3" --frames "$4" --fps 15 \
     --width 400 --height 225 --scale 2 --seed 11 >/dev/null
   for f in "$tmp/$1"-*.png; do
