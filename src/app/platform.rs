@@ -169,6 +169,14 @@ impl Slice {
     pub fn rows(&self, scene_h: i32) -> (i32, i32, i32) {
         ((scene_h - self.h).max(0), (self.h - scene_h).max(0), self.h.min(scene_h))
     }
+
+    /// A cursor in this slice's window (physical pixels from its top-left) in
+    /// the scene's pixels (#605): past the columns left of it, and its rows
+    /// lined up with the scene's as `rows` draws them, floor on floor.
+    pub fn cursor_to_scene(&self, (x, y): (f64, f64), scale: u32, scene_h: i32) -> (f32, f32) {
+        let s = scale.max(1) as f64;
+        ((x / s) as f32 + self.x0 as f32, (y / s) as f32 + (scene_h - self.h) as f32)
+    }
 }
 
 /// The strip cut into slices side by side, in order, with no gap between
@@ -443,5 +451,34 @@ mod tests {
         assert_eq!(slice(270).rows(270), (0, 0, 270), "as tall: as is");
         assert_eq!(slice(360).rows(270), (0, 90, 270), "taller: clear rows above, floor at its bottom");
         assert_eq!(slice(200).rows(270), (70, 0, 200), "shorter: the top of the sky is cut, not the floor");
+    }
+
+    #[test]
+    fn a_cursor_on_a_monitor_beside_the_main_one_maps_to_that_monitor_s_scene_columns() {
+        let strip = [
+            Rect { x: -2560, y: -360, w: 2560, h: 1440 },
+            Rect { x: 0, y: 0, w: 1920, h: 1080 },
+            Rect { x: 1920, y: 0, w: 1280, h: 720 },
+        ];
+        let s = slices(&strip, 4);
+        // The scene is as tall as the main monitor: 270 rows.
+        assert_eq!(s[1].cursor_to_scene((400.0, 200.0), 4, 270), (740.0, 50.0), "the main one, past the left slice");
+        assert_eq!(
+            s[0].cursor_to_scene((400.0, 200.0), 4, 270),
+            (100.0, -40.0),
+            "taller: its top rows are above the scene"
+        );
+        assert_eq!(
+            s[2].cursor_to_scene((400.0, 200.0), 4, 270),
+            (1220.0, 140.0),
+            "shorter: its top is the scene's row 90"
+        );
+        let (x, y) = s[2].cursor_to_scene((0.0, 719.0), 4, 270);
+        assert_eq!(
+            (x as i32, y as i32),
+            (s[2].x0, 269),
+            "its bottom-left corner is the scene's floor at its first column"
+        );
+        assert_eq!(s[1].cursor_to_scene((3.0, 3.0), 0, 270), (643.0, 3.0), "a zero scale is treated as 1");
     }
 }

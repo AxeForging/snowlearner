@@ -19,6 +19,7 @@
 ["0.1.121"]
 improvement = [
   { pt-BR = "Com vários monitores, o mago do gelo anda por todos e o de fogo chega onde ele está.", en = "With several monitors, the frost mage walks them all and the fire mage comes where he is." },
+  { pt-BR = "A mão mágica pega o mago e o guerreiro em qualquer monitor e leva de uma tela pra outra.", en = "The magic hand picks the mage and the warrior up on any monitor and carries them across." },
 ]
 fix = [
   { pt-BR = "Quando um deles fala na hora da raiva, o balão não cobre mais a barrinha de raiva.", en = "When one of them speaks in anger, his bubble no longer covers the anger meter." },

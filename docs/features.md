@@ -361,7 +361,10 @@ nothing melts).
 ## The magic hand
 
 Hold **Ctrl+Alt** (or `snowlearner grab`) and a magic hand lets you pick the mage (grumpy)
-or the warrior (shy) up and drop them in the snow.
+or the warrior (shy) up and drop them in the snow. It works on every monitor of the row: while
+the hand is on, the cursor turns into the hand on each of them and a click picks up whoever is under
+it there; carried across the edge between two monitors, he goes along and is dropped on the next
+one. With the hand off, every monitor lets clicks through to the desktop again.
 
 ## Several monitors
 
@@ -371,7 +374,8 @@ a lesson starts, the fire mage teleports in on the monitor the frost mage stands
 him, on the side with more room, whole inside that monitor and clear of the control panel; with no
 such spot there, he takes the nearest one on the row. The duel can happen on any of them. The
 lesson's text, the HUD and the toast stay on the main monitor, by the orb, and a monitor above or
-below gets its own snow.
+below gets its own snow. The magic hand reaches every monitor of the row, not only the main one; the
+orb's clicks stay on the orb.
 
 ## What's new
 
