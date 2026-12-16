@@ -18,10 +18,22 @@
 
 ["0.1.121"]
 improvement = [
+  { pt-BR = "Suas próprias lições: um arquivo de lições do seu tema soma às do app, sem tirar nenhuma.", en = "Your own lessons: a lesson file on your theme adds to the app's lessons, taking none away." },
+  # lesson-set skill (#621)
+  { pt-BR = "Digite /snowlearner-lessons no seu agente: ele pergunta o que você quer aprender e cria as lições.", en = "Type /snowlearner-lessons in your agent: it asks what you want to learn and makes the lessons." },
+  { pt-BR = "Sem tema? Mostre suas anotações e ele sugere lições a partir delas.", en = "No theme? Show it your notes and it suggests lessons from them." },
+  # new lessons card (#622)
+  { pt-BR = "Lições suas novas aparecem num cartão: \"Praticar agora\" começa por elas.", en = "New lessons of your own show on a card: \"Practice now\" starts with them." },
+  { pt-BR = "Depois, \"Meus temas\" devolve os temas que você tinha marcado.", en = "Then \"My topics\" gives back the topics you had ticked." },
+  { pt-BR = "A lição de um conjunto seu mostra o nome dele no canto da legenda.", en = "A lesson from one of your sets shows its name in the caption's corner." },
+  { pt-BR = "Dá pra adicionar um conjunto de lições direto de um link https.", en = "You can add a lesson set straight from an https link." },
+  # my lessons in the panel (#623)
+  { pt-BR = "\"Minhas lições\" no painel: quanto aprendeu de cada conjunto; ligue, desligue, compartilhe ou apague.", en = "\"My lessons\" in the panel: how much of each set you learned; turn it on or off, share or delete it." },
   { pt-BR = "Com vários monitores, o mago do gelo anda por todos e o de fogo chega onde ele está.", en = "With several monitors, the frost mage walks them all and the fire mage comes where he is." },
   { pt-BR = "A mão mágica pega o mago e o guerreiro em qualquer monitor e leva de uma tela pra outra.", en = "The magic hand picks the mage and the warrior up on any monitor and carries them across." },
 ]
 fix = [
+  { pt-BR = "A bolinha não cobre mais o fim da linha de metas no canto da tela.", en = "The orb no longer covers the end of the goal line in the corner." },
   { pt-BR = "Quando um deles fala na hora da raiva, o balão não cobre mais a barrinha de raiva.", en = "When one of them speaks in anger, his bubble no longer covers the anger meter." },
 ]
 
