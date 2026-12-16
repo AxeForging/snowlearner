@@ -246,9 +246,31 @@ pub fn to_scene(win: Rect, origin: (i32, i32), scale: u32) -> (i32, i32, i32, i3
     (x0, y0, x1 - x0, y1 - y0)
 }
 
+/// Whether a window nobody asked for (the card of what changed, the notice of a
+/// newer version, the card of new lessons) may open now (#649). Where the window
+/// system can open it without the keyboard, it always may. On Wayland it cannot:
+/// the compositor hands the keyboard to every new window, so the window waits
+/// until the keyboard is already in one of the app's own windows, and never
+/// takes it from the program the learner is typing in.
+pub fn opens_unasked(opens_without_keyboard: bool, keyboard_in_app: bool) -> bool {
+    opens_without_keyboard || keyboard_in_app
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn on_wayland_a_card_nobody_asked_for_waits_for_the_keyboard_to_be_in_the_app() {
+        assert!(!opens_unasked(false, false), "another program has the keyboard: wait");
+        assert!(opens_unasked(false, true), "the keyboard is already in the app: open");
+    }
+
+    #[test]
+    fn where_a_window_opens_without_the_keyboard_a_card_never_waits() {
+        assert!(opens_unasked(true, false), "X11, Windows, macOS: open beside the program in use");
+        assert!(opens_unasked(true, true));
+    }
 
     #[test]
     fn the_card_opens_beside_the_orb_wherever_it_sits_and_never_off_the_screen() {

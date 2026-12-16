@@ -264,7 +264,8 @@ When a set appears or grows, a **card of new lessons** beside the orb names it, 
 and which levels, once. **Praticar agora** (*Practice now*) ticks only that set's topic and starts a lesson
 from it; then the card offers **Meus temas** (*My topics*), which gives back exactly the topics you had
 ticked before (`practicing_set` and `topics_before_set` in the config keep them across restarts). The
-card also answers the keyboard: ← → or Tab pick a button, Enter presses it, Esc closes. A
+card also answers the keyboard: ← → or Tab pick a button, Enter presses it, Esc closes. Like the
+[card of what changed](#whats-new), it does not take the keyboard from the program you are using. A
 lesson from a set names it in the caption's corner ("suas lições: Plantão de SRE"). A set lesson added
 while you answer waits for that lesson to end; it never cuts the question on screen.
 
@@ -441,8 +442,9 @@ many were left out; every version's notes are also on its
   the next time.
 - It never opens over a lesson, the panel or a [word card](#word-cards): it waits for them, leaves when
   one opens and comes back afterwards.
-- It does not take the keyboard from the program you are using. The exception is window mode on Wayland,
-  where the desktop decides which window gets it.
+- It does not take the keyboard from the program you are using. In window mode on Wayland the desktop
+  gives the keyboard to every new window, so there the card waits until you are in Snowlearner (click its
+  window) and opens then. The app's own window still takes the keyboard when the app starts.
 - A first installation has no card, nor does a version with nothing to tell.
 
 ## When a newer version is out
@@ -461,7 +463,7 @@ command of the installer for your system instead, and the notice says where to p
 
 It shows at most once a day. *Agora não* keeps it away for 7 days, whatever comes out meanwhile; `Esc`,
 after a click on it, or *Fechar* closes it for the day. As the card above, it never opens over a lesson, the
-panel or a word card, comes back after them, and does not take the keyboard (the same exception for Wayland).
+panel or a word card, comes back after them, and does not take the keyboard (on Wayland it waits for you, as above).
 The card of what changed comes first.
 
 The app looks for a version when it starts and once on each new day while it stays open, and only on days

@@ -262,6 +262,9 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>, update_f
         card_job: None,
         news,
         news_win: None,
+        keyboard: None,
+        opens_without_keyboard: true,
+        news_had_keyboard: false,
         sets_card,
         news_of: CardOf::News,
         update: None,
@@ -547,6 +550,13 @@ fn unfocused_on_x11(window: &Window) {
     }
 }
 
+/// Whether the window talks to a Wayland compositor, which gives the keyboard
+/// to every new window: winit's `with_active(false)` does nothing there (#649).
+fn on_wayland(window: &Window) -> bool {
+    use winit::raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
+    window.display_handle().is_ok_and(|d| matches!(d.as_raw(), RawDisplayHandle::Wayland(_)))
+}
+
 /// A window's outer rect (title bar included) in physical screen pixels.
 fn panel_rect(w: &Window) -> Option<Rect> {
     let (pos, size) = (w.outer_position().ok()?, w.outer_size());
@@ -626,6 +636,14 @@ struct App {
     news_of: CardOf,
     /// Its window, or the one of `update`: the same place, one at a time.
     news_win: Option<CardWindow>,
+    /// Which of the app's windows has the keyboard, if one does (#649).
+    keyboard: Option<WindowId>,
+    /// The window system can open a window without the keyboard: false on
+    /// Wayland, where the cards nobody asked for wait for it (#649).
+    opens_without_keyboard: bool,
+    /// The card was closed to open again with new content while it had the
+    /// keyboard, after the learner's own click: it may open again at once.
+    news_had_keyboard: bool,
     /// The newer version that is out (#571), until the learner answers.
     update: Option<UpdateNotice>,
     update_marks: UpdateMarks,
@@ -889,7 +907,9 @@ impl App {
                 if let Ok(history) = History::open(&self.paths.db_file()) {
                     self.sets_card = lessons_offer(&history, &deck, &self.settings);
                     if self.news_of == CardOf::Sets {
-                        self.news_win = None; // opens again with what changed
+                        // Opens again with what changed (`reopen_news`, spelled out: `scene` is borrowed).
+                        let had = self.news_win.as_ref().is_some_and(|w| Some(w.surface.window.id()) == self.keyboard);
+                        (self.news_win, self.news_had_keyboard) = (None, had);
                     }
                 }
                 self.lesson.reload_deck(deck, scene);
@@ -1680,12 +1700,17 @@ impl App {
     /// after them, until it is closed.
     fn update_news(&mut self, el: &ActiveEventLoop) {
         if !self.lesson.is_idle() || self.menu_win.is_some() || self.card_win.is_some() {
-            self.news_win = None;
+            (self.news_win, self.news_had_keyboard) = (None, false);
             return;
         }
         if self.news_win.is_some() || self.scene.is_none() {
             return;
         }
+        let here = self.news_had_keyboard || self.keyboard_in_app();
+        if !platform::opens_unasked(self.opens_without_keyboard, here) {
+            return;
+        }
+        self.news_had_keyboard = false;
         let n = self.settings.native;
         let (of, title, size) = if let Some(news) = &mut self.news {
             news.open(n);
@@ -1708,6 +1733,28 @@ impl App {
         } else if of == CardOf::Update {
             self.update_noticed();
         }
+    }
+
+    /// Closes the card to open it again with new content. When it had the
+    /// keyboard, the learner was in it: it opens again at once, even on Wayland.
+    fn reopen_news(&mut self) {
+        let had = self.news_win.as_ref().is_some_and(|w| Some(w.surface.window.id()) == self.keyboard);
+        (self.news_win, self.news_had_keyboard) = (None, had);
+    }
+
+    /// Whether the keyboard is in one of the app's open windows (#649).
+    fn keyboard_in_app(&self) -> bool {
+        let Some(id) = self.keyboard else { return false };
+        let cards = [&self.card_win, &self.news_win].into_iter().flatten().map(|w| &w.surface);
+        let beside = self.beside.iter().map(|b| &b.surface);
+        let weather = self.weather.iter().map(|w| &w.surface);
+        [self.main.as_ref(), self.menu_win.as_ref(), self.orb.as_ref()]
+            .into_iter()
+            .flatten()
+            .chain(cards)
+            .chain(beside)
+            .chain(weather)
+            .any(|s| s.window.id() == id)
     }
 
     /// Asks whether a newer version is out (#571), on its own thread: the
@@ -1797,7 +1844,7 @@ impl App {
         if spawned.is_err() {
             notice.failed(Failure::Download);
         }
-        self.news_win = None; // opens again with the progress alone, and what happens next
+        self.reopen_news(); // opens again with the progress alone, and what happens next
     }
 
     fn updating(&mut self, step: Updating) {
@@ -1812,7 +1859,7 @@ impl App {
             Updating::Failed(failure) => {
                 notice.failed(failure);
                 self.update_cancel = None;
-                self.news_win = None; // opens again with its text
+                self.reopen_news(); // opens again with its text
             }
         }
         self.redraw_notice();
@@ -1843,7 +1890,7 @@ impl App {
                 if let Some(notice) = &mut self.update {
                     notice.failed(failure);
                 }
-                self.news_win = None;
+                self.reopen_news();
             }
         }
     }
@@ -1888,7 +1935,7 @@ impl App {
                     Err(e) => eprintln!("could not copy how to update: {e}"),
                 }
                 // Opens again with its new text: where to paste it, or where the command is.
-                self.news_win = None;
+                self.reopen_news();
             }
             update_notice::Button::NotNow => {
                 let today = chrono::Local::now().date_naive();
@@ -2309,6 +2356,7 @@ impl ApplicationHandler<UserEvent> for App {
             eprintln!("This compositor has no transparent windows; drawing the full winter scene instead.");
         }
         let size = window.inner_size();
+        self.opens_without_keyboard = !on_wayland(&window);
         self.main = Some(Surface { window, screen, canvas: Canvas::new(1, 1), scale: 1 });
         self.fit(size.width, size.height);
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(1);
@@ -2352,6 +2400,11 @@ impl ApplicationHandler<UserEvent> for App {
     fn window_event(&mut self, el: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
         if let WindowEvent::ModifiersChanged(m) = &event {
             self.modifiers = *m;
+        }
+        match event {
+            WindowEvent::Focused(true) => self.keyboard = Some(id),
+            WindowEvent::Focused(false) if self.keyboard == Some(id) => self.keyboard = None,
+            _ => {}
         }
         // Shown again or refocused: what the window system kept may be stale.
         if matches!(
