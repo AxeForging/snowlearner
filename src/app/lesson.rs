@@ -620,11 +620,8 @@ impl Lesson {
     fn tag(&self, p: &Phrase, mode: Mode) -> String {
         let n = self.opts.native;
         // In a dialogue, where it stands: short enough to fit beside the status (#446).
-        // A lesson from the learner's own set names it, where the topic goes (#622).
-        let topic = match p.set.as_deref().and_then(|id| self.deck.set_title(id)) {
-            Some(title) => T::SetTag.fill(n, &[&title]),
-            None => text::topic(n, &p.topic),
-        };
+        // A lesson from the learner's own set names it with the mark, where the topic goes (#622, #651).
+        let topic = self.deck.topic_name(n, &p.topic);
         if let Some(d) = &self.dialogue {
             let turn = T::DialogueTag.fill(n, &[&(d.at + 1), &d.turns.len()]);
             return format!("{turn} · {topic}");
@@ -639,16 +636,15 @@ impl Lesson {
             path::Stage::of(p).singular(n)
         };
         let full = format!("{kind} · {topic} · {}", mode.get(n));
-        if p.set.is_none() || font::text_width(&full) <= TAG_MAX {
+        let Some(set) = self.deck.set_label(&p.topic).filter(|_| font::text_width(&full) > TAG_MAX) else {
             return full;
-        }
-        // A set's long title: its name matters more than the kind and the mode, then more than
-        // the "your lessons" label; only a title too long even alone is cut.
+        };
+        // A set's long name matters more than the kind and the mode; only a name too long
+        // even alone is cut, and the mark stays.
         if font::text_width(&topic) <= TAG_MAX {
             return topic;
         }
-        let title = p.set.as_deref().and_then(|id| self.deck.set_title(id)).unwrap_or_default();
-        super::flashcard::cut(title, TAG_MAX)
+        text::mine(&super::flashcard::cut(&set, TAG_MAX - font::text_width(&text::mine(""))))
     }
 
     fn refresh_stats(&self, scene: &mut Scene) {
@@ -663,7 +659,7 @@ impl Lesson {
             label: format!(
                 "{} · {}",
                 self.deck.language.to_uppercase(),
-                text::topics_label(self.opts.native, &self.opts.topics)
+                text::topics_label(self.opts.native, &self.opts.topics, |k| self.deck.topic_name(self.opts.native, k))
                     .unwrap_or_else(|| T::AllTopics.get(self.opts.native).into())
             ),
         });
@@ -1754,7 +1750,8 @@ impl Lesson {
 /// what is left, or "todos os temas"); short enough for a 320 px window:
 /// names that don't fit become a count ("Sem 2 temas nesse nível.").
 pub fn topic_dropped(native: Native, dropped: &[String]) -> String {
-    let named = T::TopicDropped.fill(native, &[&text::topics_label(native, dropped).unwrap_or_default()]);
+    let named = T::TopicDropped
+        .fill(native, &[&text::topics_label(native, dropped, |k| text::topic(native, k)).unwrap_or_default()]);
     if crate::render::font::text_width(&named) <= 316 {
         return named;
     }
@@ -1992,8 +1989,25 @@ mod tests {
         f.send(Input::Primary);
         let cap = f.scene.hud.caption.as_ref().unwrap();
         assert_eq!(cap.say, "Pager");
-        assert_eq!(cap.tag, "suas lições: Plantão de SRE", "the set's name comes before the kind and mode");
+        assert!(cap.tag.contains("✎ Plantão de SRE"), "the mark and the set's name where the topic goes: {}", cap.tag);
+        assert!(!cap.tag.contains("suas lições"), "the mark says it, no words needed: {}", cap.tag);
         assert!(font::text_width(&cap.tag) <= TAG_MAX, "the tag fits beside the status");
+    }
+
+    #[test]
+    fn the_hud_names_a_ticked_set_by_its_title_with_the_mark() {
+        let mut deck = grown_deck();
+        deck.sets.push(crate::learn::deck::SetInfo { id: "sre-on-call".into(), title: "Plantão de SRE".into() });
+        let mut f = fixture(true);
+        f.lesson.set_deck(deck, &mut f.scene);
+        f.lesson.set_options(|o| o.topics = vec!["plantão".into()], &mut f.scene);
+        f.send(Input::Primary);
+        let label = &f.scene.hud.stats.as_ref().unwrap().label;
+        assert!(label.ends_with(" · ✎ Plantão de SRE"), "{label}");
+        f.lesson.set_options(|o| o.topics = vec!["plantão".into(), "trabalho".into()], &mut f.scene);
+        f.send(Input::Primary);
+        let label = &f.scene.hud.stats.as_ref().unwrap().label;
+        assert!(label.contains("✎ Plantão de SRE") && label.contains("trabalho"), "{label}");
     }
 
     fn tag_for_set(title: &str) -> String {
@@ -2008,7 +2022,7 @@ mod tests {
 
     #[test]
     fn a_long_set_title_shows_whole_when_it_fits_alone() {
-        // Seen live: "suas lições: Cozinha de restaura…". The name matters more than the label.
+        // Seen live: "suas lições: Cozinha de restaura…". The name matters more than the kind.
         let title = "Cozinha de restaurante";
         let tag = tag_for_set(title);
         assert!(tag.contains(title) && !tag.contains('…'), "{tag}");
@@ -2019,7 +2033,7 @@ mod tests {
     fn a_title_too_long_even_alone_is_cut_and_still_fits() {
         let title = "Plantão de SRE e bancos de dados";
         let tag = tag_for_set(title);
-        assert!(tag.starts_with("Plantão de SRE"), "{tag}");
+        assert!(tag.starts_with("✎ Plantão de SRE"), "the mark stays when the title is cut: {tag}");
         assert!(font::text_width(&tag) <= TAG_MAX, "{tag}");
     }
 

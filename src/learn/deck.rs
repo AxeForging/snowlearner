@@ -247,6 +247,9 @@ pub struct TopicCount {
     pub key: String,
     pub phrases: usize,
     pub questions: usize,
+    /// For a topic from one of the learner's sets, the set's name as it
+    /// reads, without the mark (#651); None for the deck's own topics.
+    pub set: Option<String>,
 }
 
 /// A topic and what each level holds of it on its own, in `LEVELS` order:
@@ -906,6 +909,24 @@ impl Deck {
         self.sets.iter().find(|s| s.id == id).map(|s| s.title.as_str())
     }
 
+    /// The set a topic comes from, as it reads without the mark (#651): its
+    /// title, then the topic when the set has more than one. None for a
+    /// topic of the deck's own.
+    pub fn set_label(&self, topic: &str) -> Option<String> {
+        let id = self.phrases.iter().find(|p| p.topic == topic).and_then(|p| p.set.as_deref())?;
+        let title = self.set_title(id)?;
+        let mut topics = self.phrases.iter().filter(|p| p.set.as_deref() == Some(id)).map(|p| &p.topic);
+        let first = topics.next();
+        let several = topics.any(|t| Some(t) != first);
+        Some(if several { format!("{title} · {topic}") } else { title.to_string() })
+    }
+
+    /// A topic as every place names it: a set's with the mark and the set's
+    /// name ("✎ Plantão de SRE"), any other as `text::topic` reads it.
+    pub fn topic_name(&self, native: Native, topic: &str) -> String {
+        self.set_label(topic).map_or_else(|| crate::lang::text::topic(native, topic), |l| crate::lang::text::mine(&l))
+    }
+
     /// Topics with something to practice at `max_level`, in deck order.
     pub fn topics_at(&self, max_level: &str) -> Vec<String> {
         self.topic_counts(max_level).into_iter().map(|t| t.key).collect()
@@ -920,7 +941,8 @@ impl Deck {
             let at = match out.iter().position(|t| t.key == p.topic) {
                 Some(at) => at,
                 None => {
-                    out.push(TopicCount { key: p.topic.clone(), phrases: 0, questions: 0 });
+                    let set = self.set_label(&p.topic);
+                    out.push(TopicCount { key: p.topic.clone(), phrases: 0, questions: 0, set });
                     out.len() - 1
                 }
             };
@@ -2341,6 +2363,33 @@ mod tests {
             }
         }
         d
+    }
+
+    /// #651: a set's topic reads as the set, with the mark; a set with two
+    /// topics names each one after its title; any other topic as before.
+    #[test]
+    fn a_topic_from_your_own_set_is_named_by_the_set_with_the_mark() {
+        let mut d = Deck::parse(&format!("{HEAD}[[phrase]]\nsay='Hi'\nmeaning='Oi'\ntopic='trabalho'")).unwrap();
+        let mut add = |id: &str, title: &str, topics: &[&str]| {
+            d.sets.push(SetInfo { id: id.into(), title: title.into() });
+            for t in topics {
+                let mut p = Phrase::new(&format!("{id} {t}"), "m");
+                (p.set, p.topic) = (Some(id.into()), t.to_string());
+                d.phrases.push(p);
+            }
+        };
+        add("sre", "Plantão de SRE", &["plantão de sre"]);
+        add("dba", "DBA", &["backups", "índices"]);
+        assert_eq!(d.topic_name(Native::En, "trabalho"), "work", "a built-in topic as before");
+        assert_eq!(d.topic_name(Native::En, "plantão de sre"), "✎ Plantão de SRE");
+        assert_eq!(d.topic_name(Native::PtBr, "backups"), "✎ DBA · backups", "two topics stay apart");
+        assert_eq!(d.topic_name(Native::PtBr, "sumido"), "sumido", "a topic no one has");
+        let sets: Vec<Option<String>> = d.topic_counts("C2").into_iter().map(|t| t.set).collect();
+        assert_eq!(
+            sets,
+            [None, Some("Plantão de SRE".into()), Some("DBA · backups".into()), Some("DBA · índices".into())],
+            "the checklist knows which topics are yours"
+        );
     }
 
     #[test]

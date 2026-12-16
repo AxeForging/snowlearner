@@ -16,6 +16,11 @@
 # are mandatory. A version with nothing to tell says so instead: `quiet = true`.
 # How to write one, with a bad example: docs/development.md#release-notes
 
+["0.1.122"]
+improvement = [
+  { pt-BR = "Suas lições levam a marca ✎ em todo lugar e ficam juntas na lista de temas.", en = "Your own lessons carry a ✎ mark everywhere and sit together in the topic list." },
+]
+
 ["0.1.121"]
 improvement = [
   { pt-BR = "Suas próprias lições: um arquivo de lições do seu tema soma às do app, sem tirar nenhuma.", en = "Your own lessons: a lesson file on your theme adds to the app's lessons, taking none away." },
