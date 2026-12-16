@@ -134,7 +134,9 @@ New actors go in `scene/<actor>.rs`; new platform integrations in the matching d
   "Release notes"). The PR that bumps `Cargo.toml` needs that section: its lines, or `quiet = true`
   when there is nothing to tell. A test fails with neither.
 - README clips are generated (`scripts/render-docs.sh`); don't hand-edit images. The overlay clip
-  uses `scripts/docs-backdrop.html` (fictional editor) — never a real screen capture.
+  uses `scripts/docs-backdrop.html` (fictional editor) — never a real screen capture. One exception:
+  `makelessons.webp` is a recorded agent session, cut by `scripts/lessons-clip/make.sh` (how:
+  `docs/development.md`); its sessions and notes are made up.
 
 ## Agents
 

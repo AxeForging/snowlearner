@@ -44,9 +44,9 @@ Every mechanic in detail: [docs/features.md](docs/features.md).
 |---|---|---|
 | ![a question](docs/img/question.webp) | ![progress](docs/img/progress.png) | ![spell forms](docs/img/forms.webp) |
 
-| Your own lessons: the new set, Practice now, a lesson from it |
-|---|
-| ![your own lessons](docs/img/newlessons.webp) |
+| Your own lessons: ask your agent; it suggests, you confirm (sped-up parts say so) | Then the app offers them: Practice now, a lesson from the set |
+|---|---|
+| ![making your own lessons](docs/img/makelessons.webp) | ![your own lessons](docs/img/newlessons.webp) |
 
 **Private and light**: no cloud, no LLM, no GPU. About 2–3% of one CPU core and ~30 MB RAM.
 
