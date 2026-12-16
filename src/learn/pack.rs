@@ -125,6 +125,7 @@ impl Issue {
             Issue::DuplicateOfSet(_) => "duplicate_of_set",
             Issue::OverQuestionCap(_) => "over_question_cap",
             Issue::NoFirstWords => "no_first_words",
+            Issue::TopicRenamed { .. } => "topic_renamed",
         }
     }
 

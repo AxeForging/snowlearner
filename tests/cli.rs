@@ -1219,6 +1219,25 @@ fn pack_add_installs_a_set_that_list_and_decks_then_show() {
 }
 
 #[test]
+fn a_set_whose_topic_the_app_took_later_still_loads_and_list_says_where_it_went() {
+    // Installed before a release brought a built-in topic of the same name: it must not vanish.
+    let home = pack_home("");
+    let src = set_src("sre-on-call", &[("PRE-A1", "Pager"), ("A1", "The pager went off")])
+        .replace("plantão de sre", "trabalho");
+    let dest = installed(&home, "sre-on-call");
+    std::fs::create_dir_all(dest.parent().unwrap()).unwrap();
+    std::fs::write(&dest, &src).unwrap();
+    assert!(
+        !home.run(&["pack", "check", &dest.display().to_string()]).status.success(),
+        "new sets still pick their own topic"
+    );
+    let list = stdout(&home.run(&["pack", "list"]));
+    assert!(list.contains("Plantão de SRE [sre-on-call]") && list.contains("2 lições"), "{list}");
+    assert!(list.contains("\"trabalho\" agora é um tema do app") && list.contains("\"plantão de sre\""), "{list}");
+    assert!(stdout(&home.run(&["decks"])).contains("The pager went off"));
+}
+
+#[test]
 fn pack_add_refuses_a_bad_set_and_writes_nothing() {
     let home = pack_home("");
     let src = set_src("sre-on-call", &[("PRE-A1", "Pager")]).replace("plantão de sre", "trabalho");

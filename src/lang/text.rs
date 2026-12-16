@@ -346,6 +346,7 @@ texts! {
     PackDuplicateOfDeck => "as lições do app já ensinam isso; fica de fora.", "the app's lessons already teach it; left out.";
     PackDuplicateOfSet => "o conjunto \"{0}\" já ensina isso; fica de fora.", "the set \"{0}\" already teaches it; left out.";
     PackOverQuestionCap => "{0} tem {1} palavras; numa pergunta do {2} cabem {3}. Fica de fora.", "{0} has {1} words; a question at {2} allows {3}. Left out.";
+    PackTopicRenamed => "\"{0}\" agora é um tema do app: as lições deste conjunto estão em \"{1}\".", "\"{0}\" is now one of the app's topics: this set's lessons are under \"{1}\".";
     PackNoFirstWords => "nenhuma lição PRE-A1: quem começa do zero não recebe nada deste conjunto.", "no PRE-A1 lessons: someone starting from zero gets none of it.";
     PackCheckOk => "Tudo certo: {0} lições prontas.", "All good: {0} lessons ready.";
     PackCheckRefused => "Assim o conjunto não entra. Corrija os pontos acima.", "As it is, the set won't load. Fix the points above.";

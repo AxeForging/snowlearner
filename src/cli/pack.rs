@@ -209,6 +209,10 @@ fn list(settings: &Settings, dirs: &Dirs) -> Result<()> {
             let why = r.findings.iter().filter(|f| f.refuses()).map(|f| message(f, n)).collect::<Vec<_>>().join(" ");
             println!("    {}", T::PackListNotLoaded.fill(n, &[&why]));
         }
+        // A loaded set whose topic moved: the learner looks for it under the new name.
+        for f in r.findings.iter().filter(|f| matches!(f.issue, Issue::TopicRenamed { .. })) {
+            println!("    {}", message(f, n));
+        }
     }
     if !others.is_empty() {
         println!("{}", T::PackListOther.get(n));
@@ -336,6 +340,7 @@ pub(super) fn message(f: &Finding, n: Native) -> String {
             T::PackOverQuestionCap.fill(n, &[&field_noun(o.field, n), &o.words, &level, &o.cap])
         }
         Issue::NoFirstWords => T::PackNoFirstWords.get(n).to_string(),
+        Issue::TopicRenamed { from, to } => T::PackTopicRenamed.fill(n, &[from, to]),
     };
     match (f.phrase, &f.say) {
         (Some(i), Some(say)) => format!("{}{body}", T::PackLessonPrefix.fill(n, &[&i, say])),
