@@ -1273,21 +1273,26 @@ mod tests {
     }
 
     #[test]
-    fn the_loser_is_thrown_away_from_the_winner_and_lands_on_the_stage() {
-        // In the middle, at both edges, and by the edge between two monitors.
-        for (w, stage, middle) in [
-            (480, None, 240.0),
-            (480, None, 45.0),
-            (480, None, 440.0),
-            (960, Some((0, 480)), 430.0),
-            (960, Some((480, 480)), 520.0),
-            (240, None, 60.0),
+    fn the_loser_is_thrown_away_from_the_winner_and_lands_on_the_row() {
+        // In the middle, at both edges, by the edge between two monitors, and
+        // on a monitor that is not the primary (#604): the row bounds it.
+        for (w, primary, middle) in [
+            (480, 0, 240.0),
+            (480, 0, 45.0),
+            (480, 0, 440.0),
+            (960, 0, 470.0),
+            (960, 1, 490.0),
+            (960, 0, 720.0),
+            (960, 1, 900.0),
+            (240, 0, 60.0),
         ] {
             for seed in 0..40 {
                 let mut s = face_to_face(seed, w, middle, 50.0);
-                s.set_stage(stage);
+                if w == 960 {
+                    s.set_monitors(&[(0, 480), (480, 480)], primary);
+                }
                 s.duel.stage(false);
-                let (lo, hi) = s.stage_span();
+                let (lo, hi) = (0.0, w as f32);
                 let (mut hit_at, mut from, mut high, mut down) = (None, 0.0, 0.0f32, 0.0);
                 let x_of = |s: &Scene, who| if who == Who::Mage { s.mage.x } else { s.warrior.x };
                 for frame in 1..(ALL_OF_IT_S / DT) as i32 {

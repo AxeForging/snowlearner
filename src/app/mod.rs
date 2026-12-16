@@ -676,6 +676,8 @@ impl App {
         // Over several monitors side by side, one scene across them all (#423).
         let scale = main.scale;
         self.strip = None;
+        // Every monitor's columns, left to right, and which one holds the HUD.
+        let (mut monitors, mut primary) = (vec![(0, vw)], 0);
         if self.resolved.overlay && !self.beside.is_empty() {
             let mut cut = platform::slices(&self.layout.strip, scale);
             if let Some(p) = cut.iter_mut().find(|c| c.rect == self.layout.primary) {
@@ -697,18 +699,18 @@ impl App {
                     }
                 }
             }
-            if let Some(&p) = cut.iter().find(|c| c.rect == self.layout.primary) {
+            if let Some(i) = cut.iter().position(|c| c.rect == self.layout.primary) {
+                let p = cut[i];
                 self.strip = Some((Canvas::new(x0, vh), p));
                 self.overlay_origin = platform::scene_origin(&p, scale);
+                monitors = cut.iter().map(|c| (c.x0, c.w)).collect();
+                primary = i;
             }
         }
-        let (stage, w) = match &self.strip {
-            Some((c, p)) => (Some((p.x0, p.w)), c.w),
-            None => (None, vw),
-        };
+        let w = self.strip.as_ref().map_or(vw, |(c, _)| c.w);
         if let Some(scene) = &mut self.scene {
             scene.resize(w, vh);
-            scene.set_stage(stage);
+            scene.set_monitors(&monitors, primary);
         }
     }
 

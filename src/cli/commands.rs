@@ -1285,11 +1285,16 @@ fn snapshot(
         }
         Scenario::TwoMonitors => {
             // The left half is the primary (the stage); the warrior heads right.
-            scene.set_stage(Some((0, width / 2)));
+            scene.set_monitors(&[(0, width / 2), (width / 2, width - width / 2)], 0);
             scene.warrior.x = width as f32 / 2.0 - 30.0;
             scene.warrior.dir = 1.0;
             scene.walk_warrior_to(width as f32 * 0.8);
             script.push((0.5, Box::new(|s: &mut Scene| s.spawn_mobs())));
+            // The frost mage walks across the edge, then a lesson brings the
+            // fire mage onto the monitor he is on (#604).
+            scene.mage.x = width as f32 / 2.0 - 26.0;
+            scene.mage.dir = 1.0;
+            script.push((5.0, Box::new(|s: &mut Scene| s.set_practicing(true))));
         }
         Scenario::Assist => stage_assist(&deck, settings, &mut scene, &mut script)?,
         Scenario::Ambient => {

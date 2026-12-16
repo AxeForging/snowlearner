@@ -9,7 +9,8 @@ melts some of it; ignore him and it only gets worse.
 
 ## The frost mage
 
-The **frost mage** patrols the bottom of the screen throwing ice, even while he skis
+The **frost mage** patrols the bottom of the screen (with monitors side by side, all of them, edge
+to edge) throwing ice, even while he skis
 down a steep pile, calls **icicle rain**,
 and summons **snowmen** and **penguins** that burst into a spray of snow; once the snow
 is deep, an **ice owl** flies over dropping snowballs. He asks the questions — and taunts you.
@@ -364,9 +365,13 @@ or the warrior (shy) up and drop them in the snow.
 
 ## Several monitors
 
-Monitors side by side share **one scene**: the warrior walks from one screen to the next and
-the monsters come over all of them; the mage and the lesson stay on the main one, and a monitor
-above or below gets its own snow.
+Monitors side by side share **one scene**: the warrior, the frost mage and the monsters walk from
+one screen to the next, and the frost mage turns back only at the two outer edges of the row. When
+a lesson starts, the fire mage teleports in on the monitor the frost mage stands on, across from
+him, on the side with more room, whole inside that monitor and clear of the control panel; with no
+such spot there, he takes the nearest one on the row. The duel can happen on any of them. The
+lesson's text, the HUD and the toast stay on the main monitor, by the orb, and a monitor above or
+below gets its own snow.
 
 ## What's new
 
