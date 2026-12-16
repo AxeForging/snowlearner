@@ -377,6 +377,8 @@ pub struct Duel {
     rivals: bool,
     lines: u8,
     line_t: f32,
+    /// The top row of the meter in the last angry stop.
+    meter_y: i32,
     state: State,
 }
 
@@ -410,7 +412,19 @@ impl Duel {
         let mut rng = Rng::new(seed);
         let truce = rng.range(FIRST_S.0, FIRST_S.1);
         let state = State::Truce;
-        Duel { rng, truce, anger: 1.0, last: None, calm: 0.0, apart: true, rivals: false, lines: 0, line_t: 0.0, state }
+        Duel {
+            rng,
+            truce,
+            anger: 1.0,
+            last: None,
+            calm: 0.0,
+            apart: true,
+            rivals: false,
+            lines: 0,
+            line_t: 0.0,
+            meter_y: 0,
+            state,
+        }
     }
 
     /// The truce goes by, the anger builds, and the calm after a lesson goes by.
@@ -528,6 +542,7 @@ impl Duel {
                 let heads =
                     (surface(mc) - mage::HEIGHT as f32).min(surface(wc) - warrior::HEIGHT as f32).floor() as i32;
                 *at = (((mc + wc) / 2.0).round() as i32 - meter_width() / 2, heads - METER_ABOVE - meter_height());
+                self.meter_y = at.1;
                 if *t >= ANGER_S {
                     self.stop(mage, warrior);
                 }
@@ -584,6 +599,16 @@ impl Duel {
             return None;
         }
         l.thrown.feet(l.t, width(who) / 2.0, surface)
+    }
+
+    /// The top row of the meter while it shows, and while the line said in
+    /// its stop is still up, so that line stays where it was (#615).
+    pub fn meter_top(&self) -> Option<i32> {
+        match self.state {
+            State::Anger(_, (_, y)) => Some(y),
+            _ if self.line_t > 0.0 => Some(self.meter_y),
+            _ => None,
+        }
     }
 
     /// What flies between them, over both; in the angry stop, the meter.

@@ -77,8 +77,7 @@ overlay_clip overlay lesson 240 75 committed
 clip lesson lesson 120 75 committed
 clip fight fight 39 135 steady
 clip duel duel 0 330 steady
-# Seed 1: the mage's line does not cover the anger meter (#608); frames 10-33 show it.
-clip truce truce 0 60 steady 1
+clip truce truce 0 60 steady
 clip snowstorm snowstorm 30 90 relentless
 clip comet comet 30 75 steady
 clip summon summon 30 75 steady

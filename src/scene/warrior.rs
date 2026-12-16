@@ -707,10 +707,11 @@ impl Warrior {
 
     /// His speech bubble, over his head when he stands at `x` with his feet
     /// at `feet_y`. Drawn by the scene after everything else (#156), so no
-    /// flame, spark or flash covers what he says.
-    pub fn draw_speech(&self, c: &mut Canvas, x: f32, feet_y: f32, time: f32) {
+    /// flame, spark or flash covers what he says. Its bottom goes no lower
+    /// than `ceiling` (the anger meter's top, #615).
+    pub fn draw_speech(&self, c: &mut Canvas, x: f32, feet_y: f32, time: f32, ceiling: i32) {
         if let Some(b) = &self.bubble {
-            draw_bubble(c, x.round() as i32 + WIDTH / 2, self.body_top(feet_y, time) - 8, &b.text);
+            draw_bubble(c, x.round() as i32 + WIDTH / 2, (self.body_top(feet_y, time) - 8).min(ceiling), &b.text);
         }
     }
 

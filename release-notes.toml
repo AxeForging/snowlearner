@@ -32,6 +32,7 @@ improvement = [
 ]
 fix = [
   { pt-BR = "A bolinha não cobre mais o fim da linha de metas no canto da tela.", en = "The orb no longer covers the end of the goal line in the corner." },
+  { pt-BR = "Quando um deles fala na hora da raiva, o balão não cobre mais a barrinha de raiva.", en = "When one of them speaks in anger, his bubble no longer covers the anger meter." },
 ]
 
 ["0.1.120"]
