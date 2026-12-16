@@ -26,6 +26,7 @@ Speech is recognized offline, on your machine. English, Spanish, Dutch or Brazil
 - 🎙️ **Listens like a patient teacher**: time to think, room to hesitate, judged by how it sounds.
 - 🔥 **Spells**: right answers cast fireballs, fire people, a sun, a comet; ignore the mage and it gets worse.
 - ⚔️ **A warrior** fights the frost mage's monsters, gives tips and skis down the snow.
+- 🧩 **Your own lessons**: `/snowlearner-lessons` in your agent interviews you and adds lessons on any theme.
 - 📈 **Progress and streak**: what you know, what you're learning, what comes next.
 - 🌎 Speaks **Portuguese or English** as your own language; voices from your OS or a TTS server.
 

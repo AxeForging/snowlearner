@@ -31,6 +31,9 @@ improvement = [
   { pt-BR = "Lições suas novas aparecem num cartão: \"Praticar agora\" começa por elas.", en = "New lessons of your own show on a card: \"Practice now\" starts with them." },
   { pt-BR = "Depois, \"Meus temas\" devolve os temas que você tinha marcado.", en = "Then \"My topics\" gives back the topics you had ticked." },
   { pt-BR = "A lição de um conjunto seu mostra o nome dele no canto da legenda.", en = "A lesson from one of your sets shows its name in the caption's corner." },
+  # lesson-set skill (#621)
+  { pt-BR = "Digite /snowlearner-lessons no seu agente: ele pergunta o que você quer aprender e cria as lições.", en = "Type /snowlearner-lessons in your agent: it asks what you want to learn and makes the lessons." },
+  { pt-BR = "Sem tema? Mostre suas anotações e ele sugere lições a partir delas.", en = "No theme? Show it your notes and it suggests lessons from them." },
 ]
 fix = [
   { pt-BR = "Na raiva, a marca do guerreiro agora aparece do lado para onde ele olha.", en = "When angry, the warrior's mark now shows on the side he faces." },
