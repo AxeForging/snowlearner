@@ -643,7 +643,8 @@ impl Warrior {
             c.set(sx + 1, feet_y as i32 - 5, hex(0xfff4b0));
         }
         if self.act == Act::Anger {
-            super::duel::draw_anger(c, if flip { x + WIDTH + 2 } else { x - 3 }, body_top - 1, self.t, self.anger);
+            // On the side he faces, where his anger is aimed (#610).
+            super::duel::draw_anger(c, if flip { x - 3 } else { x + WIDTH + 2 }, body_top - 1, self.t, self.anger);
         }
         if frozen || self.shell > 0.0 {
             // Ice block around the statue; the shell of a duel closes from the snow up.
@@ -939,6 +940,32 @@ mod tests {
             }
         }
         out
+    }
+
+    #[test]
+    fn the_mark_of_anger_is_on_the_side_he_faces() {
+        // The two drawings differ only in the mark (same stop, same time), so the
+        // pixels that differ are the mark's.
+        let marks = |dir: f32| {
+            let shot = |anger: f32| {
+                let mut w = Warrior::new(40.0);
+                (w.dir, w.act, w.anger) = (dir, Act::Anger, anger);
+                let mut c = Canvas::new(80, 60);
+                w.draw(&mut c, 50.0, 0.0);
+                c
+            };
+            let (low, high) = (shot(0.0), shot(1.0));
+            let xs: Vec<i32> = (0..80)
+                .flat_map(|x| (0..60).map(move |y| (x, y)))
+                .filter(|&(x, y)| low.get(x, y) != high.get(x, y))
+                .map(|(x, _)| x)
+                .collect();
+            assert!(!xs.is_empty(), "no mark drawn facing {dir}");
+            xs.iter().sum::<i32>() as f32 / xs.len() as f32
+        };
+        let middle = 40.0 + WIDTH as f32 / 2.0;
+        assert!(marks(-1.0) < middle, "facing left, the mark is behind his head");
+        assert!(marks(1.0) > middle, "facing right, the mark is behind his head");
     }
 
     #[test]

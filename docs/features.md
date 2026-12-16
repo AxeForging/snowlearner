@@ -98,6 +98,8 @@ sore?", "Mind the floor, huh."), the loser has his excuse ("I didn't forget.", "
 Those lines follow the same rule as their other ones: only while you are away from mouse and
 keyboard, at most two between duels. The meter and the mark show while you work too.
 
+![the warrior and the frost mage stop in anger: the meter shows three of five segments and a red mark grows by each face](img/truce.webp)
+
 When the anger is full, the next time both are free and near each other they fight again. No duel
 comes before 20 minutes have passed since the last one, and the anger is full only a few minutes
 after that; until it is, the meter stops one segment short, so a full meter means the fight is next.

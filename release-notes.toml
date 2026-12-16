@@ -28,6 +28,7 @@ improvement = [
   { pt-BR = "A barrinha de raiva sobe aos poucos até o próximo duelo e só enche quando a briga vem.", en = "The anger meter now climbs slowly until the next duel and fills only when they are about to fight." },
 ]
 fix = [
+  { pt-BR = "Na raiva, a marca do guerreiro agora aparece do lado para onde ele olha.", en = "When angry, the warrior's mark now shows on the side he faces." },
   { pt-BR = "Sem permissão para gravar na pasta, a atualização avisa antes de baixar.", en = "If the app's folder is read-only, the update says so before downloading." },
   { pt-BR = "No Linux, a bolinha não toma mais o teclado ao abrir o app.", en = "On Linux, the orb no longer takes the keyboard at start." },
 ]

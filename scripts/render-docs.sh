@@ -42,9 +42,9 @@ animate() { # frames-prefix name
   echo "docs/img/$2.webp ($(du -h "docs/img/$2.webp" | cut -f1))"
 }
 
-clip() { # name scenario seconds-before frames level
+clip() { # name scenario seconds-before frames level [seed, 11 by default]
   wanted "$1" || return 0
-  "$bin" --level "$5" snapshot "$tmp/$1.png" --scenario "$2" --seconds "$3" --frames "$4" --fps 15 --scale 2 --seed 11 >/dev/null
+  "$bin" --level "$5" snapshot "$tmp/$1.png" --scenario "$2" --seconds "$3" --frames "$4" --fps 15 --scale 2 --seed "${6:-11}" >/dev/null
   animate "$tmp/$1" "$1"
 }
 
@@ -77,6 +77,8 @@ overlay_clip overlay lesson 240 75 committed
 clip lesson lesson 120 75 committed
 clip fight fight 39 135 steady
 clip duel duel 0 330 steady
+# Seed 1: the mage's line does not cover the anger meter (#608); frames 10-33 show it.
+clip truce truce 0 60 steady 1
 clip snowstorm snowstorm 30 90 relentless
 clip comet comet 30 75 steady
 clip summon summon 30 75 steady
