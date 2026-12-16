@@ -2090,6 +2090,7 @@ impl Scene {
             _ => {}
         }
         self.warrior.sliding = matches!(ride, Ride::At(_));
+        self.warrior.run_speed = self.warrior_run.map_or(0.0, |r| r.speed());
         let wc = self.warrior.x + warrior::WIDTH as f32 / 2.0;
         let frozen = self.warrior.act == warrior::Act::Frozen;
         let mut bites = 0;

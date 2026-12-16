@@ -96,6 +96,10 @@ const LEGS_SIT: &[&str] = &["..PPPPPPPK.."];
 const LEGS_SKI: &[&str] = &[".PPPP..PPPP.", ".KKKK..KKKK.", "RRRRRRRRRRRR"];
 /// Skis stick out this far past the sprite in front (px).
 const SKI_TIP: i32 = 2;
+/// The ski behind the near one, in the shade (#659).
+const SKI_FAR: u32 = 0x8a3a12;
+/// The ski pole in his hands (#659).
+const POLE: u32 = 0xcfd6e0;
 
 pub const WIDTH: i32 = 12;
 pub const HEIGHT: i32 = 16;
@@ -175,6 +179,9 @@ pub struct Warrior {
     aim_up: bool,
     /// Sliding down a steep pile (set by the scene): crouched, no steps.
     pub sliding: bool,
+    /// How fast the run goes (px/s, set by the scene): the pole drags while
+    /// it is slow and is held back level once it is fast (#659).
+    pub run_speed: f32,
     /// Time left taking the sword off his back as a fight starts, and putting
     /// it back once it is over (#425).
     draw_t: f32,
@@ -300,6 +307,7 @@ impl Warrior {
             bow_t: 0.0,
             aim_up: false,
             sliding: false,
+            run_speed: 0.0,
             draw_t: 0.0,
             sheathe_t: 0.0,
             thrust_t: 0.0,
@@ -586,6 +594,9 @@ impl Warrior {
         let x = self.x.round() as i32 + shiver;
         let legs = self.legs();
         let body_top = self.body_top(feet_y, time);
+        if self.sliding {
+            self.draw_far_ski(c, x, feet_y.round() as i32 - 2, flip);
+        }
         if let Some(turns) = self.tumble_turns() {
             draw_turned(c, pal, x, feet_y.round() as i32, turns, flip);
             if matches!(self.act, Act::Knockback | Act::Knockdown) {
@@ -597,12 +608,7 @@ impl Warrior {
             c.sprite(legs, pal, x, body_top + UPPER.len() as i32, flip);
         }
         if self.sliding {
-            // The skis run on in front, tip turned up.
-            let ski = hex(0xc8561e);
-            let front = if flip { x - SKI_TIP } else { x + WIDTH };
-            let y = feet_y.round() as i32 - 1;
-            c.rect(front, y, SKI_TIP, 1, ski);
-            c.set(if flip { front - 1 } else { front + SKI_TIP }, y - 1, ski);
+            self.draw_skis(c, x, feet_y.round() as i32, flip);
         }
 
         // The sword is put away while the bow is out (#401); it comes off his
@@ -739,6 +745,41 @@ impl Warrior {
 }
 
 impl Warrior {
+    /// Column of the sprite `f` px forward of its back edge, mirrored when he
+    /// faces left.
+    fn fwd(x: i32, f: i32, flip: bool) -> i32 {
+        if flip { x + WIDTH - 1 - f } else { x + f }
+    }
+
+    /// The far ski (#659): one row above the near one, one column back, in
+    /// the shade, tip turned up. Drawn behind him; only what sticks out shows.
+    fn draw_far_ski(&self, c: &mut Canvas, x: i32, y: i32, flip: bool) {
+        let ski = hex(SKI_FAR);
+        for f in -1..WIDTH - 1 + SKI_TIP {
+            c.set(Self::fwd(x, f, flip), y, ski);
+        }
+        c.set(Self::fwd(x, WIDTH - 1 + SKI_TIP, flip), y - 1, ski);
+    }
+
+    /// The near ski's tip and the pole, over him (#659).
+    fn draw_skis(&self, c: &mut Canvas, x: i32, feet_y: i32, flip: bool) {
+        let ski = hex(0xc8561e);
+        let y = feet_y - 1;
+        for f in WIDTH..WIDTH + SKI_TIP {
+            c.set(Self::fwd(x, f, flip), y, ski);
+        }
+        c.set(Self::fwd(x, WIDTH + SKI_TIP, flip), y - 1, ski);
+        // The pole runs from the front hand toward the back: its tip near the
+        // snow while the run is slow, level once it is fast.
+        let (hand_f, hand_y) = (WIDTH - 2, feet_y - 7);
+        let (tip_f, tip_y) = if self.run_speed < super::slide::V_MAX / 2.0 { (-4, feet_y - 2) } else { (-6, hand_y) };
+        let pole = hex(POLE);
+        for f in tip_f..=hand_f {
+            let t = (hand_f - f) as f32 / (hand_f - tip_f) as f32;
+            c.set(Self::fwd(x, f, flip), hand_y + ((tip_y - hand_y) as f32 * t).round() as i32, pole);
+        }
+    }
+
     /// The sword in the hand at (`hand_x`, `hand_y`): raised between swings;
     /// on a swing it sweeps down to the front behind a fading trail (#386).
     fn draw_sword(&self, c: &mut Canvas, hand_x: i32, hand_y: i32, flip: bool) {
@@ -931,6 +972,7 @@ pub fn draw_bubble(c: &mut Canvas, anchor_x: i32, bottom_y: i32, text: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::scene::slide;
 
     fn run(w: &mut Warrior, seconds: f32, freeze: f32, near_fire: bool) -> Vec<Event> {
         let mut out = Vec::new();
@@ -1225,6 +1267,69 @@ mod tests {
         w.draw(&mut c, 30.0, 0.0);
         assert!(c.bytes().chunks(4).all(|p| p[3] == 0 || p[3] == 255), "1-bit alpha");
         assert!(c.opaque_in(20 + WIDTH, 28, SKI_TIP + 1, 2) >= 2, "the ski sticks out in front");
+    }
+
+    /// A sliding warrior at x = 20, feet at 30, on a 60 x 40 canvas.
+    fn skiing(speed: f32, dir: f32) -> Canvas {
+        let mut w = Warrior::new(20.0);
+        w.dir = dir;
+        w.sliding = true;
+        w.run_speed = speed;
+        let mut c = Canvas::new(60, 40);
+        w.draw(&mut c, 30.0, 0.0);
+        c
+    }
+
+    fn at(c: &Canvas, x: i32, y: i32) -> [u8; 4] {
+        let i = (y as usize * 60 + x as usize) * 4;
+        c.bytes()[i..i + 4].try_into().unwrap()
+    }
+
+    #[test]
+    fn two_skis_show_two_rows_each_with_its_tip_turned_up() {
+        let c = skiing(10.0, 1.0);
+        let (near, far) = ([0xc8, 0x56, 0x1e, 255], [0x8a, 0x3a, 0x12, 255]);
+        // Near ski: row 29 past his boots, tip up one row; far ski a row higher, a column back.
+        assert_eq!(at(&c, 20 + WIDTH, 29), near);
+        assert_eq!(at(&c, 20 + WIDTH + SKI_TIP, 28), near, "near tip up");
+        assert_eq!(at(&c, 20 + WIDTH, 28), far, "far ski one row higher");
+        assert_eq!(at(&c, 20 + WIDTH + SKI_TIP - 1, 27), far, "far tip up");
+        assert_eq!(at(&c, 19, 28), far, "far ski one column further back");
+    }
+
+    #[test]
+    fn a_slow_pole_drags_near_the_snow_and_a_fast_one_is_held_back_level() {
+        let pole = [0xcf, 0xd6, 0xe0, 255];
+        let lowest = |c: &Canvas| (0..40).filter(|&y| (0..60).any(|x| at(c, x, y) == pole)).max();
+        let highest = |c: &Canvas| (0..40).filter(|&y| (0..60).any(|x| at(c, x, y) == pole)).min();
+        let slow = skiing(slide::V_MAX / 2.0 - 1.0, 1.0);
+        assert!(lowest(&slow).unwrap() >= 30 - 2 - 1, "tip within 2 rows of the snow (row 30)");
+        let fast = skiing(slide::V_MAX / 2.0, 1.0);
+        assert_eq!(lowest(&fast), highest(&fast), "level: one row");
+        assert_eq!(at(&slow, 20 + WIDTH - 2, 23), pole, "from his hand");
+        assert_eq!(at(&fast, 20 + WIDTH - 2, 23), pole, "from his hand");
+        assert!((0..20).any(|x| at(&slow, x, 28) == pole), "slow: it trails behind him");
+    }
+
+    #[test]
+    fn facing_left_the_skis_and_the_pole_mirror_facing_right() {
+        for speed in [10.0, slide::V_MAX] {
+            let (r, l) = (skiing(speed, 1.0), skiing(speed, -1.0));
+            let pole = [0xcf, 0xd6, 0xe0, 255];
+            for y in 0..40 {
+                for x in 10..40 {
+                    let m = at(&r, x, y);
+                    // the sprite is 12 wide: x -> 2 * 20 + WIDTH - 1 - x
+                    let mirrored = at(&l, 2 * 20 + WIDTH - 1 - x, y);
+                    if [m, mirrored].contains(&pole)
+                        || m[3] == 255 && (m[..3] == [0xc8, 0x56, 0x1e] || m[..3] == [0x8a, 0x3a, 0x12])
+                    {
+                        assert_eq!(m, mirrored, "({x},{y}) at speed {speed}");
+                    }
+                }
+            }
+            assert!(l.bytes().chunks(4).all(|p| p[3] == 0 || p[3] == 255), "1-bit alpha");
+        }
     }
 
     #[test]
