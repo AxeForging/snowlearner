@@ -635,8 +635,13 @@ impl Lesson {
         if p.set.is_none() || font::text_width(&full) <= TAG_MAX {
             return full;
         }
-        // A set's long title: its name matters more than the kind and the mode.
-        super::flashcard::cut(&topic, TAG_MAX)
+        // A set's long title: its name matters more than the kind and the mode, then more than
+        // the "your lessons" label; only a title too long even alone is cut.
+        if font::text_width(&topic) <= TAG_MAX {
+            return topic;
+        }
+        let title = p.set.as_deref().and_then(|id| self.deck.set_title(id)).unwrap_or_default();
+        super::flashcard::cut(title, TAG_MAX)
     }
 
     fn refresh_stats(&self, scene: &mut Scene) {
@@ -1984,18 +1989,31 @@ mod tests {
         assert!(font::text_width(&cap.tag) <= TAG_MAX, "the tag fits beside the status");
     }
 
-    #[test]
-    fn a_long_set_title_keeps_its_name_in_the_tag_and_still_fits() {
+    fn tag_for_set(title: &str) -> String {
         let mut deck = grown_deck();
-        let title = "Plantão de SRE e bancos de dados";
         deck.sets.push(crate::learn::deck::SetInfo { id: "sre-on-call".into(), title: title.into() });
         let mut f = fixture(true);
         f.lesson.set_deck(deck, &mut f.scene);
         f.lesson.set_options(|o| o.topics = vec!["plantão".into()], &mut f.scene);
         f.send(Input::Primary);
-        let tag = &f.scene.hud.caption.as_ref().unwrap().tag;
-        assert!(tag.starts_with("suas lições: Plantão de SRE"), "{tag}");
-        assert!(font::text_width(tag) <= TAG_MAX, "{tag}");
+        f.scene.hud.caption.as_ref().unwrap().tag.clone()
+    }
+
+    #[test]
+    fn a_long_set_title_shows_whole_when_it_fits_alone() {
+        // Seen live: "suas lições: Cozinha de restaura…". The name matters more than the label.
+        let title = "Cozinha de restaurante";
+        let tag = tag_for_set(title);
+        assert!(tag.contains(title) && !tag.contains('…'), "{tag}");
+        assert!(font::text_width(&tag) <= TAG_MAX, "{tag}");
+    }
+
+    #[test]
+    fn a_title_too_long_even_alone_is_cut_and_still_fits() {
+        let title = "Plantão de SRE e bancos de dados";
+        let tag = tag_for_set(title);
+        assert!(tag.starts_with("Plantão de SRE"), "{tag}");
+        assert!(font::text_width(&tag) <= TAG_MAX, "{tag}");
     }
 
     #[test]
