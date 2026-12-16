@@ -91,6 +91,24 @@ A curated built-in phrase that has to be long (a full address said as one block)
 `pack check` refuses a set with `oversize`. Prefer that to loosening a cap, and loosen a hard cap
 only when a whole level needs it, never tighten one (installed sets would be refused).
 
+## The clip of making your own lessons
+
+`docs/img/makelessons.webp` is the one README clip that is recorded, not rendered: it shows a real
+agent session of `/snowlearner-lessons`, which cannot be replayed. Nothing in it is real.
+
+1. A fake Claude Code folder: `scripts/lessons-clip/fake-sessions.py <dir>` writes three made-up
+   sessions; link your `.credentials.json` into `<dir>` so the agent can log in, and start it once
+   to pass its first screens. The skill then sees only those sessions.
+2. A fresh `SNOWLEARNER_HOME` (`ipc_port` of its own) and a project folder with the skill
+   (`snowlearner skill install --dir <project>/.claude/skills`).
+3. Record a 110x34 terminal: `asciinema rec -c 'claude …' interview.cast` with
+   `CLAUDE_CONFIG_DIR=<dir>`, and answer like a person (typing pauses, one typed answer).
+4. The app on a hidden display (`Xvfb :97`, `DISPLAY=:97`), so no real screen is filmed: shots of
+   the card and of a lesson from the set, composited over `scripts/docs-backdrop.html`.
+5. `scripts/lessons-clip/make.sh <interview.cast> <card.png> <listen.png> <speak.png>`. The parts
+   in `scripts/lessons-clip/cut.py` fit the recording they were cut from: a new recording needs
+   new ones.
+
 ## Release notes
 
 `release-notes.toml` has what changed in each version, in Portuguese and in English. It is inside the
