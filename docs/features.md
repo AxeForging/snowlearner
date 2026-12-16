@@ -235,6 +235,7 @@ one native language, and goes through the same path as everything else: single w
 ```sh
 snowlearner pack check sre.toml     # what is wrong, lesson by lesson; nothing is installed
 snowlearner pack add sre.toml       # check and add it; the running app shows it at once
+snowlearner pack add https://…/sre.toml  # the same from a link: https only, up to 512 KB
 snowlearner pack list               # your sets, how many lessons per level, unfinished interviews
 snowlearner pack remove sre-on-call # delete it; your progress is kept if it comes back
 ```

@@ -47,3 +47,13 @@ meaning = "…"
   (the path never gives a beginner phrases first).
 - A set for another learned language is left for that deck, without a note.
 - Sets load in file-name order; a broken one never stops the deck or the other sets.
+
+## From a link (#624)
+`pack add <https-url>` downloads the set and then treats it like a file: the same check, the
+same `--replace` rule, and the title, languages and lesson count shown before it is installed.
+The text is data only. The download is refused when the link is not https (including any
+redirect), redirects more than 3 times, is over 512 KB, or points to this machine or the local
+network (localhost names; private, loopback, link-local, shared and unspecified addresses, IPv4
+and IPv6, checked on what the name resolves to at every hop). The client resolves the name
+again to connect, so a name that changes its answer in between is not caught. Debug builds
+read `SNOWLEARNER_TEST_LOCAL_LINKS=1` so tests can serve a set locally; release builds ignore it.
