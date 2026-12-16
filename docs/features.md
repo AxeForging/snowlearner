@@ -90,16 +90,18 @@ He lies in the snow for a moment and gets up. A duel lasts 14 to 20 seconds.
 Then they **part**: the mage turns his back and the warrior walks about 100 px the other way. From then
 on their **anger builds**. It starts empty after each duel and fills by itself in 25 minutes; each time
 they come near before that, they stop for a moment, one shakes his sword and the other his staff, and
-the meeting adds a little more. During that stop a **meter of five segments** over their heads shows
-how angry they are, and the red mark by each face grows in three sizes with it. Now and then one of
-them has something to say, and it depends on **who won the last duel**: the winner teases ("Still
+the meeting adds a tiny bit more (0.0015 of the full anger), so the time sets the pace and the meter
+keeps climbing through the whole truce: its fourth segment lights only after about 14 minutes.
+During that stop a **meter of five segments** over their heads shows how angry they are, and the
+red mark by each face grows in three sizes with it. Now and then one of them has something to say, and it depends on **who won the last duel**: the winner teases ("Still
 sore?", "Mind the floor, huh."), the loser has his excuse ("I didn't forget.", "I let you win.").
 Those lines follow the same rule as their other ones: only while you are away from mouse and
 keyboard, at most two between duels. The meter and the mark show while you work too.
 
-When the anger is full, the next time both are free and near each other they fight again. It never
-fills before 20 minutes have passed since the last duel (until then the meter stops one segment
-short), so an hour holds two or three duels and never more than a minute of fighting. The first
+When the anger is full, the next time both are free and near each other they fight again. No duel
+comes before 20 minutes have passed since the last one, and the anger is full only a few minutes
+after that; until it is, the meter stops one segment short, so a full meter means the fight is next.
+An hour holds up to three duels and never more than a minute of fighting. The first
 duel after the app starts comes 2 to 4 minutes in.
 
 It is only a show. It adds no snow and melts none, the mage's ice still comes, losing costs the

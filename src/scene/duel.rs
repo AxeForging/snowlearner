@@ -34,14 +34,19 @@ const FIRST_S: (f32, f32) = (2.0 * 60.0, 4.0 * 60.0);
 /// meeting (s); each angry meeting adds `MEETING`. Full, the next meeting
 /// where both are free is a duel (#600).
 const FILL_S: f32 = 25.0 * 60.0;
-const MEETING: f32 = 0.08;
+/// Design judgment (#609, game-designer): small enough that the time sets the
+/// pace, so the meter lights its 4th segment no sooner than 70% of `FLOOR_S`
+/// on the mean even on 480x270, where they meet about 80 times an hour; a
+/// truce's meetings add only about 0.03. The same on every screen width.
+const MEETING: f32 = 0.0015;
 /// No duel sooner than this after the previous one (s), however angry they
 /// are. A duel lasts up to `LONGEST_S`, so an hour holds no more than three
 /// (#599): never more than a minute of fighting an hour. #600 asked for 8 min;
 /// with duels of 17 s that let 4 an hour through, over the minute.
 const FLOOR_S: f32 = 20.0 * 60.0;
-/// Until the floor the anger shows at most this: the meter one segment short
-/// of full, so a full meter always means the next free meeting is a duel.
+/// Until the floor is over and the anger full, it shows at most this: the
+/// meter one segment short of full, so a full meter always means the next
+/// free meeting is a duel (#609: the anger now fills after the floor).
 const ALMOST: f32 = 0.8;
 /// No duel for this long after a lesson (s).
 const LESSON_CALM_S: f32 = 60.0;
@@ -430,9 +435,10 @@ impl Duel {
         };
     }
 
-    /// How angry they show: up to `ALMOST` until the floor is over.
+    /// How angry they show: up to `ALMOST` until the next free meeting is a
+    /// duel, the floor over and the anger full.
     pub fn level(&self) -> f32 {
-        if self.truce > 0.0 { self.anger.min(ALMOST) } else { self.anger }
+        if self.truce <= 0.0 && self.anger >= 1.0 { self.anger } else { self.anger.min(ALMOST) }
     }
 
     /// The two belong to the duel: fighting, or stopped in anger. The scene
@@ -508,6 +514,7 @@ impl Duel {
         surface: impl Fn(f32) -> f32,
         span: (f32, f32),
     ) -> Option<Who> {
+        let level = self.level();
         match &mut self.state {
             State::Truce => None,
             State::Anger(t, at) => {
@@ -516,7 +523,6 @@ impl Duel {
                 (mage.dir, warrior.dir) = (side, -side);
                 mage.pose(mage::Act::Anger, *t);
                 warrior.pose(warrior::Act::Anger);
-                let level = if self.truce > 0.0 { self.anger.min(ALMOST) } else { self.anger };
                 (mage.anger, warrior.anger) = (level, level);
                 let (mc, wc) = (mage_center(mage), warrior_center(warrior));
                 let heads =
@@ -1725,19 +1731,20 @@ mod tests {
     }
 
     #[test]
-    fn each_angry_meeting_adds_0_08() {
+    fn each_angry_meeting_adds_0_0015() {
         let mut d = after_a_duel(2, Some(Who::Warrior));
         for n in 1..=5 {
             assert_eq!(meet_again(&mut d), Some(Meeting::Anger));
-            assert!((d.anger - 0.08 * n as f32).abs() < 1e-5, "{} after {n} meetings", d.anger);
+            assert!((d.anger - 0.0015 * n as f32).abs() < 1e-6, "{} after {n} meetings", d.anger);
         }
     }
 
     #[test]
     fn no_duel_starts_sooner_than_the_floor_and_till_then_the_meter_stays_one_segment_short() {
         for seed in 0..5 {
-            // They meet every 30 s: the meetings alone fill it long before the floor.
-            let (mut d, mut t) = (after_a_duel(seed, Some(Who::Mage)), 0.0);
+            // They meet every 30 s: the anger is not full yet when the floor
+            // ends, and till it is the meter stays one segment short (#609).
+            let (mut d, mut t, mut full_at) = (after_a_duel(seed, Some(Who::Mage)), 0.0, None);
             loop {
                 let met = meet_again(&mut d);
                 if met == Some(Meeting::Duel) {
@@ -1752,9 +1759,16 @@ mod tests {
                     d.wait(1.0, false);
                 }
                 t += 30.0;
+                if d.anger >= 1.0 {
+                    full_at.get_or_insert(t);
+                }
             }
             assert!(t >= FLOOR_S, "a duel {t} s after the previous one");
-            assert!(t < FLOOR_S + 30.0, "and at the first meeting after the floor: {t} s");
+            assert_eq!(
+                Some(t),
+                full_at.map(|f: f32| f.max(FLOOR_S)),
+                "at the first meeting once full and past the floor"
+            );
         }
     }
 
@@ -1962,6 +1976,13 @@ mod tests {
         angry: u32,
         /// Seconds of fighting.
         fight: f32,
+        /// For each truce whose meter got to its last segment this hour: the
+        /// seconds after the duel at which 1, 2, 3 and 4 segments were lit (#609).
+        meter: Vec<[f32; SEGMENTS - 1]>,
+        /// Angry stops with the meter already full before they met (#609: a
+        /// full meter means the next free meeting is a duel). The meeting
+        /// that fills it shows it full, and the next one is the duel.
+        full_stops: u32,
     }
 
     /// `hours` hours on a `w`x`h` screen nobody practices at: each hour, and
@@ -1972,15 +1993,40 @@ mod tests {
             s.duel.truce = f32::MAX;
         }
         let (mut each, mut fight, mut sum, n) = (Vec::new(), 0.0, 0.0, hours * 36_000);
+        let (mut meter, mut full_stops, mut was, mut full) = (Vec::new(), 0, (false, false), false);
+        // Seconds since the last duel ended, and when each segment was first lit.
+        let mut truce: Option<(f32, [f32; SEGMENTS - 1])> = None;
         for i in 1..=n {
             s.step(0.1);
-            fight += if s.duel.fighting() { 0.1 } else { 0.0 };
+            let (fighting, angry) = (s.duel.fighting(), s.duel.on() && !s.duel.fighting());
+            fight += if fighting { 0.1 } else { 0.0 };
             sum += f64::from(s.snow.mean());
+            if was.0 && !fighting {
+                truce = Some((0.0, [f32::MAX; SEGMENTS - 1]));
+            } else if fighting {
+                truce = None;
+            }
+            if let Some((t, lit)) = &mut truce {
+                *t += 0.1;
+                for at in lit.iter_mut().take(segments(s.duel.level())) {
+                    *at = at.min(*t);
+                }
+                if lit[SEGMENTS - 2] < f32::MAX {
+                    meter.push(*lit);
+                    truce = None;
+                }
+            }
+            if angry && !was.1 && full {
+                full_stops += 1;
+            }
+            (was, full) = ((fighting, angry), segments(s.duel.level()) == SEGMENTS);
             if i % 36_000 == 0 {
                 each.push(Hour {
                     duels: std::mem::take(&mut s.tally.duels),
                     angry: std::mem::take(&mut s.tally.angry),
                     fight: std::mem::take(&mut fight),
+                    meter: std::mem::take(&mut meter),
+                    full_stops: std::mem::take(&mut full_stops),
                 });
             }
         }
@@ -2019,6 +2065,35 @@ mod tests {
         }
     }
 
+    /// The seconds after a duel at which 1, 2, 3 and 4 segments were lit, on
+    /// the mean of every truce of `runs`, and how many truces.
+    fn meter_climb(runs: &[(Vec<Hour>, f32)]) -> ([f32; SEGMENTS - 1], usize) {
+        let all: Vec<_> = runs.iter().flat_map(|r| r.0.iter().flat_map(|h| h.meter.iter())).collect();
+        let mut mean = [0.0; SEGMENTS - 1];
+        for lit in &all {
+            for (m, t) in mean.iter_mut().zip(lit.iter()) {
+                *m += t / all.len() as f32;
+            }
+        }
+        (mean, all.len())
+    }
+
+    #[test]
+    fn the_meter_climbs_through_the_whole_truce() {
+        // #609: 4 of 5 segments no sooner than 70% of the floor, on the mean.
+        // The smaller screen has the most meetings, so the quickest climb.
+        for ((w, h), levels) in [((480, 270), &LEVELS[..]), ((960, 540), &LEVELS[1..2])] {
+            for &c in levels {
+                let runs = sweep(3, |seed| hours(w, h, c, seed, 1, true));
+                let (mean, truces) = meter_climb(&runs);
+                assert!(truces > 0, "{c:?} on {w}x{h}: no truce got there");
+                assert!(mean[SEGMENTS - 2] >= 0.7 * FLOOR_S, "{c:?} on {w}x{h}: 4 segments at {mean:?} s");
+                let full: u32 = runs.iter().flat_map(|r| r.0.iter().map(|h| h.full_stops)).sum();
+                assert_eq!(full, 0, "{c:?} on {w}x{h}: a full meter with no duel");
+            }
+        }
+    }
+
     /// Duels an hour, and the mean pile with them against without (#495).
     /// `cargo test --release --lib duel_rates -- --ignored --nocapture`
     #[test]
@@ -2040,6 +2115,19 @@ mod tests {
                     (m, var.sqrt() / m, (var / n).sqrt() / m)
                 };
                 let (a, b) = (mean(&with), mean(&without));
+                let (climb, truces) = meter_climb(&with);
+                let full: u32 = with.iter().flat_map(|r| r.0.iter().map(|h| h.full_stops)).sum();
+                println!(
+                    "{w}x{h} {c:?}: meter 1/2/3/4 segments at {:.0}/{:.0}/{:.0}/{:.0} s = {:.0}/{:.0}/{:.0}/{:.0}% of the floor ({truces} truces); full meters with no duel {full}",
+                    climb[0],
+                    climb[1],
+                    climb[2],
+                    climb[3],
+                    climb[0] / FLOOR_S * 100.0,
+                    climb[1] / FLOOR_S * 100.0,
+                    climb[2] / FLOOR_S * 100.0,
+                    climb[3] / FLOOR_S * 100.0,
+                );
                 println!(
                     "{w}x{h} {c:?}: fighting s/h mean {:.1}, max {:.1}; duels/h mean {:.2}, min {}, max {}; angry meetings/h mean {:.1}, max {}; pile {:.2} px with, {:.2} without: {:+.2}% (se {:.2}%, one seed sd {:.1}%)",
                     fight.iter().sum::<f32>() / fight.len() as f32,
