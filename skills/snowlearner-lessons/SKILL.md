@@ -12,8 +12,9 @@ a file, never sees TOML, ids or paths, and never needs to know the word "pack". 
 
 ## Rules for every step
 
-- Talk in the learner's **native** language (`native` from `pack context`: `pt-BR` or `en`).
-  Lesson text in the target language stays in the target language.
+- Talk in the learner's **native** language (`native` from `pack context`: `pt-BR` or `en`),
+  **every line you write to them**, including short status lines between steps ("Instalando…",
+  "Pronto"). Lesson text in the target language stays in the target language.
 - Ask **one question at a time**. When there is a choice, offer it as options (use your
   ask-question tool if you have one), plus a free answer.
 - At most **8 interview questions** in total. Never ask what `pack context` already says
@@ -98,6 +99,10 @@ Then:
 - possible duplicates, marked on their line ("≈ already in the app: …" or "≈ lesson 3"). Compare
   against the topic names and your own list.
 
+**Put the whole list inside the question** that offers the choices (the question text itself),
+never only in a message before it: agents may fold earlier messages away, and the learner must
+see every lesson they are confirming. After each change, ask again with the updated list.
+
 Offer four choices: **Create these · Change some · Remove some · Add more**. Loop until they pick
 "Create these". Nothing is installed before that. Save the list to the draft after every round.
 
@@ -172,9 +177,12 @@ After `pack add`, ask whether they want another batch.
 - **Yes:** go back to step 3 with the same set. Add the new lessons to the same file, check it and
   add it with `snowlearner pack add <file> --replace` (without `--replace` an installed set is
   never overwritten). Their progress is kept.
-- **No:** tell them how to share it, in one line they can copy:
-  `snowlearner pack add <path that pack add printed>`. Anyone learning the same language from the
-  same native language can run it, or ask their own agent to add the file.
+- **No:** tell them how to share it, in their language, in two steps:
+  1. send the file (the path `pack add` printed) to the other person: chat, email, a shared folder;
+  2. they save it and run `snowlearner pack add <where they saved it>`, or ask their own agent to
+     add it.
+
+  It works for anyone learning the same language from the same native language.
 
 ## Drafts
 
