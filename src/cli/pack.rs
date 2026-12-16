@@ -361,6 +361,7 @@ pub(super) fn message(f: &Finding, n: Native) -> String {
         Issue::MissingLevel => T::PackMissingLevel.get(n).to_string(),
         Issue::OverCap(o) => T::PackOverCap.fill(n, &[&field_noun(o.field, n), &o.words, &level, &o.cap]),
         Issue::Glyphs { field } => T::PackGlyphs.fill(n, &[field]),
+        Issue::Oversize => T::PackOversize.get(n).to_string(),
         Issue::ForAnotherNative(x) => T::PackForAnotherNative.fill(n, &[&language_name(n, x)]),
         Issue::ForAnotherLanguage(x) => T::PackForAnotherLanguage.fill(n, &[&language_name(n, x)]),
         Issue::DuplicateInSet => T::PackDuplicateInSet.get(n).to_string(),

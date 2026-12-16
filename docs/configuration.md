@@ -13,6 +13,8 @@ commitment = "steady"    # chill | steady | committed | relentless
 practice = "auto"        # auto | repeat | recall
 exercise = "phrases"     # phrases | questions (asked in the language, spaced like flashcards)
 topics = []              # [] = all, or e.g. ["trabalho", "viagem"] (old `topic = "x"` still works)
+practicing_set = ""      # the lesson set "Practice now" ticked alone; "" = none (the card of new lessons)
+topics_before_set = []   # your topics from before it, given back by "Back to my topics"
 max_level = "B2"         # PRE-A1 | A1..C2
 daily_goal = 10
 listen_seconds = 6.0     # time to start answering (recall and the help card get +4)

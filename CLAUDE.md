@@ -10,10 +10,12 @@ src/
   lib.rs             module list only
   cli/               mod.rs = clap definitions, commands.rs = subcommand bodies,
                      pack.rs = `snowlearner pack …` (the learner's lesson sets)
+                     skill.rs = `snowlearner skill install` (writes the embedded /snowlearner-lessons skill)
   app/               mod.rs = winit loop + windows (main, orb, panel), lesson.rs = lesson state
                      machine (pure), menu.rs = control panel (pure), ambient.rs = the ambient listening
                      sign (pure), flashcard.rs = the word card: its faces, buttons and drawing (pure),
                      whats_new.rs = the card of what changed in a new version (pure),
+                     lessons_card.rs = the card of new lessons: Practice now / My topics (pure),
                      release_notes.rs = release-notes.toml: which notes are due, the GitHub text (pure),
                      update_notice.rs = the notice of a newer version and the days it stays away (pure),
                      platform.rs = session decisions
@@ -78,6 +80,8 @@ decks/pt.basics.toml first Brazilian Portuguese words + chunks, written for Engl
 decks/i18n/<deck>.<native>  translation overlay keyed by `say` (meaning, situation, tip, cue)
                      bringing a deck to another native: es.en/ and nl.en/ mirror decks/es/ and
                      decks/nl/ theme by theme; es.basics.en.toml and nl.basics.en.toml are one file
+skills/snowlearner-lessons/SKILL.md  the agent skill that interviews the learner and writes a lesson
+                     set; embedded in the binary, its commands checked against the CLI (cli/skill.rs)
 release-notes.toml   what changed in each version, told to the learner (pt-BR and en): the card of
                      a new version and the text of its GitHub release
 tests/docs.rs        README size, first screen, links and clips (#442)

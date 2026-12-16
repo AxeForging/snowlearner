@@ -117,6 +117,10 @@ pub struct Settings {
     /// single `topic = "x"` still loads as `["x"]`.
     #[serde(alias = "topic", deserialize_with = "one_or_many")]
     pub topics: Vec<String>,
+    /// While a lesson set is practiced alone (#622): its title, and the
+    /// topics ticked before "Practice now", given back by "Back to my topics".
+    pub practicing_set: String,
+    pub topics_before_set: Vec<String>,
     /// Highest CEFR level to practice: A1 A2 B1 B2 C1 C2.
     pub max_level: String,
     /// Phrases per day you aim for.
@@ -185,6 +189,8 @@ impl Default for Settings {
             exercise: Exercise::Phrases,
             answer: Answer::All,
             topics: Vec::new(),
+            practicing_set: String::new(),
+            topics_before_set: Vec::new(),
             max_level: "B2".into(),
             daily_goal: 10,
             keep_recordings: false,
@@ -257,6 +263,7 @@ const HEADER: &str = "# snowlearner config (also editable live: `snowlearner men
     # pixel_scale: size of the characters, 1..12 screen pixels per art pixel; 0 = by the screen\n\
     # answer: all | short | complete | polished    exercise: phrases | questions\n\
     # topics: [] for all, or e.g. [\"trabalho\", \"viagem\"]    max_level: PRE-A1, A1..C2\n\
+    # practicing_set, topics_before_set: kept by the card of new lessons while you practice them alone\n\
     # keep_recordings: true keeps your last 20 answers as WAV in the log's folder (diagnostics)\n\
     # replay_voice: true plays your answer back when you get it right (kept in memory only)\n\
     # sound_effects: false silences the effects: the spell's hit, the warrior's strike and arrows, slides (on by default)\n\
@@ -407,6 +414,26 @@ impl Settings {
             &self.tts_command,
             &self.speaker,
         )
+    }
+
+    /// "Practice now" (#622): only `topics` ticked, the learner's own kept to
+    /// give back. Practicing another set first keeps the topics from before
+    /// both, never the first set's.
+    pub fn practice_set(&mut self, title: &str, topics: Vec<String>) {
+        if self.practicing_set.is_empty() {
+            self.topics_before_set = std::mem::take(&mut self.topics);
+        }
+        self.practicing_set = title.to_string();
+        self.topics = topics;
+    }
+
+    /// "Back to my topics" (#622): the topics ticked before, exactly.
+    pub fn back_to_my_topics(&mut self) {
+        if self.practicing_set.is_empty() {
+            return;
+        }
+        self.topics = std::mem::take(&mut self.topics_before_set);
+        self.practicing_set.clear();
     }
 
     /// Persists the current settings (used by the in-app menu).
@@ -604,6 +631,42 @@ mod tests {
         assert!(std::fs::read_to_string(&p).unwrap().contains("topics = ["), "saved under the new key");
         s.max_level = "nope".into();
         assert!(s.save(&p).is_err(), "never persist an invalid config");
+    }
+
+    #[test]
+    fn practicing_a_set_then_going_back_gives_the_topics_back_exactly() {
+        let mut s = Settings { topics: vec!["trabalho".into(), "viagem".into()], ..Settings::default() };
+        s.practice_set("Plantão de SRE", vec!["plantão de sre".into()]);
+        assert_eq!(
+            (s.topics.clone(), s.practicing_set.as_str()),
+            (vec!["plantão de sre".to_string()], "Plantão de SRE")
+        );
+        s.practice_set("DBA", vec!["dba".into()]);
+        s.back_to_my_topics();
+        assert_eq!(s.topics, ["trabalho", "viagem"], "the learner's own, not the first set's");
+        assert!(s.practicing_set.is_empty() && s.topics_before_set.is_empty());
+        s.back_to_my_topics();
+        assert_eq!(s.topics, ["trabalho", "viagem"], "going back twice changes nothing");
+    }
+
+    #[test]
+    fn going_back_from_every_topic_gives_every_topic_back() {
+        let mut s = Settings::default();
+        s.practice_set("SRE", vec!["plantão de sre".into()]);
+        s.back_to_my_topics();
+        assert!(s.topics.is_empty(), "[] = every topic, as before");
+    }
+
+    #[test]
+    fn practicing_a_set_survives_a_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("config.toml");
+        let mut s = Settings { topics: vec!["viagem".into()], ..Settings::default() };
+        s.practice_set("SRE", vec!["plantão de sre".into()]);
+        s.save(&p).unwrap();
+        let mut again = Settings::load(&p).unwrap();
+        again.back_to_my_topics();
+        assert_eq!(again.topics, ["viagem"]);
     }
 
     #[test]
