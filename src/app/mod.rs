@@ -289,6 +289,7 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>, update_f
         hand_on: false,
         test_id: TEST_IDS,
         cursor: (0.0, 0.0),
+        scene_cursor: (0.0, 0.0),
         last: Instant::now(),
         next_frame: Instant::now(),
     };
@@ -638,6 +639,9 @@ struct App {
     /// When the PROGRESSO numbers were last read from the history.
     progress_at: Instant,
     cursor: (f64, f64),
+    /// Where the cursor last moved over the scene, in its pixels, on whichever
+    /// window of the row it was (#605): the main one or one beside it.
+    scene_cursor: (f32, f32),
     modifiers: Modifiers,
     /// The draggable magic orb (overlay mode; window mode draws it in-scene).
     orb: Option<Surface>,
@@ -750,9 +754,44 @@ impl App {
     /// Screen pixels inside the main window to scene pixels: past the slices
     /// left of the primary when the scene spans several monitors (#423).
     fn to_scene_xy(&self, (x, y): (f64, f64)) -> (f32, f32) {
-        let scale = self.main.as_ref().map(|m| m.scale).unwrap_or(1) as f64;
-        let left = self.strip.as_ref().map_or(0, |(_, p)| p.x0) as f32;
-        ((x / scale) as f32 + left, (y / scale) as f32)
+        let scale = self.main.as_ref().map(|m| m.scale).unwrap_or(1);
+        match &self.strip {
+            Some((strip, p)) => p.cursor_to_scene((x, y), scale, strip.h),
+            None => ((x / scale as f64) as f32, (y / scale as f64) as f32),
+        }
+    }
+
+    /// The cursor moved over the scene, on the main window or one beside it.
+    fn scene_cursor_moved(&mut self, (x, y): (f32, f32)) {
+        self.scene_cursor = (x, y);
+        self.orb_hover = self.scene.as_ref().is_some_and(|sc| sc.orb_at(x, y));
+        if self.hand_on
+            && let Some(scene) = &mut self.scene
+        {
+            scene.hand_move(x, y);
+        }
+    }
+
+    /// A button pressed on the scene, where the cursor last moved.
+    fn scene_press(&mut self, button: MouseButton) {
+        let (x, y) = self.scene_cursor;
+        // The orb wins over the hand and the snow: always reachable.
+        let on_orb = self.scene.as_ref().is_some_and(|s| s.orb_at(x, y));
+        match (button, on_orb) {
+            (MouseButton::Left, true) => self.orb_click(),
+            (MouseButton::Right, true) => self.toggle_pause(),
+            (MouseButton::Left, false) if self.hand_on => {
+                if let Some(scene) = &mut self.scene {
+                    scene.grab_at(x, y);
+                }
+            }
+            (MouseButton::Left, false) => {
+                if let Some(scene) = &mut self.scene {
+                    scene.poke(x, y);
+                }
+            }
+            _ => {}
+        }
     }
 
     /// One click-through window per monitor beside the primary (#423),
@@ -766,7 +805,9 @@ impl App {
                 eprintln!("could not open the scene on the monitor at {},{}", rect.x, rect.y);
                 continue;
             };
-            let _ = window.set_cursor_hittest(false);
+            // Click-through, unless the magic hand is already on (#605).
+            let _ = window.set_cursor_hittest(self.hand_on);
+            window.set_cursor_visible(!self.hand_on);
             let screen = match Screen::new(window.clone(), true) {
                 Ok(s) if s.transparent() => s,
                 Ok(_) => {
@@ -1485,7 +1526,13 @@ impl App {
             }
             main.window.set_cursor_visible(!want);
         }
-        let (x, y) = self.to_scene_xy(self.cursor);
+        // The monitors beside the main one take the mouse only with the hand
+        // on, and the same switch gives it back on all of them (#605).
+        for b in &self.beside {
+            let _ = b.surface.window.set_cursor_hittest(want);
+            b.surface.window.set_cursor_visible(!want);
+        }
+        let (x, y) = self.scene_cursor;
         if let Some(scene) = &mut self.scene {
             scene.set_hand(want);
             if want {
@@ -2326,6 +2373,22 @@ impl ApplicationHandler<UserEvent> for App {
                 WindowEvent::Focused(_) | WindowEvent::Occluded(false) | WindowEvent::ScaleFactorChanged { .. } => {
                     b.surface.screen.invalidate()
                 }
+                // Mouse events reach it only while the magic hand is on (#605).
+                WindowEvent::CursorMoved { position, .. } => {
+                    let scene_h = self.strip.as_ref().map_or(b.slice.h, |(strip, _)| strip.h);
+                    let at = b.slice.cursor_to_scene((position.x, position.y), b.surface.scale, scene_h);
+                    self.scene_cursor_moved(at);
+                }
+                WindowEvent::MouseInput { state: ElementState::Pressed, button, .. } => self.scene_press(button),
+                WindowEvent::MouseInput { state: ElementState::Released, button: MouseButton::Left, .. } => {
+                    if let Some(scene) = &mut self.scene {
+                        scene.release();
+                    }
+                }
+                WindowEvent::ModifiersChanged(m) => {
+                    let st = m.state();
+                    self.mods_held = st.control_key() && st.alt_key();
+                }
                 _ => {}
             }
             return;
@@ -2436,13 +2499,8 @@ impl ApplicationHandler<UserEvent> for App {
             WindowEvent::RedrawRequested => self.frame(),
             WindowEvent::CursorMoved { position, .. } => {
                 self.cursor = (position.x, position.y);
-                let (x, y) = self.to_scene_xy(self.cursor);
-                self.orb_hover = self.scene.as_ref().is_some_and(|sc| sc.orb_at(x, y));
-                if self.hand_on
-                    && let Some(scene) = &mut self.scene
-                {
-                    scene.hand_move(x, y);
-                }
+                let at = self.to_scene_xy(self.cursor);
+                self.scene_cursor_moved(at);
             }
             WindowEvent::ModifiersChanged(m) => {
                 let st = m.state();
@@ -2453,26 +2511,7 @@ impl ApplicationHandler<UserEvent> for App {
                     scene.release();
                 }
             }
-            WindowEvent::MouseInput { state: ElementState::Pressed, button, .. } => {
-                let (x, y) = self.to_scene_xy(self.cursor);
-                // The orb wins over the hand and the snow: always reachable.
-                let on_orb = self.scene.as_ref().is_some_and(|s| s.orb_at(x, y));
-                match (button, on_orb) {
-                    (MouseButton::Left, true) => self.orb_click(),
-                    (MouseButton::Right, true) => self.toggle_pause(),
-                    (MouseButton::Left, false) if self.hand_on => {
-                        if let Some(scene) = &mut self.scene {
-                            scene.grab_at(x, y);
-                        }
-                    }
-                    (MouseButton::Left, false) => {
-                        if let Some(scene) = &mut self.scene {
-                            scene.poke(x, y);
-                        }
-                    }
-                    _ => {}
-                }
-            }
+            WindowEvent::MouseInput { state: ElementState::Pressed, button, .. } => self.scene_press(button),
             WindowEvent::KeyboardInput {
                 event: KeyEvent { logical_key, state: ElementState::Pressed, repeat: false, .. },
                 // Still held from the window that closed over this one: not pressed here.

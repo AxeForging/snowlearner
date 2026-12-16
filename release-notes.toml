@@ -30,6 +30,7 @@ improvement = [
   # my lessons in the panel (#623)
   { pt-BR = "\"Minhas lições\" no painel: quanto aprendeu de cada conjunto; ligue, desligue, compartilhe ou apague.", en = "\"My lessons\" in the panel: how much of each set you learned; turn it on or off, share or delete it." },
   { pt-BR = "Com vários monitores, o mago do gelo anda por todos e o de fogo chega onde ele está.", en = "With several monitors, the frost mage walks them all and the fire mage comes where he is." },
+  { pt-BR = "A mão mágica pega o mago e o guerreiro em qualquer monitor e leva de uma tela pra outra.", en = "The magic hand picks the mage and the warrior up on any monitor and carries them across." },
 ]
 fix = [
   { pt-BR = "A bolinha não cobre mais o fim da linha de metas no canto da tela.", en = "The orb no longer covers the end of the goal line in the corner." },

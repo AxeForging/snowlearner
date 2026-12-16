@@ -6835,6 +6835,60 @@ mod tests {
         s.draw(&mut c);
     }
 
+    #[test]
+    fn the_hand_carries_the_warrior_and_the_mage_across_the_edge_and_drops_them_on_the_next_monitor() {
+        use crate::app::platform::{Rect, slices};
+        let second =
+            slices(&[Rect { x: 0, y: 0, w: W as u32, h: 135 }, Rect { x: W, y: 0, w: W as u32, h: 135 }], 1)[1];
+        for who in [hand::Who::Warrior, hand::Who::Mage] {
+            let mut s = two_monitors(7, 0);
+            s.mage.x = 40.0;
+            s.warrior.x = 140.0;
+            let (x, width, height) = match who {
+                hand::Who::Warrior => (s.warrior.x, warrior::WIDTH, warrior::HEIGHT),
+                hand::Who::Mage => (s.mage.x, mage::WIDTH, mage::HEIGHT),
+            };
+            let feet = s.feet_y(x + width as f32 / 2.0);
+            s.set_hand(true);
+            assert_eq!(s.grab_at(x + width as f32 / 2.0, feet - 6.0), Some(who), "picked up on the first monitor");
+            // Across the edge, a few steps at a time, as a mouse moves.
+            let mut hx = x + width as f32 / 2.0;
+            while hx < W as f32 + 100.0 {
+                hx += 12.0;
+                s.hand_move(hx, 60.0);
+                s.step(1.0 / 30.0);
+            }
+            let held = |s: &Scene| match who {
+                hand::Who::Warrior => (s.warrior.x, s.lift_warrior.map(|l| l.y)),
+                hand::Who::Mage => (s.mage.x, s.lift_mage.map(|l| l.y)),
+            };
+            let (at, lifted) = held(&s);
+            assert!(at > W as f32, "{who:?} carried onto the second monitor: {at}");
+            // What the second monitor's window shows: his body there, in the air.
+            s.hand = None;
+            let mut strip = Canvas::new(2 * W, 135);
+            s.draw(&mut strip);
+            let (sy, dy, rows) = second.rows(135);
+            let mut c = Canvas::new(second.w, second.h);
+            c.copy_from(&strip, second.x0, sy, dy, rows);
+            let top = lifted.expect("still held").round() as i32 - height;
+            let body = c.opaque_in(at.round() as i32 - second.x0 - 2, top, width + 4, height);
+            assert!(body >= 30, "{who:?} drawn on the second monitor while carried: {body} px");
+            s.release();
+            for _ in 0..150 {
+                if held(&s).1.is_none() {
+                    break;
+                }
+                s.step(1.0 / 30.0);
+            }
+            let (at, lifted) = held(&s);
+            assert_eq!(lifted, None, "{who:?} landed");
+            assert!(s.holding().is_none());
+            let center = at + width as f32 / 2.0;
+            assert!((W as f32..(2 * W) as f32).contains(&center), "{who:?} dropped on the second monitor: {center}");
+        }
+    }
+
     /// #598: how a spell that hits the frost mage moved him.
     #[derive(Debug)]
     struct Flew {
