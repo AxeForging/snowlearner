@@ -179,6 +179,8 @@ language).
 - `drops_lesson: true` leaves only that lesson out (`duplicate_in_set`, `duplicate_of_deck`,
   `duplicate_of_set`, `over_question_cap`).
 - `no_first_words` is a note: the set has no PRE-A1 lesson.
+- `topic_renamed` only shows in `pack list`, for an installed set: the app has since taken its
+  topic name, so its lessons moved under the set's title. Nothing to fix; tell the learner where.
 
 Fix every finding (rewrite or remove the lesson), and run it again until `findings` is empty, or
 holds only `no_first_words` for a learner above pre-A1. Then run `snowlearner pack add <file>`.
