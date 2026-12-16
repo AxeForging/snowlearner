@@ -25,6 +25,7 @@ improvement = [
   { pt-BR = "No duelo, o guerreiro e o mago do gelo caem e levantam antes do golpe final.", en = "In their duel, the warrior and the frost mage fall and get up before the last blow." },
   { pt-BR = "Entre um duelo e outro, a raiva dos dois cresce numa barrinha até a próxima briga.", en = "Between duels, a small meter shows their anger growing until the next fight." },
   { pt-BR = "O guerreiro e o mago do gelo provocam conforme quem venceu o último duelo.", en = "The warrior and the frost mage tease each other by who won the last duel." },
+  { pt-BR = "A barrinha de raiva sobe aos poucos até o próximo duelo e só enche quando a briga vem.", en = "The anger meter now climbs slowly until the next duel and fills only when they are about to fight." },
 ]
 fix = [
   { pt-BR = "Na raiva, a marca do guerreiro agora aparece do lado para onde ele olha.", en = "When angry, the warrior's mark now shows on the side he faces." },

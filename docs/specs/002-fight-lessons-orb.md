@@ -218,10 +218,15 @@ screen, and there was no way to tweak it while running (hotkeys didn't work on W
    them. Then they part: the mage turns his back on the warrior, who walks 100 px (`PARTING`) the
    other way, inside the stage. Then a truce in which their **anger** builds (#600; before it, a
    fixed truce of 20 to 24 min, 8 to 12 before #599): it starts at 0 after each duel, fills in 25 min
-   with no meeting (`FILL_S`) and each angry meeting adds 0.08 (`MEETING`); full, the next meeting
-   where both are free is a duel, under the conditions below. No duel starts sooner than 20 min
-   (`FLOOR_S`) after the previous one, so an hour holds at most three duels and never more than 60 s
-   of fighting; until then the anger shows at most 0.8 (`ALMOST`), the meter one segment short. The
+   with no meeting (`FILL_S`) and each angry meeting adds 0.0015 (`MEETING`; 0.08 before #609, which
+   lit 4 of the 5 segments about 4.5 min into the truce); full, the next meeting where both are free
+   is a duel, under the conditions below. Time sets the pace: a truce's meetings add about 0.03, so
+   the meter lights its 4th segment no sooner than 70% of the floor on the mean, on every commitment
+   and screen size. No duel starts sooner than 20 min (`FLOOR_S`) after the previous one, so an hour
+   holds at most three duels and never more than 60 s of fighting; until the floor is over and the
+   anger full the anger shows at most 0.8 (`ALMOST`), the meter one segment short, so a full meter
+   always means the next free meeting is a duel (#609: the anger now fills a few minutes after the
+   floor). The
    first duel comes 2 to 4 min after the start, as before. In the truce they stop for 1.6 s and show
    their anger once each time they come near: a meter of 5 segments of 3x2 px in a dark frame, 4 px
    over the taller head, lit as far as the anger goes (any anger lights one), drawn only during that
@@ -243,20 +248,27 @@ screen, and there was no way to tweak it while running (hotkeys didn't work on W
    or knocked down) back on the snow before the fire mage picks his side; a pause holds it. The distances,
    lengths, truce, cost, exchanges, knockdown, parting, the 20 s cap, the 60 s an hour, and the
    anger's fill, step, floor, meter and mark are design judgment, with no source behind them.
-   Simulated (`duel_rates`, the first hour of 200 scenes, #600: duels per hour as mean, min and max;
-   seconds of fighting an hour as mean and max; angry meetings an hour as mean and max):
+   Simulated (`duel_rates`, the first hour of 200 scenes, #609: duels per hour as mean, min and max;
+   seconds of fighting an hour as mean and max; angry meetings an hour as mean and max; seconds after a
+   duel at which the meter lights 2, 3 and 4 segments, mean of every truce that got there):
 
-   | Commitment | 480x270 | 960x540 | Fighting s/h (480x270, 960x540) | Angry meetings/h (480x270, 960x540) | Mean pile against no duels |
-   |---|---|---|---|---|---|
-   | Chill | 3.0 (3-3) | 3.0 (2-3) | 51.8 (59.4), 51.9 (59.4) | 74.6 (87), 36.9 (56) | 0.0%, -0.1% |
-   | Steady | 3.0 (3-3) | 3.0 (2-3) | 52.0 (59.4), 52.4 (59.4) | 81.9 (96), 38.2 (58) | -0.3%, 0.0% |
-   | Committed | 3.0 (2-3) | 2.9 (2-3) | 52.3 (59.4), 50.6 (59.4) | 72.9 (86), 25.2 (42) | -0.3%, -0.1% |
-   | Relentless | 2.9 (1-3) | 2.1 (1-3) | 50.2 (59.4), 35.9 (59.4) | 49.7 (64), 10.0 (23) | -0.6%, -0.1% |
+   | Commitment | 480x270 | 960x540 | Fighting s/h (480x270, 960x540) | Angry meetings/h (480x270, 960x540) | Meter 2/3/4 segments (480x270, 960x540) | Mean pile against no duels |
+   |---|---|---|---|---|---|---|
+   | Chill | 3.0 (3-3) | 2.9 (2-3) | 52.0 (59.4), 49.5 (59.4) | 74.3 (88), 37.8 (54) | 289/575/860 s, 294/587/879 s | 0.0%, 0.0% |
+   | Steady | 3.0 (3-3) | 2.8 (2-3) | 52.4 (59.4), 48.2 (59.4) | 82.4 (94), 38.7 (61) | 286/570/854 s, 293/585/876 s | -0.2%, 0.0% |
+   | Committed | 3.0 (2-3) | 2.5 (2-3) | 51.2 (59.4), 42.8 (59.4) | 72.4 (86), 25.5 (38) | 286/571/856 s, 294/588/882 s | -0.3%, -0.1% |
+   | Relentless | 2.8 (1-3) | 1.8 (1-3) | 47.8 (59.4), 31.5 (59.4) | 49.4 (65), 10.4 (25) | 289/578/867 s, 297/594/891 s | -0.5%, -0.1% |
+
+   The 4th segment comes at 71 to 74% of the 1200 s floor; with 0.002 a meeting (100 scenes, two
+   hours) it came at 838 s on 480x270 Steady, under 70%. No angry stop showed a full meter with no
+   duel after it. With 0.08 a meeting (#600) the 4th segment came about 274 s into the truce on
+   480x270 Chill (3 scenes), and the hour held 2.1 to 3.0 duels, 35.9 to 52.4 s of fighting and -0.6% to 0.0% of
+   pile.
 
    With the floor at the 8 min #600 first asked for (60 scenes), the anger filled long before it on
    both sizes and the floor set most of the pace: 5.6 to 7.0 duels and 97 to 121 s of fighting an hour
    on 480x270, 2.4 to 5.3 and 42 to 93 s on 960x540. On 480x270 angry meetings are about 4 times
-   the 19 an hour #556 counted, so the meetings fill most of the anger.
+   the 19 an hour #556 counted, so with 0.08 a meeting they filled most of the anger (until #609).
    The standard error of the pile is at most 0.2%. Before #599 (duels of 5 to 8 s, truce of 8 to 12
    min) it was 5.2 to 5.9 duels and 46 to 52 s of fighting an hour on 480x270, up to 64 s in one hour,
    and -0.7% of pile at Relentless; without giving the throw its wait back, the longer duels took
