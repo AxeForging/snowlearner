@@ -18,7 +18,7 @@
 
 ["0.1.122"]
 improvement = [
-  { pt-BR = "Suas lições levam a marca ✎ em todo lugar e ficam juntas na lista de temas.", en = "Your own lessons carry a ✎ mark everywhere and sit together in the topic list." },
+  { pt-BR = "Suas lições levam a marca ★ em todo lugar e ficam juntas na lista de temas.", en = "Your own lessons carry a ★ mark everywhere and sit together in the topic list." },
 ]
 
 ["0.1.121"]

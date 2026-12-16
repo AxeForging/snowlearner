@@ -2831,7 +2831,7 @@ mod tests {
         let mut s = Settings::default();
         select(&mut m, Item::Topic);
         m.key(Key::Enter, &mut s);
-        assert_eq!(list_texts(&m, &s), ["todos os temas", "trabalho", "viagem", "Suas lições", "✎ Plantão de SRE"]);
+        assert_eq!(list_texts(&m, &s), ["todos os temas", "trabalho", "viagem", "Suas lições", "★ Plantão de SRE"]);
         assert_eq!(m.list_row(Item::Topic, 4, &s, &[]).2, Some((6, 0)), "the set's counts as any topic's");
         for _ in 0..3 {
             m.key(Key::Down, &mut s);
@@ -2839,7 +2839,7 @@ mod tests {
         assert_eq!(m.list.unwrap().cursor, 4, "Down from the last topic skips the header to the set");
         assert_eq!(m.key(Key::Enter, &mut s), Action::Changed(Item::Topic));
         assert_eq!(s.topics, ["plantão de sre"], "the tick goes to the set's topic");
-        assert_eq!(m.value(Item::Topic, &s), "✎ Plantão de SRE", "the topic row names the set too");
+        assert_eq!(m.value(Item::Topic, &s), "★ Plantão de SRE", "the topic row names the set too");
         m.key(Key::Up, &mut s);
         assert_eq!(m.list.unwrap().cursor, 2, "Up skips the header back");
         assert_eq!(m.click(60, LIST_TOP + 3 * ROW_H + 4, &mut s), Action::None, "the header ticks nothing");
@@ -3142,7 +3142,7 @@ mod tests {
         let s = Settings::default();
         assert_eq!(m.value(Item::MyLessons, &s), "nenhuma");
         m.sets = vec![set("sre", true)];
-        assert_eq!(m.value(Item::MyLessons, &s), "✎ SRE", "one set: its name, with the mark");
+        assert_eq!(m.value(Item::MyLessons, &s), "★ SRE", "one set: its name, with the mark");
         m.sets.push(set("dba", false));
         assert_eq!(m.value(Item::MyLessons, &s), "2 conjuntos");
     }

@@ -793,9 +793,9 @@ pub fn topic(native: Native, key: &str) -> String {
 
 /// The mark before the name of a lesson set the learner made (#651): the
 /// same in both languages and in every place their own lessons show.
-pub const MINE_MARK: &str = "✎";
+pub const MINE_MARK: &str = "★";
 
-/// A lesson set's name as every place shows it: "✎ Plantão de SRE".
+/// A lesson set's name as every place shows it: "★ Plantão de SRE".
 pub fn mine(title: &str) -> String {
     format!("{MINE_MARK} {title}")
 }
@@ -888,11 +888,11 @@ mod tests {
 
     #[test]
     fn a_set_of_your_own_is_named_with_the_mark_the_font_draws() {
-        assert_eq!(mine("Plantão de SRE"), "✎ Plantão de SRE");
+        assert_eq!(mine("Plantão de SRE"), "★ Plantão de SRE");
         assert!(font::supports(&mine("Plantão de SRE")), "the pixel font draws the mark");
         let named = |k: &str| if k == "plantão de sre" { mine("Plantão de SRE") } else { topic(Native::PtBr, k) };
         let t = ["trabalho".to_string(), "plantão de sre".to_string()];
-        assert_eq!(topics_label(Native::PtBr, &t[1..], named).as_deref(), Some("✎ Plantão de SRE"));
-        assert_eq!(topics_label(Native::PtBr, &t, named).as_deref(), Some("trabalho + ✎ Plantão de SRE"));
+        assert_eq!(topics_label(Native::PtBr, &t[1..], named).as_deref(), Some("★ Plantão de SRE"));
+        assert_eq!(topics_label(Native::PtBr, &t, named).as_deref(), Some("trabalho + ★ Plantão de SRE"));
     }
 }

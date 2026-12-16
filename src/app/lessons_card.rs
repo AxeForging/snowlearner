@@ -276,7 +276,7 @@ mod tests {
         let mut card = LessonsCard::new(Offer::New(sets));
         card.open(Native::PtBr);
         let rows: Vec<String> = card.rows().into_iter().map(|r| r.0).collect();
-        assert_eq!(rows, ["✎ Plantão de SRE", "2 lições · PRE-A1–A2"], "the set's name carries the mark");
+        assert_eq!(rows, ["★ Plantão de SRE", "2 lições · PRE-A1–A2"], "the set's name carries the mark");
         card.open(Native::En);
         assert_eq!(card.rows()[1].0, "2 lessons · PRE-A1–A2");
     }
@@ -331,7 +331,7 @@ mod tests {
         let mut back = LessonsCard::new(Offer::Back { title: "SRE".into() });
         assert_eq!(back.enter(), Click::Back, "on the way back Enter gives the topics back");
         back.open(Native::En);
-        assert_eq!(back.title(), "Practicing: ✎ SRE", "the set being practiced carries the mark");
+        assert_eq!(back.title(), "Practicing: ★ SRE", "the set being practiced carries the mark");
     }
 
     #[test]

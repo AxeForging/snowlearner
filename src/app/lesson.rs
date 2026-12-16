@@ -1989,7 +1989,7 @@ mod tests {
         f.send(Input::Primary);
         let cap = f.scene.hud.caption.as_ref().unwrap();
         assert_eq!(cap.say, "Pager");
-        assert!(cap.tag.contains("✎ Plantão de SRE"), "the mark and the set's name where the topic goes: {}", cap.tag);
+        assert!(cap.tag.contains("★ Plantão de SRE"), "the mark and the set's name where the topic goes: {}", cap.tag);
         assert!(!cap.tag.contains("suas lições"), "the mark says it, no words needed: {}", cap.tag);
         assert!(font::text_width(&cap.tag) <= TAG_MAX, "the tag fits beside the status");
     }
@@ -2003,11 +2003,11 @@ mod tests {
         f.lesson.set_options(|o| o.topics = vec!["plantão".into()], &mut f.scene);
         f.send(Input::Primary);
         let label = &f.scene.hud.stats.as_ref().unwrap().label;
-        assert!(label.ends_with(" · ✎ Plantão de SRE"), "{label}");
+        assert!(label.ends_with(" · ★ Plantão de SRE"), "{label}");
         f.lesson.set_options(|o| o.topics = vec!["plantão".into(), "trabalho".into()], &mut f.scene);
         f.send(Input::Primary);
         let label = &f.scene.hud.stats.as_ref().unwrap().label;
-        assert!(label.contains("✎ Plantão de SRE") && label.contains("trabalho"), "{label}");
+        assert!(label.contains("★ Plantão de SRE") && label.contains("trabalho"), "{label}");
     }
 
     fn tag_for_set(title: &str) -> String {
@@ -2033,7 +2033,7 @@ mod tests {
     fn a_title_too_long_even_alone_is_cut_and_still_fits() {
         let title = "Plantão de SRE e bancos de dados";
         let tag = tag_for_set(title);
-        assert!(tag.starts_with("✎ Plantão de SRE"), "the mark stays when the title is cut: {tag}");
+        assert!(tag.starts_with("★ Plantão de SRE"), "the mark stays when the title is cut: {tag}");
         assert!(font::text_width(&tag) <= TAG_MAX, "{tag}");
     }
 

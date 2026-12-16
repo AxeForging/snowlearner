@@ -119,8 +119,8 @@ fn glyph(c: char) -> Option<&'static str> {
         '←' => ".....|..#..|.#...|#####|.#...|..#..",
         '↑' => "..#..|.###.|#.#.#|..#..|..#..|..#..|..#..",
         '✓' => ".....|....#|...#.|#.#..|.#...",
-        // A pencil, tip down-left: what the learner wrote themselves (#651).
-        '✎' => "....#|...##|..##.|.##..|#.#..|##...|#....",
+        // A star: what the learner made themselves (#651), bold enough to read at panel size.
+        '★' => "..#..|..#..|#####|.###.|.#.#.|#...#|.....",
         '↓' => "..#..|..#..|..#..|..#..|#.#.#|.###.|..#..",
         // Anime shy fingers 👉👈 (fingertips meet across the cell gap).
         '👉' => ".....|.....|##...|#####|###..|###..",
@@ -265,7 +265,7 @@ mod tests {
 
     #[test]
     fn glyph_rows_are_five_wide_and_fit_the_line_box() {
-        for c in (' '..='~').chain("¿¡…°ı✎".chars()) {
+        for c in (' '..='~').chain("¿¡…°ı★".chars()) {
             let p = glyph(c).unwrap();
             let rows: Vec<&str> = if p.is_empty() { vec![] } else { p.split('|').collect() };
             assert!(rows.len() <= 9, "{c:?} too tall");

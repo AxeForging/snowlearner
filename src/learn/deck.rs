@@ -922,7 +922,7 @@ impl Deck {
     }
 
     /// A topic as every place names it: a set's with the mark and the set's
-    /// name ("✎ Plantão de SRE"), any other as `text::topic` reads it.
+    /// name ("★ Plantão de SRE"), any other as `text::topic` reads it.
     pub fn topic_name(&self, native: Native, topic: &str) -> String {
         self.set_label(topic).map_or_else(|| crate::lang::text::topic(native, topic), |l| crate::lang::text::mine(&l))
     }
@@ -2381,8 +2381,8 @@ mod tests {
         add("sre", "Plantão de SRE", &["plantão de sre"]);
         add("dba", "DBA", &["backups", "índices"]);
         assert_eq!(d.topic_name(Native::En, "trabalho"), "work", "a built-in topic as before");
-        assert_eq!(d.topic_name(Native::En, "plantão de sre"), "✎ Plantão de SRE");
-        assert_eq!(d.topic_name(Native::PtBr, "backups"), "✎ DBA · backups", "two topics stay apart");
+        assert_eq!(d.topic_name(Native::En, "plantão de sre"), "★ Plantão de SRE");
+        assert_eq!(d.topic_name(Native::PtBr, "backups"), "★ DBA · backups", "two topics stay apart");
         assert_eq!(d.topic_name(Native::PtBr, "sumido"), "sumido", "a topic no one has");
         let sets: Vec<Option<String>> = d.topic_counts("C2").into_iter().map(|t| t.set).collect();
         assert_eq!(
