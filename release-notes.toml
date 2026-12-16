@@ -22,6 +22,7 @@ improvement = [
 ]
 fix = [
   { pt-BR = "No GNOME, a bolinha e os cartões voltam a aparecer por cima das janelas.", en = "On GNOME, the orb and the cards show above other windows again." },
+  { pt-BR = "No Wayland, os cartões do app não roubam mais seu teclado: esperam você voltar ao app.", en = "On Wayland, the app's cards no longer take your keyboard: they wait until you come back." },
 ]
 
 ["0.1.121"]
