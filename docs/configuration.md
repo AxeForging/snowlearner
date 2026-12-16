@@ -201,6 +201,11 @@ A deck dropped there replaces the built-in one. To **add** lessons instead, keep
 and put a lesson set in `<config>/decks/packs/<id>.toml`: its lessons join the deck under their own
 topic. The format, and what makes a set refused or a lesson dropped, are in
 [spec 008](specs/008-lesson-sets.md); problems are written to the log (`snowlearner.log` on Windows).
+`snowlearner pack check | add | list | remove` manage them (see [Your own lessons](features.md#your-own-lessons));
+`pack context --json` is what an agent reads to write lessons for you (your languages, level, word caps and
+the topics already in use, never a lesson's text). Unfinished interviews of that agent are kept in
+`<config>/decks/drafts/` (`<id>.toml` and `<id>.interview.toml`), listed by `pack list` and deleted with
+`pack remove <id> --draft`.
 
 A phrase may also carry a `respelling` (`"gud mórnin."` for `"Good morning."`): roughly how
 `say` sounds, written in the learner's own spelling. Only

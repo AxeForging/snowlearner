@@ -1,6 +1,7 @@
 //! Command-line interface. `snowlearner` with no subcommand starts the app.
 
 pub(crate) mod commands;
+mod pack;
 
 use crate::config::level::Commitment;
 use crate::config::settings::WindowMode;
@@ -101,6 +102,11 @@ pub enum Cmd {
     },
     /// List the phrases of a deck.
     Decks,
+    /// Your own lesson sets: check, add, list, remove (made with /snowlearner-lessons in your agent).
+    Pack {
+        #[command(subcommand)]
+        action: PackAction,
+    },
     /// Manage the config file.
     Config {
         #[command(subcommand)]
@@ -221,6 +227,38 @@ pub enum Scenario {
     Flashcard,
     /// The control panel on its PROGRESSO tab, at the panel's own size (one frame).
     Progress,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum PackAction {
+    /// Say what is wrong with a lesson set, lesson by lesson (nothing is installed).
+    Check {
+        file: PathBuf,
+        /// Machine-readable findings, for agents.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Check a lesson set and add it; the running app shows it at once.
+    Add {
+        file: PathBuf,
+        /// Swap an installed set of the same id for this one (your progress is kept).
+        #[arg(long)]
+        replace: bool,
+    },
+    /// Your lesson sets, and unfinished interviews.
+    List,
+    /// Delete a lesson set (your progress is kept), or an unfinished interview.
+    Remove {
+        id: String,
+        /// Delete the unfinished interview with this id instead.
+        #[arg(long)]
+        draft: bool,
+    },
+    /// What an agent needs to write lessons for you (language, level, caps, topics in use).
+    Context {
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Subcommand, Debug)]

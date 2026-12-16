@@ -8,7 +8,8 @@ Pixel-art desktop language-practice app (Rust). Specs: `docs/specs/` (001 MVP, 0
 src/
   main.rs            thin entry → cli::main
   lib.rs             module list only
-  cli/               mod.rs = clap definitions, commands.rs = subcommand bodies
+  cli/               mod.rs = clap definitions, commands.rs = subcommand bodies,
+                     pack.rs = `snowlearner pack …` (the learner's lesson sets)
   app/               mod.rs = winit loop + windows (main, orb, panel), lesson.rs = lesson state
                      machine (pure), menu.rs = control panel (pure), ambient.rs = the ambient listening
                      sign (pure), flashcard.rs = the word card: its faces, buttons and drawing (pure),

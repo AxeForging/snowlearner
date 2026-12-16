@@ -28,6 +28,8 @@ pub enum Command {
     Ambient,
     /// The word card, open or closed (#464).
     Flashcard,
+    /// Read the deck again: a lesson set was added or removed (#620).
+    Reload,
 }
 
 impl Command {
@@ -44,6 +46,7 @@ impl Command {
             "progress" => Some(Command::Progress),
             "ambient" => Some(Command::Ambient),
             "flashcard" => Some(Command::Flashcard),
+            "reload" => Some(Command::Reload),
             _ => None,
         }
     }
@@ -61,6 +64,7 @@ impl Command {
             Command::Progress => "progress",
             Command::Ambient => "ambient",
             Command::Flashcard => "flashcard",
+            Command::Reload => "reload",
         }
     }
 }
@@ -172,6 +176,7 @@ mod tests {
             Command::Pause,
             Command::Ambient,
             Command::Flashcard,
+            Command::Reload,
             Command::Quit,
         ] {
             send(addr.port(), cmd).unwrap();
