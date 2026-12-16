@@ -2,7 +2,7 @@
 
 pub(crate) mod commands;
 mod pack;
-mod skill;
+pub mod skill;
 
 use crate::config::level::Commitment;
 use crate::config::settings::WindowMode;
@@ -236,6 +236,8 @@ pub enum Scenario {
     /// A lesson set the learner made: the card of new lessons, "Practice now",
     /// and a lesson whose caption names the set (#622).
     NewLessons,
+    /// The control panel's "Minhas lições" open, three sets of the learner's (#623; one frame).
+    MyLessons,
 }
 
 #[derive(Subcommand, Debug)]

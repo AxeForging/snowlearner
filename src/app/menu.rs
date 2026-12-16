@@ -5,6 +5,7 @@
 //! Pure state + drawing; the app owns the window.
 //! Keys: ↑/↓ choose, ←/→ change, Enter act, Tab switch tab, Esc close. Mouse: click.
 
+use super::my_lessons::{Browser, Outcome, SetRow};
 use crate::config::level::Commitment;
 use crate::config::settings::{Settings, WindowMode, learner_name_ok};
 use crate::lang::text::{self, language_name, topic, topics_label};
@@ -27,6 +28,8 @@ const GOALS: &[u32] = &[3, 5, 10, 15, 20, 30, 50];
 const LIST_TOP: i32 = TOP + ROW_H;
 /// Rows an open list shows at once; longer lists scroll.
 pub const LIST_ROWS: usize = ((HEIGHT - 15 - LIST_TOP) / ROW_H) as usize;
+/// Rows "Minhas lições" shows at once: three lines of note stay under them.
+const SETS_ROWS: usize = LIST_ROWS - 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Item {
@@ -37,6 +40,8 @@ pub enum Item {
     Language,
     Commitment,
     Topic,
+    /// The learner's lesson sets (#623): progress, on/off, share, delete.
+    MyLessons,
     Level,
     Practice,
     /// Say phrases, or answer questions asked in the language (#220).
@@ -107,6 +112,7 @@ pub const GAME: &[Item] = &[
     Item::Language,
     Item::Commitment,
     Item::Topic,
+    Item::MyLessons,
     Item::Level,
     Item::Practice,
     Item::Exercise,
@@ -128,6 +134,7 @@ pub const GAME_OFFER: &[Item] = &[
     Item::Language,
     Item::Commitment,
     Item::Topic,
+    Item::MyLessons,
     Item::Level,
     Item::Practice,
     Item::Exercise,
@@ -221,7 +228,7 @@ pub enum Key {
     Backspace,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
     None,
     /// A setting changed: save and apply.
@@ -236,6 +243,11 @@ pub enum Action {
     /// Not now to moving up a level: the offer stays away for a while.
     /// (Yes is `Changed(Item::Level)`: the level row's own change.)
     LevelStay,
+    /// "Minhas lições" (#623): copy what makes lessons; copy a set's file path;
+    /// delete a set's file (after its confirm). On/off is `Changed(MyLessons)`.
+    CopyLessonsStart,
+    ShareSet(String),
+    DeleteSet(String),
     Quit,
     Close,
 }
@@ -280,6 +292,11 @@ pub struct Menu {
     pub level_offer: Option<String>,
     /// On the offer row: yes (true) or not now.
     pub level_yes: bool,
+    /// The learner's lesson sets (the app keeps this current), their list
+    /// when open, and what the last thing done there said (#623).
+    pub sets: Vec<SetRow>,
+    sets_open: Option<Browser>,
+    pub sets_note: String,
 }
 
 /// A choice row opened as a list: every option at once, or, for topics, a
@@ -477,6 +494,9 @@ impl Menu {
             list: None,
             level_offer: None,
             level_yes: true,
+            sets: Vec::new(),
+            sets_open: None,
+            sets_note: String::new(),
         }
     }
 
@@ -585,7 +605,7 @@ impl Menu {
     pub fn show(&mut self, tab: Tab) {
         self.tab = tab;
         self.sel = 0;
-        self.list = None;
+        self.close_list();
     }
 
     /// What each option of a choice row would make the settings, in the
@@ -699,12 +719,50 @@ impl Menu {
 
     /// The item whose list is open, if any.
     pub fn list_open(&self) -> Option<Item> {
-        self.list.map(|l| l.item)
+        self.list.map(|l| l.item).or(self.sets_open.map(|_| Item::MyLessons))
     }
 
     /// Closes an open list without picking (the panel was reopened).
     pub fn close_list(&mut self) {
         self.list = None;
+        self.sets_open = None;
+    }
+
+    /// The sets changed under their open list (#623): it stays on a row.
+    pub fn sets_changed(&mut self) {
+        if let Some(b) = &mut self.sets_open {
+            b.fit(&self.sets);
+        }
+    }
+
+    /// A key or click in "Minhas lições", as the app hears it.
+    fn sets_outcome(&mut self, outcome: Outcome, s: &mut Settings) -> Action {
+        match outcome {
+            Outcome::None => Action::None,
+            Outcome::Closed => {
+                self.sets_open = None;
+                Action::None
+            }
+            Outcome::Start => Action::CopyLessonsStart,
+            Outcome::Toggle(id) => {
+                let title = self.sets.iter().find(|r| r.id == id).map_or(id.clone(), |r| r.title.clone());
+                s.toggle_set(&id, &title);
+                let on = !s.disabled_sets.contains(&id);
+                self.sets_note =
+                    if on { T::MyLessonsTurnedOn } else { T::MyLessonsTurnedOff }.fill(s.native, &[&title]);
+                Action::Changed(Item::MyLessons)
+            }
+            Outcome::Share(id) => Action::ShareSet(id),
+            Outcome::Delete(id) => Action::DeleteSet(id),
+        }
+    }
+
+    fn sets_key(&mut self, key: Key, s: &mut Settings) -> Action {
+        let Some(mut b) = self.sets_open else { return Action::None };
+        self.sets_note.clear();
+        let outcome = b.key(key, &self.sets);
+        self.sets_open = Some(b);
+        self.sets_outcome(outcome, s)
     }
 
     /// Rows of an open list: "all topics" plus each topic, or every option.
@@ -779,6 +837,11 @@ impl Menu {
             Item::Pause => Action::TogglePause,
             Item::Ambient => Action::ToggleAmbient,
             Item::Quit => Action::Quit,
+            Item::MyLessons => {
+                self.sets_open = Some(Browser::new());
+                self.sets_note.clear();
+                Action::None
+            }
             Item::LevelUp => {
                 let Some(next) = self.level_offer.take() else { return Action::None };
                 self.sel = GAME.iter().position(|i| *i == Item::Level).unwrap_or(0);
@@ -868,6 +931,9 @@ impl Menu {
         if self.list.is_some() {
             return self.list_key(key, s);
         }
+        if self.sets_open.is_some() {
+            return self.sets_key(key, s);
+        }
         let n = self.items().len();
         match key {
             // PROGRESSO has nothing to select.
@@ -908,7 +974,7 @@ impl Menu {
             return Action::None;
         }
         if (TABS_Y..TABS_Y + ROW_H).contains(&y) {
-            self.list = None;
+            self.close_list();
             let want = TABS[(x * TABS.len() as i32 / WIDTH) as usize].0;
             if want != self.tab {
                 self.show(want);
@@ -922,6 +988,16 @@ impl Menu {
             };
             self.list = Some(List { cursor: row, ..list });
             return self.pick(row, s);
+        }
+        if let Some(mut b) = self.sets_open {
+            let len = b.lines(&self.sets, s.native).len();
+            let top = Self::sets_top(b.cursor);
+            let shown = (y >= LIST_TOP).then(|| ((y - LIST_TOP) / ROW_H) as usize).filter(|r| *r < SETS_ROWS);
+            let Some(row) = shown.map(|r| top + r).filter(|r| *r < len) else { return Action::None };
+            self.sets_note.clear();
+            let outcome = b.pick(row, &self.sets);
+            self.sets_open = Some(b);
+            return self.sets_outcome(outcome, s);
         }
         if y < TOP {
             return Action::None;
@@ -1001,6 +1077,11 @@ impl Menu {
             Item::Language => language_name(n, &s.learning),
             Item::Commitment => s.commitment.label(n).into(),
             Item::Topic => topics_label(n, &s.topics).unwrap_or_else(|| T::AllTopicsShort.get(n).into()),
+            Item::MyLessons => match self.sets.as_slice() {
+                [] => T::MyLessonsNone.get(n).into(),
+                [one] => one.title.clone(),
+                all => T::MyLessonsCount.fill(n, &[&all.len()]),
+            },
             Item::Level if s.max_level == PRE_A1 => T::LevelBeginner.get(n).into(),
             Item::Level => T::LevelUpTo.fill(n, &[&s.max_level]),
             Item::Practice => match s.practice {
@@ -1075,6 +1156,7 @@ impl Menu {
             Item::Language => T::ItemLanguage,
             Item::Commitment => T::ItemCommitment,
             Item::Topic => T::ItemTopic,
+            Item::MyLessons => T::ItemMyLessons,
             Item::Level => T::ItemLevel,
             Item::Practice => T::ItemPractice,
             Item::Exercise => T::ItemExercise,
@@ -1232,6 +1314,67 @@ impl Menu {
         Self::count_columns(n, right).0 - font::text_width(&phrases.to_string()) - 4 - (10 + 12)
     }
 
+    /// The first set row shown with the cursor on `cursor` (#623).
+    fn sets_top(cursor: usize) -> usize {
+        (cursor + 1).saturating_sub(SETS_ROWS)
+    }
+
+    /// "Minhas lições" open over the rows (#623): its header, a row per set
+    /// (tick = on, learned/lessons on the right) or per action, then a line
+    /// on what is shown or on what was just done.
+    fn draw_sets(&self, c: &mut Canvas, b: Browser, n: Native, time: f32) {
+        let (ink, dim, accent, gold, sel_bg) =
+            (hex(0xe6ecff), hex(0x8f96d8), hex(0x9be8ff), hex(0xffd64a), hex(0x2a5a9a));
+        font::draw(c, 6, TOP - 2, &fit(&b.heading(&self.sets, n), WIDTH - 12), gold);
+        let lines = b.lines(&self.sets, n);
+        let top = Self::sets_top(b.cursor);
+        let right = WIDTH - 6;
+        for (row, line) in lines.iter().enumerate().skip(top).take(SETS_ROWS) {
+            let y = LIST_TOP + (row - top) as i32 * ROW_H;
+            let here = row == b.cursor;
+            if here {
+                c.rect(2, y, right - 1, ROW_H, sel_bg);
+                if (time * 3.0) as i32 % 2 == 0 {
+                    font::draw(c, 3, y - 2, ">", hex(0xffffff));
+                }
+            }
+            let mut x = 10;
+            if let Some(on) = line.tick {
+                let col = if on { gold } else { dim };
+                c.rect(x, y + 2, 8, 1, col);
+                c.rect(x, y + 9, 8, 1, col);
+                c.rect(x, y + 2, 1, 8, col);
+                c.rect(x + 7, y + 2, 1, 8, col);
+                if on {
+                    c.rect(x + 2, y + 4, 4, 4, gold);
+                }
+                x += 12;
+            }
+            let count_w = font::text_width(&line.right);
+            font::draw(c, right - count_w, y - 2, &line.right, if here { hex(0xffffff) } else { accent });
+            let off = line.tick == Some(false);
+            let col = if here {
+                hex(0xffffff)
+            } else if off {
+                dim
+            } else {
+                ink
+            };
+            font::draw(c, x, y - 2, &fit(&line.text, right - count_w - 6 - x), col);
+        }
+        let note = if self.sets_note.is_empty() { b.hint(&self.sets, n) } else { &self.sets_note };
+        let note_y = LIST_TOP + SETS_ROWS as i32 * ROW_H + 2;
+        for (k, line) in font::wrap(note, WIDTH - 12).iter().take(3).enumerate() {
+            font::draw(c, 6, note_y + k as i32 * (ROW_H - 1), line, if self.sets_note.is_empty() { dim } else { ink });
+        }
+        let foot = if b.view == super::my_lessons::View::Sets && !self.sets.is_empty() {
+            T::MyLessonsFooter
+        } else {
+            T::PickerFooter
+        };
+        font::draw(c, 6, c.h - 13, &fit(foot.get(n), WIDTH - 12), dim);
+    }
+
     /// An open list over the rows: header, every option (scrolling when
     /// long), the current one marked; topics as a checklist with counts.
     fn draw_list(&self, c: &mut Canvas, list: List, s: &Settings, time: f32) {
@@ -1365,6 +1508,10 @@ impl Menu {
         }
         if let Some(list) = self.list {
             self.draw_list(c, list, s, time);
+            return;
+        }
+        if let Some(b) = self.sets_open {
+            self.draw_sets(c, b, n, time);
             return;
         }
         for (i, item) in self.items().iter().enumerate() {
@@ -2861,5 +3008,89 @@ mod tests {
         let mut m = offering("A1");
         assert_eq!(m.click(yes_x + 2, y, &mut s), Action::Changed(Item::Level));
         assert_eq!(s.max_level, "A1");
+    }
+
+    fn set(id: &str, on: bool) -> SetRow {
+        SetRow { id: id.into(), title: id.to_uppercase(), on, learned: 1, lessons: 4 }
+    }
+
+    #[test]
+    fn my_lessons_row_names_what_there_is() {
+        let mut m = menu();
+        let s = Settings::default();
+        assert_eq!(m.value(Item::MyLessons, &s), "nenhuma");
+        m.sets = vec![set("sre", true)];
+        assert_eq!(m.value(Item::MyLessons, &s), "SRE");
+        m.sets.push(set("dba", false));
+        assert_eq!(m.value(Item::MyLessons, &s), "2 conjuntos");
+    }
+
+    #[test]
+    fn my_lessons_with_none_copies_the_way_to_make_them() {
+        let mut m = menu();
+        let mut s = Settings::default();
+        select(&mut m, Item::MyLessons);
+        assert_eq!(m.key(Key::Enter, &mut s), Action::None);
+        assert_eq!(m.list_open(), Some(Item::MyLessons));
+        assert_eq!(m.key(Key::Enter, &mut s), Action::CopyLessonsStart);
+        assert_eq!(m.key(Key::Esc, &mut s), Action::None);
+        assert_eq!(m.list_open(), None, "Esc closes the list, not the panel");
+        assert_eq!(m.key(Key::Esc, &mut s), Action::Close);
+    }
+
+    #[test]
+    fn arrows_in_my_lessons_turn_a_set_off_in_the_settings() {
+        let mut m = menu();
+        let mut s = Settings::default();
+        m.sets = vec![set("sre", true)];
+        select(&mut m, Item::MyLessons);
+        m.key(Key::Enter, &mut s);
+        assert_eq!(m.key(Key::Right, &mut s), Action::Changed(Item::MyLessons));
+        assert_eq!(s.disabled_sets, ["sre"]);
+        assert!(m.sets_note.contains("SRE"), "{}", m.sets_note);
+        assert_eq!(m.key(Key::Left, &mut s), Action::Changed(Item::MyLessons));
+        assert!(s.disabled_sets.is_empty(), "and on again");
+    }
+
+    #[test]
+    fn a_click_opens_a_set_then_shares_it_and_delete_needs_yes() {
+        let mut m = menu();
+        let mut s = Settings::default();
+        m.sets = vec![set("sre", true), set("dba", true)];
+        select(&mut m, Item::MyLessons);
+        m.key(Key::Enter, &mut s);
+        let row = |r: i32| LIST_TOP + r * ROW_H + 4;
+        assert_eq!(m.click(60, row(1), &mut s), Action::None, "opens DBA");
+        assert_eq!(m.click(60, row(1), &mut s), Action::ShareSet("dba".into()));
+        assert_eq!(m.click(60, row(2), &mut s), Action::None, "Apagar asks");
+        assert_eq!(m.click(60, row(0), &mut s), Action::DeleteSet("dba".into()));
+        m.sets.pop();
+        m.sets_changed();
+        assert_eq!(m.list_open(), Some(Item::MyLessons), "the list stays, on the sets left");
+    }
+
+    #[test]
+    fn my_lessons_draws_in_both_languages_with_a_long_title() {
+        for native in Native::ALL {
+            assert!(font::text_width(T::MyLessonsFooter.get(native)) <= WIDTH - 12, "the footer is cut");
+        }
+        let mut m = menu();
+        m.sets = vec![SetRow {
+            id: "x".into(),
+            title: "Um título bem comprido demais para caber".into(),
+            on: false,
+            learned: 10,
+            lessons: 120,
+        }];
+        for native in Native::ALL {
+            let mut s = Settings { native, ..Settings::default() };
+            select(&mut m, Item::MyLessons);
+            m.key(Key::Enter, &mut s);
+            let mut c = Canvas::new(WIDTH, HEIGHT);
+            m.draw(&mut c, &s, 0.0);
+            m.key(Key::Enter, &mut s);
+            m.draw(&mut c, &s, 0.0);
+            m.close_list();
+        }
     }
 }

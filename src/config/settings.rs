@@ -121,6 +121,8 @@ pub struct Settings {
     /// topics ticked before "Practice now", given back by "Back to my topics".
     pub practicing_set: String,
     pub topics_before_set: Vec<String>,
+    /// Lesson sets turned off in the panel, by id (#623): kept, never practiced.
+    pub disabled_sets: Vec<String>,
     /// Highest CEFR level to practice: A1 A2 B1 B2 C1 C2.
     pub max_level: String,
     /// Phrases per day you aim for.
@@ -191,6 +193,7 @@ impl Default for Settings {
             topics: Vec::new(),
             practicing_set: String::new(),
             topics_before_set: Vec::new(),
+            disabled_sets: Vec::new(),
             max_level: "B2".into(),
             daily_goal: 10,
             keep_recordings: false,
@@ -264,6 +267,7 @@ const HEADER: &str = "# snowlearner config (also editable live: `snowlearner men
     # answer: all | short | complete | polished    exercise: phrases | questions\n\
     # topics: [] for all, or e.g. [\"trabalho\", \"viagem\"]    max_level: PRE-A1, A1..C2\n\
     # practicing_set, topics_before_set: kept by the card of new lessons while you practice them alone\n\
+    # disabled_sets: ids of your lesson sets turned off in the panel's \"Minhas lições\"\n\
     # keep_recordings: true keeps your last 20 answers as WAV in the log's folder (diagnostics)\n\
     # replay_voice: true plays your answer back when you get it right (kept in memory only)\n\
     # sound_effects: false silences the effects: the spell's hit, the warrior's strike and arrows, slides (on by default)\n\
@@ -386,7 +390,8 @@ impl Settings {
     /// The deck these settings practice, for this learner: in their native
     /// language, with their name filled in (#340).
     pub fn deck(&self, decks_dir: &Path) -> Result<Deck> {
-        Ok(Deck::load(&self.learning, self.native, decks_dir)?.with_learner_name(&self.learner_name))
+        let deck = Deck::load(&self.learning, self.native, decks_dir)?;
+        Ok(deck.with_learner_name(&self.learner_name).turning_off(&self.disabled_sets))
     }
 
     /// The Whisper server answers go to, or None when recognition is local.
@@ -434,6 +439,30 @@ impl Settings {
         }
         self.topics = std::mem::take(&mut self.topics_before_set);
         self.practicing_set.clear();
+    }
+
+    /// A lesson set off if it was on, on if it was off (#623). Turning off the set being
+    /// practiced alone gives the learner's own topics back, or nothing would be left ticked.
+    pub fn toggle_set(&mut self, id: &str, title: &str) {
+        match self.disabled_sets.iter().position(|d| d == id) {
+            Some(i) => drop(self.disabled_sets.remove(i)),
+            None => {
+                self.disabled_sets.push(id.to_string());
+                self.stop_practicing(title);
+            }
+        }
+    }
+
+    /// A deleted set leaves no trace here: not off, not practiced alone.
+    pub fn forget_set(&mut self, id: &str, title: &str) {
+        self.disabled_sets.retain(|d| d != id);
+        self.stop_practicing(title);
+    }
+
+    fn stop_practicing(&mut self, title: &str) {
+        if self.practicing_set == title {
+            self.back_to_my_topics();
+        }
     }
 
     /// Persists the current settings (used by the in-app menu).
@@ -912,5 +941,48 @@ mod tests {
             .filter(|k| !readme.contains(&format!("\n{k} =")) && !readme.contains(&format!("`{k} =")))
             .collect();
         assert!(missing.is_empty(), "docs/configuration.md does not document {missing:?}");
+    }
+
+    #[test]
+    fn turning_off_the_set_being_practiced_gives_the_topics_back() {
+        // Found in review (#623): practicing a set alone, then switching it off, left no topic.
+        let mut s = Settings { topics: vec!["trabalho".into()], ..Settings::default() };
+        s.practice_set("Plantão de SRE", vec!["plantão de sre".into()]);
+        s.toggle_set("dba", "DBA");
+        assert_eq!(s.practicing_set, "Plantão de SRE", "another set off: still practicing this one");
+        s.toggle_set("sre-on-call", "Plantão de SRE");
+        assert_eq!(s.topics, ["trabalho"], "the learner's own topics come back");
+        assert!(s.practicing_set.is_empty());
+        s.toggle_set("sre-on-call", "Plantão de SRE");
+        assert_eq!(s.topics, ["trabalho"], "on again does not start practicing it alone");
+    }
+
+    #[test]
+    fn deleting_the_set_being_practiced_gives_the_topics_back() {
+        let mut s = Settings {
+            topics: vec!["viagem".into()],
+            disabled_sets: vec!["sre-on-call".into()],
+            ..Settings::default()
+        };
+        s.practice_set("Plantão de SRE", vec!["plantão de sre".into()]);
+        s.forget_set("sre-on-call", "Plantão de SRE");
+        assert_eq!(s.topics, ["viagem"]);
+        assert!(s.practicing_set.is_empty() && s.disabled_sets.is_empty());
+    }
+
+    #[test]
+    fn a_set_turns_off_and_on_and_the_choice_survives_a_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("config.toml");
+        let mut s = Settings::default();
+        s.toggle_set("sre", "SRE");
+        s.toggle_set("dba", "DBA");
+        assert_eq!(s.disabled_sets, ["sre", "dba"]);
+        s.save(&file).unwrap();
+        let mut back = Settings::load(&file).unwrap();
+        assert_eq!(back.disabled_sets, ["sre", "dba"], "kept across a restart");
+        back.toggle_set("sre", "SRE");
+        assert_eq!(back.disabled_sets, ["dba"], "on again");
+        assert!(Settings::default().disabled_sets.is_empty(), "every set is on at first");
     }
 }

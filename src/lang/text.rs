@@ -333,6 +333,30 @@ texts! {
     BackToMyTopicsToast => "De volta aos seus temas.", "Back to your topics.";
     SetTag => "suas lições: {0}", "your lessons: {0}";
     SetNothingAtLevel => "Suas lições não têm nada no {0}: suba o nível no painel.", "Your lessons have nothing at {0}: raise the level in the panel.";
+    // my lessons in the panel (#623)
+    ItemMyLessons => "Minhas lições", "My lessons";
+    MyLessonsNone => "nenhuma", "none";
+    MyLessonsCount => "{0} conjuntos", "{0} sets";
+    MyLessonsStart => "Copiar o comando que cria lições", "Copy the command that makes lessons";
+    MyLessonsEmpty => "Lições do tema que você quiser, feitas pelo seu agente de IA: cole o comando nele.", "Lessons on any theme you like, made by your AI agent: paste the command into it.";
+    MyLessonsHint => "Os números: aprendidas/lições. Desligado fica guardado, fora das lições.", "The numbers: learned/lessons. Off is kept, out of your lessons.";
+    MyLessonsFooter => "Enter: abrir  ←→: ligar  Esc: voltar", "Enter: open  ←→: on/off  Esc: back";
+    MyLessonsTurnOff => "Desligar", "Turn off";
+    MyLessonsTurnOn => "Ligar", "Turn on";
+    MyLessonsShare => "Compartilhar", "Share";
+    MyLessonsDelete => "Apagar", "Delete";
+    MyLessonsShareHint => "Compartilhar copia o caminho do arquivo: envie o arquivo a quem quiser.", "Share copies the file's path: send the file to anyone.";
+    MyLessonsShared => "Caminho copiado. Envie o arquivo; quem recebe roda: snowlearner pack add <arquivo>", "Path copied. Send the file; whoever gets it runs: snowlearner pack add <file>";
+    MyLessonsDeleteAsk => "Apagar {0}?", "Delete {0}?";
+    MyLessonsDeleteYes => "Sim, apagar", "Yes, delete";
+    MyLessonsDeleteNo => "Não", "No";
+    MyLessonsDeleteHint => "O que você aprendeu fica: se adicionar de novo, o progresso volta.", "What you learned stays: add it again and your progress is back.";
+    MyLessonsDeleted => "{0}: apagado.", "{0}: deleted.";
+    MyLessonsTurnedOff => "{0}: desligado.", "{0}: off.";
+    MyLessonsTurnedOn => "{0}: ligado.", "{0}: on.";
+    MyLessonsPasteInAgent => "Copiado: /snowlearner-lessons. Cole no seu agente de IA (Claude Code) e responda.", "Copied: /snowlearner-lessons. Paste it into your AI agent (Claude Code) and answer.";
+    MyLessonsInstallFirst => "Copiado: snowlearner skill install. Rode no terminal; depois digite /snowlearner-lessons no seu agente.", "Copied: snowlearner skill install. Run it in a terminal; then type /snowlearner-lessons in your agent.";
+    MyLessonsFailed => "Não deu: {0}", "That failed: {0}";
 
     // ---------------------------------------------------------------- lesson sets (#620)
     PackLessonPrefix => "Lição {0} ({1}): ", "Lesson {0} ({1}): ";
@@ -383,6 +407,7 @@ texts! {
     PackDraftNotFound => "Nenhum rascunho \"{0}\". Veja os seus com: snowlearner pack list", "No draft \"{0}\". See yours with: snowlearner pack list";
     PackListNone => "Nenhum conjunto de lições ainda. Crie um com /snowlearner-lessons no seu agente.", "No lesson sets yet. Make one with /snowlearner-lessons in your agent.";
     PackListHeading => "Minhas lições:", "My lessons:";
+    PackListOff => " · desligado no painel", " · off in the panel";
     PackListLine => "{0} [{1}] {2} → {3}: {4} lições ({5})", "{0} [{1}] {2} → {3}: {4} lessons ({5})";
     PackListNotLoaded => "não carregado: {0}", "not loaded: {0}";
     PackListOther => "Para outros idiomas:", "For other languages:";

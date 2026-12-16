@@ -424,6 +424,14 @@ pub fn files(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
+/// The file in `dir` holding set `id`: named after it, or saying it in its header.
+pub fn file_of(dir: &Path, id: &str) -> Option<PathBuf> {
+    files(dir).into_iter().find(|f| {
+        f.file_stem().is_some_and(|s| s == id)
+            || std::fs::read_to_string(f).ok().and_then(|src| about(&src)).is_some_and(|a| a.id == id)
+    })
+}
+
 /// One file of [`DIR`] and what became of it.
 #[derive(Debug, Clone)]
 pub struct Report {
@@ -801,5 +809,16 @@ mod tests {
         let all = deck.selection(&topics, "B1");
         let first = path::unlocked(&deck.phrases, &all, &HashMap::new());
         assert!(first.iter().take(2).all(|&i| deck.phrases[i].level.as_deref() == Some(PRE_A1)));
+    }
+
+    #[test]
+    fn a_set_is_found_by_its_file_name_or_by_the_id_inside() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("sre-on-call.toml"), HEAD).unwrap();
+        std::fs::write(dir.path().join("renamed.toml"), HEAD.replace("sre-on-call", "boulder")).unwrap();
+        assert_eq!(file_of(dir.path(), "sre-on-call"), Some(dir.path().join("sre-on-call.toml")));
+        assert_eq!(file_of(dir.path(), "boulder"), Some(dir.path().join("renamed.toml")), "a file renamed by hand");
+        assert_eq!(file_of(dir.path(), "gone"), None);
+        assert_eq!(file_of(&dir.path().join("missing"), "boulder"), None, "no folder yet");
     }
 }

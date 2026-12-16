@@ -6,6 +6,7 @@ pub mod flashcard;
 pub mod lesson;
 pub mod lessons_card;
 pub mod menu;
+pub mod my_lessons;
 pub mod platform;
 pub mod release_notes;
 pub mod update_notice;
@@ -807,7 +808,10 @@ impl App {
             Command::Pause => self.toggle_pause(),
             Command::Ambient => self.toggle_ambient(),
             Command::Flashcard => self.want_card = true,
-            Command::Reload => self.reload_deck(),
+            Command::Reload => {
+                self.reload_deck();
+                self.refresh_sets();
+            }
             Command::Grab => {
                 self.hand_until = match self.hand_until {
                     Some(_) => None,
@@ -836,6 +840,10 @@ impl App {
                     }
                 }
                 self.lesson.reload_deck(deck, scene);
+                // The topics may have changed with it (a set turned off or deleted): the lesson
+                // follows the settings, or it keeps picking from what is gone.
+                let topics = self.settings.topics.clone();
+                self.lesson.set_options(|o| o.topics = topics, scene);
                 scene.hud.toast(T::LessonsReloaded.get(n), 3.0);
             }
             Err(e) => scene.hud.toast(T::DeckUnavailable.fill(n, &[&format!("{e:#}")]), 5.0),
@@ -1283,6 +1291,10 @@ impl App {
             Action::None => {}
             Action::Changed(item) => {
                 self.apply(item);
+                if item == Item::MyLessons {
+                    self.reload_deck();
+                    self.refresh_sets();
+                }
                 self.refresh_level_offer();
             }
             Action::LevelStay => {
@@ -1323,9 +1335,68 @@ impl App {
                 ];
                 self.speech.send(Job::Speak { id: self.test_id, parts });
             }
+            Action::CopyLessonsStart => {
+                use crate::cli::skill;
+                let installed =
+                    skill::skills_dir(None).is_some_and(|d| skill::state(&skill::file(&d)) != skill::State::Missing);
+                let (text, note) = if installed {
+                    ("/snowlearner-lessons", T::MyLessonsPasteInAgent)
+                } else {
+                    ("snowlearner skill install", T::MyLessonsInstallFirst)
+                };
+                self.menu.sets_note = match self.copy(text) {
+                    Ok(()) => note.get(self.settings.native).into(),
+                    Err(e) => T::MyLessonsFailed.fill(self.settings.native, &[&e]),
+                };
+            }
+            Action::ShareSet(id) => {
+                let n = self.settings.native;
+                let packs = self.paths.decks_dir().join(crate::learn::pack::DIR);
+                self.menu.sets_note = match crate::learn::pack::file_of(&packs, &id) {
+                    Some(file) => match self.copy(&file.display().to_string()) {
+                        Ok(()) => T::MyLessonsShared.get(n).into(),
+                        Err(e) => T::MyLessonsFailed.fill(n, &[&e]),
+                    },
+                    None => T::PackNotFound.fill(n, &[&id]),
+                };
+            }
+            Action::DeleteSet(id) => {
+                let n = self.settings.native;
+                let packs = self.paths.decks_dir().join(crate::learn::pack::DIR);
+                let title = self.menu.sets.iter().find(|r| r.id == id).map_or(id.clone(), |r| r.title.clone());
+                let removed = crate::learn::pack::file_of(&packs, &id)
+                    .ok_or_else(|| T::PackNotFound.fill(n, &[&id]))
+                    .and_then(|f| std::fs::remove_file(f).map_err(|e| e.to_string()));
+                self.menu.sets_note = match removed {
+                    Ok(()) => {
+                        self.settings.forget_set(&id, &title);
+                        if let Err(e) = self.settings.save(&self.paths.config_file()) {
+                            eprintln!("could not save settings: {e:#}");
+                        }
+                        self.reload_deck();
+                        T::MyLessonsDeleted.fill(n, &[&title])
+                    }
+                    Err(e) => T::MyLessonsFailed.fill(n, &[&e]),
+                };
+                self.refresh_sets();
+            }
             Action::Quit => el.exit(),
             Action::Close => self.menu_win = None,
         }
+    }
+
+    /// Text on the clipboard, kept by this app until something else is copied.
+    fn copy(&mut self, text: &str) -> Result<(), String> {
+        let owner = self.clipboard.take().map_or_else(arboard::Clipboard::new, Ok);
+        let owner = owner.and_then(|mut o| o.set_text(text).map(|()| o)).map_err(|e| e.to_string())?;
+        self.clipboard = Some(owner);
+        Ok(())
+    }
+
+    /// "Minhas lições" from the deck the lessons use, or will once this one ends.
+    fn refresh_sets(&mut self) {
+        self.menu.sets = self.lesson.my_sets();
+        self.menu.sets_changed();
     }
 
     /// Reloads the ÁUDIO tab lists (voices depend on the engine and language)
@@ -1465,6 +1536,7 @@ impl App {
         self.card_win = None;
         self.refresh_audio_lists();
         self.menu.close_list(); // a fresh panel opens on its rows
+        self.refresh_sets();
         self.refresh_level_offer();
         let scale = menu_scale(self.screen.h);
         let size = PhysicalSize::new(menu::WIDTH as u32 * scale, menu::HEIGHT as u32 * scale);

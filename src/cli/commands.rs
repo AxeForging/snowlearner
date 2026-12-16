@@ -1102,6 +1102,35 @@ fn stage_new_lessons(
 /// `Menu::draw` at the panel's size. Staged like the lesson clip: every fourth
 /// question conquered and the next one in review, their phrases known, and a
 /// streak of twelve days. Nothing is read from or written to the history.
+/// "Minhas lições" open in the panel (#623), with three made-up sets: one
+/// half learned, one just started, one turned off.
+fn snapshot_my_lessons(settings: &Settings, out: &std::path::Path, scale: u32) -> Result<()> {
+    use crate::app::menu::{HEIGHT, Item, Key, Menu, WIDTH};
+    use crate::app::my_lessons::SetRow;
+    let row = |id: &str, title: &str, on: bool, learned: usize, lessons: usize| SetRow {
+        id: id.into(),
+        title: title.into(),
+        on,
+        learned,
+        lessons,
+    };
+    let mut menu = Menu::new(Vec::new(), Vec::new());
+    menu.sets = vec![
+        row("boulder", "Boulder na academia", true, 3, 10),
+        row("data-interview", "Entrevista de dados", false, 0, 8),
+        row("sre-on-call", "Plantão de SRE", true, 7, 12),
+    ];
+    menu.sel = menu.items().iter().position(|i| *i == Item::MyLessons).unwrap_or(0);
+    let mut s = settings.clone();
+    menu.key(Key::Enter, &mut s);
+    menu.key(Key::Down, &mut s);
+    let mut canvas = Canvas::new(WIDTH, HEIGHT);
+    menu.draw(&mut canvas, &s, 0.0);
+    png_out::write(&canvas, scale, out)?;
+    println!("wrote {} ({}x{})", out.display(), WIDTH as u32 * scale, HEIGHT as u32 * scale);
+    Ok(())
+}
+
 fn snapshot_progress(settings: &Settings, paths: &Paths, out: &std::path::Path, scale: u32) -> Result<()> {
     use crate::app::menu::{HEIGHT, Menu, Tab, WIDTH};
     use crate::learn::picker::PhraseStats;
@@ -1152,6 +1181,9 @@ fn snapshot(
     }
     if scenario == Scenario::Progress {
         return snapshot_progress(settings, paths, out, scale);
+    }
+    if scenario == Scenario::MyLessons {
+        return snapshot_my_lessons(settings, out, scale);
     }
     let pace = level.unwrap_or(settings.commitment).pace();
     let mut scene = Scene::new(width, height, seed, pace, overlay);
@@ -1415,6 +1447,7 @@ fn snapshot(
         Scenario::Flashcard => card = Some(staged_card(&deck, settings)),
         Scenario::NewLessons => sets_card = Some(stage_new_lessons(&deck, settings, &mut scene, &mut script)?),
         Scenario::Progress => unreachable!("drawn by snapshot_progress"),
+        Scenario::MyLessons => unreachable!("drawn by snapshot_my_lessons"),
     }
     // The tally says what the clip shows, not the warm-up before it (#429).
     scene.tally = crate::scene::Tally::default();

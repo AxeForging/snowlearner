@@ -492,6 +492,13 @@ impl Lesson {
         }
     }
 
+    /// The learner's lesson sets for the panel (#623), from the deck waiting
+    /// for the lesson to end when there is one: what the panel changed shows at once.
+    pub fn my_sets(&self) -> Vec<crate::app::my_lessons::SetRow> {
+        let stats = self.history.stats(&self.deck.language, Local::now().date_naive()).unwrap_or_default();
+        crate::app::my_lessons::rows(self.pending_deck.as_ref().unwrap_or(&self.deck), &stats)
+    }
+
     /// What you know, are learning and comes next, for the current filters.
     pub fn progress(&self) -> crate::learn::progress::Progress {
         let stats = self.history.stats(&self.deck.language, Local::now().date_naive()).unwrap_or_default();
