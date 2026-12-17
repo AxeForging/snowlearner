@@ -482,13 +482,18 @@ fn draw_caption(c: &mut Canvas, cap: &Caption, native: Native, ground_y: i32, ti
         w.stand_in.as_ref().map(|s| T::HeardInstead.fill(native, &[s, &word]))
     });
     let tip = cap.tip.iter().map(|t| T::TipPrefix.fill(native, &[t]));
-    let advice_lines: Vec<String> = instead.chain(tip).flat_map(|l| font::wrap(&l, inner)).collect();
+    let mut advice_lines: Vec<String> = instead.flat_map(|l| font::wrap(&l, inner)).collect();
     rows += advice_lines.len() as i32;
+    let tip_lines: Vec<String> = tip.flat_map(|l| font::wrap(&l, inner)).collect();
     // A long footer wraps instead of running off the panel (#98).
     let footer_lines = font::wrap(&cap.footer, inner);
     rows += footer_lines.len() as i32;
     // A card too tall for a small window gives up the situation, which the
-    // lesson already told, and never the tip or the footer.
+    // lesson already told, then the tip; never how it sounds (#666) or the footer.
+    if (rows + tip_lines.len() as i32) * lh + 8 <= c.h {
+        rows += tip_lines.len() as i32;
+        advice_lines.extend(tip_lines);
+    }
     if (rows + when_lines.len() as i32) * lh + 8 <= c.h {
         rows += when_lines.len() as i32;
         assist_lines.extend(when_lines);
@@ -984,21 +989,60 @@ mod tests {
         cap
     }
 
+    /// A pronunciation as long as one gets: each word a fifth longer.
+    fn long_respelling(say: &str) -> String {
+        let longer = |w: &str| format!("{w}{}", w.chars().take(w.chars().count() / 5).collect::<String>());
+        say.split_whitespace().map(longer).collect::<Vec<_>>().join(" ").to_lowercase()
+    }
+
     #[test]
     fn the_help_card_fits_the_smallest_window_and_shows_everything_on_a_screen() {
         use crate::learn::deck::Deck;
-        let (mut entries, mut without_situation) = (0, 0);
-        for lang in ["en", "es"] {
-            for p in Deck::builtin(lang).unwrap().with_learner_name("Alexandre").phrases {
-                let cap = help_card(&p);
+        let (mut entries, mut without_situation, mut without_tip) = (0, 0, 0);
+        for (lang, native) in [("en", Native::PtBr), ("es", Native::PtBr), ("nl", Native::PtBr), ("pt-BR", Native::En)]
+        {
+            for mut p in Deck::builtin_for(lang, native).unwrap().with_learner_name("Alexandre").phrases {
+                // Every phrase carries one (#665); one still to write is as long as they get.
+                p.respelling = p.respelling.or_else(|| Some(long_respelling(&p.say)));
+                let mut cap = help_card(&p);
                 let (small, full) = (panel_height(&cap, 180), panel_height(&cap, 900));
                 assert!(full <= 270, "a 1080p overlay shows it all: {full} {:?}", p.say);
                 entries += 1;
                 without_situation += usize::from(small < full);
+                cap.situation = None;
+                without_tip += usize::from(panel_height(&cap, 180) < panel_height(&cap, 900));
             }
         }
-        assert!(without_situation * 50 < entries, "{without_situation} of {entries} lose the situation at 320x180");
-        println!("{without_situation} of {entries} help cards leave the situation out at 320x180");
+        println!(
+            "at 320x180, of {entries} help cards {without_situation} leave the situation out, {without_tip} the tip"
+        );
+        // How it sounds takes a line or two on every card (#666): the situation,
+        // which the lesson already told, gives way on a few more, the tip on almost none.
+        assert!(without_situation * 25 < entries, "{without_situation} of {entries} lose the situation at 320x180");
+        assert!(without_tip * 200 < entries, "{without_tip} of {entries} lose the tip at 320x180");
+    }
+
+    /// The longest built-in phrase's pronunciation (#666): whole, wrapped,
+    /// inside the card, in the smallest window too.
+    #[test]
+    fn the_help_card_shows_the_longest_pronunciation_whole() {
+        use crate::learn::deck::Deck;
+        let deck = Deck::builtin("en").unwrap();
+        let mut p = deck.phrases.iter().max_by_key(|p| p.say.split_whitespace().count()).unwrap().clone();
+        assert!(p.say.split_whitespace().count() >= 13, "{:?}", p.say);
+        p.respelling = Some(long_respelling(&p.say));
+        p.situation = None; // the one line a small window gives up
+        let mut without = help_card(&p);
+        without.respelling = None;
+        let line = font::LINE_H - 1;
+        let text = T::Respelling.fill(Native::PtBr, &[p.respelling.as_ref().unwrap()]);
+        let lines = font::wrap(&text, 300 - 12);
+        assert!(lines.len() > 1, "it wraps: {text}");
+        assert_eq!(lines.join(" "), text, "nothing is cut");
+        for screen in [180, 900] {
+            let grown = panel_height(&help_card(&p), screen) - panel_height(&without, screen);
+            assert_eq!(grown, lines.len() as i32 * line, "{screen}: every line is in the card");
+        }
     }
 
     #[test]

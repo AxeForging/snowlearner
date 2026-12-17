@@ -188,6 +188,9 @@ struct TierFile {
     /// CEFR level of this phrase, in place of the unit's level in the generated deck.
     #[serde(default)]
     level: Option<String>,
+    /// How `say` sounds, in the spelling of the deck's native (#666).
+    #[serde(default)]
+    respelling: Option<String>,
 }
 
 /// Same phrase once case, accents and punctuation go.
@@ -805,10 +808,10 @@ impl Deck {
         Ok(self)
     }
 
-    /// Sets the short / polished tiers, and the level when the entry has one,
-    /// from an overlay (`[[tier]]` entries keyed by `say`, compared ignoring
-    /// case and punctuation). An entry whose `say` is not in the deck is an
-    /// error: a stale overlay must not go unnoticed.
+    /// Sets the short / polished tiers, and the level and respelling when the
+    /// entry has them, from an overlay (`[[tier]]` entries keyed by `say`,
+    /// compared ignoring case and punctuation). An entry whose `say` is not in
+    /// the deck is an error: a stale overlay must not go unnoticed.
     pub fn apply_tiers(&mut self, src: &str) -> Result<()> {
         let file: TiersFile = toml::from_str(src).context("invalid tier overlay TOML")?;
         for t in file.tiers {
@@ -817,6 +820,9 @@ impl Deck {
                 bail!("tier overlay entry {:?} matches no phrase in the deck (stale overlay?)", t.say);
             };
             (p.short, p.polished) = clean_tiers(&p.say, t.short, t.polished);
+            if let Some(r) = t.respelling.map(|r| r.trim().to_string()).filter(|r| !r.is_empty()) {
+                p.respelling = Some(r);
+            }
             if let Some(level) = t.level {
                 let level = level.trim().to_uppercase();
                 if !LEVELS.contains(&level.as_str()) {
@@ -995,6 +1001,7 @@ fn builtin_overlays(language: &str, native: Native) -> Vec<&'static str> {
 mod tests {
     use super::*;
     use crate::learn::limits;
+    use std::collections::{BTreeMap, HashSet};
 
     const HEAD: &str = "language='en'\nnative='pt-BR'\ntitle='t'\n";
     /// Built-in decks written for pt-BR speakers.
@@ -2028,6 +2035,22 @@ mod tests {
         assert!(format!("{err:#}").contains("Z9"));
     }
 
+    /// The generated deck is never edited by hand: its pronunciations live in
+    /// the tiers file, like its levels (#666).
+    #[test]
+    fn a_tier_overlay_respelling_reaches_the_phrase() {
+        let mut d =
+            Deck::parse(&format!("{HEAD}[[phrase]]\nsay='Hi'\nmeaning='x'\n[[phrase]]\nsay='Bye'\nmeaning='y'"))
+                .unwrap();
+        d.apply_tiers("[[tier]]\nsay='hi'\nrespelling=' rái '\n[[tier]]\nsay='Bye'\nrespelling=' '").unwrap();
+        let got: Vec<_> = d.phrases.iter().map(|p| p.respelling.as_deref()).collect();
+        assert_eq!(got, [Some("rái"), None], "trimmed, and a blank one is none");
+        d.apply_tiers("[[tier]]\nsay='Hi'\npolished='Hi there'").unwrap();
+        assert_eq!(d.phrases[0].respelling.as_deref(), Some("rái"), "an entry without one keeps it");
+        let err = d.apply_tiers("[[tier]]\nsay='Hello'\nrespelling='relôu'").unwrap_err();
+        assert!(format!("{err:#}").contains("stale"), "{err:#}");
+    }
+
     #[test]
     fn a_stale_tier_overlay_entry_fails_loudly() {
         let mut d = Deck::parse(&format!("{HEAD}[[phrase]]\nsay='Thank you very much!'\nmeaning='x'")).unwrap();
@@ -2467,23 +2490,353 @@ mod tests {
         }
     }
 
-    /// The convention `language-teacher` set for pt-BR learners (#461).
-    #[test]
-    fn every_portuguese_respelling_follows_the_convention() {
-        let accents = "áéíóúâêô";
-        let deck = Deck::builtin("en").unwrap();
-        let mut seen = 0;
-        for p in &deck.phrases {
-            let Some(r) = &p.respelling else { continue };
-            seen += 1;
-            assert!(crate::render::font::supports(r), "{r}");
-            let allowed = |c: char| c.is_ascii_lowercase() || accents.contains(c) || " -.,?!".contains(c);
-            assert!(r.chars().all(allowed), "{r}");
-            assert_eq!(r.split_whitespace().count(), p.say.split_whitespace().count(), "{:?}: {r}", p.say);
-            for word in r.split([' ', '-']) {
-                assert!(word.chars().filter(|c| accents.contains(*c)).count() <= 1, "one stress a word: {r}");
+    /// How a respelling shows the stressed syllable.
+    enum Stress {
+        /// At most one of these marks a word part (English for pt-BR, #461).
+        AtMostOne(&'static str),
+        /// A word of two or more vowels carries exactly one mark; a one-vowel
+        /// word marks only e and o, `ê` and `ô` (Spanish for pt-BR).
+        EveryVowelWord,
+        /// At most one mark a word, and a word of two or more syllables carries
+        /// one unless its one `ü` or `ö` takes the stress (Dutch for pt-BR).
+        MarkOrRounded,
+        /// Syllables split by hyphens, the stressed one in capitals (for English speakers).
+        Capitals,
+    }
+
+    /// A respelling convention `language-teacher` set (#461, #666), as written
+    /// in docs/configuration.md.
+    struct Convention {
+        lang: &'static str,
+        native: Native,
+        /// Every character it may use.
+        chars: &'static str,
+        stress: Stress,
+    }
+
+    const CONVENTIONS: &[Convention] = &[
+        Convention {
+            lang: "en",
+            native: Native::PtBr,
+            chars: "abcdefghijklmnopqrstuvwxyzáéíóúâêô -.,?!",
+            stress: Stress::AtMostOne("áéíóúâêô"),
+        },
+        Convention {
+            lang: "es",
+            native: Native::PtBr,
+            chars: "abcdefghiklmnoprstuáêíôú .,?!",
+            stress: Stress::EveryVowelWord,
+        },
+        Convention {
+            lang: "nl",
+            native: Native::PtBr,
+            chars: "abcdefghijklmnoprstuvzáéíóúêôüö -.,?!",
+            stress: Stress::MarkOrRounded,
+        },
+        Convention {
+            lang: "pt-BR",
+            native: Native::En,
+            chars: "abcdefghijklmnoprstvwyzABCDEFGHIJKLMNOPRSTVWYZ -.,?!",
+            stress: Stress::Capitals,
+        },
+        Convention {
+            lang: "es",
+            native: Native::En,
+            chars: "abcdefghiklmnoprstuwyABCDEFGHIKLMNOPRSTUWY -.,?!",
+            stress: Stress::Capitals,
+        },
+        Convention {
+            lang: "nl",
+            native: Native::En,
+            chars: "abcdefghiklmnoprstuvwyzüöABCDEFGHIKLMNOPRSTUVWYZÜÖ -.,?!'",
+            stress: Stress::Capitals,
+        },
+    ];
+
+    /// Why `r` breaks convention `c` as the respelling of `say`, if it does.
+    fn breaks(c: &Convention, say: &str, r: &str) -> Option<String> {
+        const PUNCT: &str = ".,?!";
+        if !crate::render::font::supports(r) {
+            return Some("the font cannot draw it".into());
+        }
+        // The learner's name is filled in later, in every field alike.
+        if let Some(ch) = r.replace("{name}", "").chars().find(|ch| !c.chars.contains(*ch)) {
+            return Some(format!("{ch:?} is not one of its characters"));
+        }
+        if r.split_whitespace().count() != say.split_whitespace().count() {
+            return Some("one respelled word per word of `say`".into());
+        }
+        let marks = |w: &str| PUNCT.chars().filter(|p| w.contains(*p)).count();
+        for (s, w) in say.split_whitespace().zip(r.split_whitespace()) {
+            let only = |w: &str| w.chars().filter(|ch| PUNCT.contains(*ch)).collect::<String>();
+            if only(s) != only(w) {
+                return Some(format!("{w:?} does not keep the punctuation of {s:?}"));
+            }
+            let w = w.trim_end_matches(|ch| PUNCT.contains(ch));
+            if w.contains("{name}") || w == "'s" {
+                continue;
+            }
+            if w.char_indices().any(|(i, ch)| ch.eq_ignore_ascii_case(&'c') && !w[i + 1..].starts_with(['h', 'H'])) {
+                return Some(format!("{w:?}: `c` only in `ch`"));
+            }
+            if marks(w) > 0 {
+                return Some(format!("{w:?}: punctuation inside a word"));
+            }
+            if let Some(why) = stress_breaks(&c.stress, w) {
+                return Some(format!("{w:?}: {why}"));
             }
         }
+        None
+    }
+
+    /// Why one respelled word, without its punctuation, marks its stress wrong.
+    fn stress_breaks(stress: &Stress, w: &str) -> Option<&'static str> {
+        let count = |w: &str, set: &str| w.chars().filter(|ch| set.contains(*ch)).count();
+        match stress {
+            Stress::AtMostOne(marks) => w.split('-').any(|part| count(part, marks) > 1).then_some("one stress a word"),
+            Stress::EveryVowelWord => {
+                let (vowels, marked) = (count(w, "aeiouáêíôú"), count(w, "áêíôú"));
+                let one = w.chars().find(|ch| "aeiouáêíôú".contains(*ch));
+                if vowels >= 2 && marked != 1 {
+                    Some("a word of two or more vowels carries one mark")
+                } else if vowels == 1 && one.is_some_and(|v| !"êôaiu".contains(v)) {
+                    Some("a one-vowel word marks only e and o")
+                } else {
+                    None
+                }
+            }
+            Stress::MarkOrRounded => {
+                let marked = count(w, "áéíóúêô");
+                let groups: Vec<String> = w
+                    .split(|ch: char| !"aeiouáéíóúêôüö".contains(ch))
+                    .filter(|g| !g.is_empty())
+                    .map(str::to_string)
+                    .collect();
+                let rounded = groups.iter().filter(|g| g.contains(['ü', 'ö'])).count();
+                if marked > 1 {
+                    Some("one stress a word")
+                } else if groups.len() >= 2 && marked == 0 && rounded != 1 {
+                    Some("a word of two or more syllables shows its stress")
+                } else {
+                    None
+                }
+            }
+            Stress::Capitals => {
+                let pieces: Vec<&str> = w.split('-').collect();
+                let lower = |p: &&str| p.chars().filter(|ch| ch.is_alphabetic()).all(char::is_lowercase);
+                let upper = |p: &&str| p.chars().filter(|ch| ch.is_alphabetic()).all(char::is_uppercase);
+                let stressed = pieces.iter().filter(|p| !lower(p)).count();
+                if pieces.iter().any(|p| p.is_empty() || !(lower(p) || upper(p))) {
+                    Some("each syllable is all lowercase or all capitals")
+                } else if pieces.len() == 1 && stressed > 0 {
+                    Some("a one-syllable word has no capitals")
+                } else if pieces.len() > 1 && stressed != 1 {
+                    Some("one syllable in capitals, the stressed one")
+                } else {
+                    None
+                }
+            }
+        }
+    }
+
+    fn convention(lang: &str, native: Native) -> &'static Convention {
+        CONVENTIONS.iter().find(|c| c.lang == lang && c.native == native).unwrap()
+    }
+
+    /// Examples `language-teacher` gave with each convention (#666), and ways to break it.
+    #[test]
+    fn each_convention_tells_a_good_respelling_from_a_bad_one() {
+        let cases: &[(&str, Native, &str, &str, bool)] = &[
+            ("en", Native::PtBr, "No, thanks.", "nôu, thénks.", true),
+            ("en", Native::PtBr, "No, thanks.", "nôu, thénks thénks.", false),
+            ("es", Native::PtBr, "Buenas noches.", "buênas nôtches.", true),
+            ("es", Native::PtBr, "¿Qué hora es?", "kê ôra ês?", true),
+            ("es", Native::PtBr, "Buenas noches.", "buenas nôtches.", false),
+            ("es", Native::PtBr, "¿Qué hora es?", "ke ôra ês?", false),
+            ("es", Native::PtBr, "Gracias.", "grássias", false),
+            ("nl", Native::PtBr, "Goedemorgen.", "rrudamór-rra.", true),
+            ("nl", Native::PtBr, "Welterusten.", "veltarösta.", true),
+            ("nl", Native::PtBr, "Goedemorgen.", "rrudamorrra.", false),
+            ("nl", Native::PtBr, "Dank je.", "dank yuh.", false),
+            ("pt-BR", Native::En, "Bom dia.", "bohng JEE-ah.", true),
+            ("pt-BR", Native::En, "Obrigado.", "oh-bree-GAH-doo.", true),
+            ("pt-BR", Native::En, "Obrigado.", "oh-BREE-GAH-doo.", false),
+            ("pt-BR", Native::En, "Casa.", "CAH-zah.", false),
+            ("es", Native::En, "Gracias.", "GRAH-syahs.", true),
+            ("es", Native::En, "Buenos días.", "BWEH-nohs DEE-ahs.", true),
+            ("es", Native::En, "Gracias.", "gráh-syahs.", false),
+            ("es", Native::En, "Gracias.", "grah-syahs.", false),
+            ("nl", Native::En, "Goedemorgen.", "khoo-duh-MOR-khuh.", true),
+            ("nl", Native::En, "Biertje.", "BEER-chuh.", true),
+            ("nl", Native::En, "Dank je.", "DAHNK yuh.", false),
+            ("nl", Native::En, "Ja.", "yaa", false),
+        ];
+        for &(lang, native, say, r, good) in cases {
+            let why = breaks(convention(lang, native), say, r);
+            assert_eq!(why.is_none(), good, "{lang} for {}: {say:?} as {r:?}: {why:?}", native.code());
+        }
+    }
+
+    /// Every built-in respelling follows the convention of its deck and native.
+    #[test]
+    fn every_respelling_follows_its_convention() {
+        let mut errors = Vec::new();
+        let mut seen = 0;
+        for c in CONVENTIONS {
+            for p in Deck::builtin_for(c.lang, c.native).unwrap().phrases {
+                let Some(r) = &p.respelling else { continue };
+                seen += 1;
+                if let Some(why) = breaks(c, &p.say, r) {
+                    errors.push(format!("{} for {}: {:?} as {r:?}: {why}", c.lang, c.native.code(), p.say));
+                }
+            }
+        }
+        assert!(errors.is_empty(), "{} respellings break their convention:\n{}", errors.len(), errors.join("\n"));
         assert!(seen >= 25, "{seen}");
+    }
+
+    /// Built-in entries still without a pronunciation (#665): deck, native,
+    /// source (`SOURCES`), level and how many. Every built-in phrase carries
+    /// one, so this list only shrinks: a new phrase brings its own, and each
+    /// content item removes its rows.
+    const RESPELLING_GAPS: &[(&str, &str, &str, &str, usize)] = &[
+        ("en", "pt-BR", "basics", "A1", 17),
+        ("en", "pt-BR", "basics", "A2", 3),
+        ("en", "pt-BR", "basics", "PRE-A1", 69),
+        ("en", "pt-BR", "curated", "A1", 112),
+        ("en", "pt-BR", "curated", "A2", 142),
+        ("en", "pt-BR", "curated", "B1", 98),
+        ("en", "pt-BR", "curated", "B2", 27),
+        ("en", "pt-BR", "curated", "PRE-A1", 38),
+        ("en", "pt-BR", "lexicaster", "A1", 81),
+        ("en", "pt-BR", "lexicaster", "A2", 115),
+        ("en", "pt-BR", "lexicaster", "B1", 44),
+        ("en", "pt-BR", "lexicaster", "B2", 9),
+        ("en", "pt-BR", "lexicaster", "PRE-A1", 2),
+        ("es", "pt-BR", "basics", "A1", 31),
+        ("es", "pt-BR", "basics", "A2", 4),
+        ("es", "pt-BR", "basics", "PRE-A1", 66),
+        ("es", "pt-BR", "curated", "A1", 56),
+        ("es", "pt-BR", "curated", "A2", 83),
+        ("es", "pt-BR", "curated", "B1", 48),
+        ("es", "pt-BR", "curated", "PRE-A1", 1),
+        ("es", "pt-BR", "lexicaster", "A1", 80),
+        ("es", "pt-BR", "lexicaster", "A2", 108),
+        ("es", "pt-BR", "lexicaster", "B1", 45),
+        ("es", "pt-BR", "lexicaster", "B2", 4),
+        ("es", "pt-BR", "lexicaster", "PRE-A1", 13),
+        ("es", "en", "basics", "A1", 31),
+        ("es", "en", "basics", "A2", 4),
+        ("es", "en", "basics", "PRE-A1", 66),
+        ("es", "en", "curated", "A1", 56),
+        ("es", "en", "curated", "A2", 83),
+        ("es", "en", "curated", "B1", 48),
+        ("es", "en", "curated", "PRE-A1", 1),
+        ("nl", "pt-BR", "basics", "A1", 17),
+        ("nl", "pt-BR", "basics", "A2", 1),
+        ("nl", "pt-BR", "basics", "PRE-A1", 84),
+        ("nl", "pt-BR", "curated", "A1", 44),
+        ("nl", "pt-BR", "curated", "A2", 65),
+        ("nl", "pt-BR", "curated", "B1", 41),
+        ("nl", "en", "basics", "A1", 17),
+        ("nl", "en", "basics", "A2", 1),
+        ("nl", "en", "basics", "PRE-A1", 84),
+        ("nl", "en", "curated", "A1", 44),
+        ("nl", "en", "curated", "A2", 65),
+        ("nl", "en", "curated", "B1", 41),
+        ("pt-BR", "en", "basics", "A1", 47),
+        ("pt-BR", "en", "basics", "PRE-A1", 68),
+        ("pt-BR", "en", "curated", "A1", 28),
+        ("pt-BR", "en", "curated", "A2", 50),
+        ("pt-BR", "en", "curated", "B1", 45),
+    ];
+
+    /// What each source of a `BUILTIN` deck is, in its order.
+    const SOURCES: &[&str] = &["curated", "basics", "lexicaster"];
+
+    /// Entries of `deck` without a pronunciation, by (source, level). The
+    /// source is the first of `sources` holding the phrase, as `merge` keeps it.
+    fn missing_respellings(sources: &[&str], deck: &Deck) -> BTreeMap<(String, String), usize> {
+        let keys: Vec<HashSet<String>> = sources
+            .iter()
+            .map(|s| Deck::parse(s).unwrap().phrases.iter().map(|p| same_key(&p.say)).collect())
+            .collect();
+        let mut missing = BTreeMap::new();
+        for p in deck.phrases.iter().filter(|p| p.respelling.is_none()) {
+            let k = same_key(&p.say);
+            let source = keys.iter().position(|s| s.contains(&k)).map_or("?", |i| SOURCES[i]);
+            let level = p.level.as_deref().unwrap_or("-");
+            *missing.entry((source.to_string(), level.to_string())).or_insert(0) += 1;
+        }
+        missing
+    }
+
+    /// What is missing against the listed (source, level, count) gaps: each
+    /// difference, or nothing when they match exactly.
+    fn gaps_differ(missing: &BTreeMap<(String, String), usize>, listed: &[(&str, &str, usize)]) -> Vec<String> {
+        let listed: BTreeMap<(String, String), usize> =
+            listed.iter().map(|&(s, l, n)| ((s.to_string(), l.to_string()), n)).collect();
+        let keys: std::collections::BTreeSet<_> = missing.keys().chain(listed.keys()).collect();
+        keys.into_iter()
+            .filter_map(|k| {
+                let (now, row) = (missing.get(k).copied().unwrap_or(0), listed.get(k).copied().unwrap_or(0));
+                let (source, level) = k;
+                match (now, row) {
+                    _ if now == row => None,
+                    (0, _) => Some(format!("{source} {level}: done, remove its row")),
+                    _ if now > row => Some(format!("{source} {level}: {now} without one, {row} listed: write it")),
+                    _ => Some(format!("{source} {level}: {now} left, {row} listed: lower the row")),
+                }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_respelling_gaps_only_shrink() {
+        let src = format!(
+            "{HEAD}[[phrase]]\nsay='Hi'\nmeaning='x'\nlevel='A1'\nrespelling='rái'\n\
+             [[phrase]]\nsay='Bye'\nmeaning='y'\nlevel='A1'"
+        );
+        let deck = Deck::parse(&src).unwrap();
+        let missing = missing_respellings(&[&src], &deck);
+        assert!(gaps_differ(&missing, &[("curated", "A1", 1)]).is_empty());
+        assert!(!gaps_differ(&missing, &[]).is_empty(), "a phrase added without one fails");
+        let mut done = deck;
+        done.phrases[1].respelling = Some("bái".into());
+        let missing = missing_respellings(&[&src], &done);
+        assert!(!gaps_differ(&missing, &[("curated", "A1", 1)]).is_empty(), "a closed gap keeps no row");
+        assert!(gaps_differ(&missing, &[]).is_empty());
+    }
+
+    /// Every built-in phrase shows how it sounds, for every native that reads
+    /// it (#665), but the gaps still listed.
+    #[test]
+    fn every_builtin_phrase_has_a_respelling_but_the_listed_gaps() {
+        let (mut errors, mut rows, mut pairs) = (Vec::new(), String::new(), Vec::new());
+        for (lang, sources) in BUILTIN {
+            for native in [Native::PtBr, Native::En] {
+                let Some(deck) = Deck::builtin_for(lang, native) else { continue };
+                pairs.push((*lang, native.code()));
+                let listed: Vec<_> = RESPELLING_GAPS
+                    .iter()
+                    .filter(|g| g.0 == *lang && g.1 == native.code())
+                    .map(|g| (g.2, g.3, g.4))
+                    .collect();
+                let missing = missing_respellings(sources, &deck);
+                for ((source, level), n) in &missing {
+                    rows.push_str(&format!(
+                        "        (\"{lang}\", \"{}\", \"{source}\", \"{level}\", {n}),\n",
+                        native.code()
+                    ));
+                }
+                for d in gaps_differ(&missing, &listed) {
+                    errors.push(format!("{lang} for {} speakers, {d}", native.code()));
+                }
+            }
+        }
+        for g in RESPELLING_GAPS.iter().filter(|g| !pairs.contains(&(g.0, g.1))) {
+            errors.push(format!("{g:?} names no built-in deck"));
+        }
+        assert!(errors.is_empty(), "RESPELLING_GAPS is out of date:\n{}\n\ntoday:\n{rows}", errors.join("\n"));
     }
 }
