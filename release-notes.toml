@@ -18,15 +18,11 @@
 
 ["0.1.124"]
 improvement = [
-  { pt-BR = "Pedindo ajuda numa lição de inglês, o cartão mostra como a frase soa, escrita do nosso jeito: agora em todas as frases do começo (PRE-A1 e A1).", en = "Asking for help in an English lesson, Portuguese speakers now see how every beginner phrase (PRE-A1 and A1) sounds, in their own spelling." },
-  { pt-BR = "Isso vale também para as frases de inglês do A2.", en = "The same goes for the A2 English phrases." },
-  { pt-BR = "E para as frases de inglês do B1 e B2: toda frase de inglês mostra como soa.", en = "And for B1 and B2: every English phrase shows how it sounds." },
-  { pt-BR = "Pedindo ajuda numa lição de espanhol, o cartão mostra como a frase soa, escrita do nosso jeito.", en = "Asking for help in a Spanish lesson, Portuguese speakers see how the phrase sounds, in their own spelling." },
-  { pt-BR = "As frases de espanhol que faltavam também mostram como soam: agora todas mostram.", en = "The remaining Spanish phrases show how they sound too: now every one does." },
-  { pt-BR = "Pedindo ajuda numa lição de holandês, o cartão mostra como a frase soa, escrita do nosso jeito.", en = "Asking for help in a Dutch lesson, Portuguese speakers see how the phrase sounds, in their own spelling." },
-  { pt-BR = "Quem fala inglês vê como soa cada frase de português ao pedir ajuda.", en = "Asking for help in a Portuguese lesson, you see how the phrase sounds, in English spelling, with the stressed part in capitals." },
-  { pt-BR = "Quem fala inglês vê como soa cada frase de espanhol ao pedir ajuda.", en = "Asking for help in a Spanish lesson, you see how the phrase sounds, in English spelling, with the stressed part in capitals." },
-  { pt-BR = "Quem fala inglês vê como soa cada frase de holandês ao pedir ajuda.", en = "Asking for help in a Dutch lesson, you see how the phrase sounds, in English spelling, with the stressed part in capitals." },
+  # every phrase shows how it sounds (#665: #666-#675)
+  { pt-BR = "Ao pedir ajuda em inglês, toda frase mostra como soa, escrita do nosso jeito.", en = "Asking for help in English, every phrase shows how it sounds, in Portuguese spelling." },
+  { pt-BR = "O mesmo vale para todas as frases de espanhol e de holandês.", en = "The same goes for every Spanish and Dutch phrase." },
+  { pt-BR = "Quem fala inglês vê como soa cada frase de português, espanhol e holandês.", en = "Every Portuguese, Spanish and Dutch phrase shows how it sounds, the stressed syllable in capitals." },
+  { pt-BR = "Numa janela pequena, o cartão de ajuda esconde a dica, nunca a pronúncia.", en = "In a small window, the help card hides the tip, never how the phrase sounds." },
 ]
 
 ["0.1.123"]
