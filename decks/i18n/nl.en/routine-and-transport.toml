@@ -2,67 +2,79 @@
 
 [[phrase]]
 say = "Ik fiets naar mijn werk."
+respelling = "ik feets naar main verk."
 meaning = "I cycle to work."
 situation = "A coworker asks how you get to work."
 
 [[phrase]]
 say = "Ik sta om zeven uur op."
+respelling = "ik staa om ZAY-vuh ür op."
 meaning = "I get up at seven."
 situation = "A friend asks what time you wake up."
 tip = "'Opstaan' splits in the sentence: 'ik sta op'."
 
 [[phrase]]
 say = "Waar kan ik mijn fiets parkeren?"
+respelling = "vaar kahn ik main feets pahr-KEE-ruh?"
 meaning = "Where can I park my bike?"
 situation = "You arrive at the train station by bike."
 tip = "Stations have 'fietsenstallingen', huge bike parking halls."
 
 [[phrase]]
 say = "Hoe laat gaat de supermarkt dicht?"
+respelling = "hoo laat khaat duh SÜ-puhr-mahrkt dikht?"
 meaning = "What time does the supermarket close?"
 situation = "It's already evening and you still need to buy bread."
 
 [[phrase]]
 say = "Ik heb mijn pas vergeten."
+respelling = "ik hep main pahss fuhr-KHAY-tuh."
 meaning = "I forgot my card."
 situation = "You reach the metro gate and can't find the card you pay your fare with."
 tip = "'Pas' means any card: your bank card or the OV-pas, which replaces the OV-chipkaart. Either one opens the gate."
 
 [[phrase]]
 say = "Vergeet niet uit te checken!"
+respelling = "fuhr-KHAYT neet öyt tuh CHEK-kuh!"
 meaning = "Don't forget to check out!"
 situation = "Your friend is hurrying off the bus."
 tip = "On public transport you tap your card when you get on and again when you get off."
 
 [[phrase]]
 say = "Ik doe na het werk boodschappen."
+respelling = "ik doo naa uht verk BOHT-skhahp-puh."
 meaning = "I'll do the shopping after work."
 situation = "Your housemate asks if you can buy milk."
 
 [[phrase]]
 say = "De tram komt over vijf minuten."
+respelling = "duh trem komt OH-vuhr faif mee-NÜ-tuh."
 meaning = "The tram comes in five minutes."
 situation = "Your friend asks if there's time to grab a coffee before the tram."
 
 [[phrase]]
 say = "Ik ben gewend om 's ochtends te sporten."
+respelling = "ik ben khuh-VENT om 's OKH-tuhns tuh SPOR-tuh."
 meaning = "I'm used to working out in the morning."
 situation = "A coworker is surprised you go to the gym at six in the morning."
 tip = "In the morning is 's ochtends, in the afternoon 's middags, in the evening 's avonds; say it as one word, 'SOKH-tuns', with the 'kh' rasped like Scottish 'loch'."
 
 [[phrase]]
 say = "Door de wegwerkzaamheden doe ik er twee keer zo lang over."
+respelling = "dohr duh VEKH-verk-saam-hay-duh doo ik uhr tvay keer zoh lahng OH-vuhr."
 meaning = "Because of the roadwork, it takes me twice as long."
 situation = "You explain to your boss why you're late again."
 tip = "'Ergens lang over doen' means to take a long time over something."
 
 [[phrase]]
 say = "Ik werk van negen tot vijf."
+respelling = "ik verk fahn NAY-khuh tot faif."
 meaning = "I work from nine to five."
 situation = "A friend asks when you're free during the week."
 
 [[phrase]]
 say = "Ik had een lekke band."
+respelling = "ik haht uhn LEK-kuh bahnt."
 meaning = "I had a flat tire."
 situation = "You arrive late and tell your coworker what happened."
 tip = "'Band' here is a tire, not a music band; 'lekke band' is a flat tire, it happens a lot with so many bikes around."
