@@ -19,6 +19,7 @@
 ["0.1.124"]
 improvement = [
   { pt-BR = "Pedindo ajuda numa lição de inglês, o cartão mostra como a frase soa, escrita do nosso jeito: agora em todas as frases do começo (PRE-A1 e A1).", en = "Asking for help in an English lesson, Portuguese speakers now see how every beginner phrase (PRE-A1 and A1) sounds, in their own spelling." },
+  { pt-BR = "Isso vale também para as frases de inglês do A2.", en = "The same goes for the A2 English phrases." },
 ]
 
 ["0.1.123"]
