@@ -157,9 +157,10 @@ Stuck on a phrase? While the mic is open, say **I need help** (or *Help*, *Help 
 please*; *Necesito ayuda* in a Spanish lesson, *Ik heb hulp nodig* in a Dutch one, *Preciso de ajuda* in a
 Portuguese one), or press
 `Ctrl+Alt+H` (`A` in window mode, `snowlearner assist` from a shortcut). The app says the phrase
-and shows a card: the phrase, what it means, roughly how it sounds written in your own spelling
-(for the first phrases that have it), when it is said and the tip. Then it listens again, with
-4 seconds more to start.
+and shows a card: the phrase, what it means, roughly how it sounds written in your own spelling,
+when it is said and the tip. Then it listens again, with 4 seconds more to start. In a window too
+small for all of it, the card leaves out when it is said (the lesson already told you), then the
+tip; how it sounds always stays.
 
 ![asking for help: the card shows the phrase, its meaning, how it sounds, the situation and the tip](img/assist.webp)
 

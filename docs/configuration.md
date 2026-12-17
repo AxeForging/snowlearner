@@ -210,14 +210,103 @@ the topics already in use, never a lesson's text). Unfinished interviews of that
 `<config>/decks/drafts/` (`<id>.toml` and `<id>.interview.toml`), listed by `pack list` and deleted with
 `pack remove <id> --draft`.
 
-A phrase may also carry a `respelling` (`"gud mórnin."` for `"Good morning."`): roughly how
-`say` sounds, written in the learner's own spelling. Only
-the [help card](features.md#asking-for-help) shows it, always with the audio. It belongs to one
-native language, so a translated deck (`decks/i18n/`) brings its own or shows none. The built-in
-ones for Portuguese speakers follow these rules: one respelled word per word, all lowercase; the
-accent mark is the stress, at most one a word; a final consonant stays bare (`gud`, never
-`gudi`); `th` stays `th`; `h` is the English *h* and `r` only the English *r*; `k`, `sh` and
-`tch` for those sounds. Leave it out when the tip already spells the sound, or for long phrases.
+A phrase may also carry a `respelling` (`"gud mórnin."` for `"Good morning."`): roughly how `say`
+sounds, written in the learner's own spelling. Only the [help card](features.md#asking-for-help)
+shows it, always with the audio. It belongs to one native language, so a translated deck
+(`decks/i18n/`) brings its own or shows none. Every built-in phrase carries one, for every native
+that reads it: a translated deck in its overlay, and the generated Lexicaster decks in
+`<lang>.lexicaster.tiers.toml` (a `respelling` there, next to `short`, `polished` and `level`). The
+deck tests list the built-in phrases still without one (`RESPELLING_GAPS` in `src/learn/deck.rs`):
+that list only shrinks, so a new phrase comes with its respelling. Each one follows the convention
+of its language pair, which `language-teacher` set and `every_respelling_follows_its_convention`
+checks (the characters, one respelled word per word of `say`, and how the stress is marked).
+
+- **English for Portuguese speakers.** One respelled word per word, all lowercase, each keeping the
+  `.,?!` of its word in `say`; the accent mark is the stress, at most one a word; a final consonant
+  stays bare (`gud`, never `gudi`); `th` stays `th`; `h` is the English *h* and `r` only the English
+  *r*; `k`, `sh` and `tch` for those sounds (`c` only in `tch`).
+- **Spanish for Portuguese speakers.** The built-in Spanish ones for Portuguese speakers follow
+  these rules. Write one respelled word per word of `say`, all lowercase, keeping its `.`, `,`, `?`,
+  `!` and `...` and dropping `¿` and `¡`. The only accent marks are `á ê í ô ú`, and they mark the
+  stress. A word with two or more vowel letters carries exactly one, on the vowel `say` stresses, and
+  on the same vowel as `say`'s written accent when it has one (`kássa`, `estassiôn`, `buêno`). A word
+  with one vowel letter carries `ê` or `ô` when that vowel is e or o (`dê`, `kê`, `nô`, `êl`) and no
+  accent otherwise (`la`, `mi`, `un`). Spanish e and o are never written `é` or `ó`, and a final
+  unstressed e or o is never written `i` or `u` (`nôtche`, `tôdo`). `v` is `b`. The k sound (`c`,
+  `qu`, `k`) is `k`. `z` and `c` before e/i are `s` (seseo, the sound of Latin America and the Canary
+  Islands). Every s sound between two vowels is written `ss`. `j`, `g` before e/i and the x of México
+  are `rr`, and every Spanish `r` and `rr` is a single `r`. `ll` and consonant `y` are `i` (`iô`,
+  `káie`). `ñ` is `nh`, `ch` is `tch`, and `x` and `cc` are `ks`. `h` is dropped. A hard g before e/i
+  is written `gu` (`seguír`). `l`, `d` and the other final consonants stay bare (`êl`, `ustêd`).
+  Nothing is written nasal (no `ã`, `õ`, `m` for `n`).
+- **Dutch for Portuguese speakers.** The built-in ones for Portuguese speakers learning Dutch follow
+  these rules. Write one respelled word for each word of `say`, all lowercase (names too). Keep say's
+  `.,?!` in the same places and drop its apostrophes (`'s` becomes `s`). An acute or circumflex marks
+  the stress, at most one a word, and every word of two or more syllables carries one. The exception
+  is a word whose stressed vowel is `ü` or `ö`: it carries no mark at all, and the reader stresses the
+  `ü` or `ö` (`ütrerrt`). `á é í ó ú` are open vowels and `ê ô` are closed ones; `áa` is the long *aa*
+  and only appears stressed. The weak *e* (schwa) is written `a`, and the *n* of a final *-en* is
+  dropped: `goedemorgen` is `rrudamór-rra`. No word ends in a bare `e`, because a Brazilian reads that
+  as *i*. `rr` is only ever *g* and *ch*, the rasp of *carro* (`rrut`). A *gr* or *schr* merges into
+  that rasp, and an *r* right before it takes a hyphen (`mór-rra`). A single `r` is always the soft
+  *r* of *caro*, never the rasp. `ü` is *uu* and the *u* that ends a syllable, said as an *i* with
+  rounded lips. `ö` is *eu* and the *u* in a closed syllable, said as an *ê* with rounded lips. `öi`
+  is *ui*, `éi` is *ij* and *ei*, `áu` is *ou* and *au*, and `u` is *oe*. Dutch *j* is `i`, *w* is
+  `v`, and a *v* that starts a word is `f`. A final *d* is `t` and a final *b* is `p`. `g` appears
+  only in `ng`, and `j` only for the French *j* sound of loanwords (`barráaja`). `k`, `ss`, `sh`,
+  `tch` and `h` work as in the English rules.
+- **Brazilian Portuguese for English speakers.** The built-in ones for English speakers learning
+  Brazilian Portuguese use the respelling style English readers know from dictionaries and the BBC.
+  Each word of `say` gets one respelled word, and `say`'s punctuation goes on the same word. A
+  hyphenated word such as `wi-fi` stays one word. Hyphens separate the syllables. A word of two or
+  more syllables has exactly one syllable in capitals, the stressed one; a one-syllable word has none
+  (`oh-bree-GAH-doo.`, `bohng JEE-ah.`). There are no accent marks, no `q`, `u` or `x`, and `c`
+  appears only in `ch`. Every vowel is written as one of `ah`, `eh` (open é and unstressed e), `ay`
+  (closed ê, and ei), `ee`, `aw` (open ó), `oh` (closed ô, unstressed o, and ou), `oo`, `ow` (as in
+  now: au, and al closing a syllable), `oy` or `igh` (ai); a vowel letter never stands alone. A final
+  unstressed `e` is `ee` and a final unstressed `o` is `oo` (`PAW-jee`, `TOO-doo`). An `l` that ends a
+  syllable is `w` (`oh-TEHW`, `jees-KOOW-pah`). A nasal at the end of a word is `ng` (`nowng`,
+  `bayng`, `seeng`, `oong`); before a consonant it is `n`, or `m` before p and b (`ZHAYN-chee`,
+  `TAYM-poo`). `t` and `d` before an *ee* sound are `ch` and `j` (`NOY-chee`, `JEE-ah`), and `j` is
+  used for nothing else. The Portuguese `j` and the soft `g` are `zh`; `lh` and `nh` are `ly` and
+  `ny`; a hard g before an e sound is `gh`; `ch` and most `x` are `sh`. The written `h` is silent, so
+  a respelled `h` is always the strong Portuguese r: a word-initial `r`, `rr`, or an r after n, l or s
+  (`KAH-hoo`, `HEE-oo`). A respelled `r` is either the tapped r between vowels or after a consonant,
+  or the r that closes a syllable (`KAH-roo`, `TAHR-jee`, `fee-KAHR`). An `s` closing a syllable is
+  `s`, as in São Paulo. It is `z` between vowels, before a voiced consonant, and at the end of a word
+  when the next word starts with a vowel (`MAY-zah`, `AW-rahz AH-bree`). A stressed last vowel before
+  a final s or z takes its glide (`fighs`, `dehys`, `trays`).
+- **Spanish for English speakers.** The respellings for English speakers learning Spanish follow
+  these rules. Each word of `say` gets one respelled word. Each word keeps the `,` `.` `?` `!` that
+  follows it in `say`, and `¿` and `¡` are dropped. Inside a word, hyphens join the Spanish syllables,
+  one piece per syllable, and the stressed one, the syllable Spanish spelling stresses, is written in
+  capitals (`GRAH-syahs` for *Gracias.*); every other piece is lowercase, and a one-syllable word has
+  no capitals (`BWEH-nohs DEE-ahs`, `see`). No accent marks are used. A vowel is always written the
+  same way, stressed or not: `ah`, `eh`, `ee`, `oh`, `oo`. Unstressed *i* and *u* before another vowel
+  are `y` and `w` (`byehn`, `KWAHN-toh`). *ai* is `eye` (`igh` after a consonant), *ei* is `ay`, *oi*
+  is `oy`, *au* is `ow`, and *eu* is two syllables, `eh-oo`. The pronunciation is Latin American: *c*
+  and *z* before e/i are `s`, and *ll* and *y* are `y`. A silent *h* is dropped (`OH-lah`), and `h`
+  stands only for the sound of *j* and of *g* before e/i (`HOO-goh`). *v* is `b`, *ñ* is `ny`, and
+  *qu* and a hard *c* are `k`. A hard *g* before e/i is `gh` (`seh-GHEER`). The trilled *r* is `rr`:
+  at the start of a word, for *rr*, and after *l*, *n* or *s*. A single tapped *r* stays `r`. The
+  letters *j*, *q*, *v*, *x* and *z* never appear, and *c* appears only in `ch`.
+- **Dutch for English speakers.** The built-in ones for English speakers learning Dutch
+  (`decks/i18n/nl.en/`, `decks/i18n/nl.basics.en.toml`) follow these rules, the way English
+  dictionaries and Wikipedia respell a word. There is one respelled word for each word of `say`, in
+  the same order and with the same punctuation. Everything is lowercase, including the first word and
+  names. Only `'s` keeps its apostrophe. A word of two or more syllables has a hyphen between every
+  syllable, and its stressed syllable is written in capitals (`khoo-duh-MOR-khuh.` for
+  `Goedemorgen.`). A one-syllable word has no capitals. No accent marks are used. The sounds are
+  written like this: `kh` is the throat rasp of `g` and `ch` (Scottish *loch*); `ü` is `uu` (an *ee*
+  said with rounded lips); `ö` is `eu` and short `u`; `öy` is `ui`; `ai` is `ij` and `ei`; `ay` is
+  `ee`, but `ee` before an `r` (`keer`, `wanneer`); `oo` is `oe`; `oh` is `oo`; `ah` is short `a` and
+  `aa` long `a`; `ow` is `ou` and `au`; `uh` is the weak `e`. Dutch `w` is written `v`, a `v` that
+  starts a word is written `f`, `j` is `y`, and `-tje` is `chuh`. A final `d` or `b` becomes `t` or
+  `p`, and a final `-en` is `uh`. A consonant Dutch writes double appears on both sides of the hyphen
+  (`LEK-kuhr`). The letters `j`, `q`, `x` and `th` never appear. `c` appears only in `ch` (as in
+  *church*), `g` only in `ng`, `w` only after a vowel, and plain `u` only in `uh`. A syllable never
+  ends in a lone `a`, `e`, `i`, `o` or `u`, and a word that ends in a vowel sound plus `s` writes `ss`
+  (`iss`, `kaass`).
 
 The built-in decks combine hand-written phrases, the first words and expressions
 (`decks/<lang>.basics.toml`) and the Lexicaster curriculum
