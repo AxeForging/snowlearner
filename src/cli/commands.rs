@@ -937,7 +937,10 @@ fn stage_assist(deck: &Deck, settings: &Settings, scene: &mut Scene, script: &mu
     use crate::speech::worker::SpeechEvent;
     let mut deck = deck.clone();
     let full = |p: &&crate::learn::deck::Phrase| p.respelling.is_some() && p.tip.is_some() && p.situation.is_some();
-    let phrase = deck.phrases.iter().find(full).unwrap_or(&deck.phrases[0]).clone();
+    // One the staged learner can get, or the lesson has nothing to ask (#665).
+    let reachable: Vec<_> = deck.selection(&[], STAGED_LEVEL).into_iter().map(|i| &deck.phrases[i]).collect();
+    let phrase =
+        reachable.iter().copied().find(full).or(reachable.first().copied()).unwrap_or(&deck.phrases[0]).clone();
     let say = phrase.say.clone();
     let help = crate::speech::matcher::assist_phrases(&deck.language).first().copied().unwrap_or_default();
     deck.phrases = vec![phrase];
@@ -955,6 +958,9 @@ fn stage_assist(deck: &Deck, settings: &Settings, scene: &mut Scene, script: &mu
     tick_lesson(&mut at, 0.0, 150);
     Ok(())
 }
+
+/// The level of a staged lesson's learner.
+const STAGED_LEVEL: &str = "A1";
 
 /// A staged lesson's options: an A1 learner, nothing asked by itself.
 fn staged_options(
@@ -977,7 +983,7 @@ fn staged_options(
         exercise: crate::learn::picker::Exercise::Phrases,
         answer: settings.answer,
         topics,
-        max_level: "A1".into(),
+        max_level: STAGED_LEVEL.into(),
         daily_goal: settings.daily_goal,
         replay_voice: false,
     })
@@ -1548,6 +1554,36 @@ mod tests {
         }
         let cap = scene.hud.caption.as_ref().expect("Practice now starts a lesson");
         assert_eq!((cap.say.as_str(), cap.tag.as_str()), ("Pager", "★ Plantão de SRE"));
+    }
+
+    /// The help card clip (#461) for every built-in deck and native: the
+    /// staged learner gets a phrase of their level, and the card shows how it
+    /// sounds now that every phrase carries one (#665).
+    #[test]
+    fn the_help_card_clip_shows_how_a_phrase_the_staged_learner_can_get_sounds() {
+        use crate::lang::Native;
+        let pairs = [
+            ("en", Native::PtBr),
+            ("es", Native::PtBr),
+            ("nl", Native::PtBr),
+            ("pt-BR", Native::En),
+            ("es", Native::En),
+            ("nl", Native::En),
+        ];
+        for (learning, native) in pairs {
+            let settings = Settings { native, learning: learning.into(), ..Settings::default() };
+            let deck = Deck::builtin_for(learning, native).unwrap();
+            let mut scene = Scene::new(320, 180, 11, settings.commitment.pace(), false);
+            let mut script = Vec::new();
+            stage_assist(&deck, &settings, &mut scene, &mut script).unwrap();
+            for (at, action) in &mut script {
+                if *at <= 4.0 {
+                    action(&mut scene);
+                }
+            }
+            let cap = scene.hud.caption.as_ref().unwrap_or_else(|| panic!("{learning}: no lesson on screen"));
+            assert!(cap.respelling.is_some(), "{learning} for {}: {:?} without how it sounds", native.code(), cap.say);
+        }
     }
 
     #[test]
