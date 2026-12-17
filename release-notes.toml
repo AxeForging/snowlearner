@@ -16,6 +16,11 @@
 # are mandatory. A version with nothing to tell says so instead: `quiet = true`.
 # How to write one, with a bad example: docs/development.md#release-notes
 
+["0.1.124"]
+improvement = [
+  { pt-BR = "Pedindo ajuda numa lição de inglês, o cartão mostra como a frase soa, escrita do nosso jeito: agora em todas as frases do começo (PRE-A1 e A1).", en = "Asking for help in an English lesson, Portuguese speakers now see how every beginner phrase (PRE-A1 and A1) sounds, in their own spelling." },
+]
+
 ["0.1.123"]
 improvement = [
   { pt-BR = "O mago de gelo agora desce toda pilha íngreme em cima do snowboard.", en = "The frost mage now rides down every steep pile on his snowboard." },

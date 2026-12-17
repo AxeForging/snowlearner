@@ -2700,19 +2700,13 @@ mod tests {
     /// one, so this list only shrinks: a new phrase brings its own, and each
     /// content item removes its rows.
     const RESPELLING_GAPS: &[(&str, &str, &str, &str, usize)] = &[
-        ("en", "pt-BR", "basics", "A1", 17),
         ("en", "pt-BR", "basics", "A2", 3),
-        ("en", "pt-BR", "basics", "PRE-A1", 69),
-        ("en", "pt-BR", "curated", "A1", 112),
         ("en", "pt-BR", "curated", "A2", 142),
         ("en", "pt-BR", "curated", "B1", 98),
         ("en", "pt-BR", "curated", "B2", 27),
-        ("en", "pt-BR", "curated", "PRE-A1", 38),
-        ("en", "pt-BR", "lexicaster", "A1", 81),
         ("en", "pt-BR", "lexicaster", "A2", 115),
         ("en", "pt-BR", "lexicaster", "B1", 44),
         ("en", "pt-BR", "lexicaster", "B2", 9),
-        ("en", "pt-BR", "lexicaster", "PRE-A1", 2),
         ("es", "pt-BR", "basics", "A1", 31),
         ("es", "pt-BR", "basics", "A2", 4),
         ("es", "pt-BR", "basics", "PRE-A1", 66),
