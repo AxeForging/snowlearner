@@ -2713,11 +2713,6 @@ mod tests {
         ("nl", "en", "curated", "A1", 44),
         ("nl", "en", "curated", "A2", 65),
         ("nl", "en", "curated", "B1", 41),
-        ("pt-BR", "en", "basics", "A1", 47),
-        ("pt-BR", "en", "basics", "PRE-A1", 68),
-        ("pt-BR", "en", "curated", "A1", 28),
-        ("pt-BR", "en", "curated", "A2", 50),
-        ("pt-BR", "en", "curated", "B1", 45),
     ];
 
     /// What each source of a `BUILTIN` deck is, in its order.
