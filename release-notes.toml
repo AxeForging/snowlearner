@@ -21,6 +21,7 @@ improvement = [
   { pt-BR = "Pedindo ajuda numa lição de inglês, o cartão mostra como a frase soa, escrita do nosso jeito: agora em todas as frases do começo (PRE-A1 e A1).", en = "Asking for help in an English lesson, Portuguese speakers now see how every beginner phrase (PRE-A1 and A1) sounds, in their own spelling." },
   { pt-BR = "Isso vale também para as frases de inglês do A2.", en = "The same goes for the A2 English phrases." },
   { pt-BR = "E para as frases de inglês do B1 e B2: toda frase de inglês mostra como soa.", en = "And for B1 and B2: every English phrase shows how it sounds." },
+  { pt-BR = "Pedindo ajuda numa lição de espanhol, o cartão mostra como a frase soa, escrita do nosso jeito.", en = "Asking for help in a Spanish lesson, Portuguese speakers see how the phrase sounds, in their own spelling." },
 ]
 
 ["0.1.123"]
