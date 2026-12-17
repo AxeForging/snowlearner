@@ -164,7 +164,7 @@ short = "An orange juice, please."
 polished = "Could I have an orange juice, please?"
 meaning = "Vou querer um suco de laranja, por favor."
 accept = ["I'll have orange juice, please", "Can I get an orange juice, please?", "I'll have an orange juice"]
-tip = "'Juice' soa como 'djús', uma sílaba só. 'Orange' soa como 'órindj', duas sílabas."
+tip = "'Juice' soa como 'djúus', uma sílaba só. 'Orange' soa como 'órindj', duas sílabas."
 
 [[phrase]]
 topic = "restaurante"

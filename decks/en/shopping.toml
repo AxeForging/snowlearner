@@ -121,7 +121,7 @@ short = "The receipt, please."
 polished = "Could I have the receipt, please?"
 meaning = "Pode me dar a nota?"
 accept = ["Could I have the receipt?", "Can I get the receipt?"]
-tip = "'Receipt' se fala 'ri-SSÍT', com 's' de 'sapo': o 'p' é mudo."
+tip = "'Receipt' se fala 'ri-SSÍIT', com 's' de 'sapo': o 'p' é mudo."
 
 [[phrase]]
 topic = "compras"
@@ -316,7 +316,7 @@ short = "Separately, please."
 polished = "No, we'd like to pay separately, please."
 meaning = "Não, vamos pagar separado."
 accept = ["No, separately, please", "We're paying separately"]
-tip = "'Separately' soa 'séprâtli', três sílabas: o 'a' do meio quase some."
+tip = "'Separately' soa 'sépratli', três sílabas: o 'a' do meio quase some."
 
 [[phrase]]
 topic = "compras"
@@ -344,4 +344,4 @@ short = "I'm not sure about the color."
 polished = "The size is perfect, but I'm not sure the color really suits me."
 meaning = "O tamanho está certo, mas não sei se a cor fica bem em mim."
 accept = ["It fits, but I'm not sure the color suits me", "The size is fine, but I don't think the color suits me"]
-tip = "'Ficar bem em mim' é 'suit me' (sút). 'Match' é combinar uma peça com outra."
+tip = "'Ficar bem em mim' é 'suit me' (súut). 'Match' é combinar uma peça com outra."

@@ -29,7 +29,7 @@ respelling = "let mi spél it fer iu"
 short = "Let me spell it"
 polished = "Sure, let me spell it for you"
 meaning = "Deixa eu soletrar pra você"
-tip = "Treine o alfabeto: o 'e' em inglês se fala 'í' e o 'i' se fala 'ái'."
+tip = "Treine o alfabeto: o 'e' em inglês se fala 'íi' e o 'i' se fala 'ái'."
 
 [[phrase]]
 topic = "telefone"
@@ -196,7 +196,7 @@ respelling = "{name} spíikin."
 polished = "Hello, {name} speaking."
 meaning = "{name} falando."
 accept = ["Hi, {name} speaking.", "Hello, this is {name}.", "This is {name}."]
-tip = "'Speaking' aqui é 'falando', como 'Diego falando'. O 'ea' soa 'í' longo: 'spíking', não 'spê-aking'."
+tip = "'Speaking' aqui é 'falando', como 'Diego falando'. O 'ea' soa 'í' longo: 'spíikin', não 'spê-aking'."
 
 [[phrase]]
 topic = "telefone"
@@ -208,7 +208,7 @@ short = "Bad connection."
 polished = "Sorry, my connection is bad."
 meaning = "Desculpa, a conexão está ruim."
 accept = ["Bad connection, sorry.", "Sorry, bad line.", "Sorry, my internet is bad."]
-tip = "'Connection' soa 'conécshan': o 'tion' é 'shan', nunca 'ção'."
+tip = "'Connection' soa 'kanékshan': o 'tion' é 'shan', nunca 'ção'."
 
 [[phrase]]
 topic = "telefone"

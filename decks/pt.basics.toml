@@ -46,7 +46,7 @@ respelling = "nowng."
 polished = "Não, obrigado, só isso."
 meaning = "No."
 accept = ["Não, obrigado", "Não, obrigada"]
-tip = "The 'ão' is nasal, like 'now' said through your nose: 'nown'."
+tip = "The 'ão' is nasal, like 'now' said through your nose: 'nowng'."
 
 [[phrase]]
 topic = "primeiros contatos"
@@ -93,7 +93,7 @@ ask = "Dentro ou lá fora?"
 polished = "Lá fora, por favor."
 meaning = "Outside."
 accept = ["Fora", "Lá fora, por favor"]
-tip = "The 'r' in 'fora' is a quick tap, like the 'tt' in American 'better': FOH-ruh."
+tip = "The 'r' in 'fora' is a quick tap, like the 'tt' in American 'better': FAW-rah."
 
 [[phrase]]
 topic = "restaurante"
@@ -106,7 +106,7 @@ ask = "Batata frita ou salada?"
 polished = "Salada, por favor."
 meaning = "Salad."
 accept = ["Uma salada", "Salada, por favor"]
-tip = "Stress the middle: sa-LAH-dah, not SAL-ad."
+tip = "Stress the middle: sah-LAH-dah, not SAL-ad."
 
 [[phrase]]
 topic = "restaurante"
@@ -160,7 +160,7 @@ respelling = "soh-KOH-hoo!"
 polished = "Socorro, alguém me ajuda!"
 meaning = "Help!"
 accept = ["Me ajuda!"]
-tip = "The double 'rr' sounds like an English 'h': 'so-KOH-hoo'."
+tip = "The double 'rr' sounds like an English 'h': 'soh-KOH-hoo'."
 
 [[phrase]]
 topic = "rotina e transporte"
@@ -221,7 +221,7 @@ say = "Amanhã."
 respelling = "ah-mah-NYAHNG."
 polished = "Eu volto amanhã de manhã."
 meaning = "Tomorrow."
-tip = "The 'ã' is nasal: 'ah-mah-NYAH' through your nose."
+tip = "The 'ã' is nasal: 'ah-mah-NYAHNG', with the end said through your nose and no hard 'g'."
 
 [[phrase]]
 topic = "saúde e social"
@@ -231,7 +231,7 @@ say = "Ontem."
 respelling = "OHN-tayng."
 polished = "Começou ontem à noite."
 meaning = "Yesterday."
-tip = "The final 'em' is nasal, close to 'ON-teng' without the 'g'."
+tip = "The final 'em' is nasal, close to 'OHN-tayng' without the 'g'."
 
 [[phrase]]
 topic = "rotina e transporte"
@@ -353,7 +353,7 @@ say = "Quente."
 respelling = "KAYN-chee."
 polished = "Quente, por favor."
 meaning = "Hot."
-tip = "In much of Brazil a final 'te' sounds like 'chee': 'KEN-chee'."
+tip = "In much of Brazil a final 'te' sounds like 'chee': 'KAYN-chee'."
 
 [[phrase]]
 topic = "restaurante"
@@ -364,7 +364,7 @@ respelling = "GRAHN-jee."
 polished = "O grande, por favor."
 meaning = "Large."
 accept = ["O grande"]
-tip = "A final 'de' sounds like 'jee': 'GRAN-jee'."
+tip = "A final 'de' sounds like 'jee': 'GRAHN-jee'."
 
 [[phrase]]
 topic = "viagem"
@@ -435,7 +435,7 @@ say = "Talvez."
 respelling = "tow-VAYS."
 polished = "Talvez, ainda não sei."
 meaning = "Maybe."
-tip = "'Talvez' sounds like 'tow-VEZ': an 'l' at the end of a syllable sounds like 'w'."
+tip = "'Talvez' sounds like 'tow-VAYS': an 'l' at the end of a syllable sounds like 'w'."
 
 [[phrase]]
 topic = "saúde e social"
@@ -445,7 +445,7 @@ say = "Valeu!"
 respelling = "vah-LAYW!"
 polished = "Valeu, muito obrigado!"
 meaning = "Thanks!"
-tip = "The casual 'thanks' among friends. Sounds like 'vah-LEH-oo'."
+tip = "The casual 'thanks' among friends. Sounds like 'vah-LAYW'."
 
 [[phrase]]
 topic = "saúde e social"
@@ -539,7 +539,7 @@ respelling = "heh-oo-nee-OWNG."
 polished = "Estou indo para uma reunião."
 meaning = "Meeting."
 accept = ["Uma reunião"]
-tip = "The 'r' at the start sounds like an 'h': 'heh-oo-nee-OWN'."
+tip = "The 'r' at the start sounds like an 'h': 'heh-oo-nee-OWNG'."
 
 [[phrase]]
 topic = "trabalho"
@@ -725,7 +725,7 @@ respelling = "FAH-loo POH-koo pohr-too-GAYS."
 polished = "Desculpa, eu falo pouco português."
 meaning = "I speak little Portuguese."
 accept = ["Falo só um pouco", "Falo um pouco"]
-tip = "'Português' sounds like 'por-too-GAYS' (or 'GAYSH' in Rio)."
+tip = "'Português' sounds like 'pohr-too-GAYS' (or 'GAYSH' in Rio)."
 
 [[phrase]]
 topic = "restaurante"

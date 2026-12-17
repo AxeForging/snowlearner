@@ -138,7 +138,7 @@ short = "I love it, except for the winters."
 polished = "I really love it here, though I have to say the winters take some getting used to."
 meaning = "Adoro morar aqui, embora o inverno exija um tempo de adaptação."
 accept = ["I love it here, but the winters take some getting used to."]
-tip = "'Used to' se fala 'iús-tu': o 'd' some e o 's' não vira 'z'."
+tip = "'Used to' se fala 'iúust túu': o 'd' vira 't' e o 's' não vira 'z'."
 
 [[phrase]]
 topic = "primeiros contatos"

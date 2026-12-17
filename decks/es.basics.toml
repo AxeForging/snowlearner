@@ -14,7 +14,7 @@ say = "Hola."
 respelling = "ôla."
 polished = "Hola, buenos días."
 meaning = "Olá."
-tip = "O 'h' é mudo: soa como 'óla'."
+tip = "O 'h' é mudo: soa como 'ôla'."
 
 [[phrase]]
 topic = "primeiros contatos"
@@ -89,7 +89,7 @@ ask = "¿Algo para tomar?"
 polished = "Una cerveza, por favor."
 meaning = "Cerveja."
 accept = ["Una cerveza", "Cerveza, por favor"]
-tip = "O 'z' soa como 's' na América Latina: 'sérvessa'."
+tip = "O 'z' soa como 's' na América Latina: 'serbêssa'."
 
 [[phrase]]
 topic = "restaurante"
@@ -124,7 +124,7 @@ ask = "¿Adentro o afuera?"
 polished = "Afuera, por favor."
 meaning = "Lá fora."
 accept = ["Afuera, por favor", "Fuera"]
-tip = "Soa como 'afuéra', não 'afora'. Dentro é 'adentro'. Na Espanha se diz mais 'fuera' e 'dentro'."
+tip = "Soa como 'afuêra', não 'afora'. Dentro é 'adentro'. Na Espanha se diz mais 'fuera' e 'dentro'."
 
 [[phrase]]
 topic = "restaurante"
@@ -150,7 +150,7 @@ ask = "¿Todo bien?"
 polished = "¡Delicioso, muchas gracias!"
 meaning = "Delicioso!"
 accept = ["Muy rico", "Delicioso"]
-tip = "Em espanhol o 's' entre vogais nunca soa como 'z': 'delisióso', não 'delisiôzo'."
+tip = "Em espanhol o 's' entre vogais nunca soa como 'z': 'delissiôsso', não 'delissiôzo'."
 
 [[phrase]]
 topic = "comida e compras"
@@ -160,7 +160,7 @@ say = "Leche."
 respelling = "lêtche."
 polished = "Solo me falta la leche."
 meaning = "Leite."
-tip = "Soa como 'létche'."
+tip = "Soa como 'lêtche'."
 
 [[phrase]]
 topic = "restaurante"
@@ -182,7 +182,7 @@ respelling = "serbiiêta."
 polished = "¿Me da una servilleta, por favor?"
 meaning = "Guardanapo."
 accept = ["Una servilleta", "Servilleta, por favor"]
-tip = "O 'll' soa como 'j' ou 'lh', dependendo do país: 'servijêta'."
+tip = "O 'll' soa como 'i', 'j' ou 'lh', dependendo do país: 'serbiiêta'."
 
 [[phrase]]
 topic = "restaurante"
@@ -214,7 +214,7 @@ respelling = "pôio."
 polished = "El pollo, por favor."
 meaning = "Frango."
 accept = ["Pollo, por favor"]
-tip = "O 'll' soa como 'j' ou 'lh': 'pôjo'. Não é 'polo'!"
+tip = "O 'll' soa como 'i', 'j' ou 'lh': 'pôio'. Não é 'polo'!"
 
 [[phrase]]
 topic = "emergência"
@@ -234,7 +234,7 @@ say = "¡Cuidado!"
 respelling = "kuidádo!"
 polished = "¡Cuidado, no cruces ahora!"
 meaning = "Cuidado!"
-tip = "O 'd' entre vogais é bem suave, quase 'cuidáo'."
+tip = "O 'd' entre vogais é bem suave, quase sumindo: 'kuidádo'."
 
 [[phrase]]
 topic = "rotina e transporte"
@@ -266,7 +266,7 @@ respelling = "iskiêrda."
 polished = "A la izquierda, por favor."
 meaning = "Esquerda."
 accept = ["A la izquierda"]
-tip = "Soa como 'iss-kiérda'."
+tip = "Soa como 'iss-kiêrda'."
 
 [[phrase]]
 topic = "rotina e transporte"
@@ -288,7 +288,7 @@ respelling = "lêrros."
 polished = "No, está bastante lejos."
 meaning = "Longe."
 accept = ["Muy lejos"]
-tip = "O 'j' é um 'r' forte de garganta: 'lérros'."
+tip = "O 'j' é um 'r' forte de garganta: 'lêrros'."
 
 [[phrase]]
 topic = "rotina e transporte"
@@ -298,7 +298,7 @@ say = "Hoy."
 respelling = "ôi."
 polished = "Lo necesito hoy mismo."
 meaning = "Hoje."
-tip = "O 'h' é mudo: soa como 'ói'."
+tip = "O 'h' é mudo: soa como 'ôi'."
 
 [[phrase]]
 topic = "rotina e transporte"
@@ -318,7 +318,7 @@ say = "Ayer."
 respelling = "aiêr."
 polished = "Me empezó a doler ayer."
 meaning = "Ontem."
-tip = "Soa como 'ajér' ou 'aiêr'."
+tip = "Soa como 'aiêr' ou 'ajêr'."
 
 [[phrase]]
 topic = "rotina e transporte"
@@ -391,7 +391,7 @@ respelling = "aôra."
 polished = "Ahora mismo, por favor."
 meaning = "Agora."
 accept = ["Ahora mismo"]
-tip = "O 'h' é mudo: 'aóra'."
+tip = "O 'h' é mudo: 'aôra'."
 
 [[phrase]]
 topic = "saúde e social"
@@ -423,7 +423,7 @@ respelling = "tarrêta."
 polished = "Con tarjeta, por favor."
 meaning = "Cartão."
 accept = ["Con tarjeta"]
-tip = "O 'j' é um 'r' forte de garganta: 'tar-rrêta'."
+tip = "O 'j' é um 'r' forte de garganta: 'tarrêta'."
 
 [[phrase]]
 topic = "restaurante"
@@ -465,7 +465,7 @@ respelling = "la iábe?"
 polished = "¿Me da la llave, por favor?"
 meaning = "A chave?"
 accept = ["La llave, por favor"]
-tip = "O 'll' soa como 'j' ou 'lh': 'jáve'."
+tip = "O 'll' soa como 'i', 'j' ou 'lh': 'iábe'."
 
 [[phrase]]
 topic = "viagem"
@@ -574,7 +574,7 @@ respelling = "pôr fabôr."
 polished = "Sí, por favor. Gracias."
 meaning = "Por favor."
 accept = ["Sí, por favor"]
-tip = "Soa quase igual ao português, mas o 'r' final é vibrado: 'por fabór'."
+tip = "Soa quase igual ao português, mas o 'r' final é vibrado: 'pôr fabôr'."
 
 [[phrase]]
 topic = "saúde e social"

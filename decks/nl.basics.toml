@@ -101,7 +101,7 @@ respelling = "rrudamór-rra."
 polished = "Goedemorgen, hoe gaat het?"
 meaning = "Bom dia."
 accept = ["Morgen", "Goeiemorgen"]
-tip = "O 'g' é o 'rr' raspado, como o de 'carro'; 'oe' soa 'u'. Acento em 'mor': 'rrude-MÓR-rren', com o 'n' final quase mudo."
+tip = "O 'g' é o 'rr' raspado, como o de 'carro'; 'oe' soa 'u'. Acento em 'mor': 'rruda-MÓR-rra', com o 'n' final quase mudo."
 
 [[phrase]]
 topic = "compras"
@@ -139,11 +139,11 @@ topic = "primeiros contatos"
 level = "PRE-A1"
 situation = "Um colega novo aperta sua mão e diz o nome dele."
 say = "Aangenaam."
-respelling = "anrranáam."
+respelling = "áanrranam."
 polished = "Aangenaam kennis te maken."
 meaning = "Prazer."
 accept = ["Leuk je te ontmoeten", "Leuk kennis te maken"]
-tip = "'aa' é um 'a' longo, acento no começo: 'ÁN-rre-nam'. Ao apertar a mão, muitos holandeses dizem só o próprio nome."
+tip = "'aa' é um 'a' longo, acento no começo: 'ÁAN-rra-nam'. Ao apertar a mão, muitos holandeses dizem só o próprio nome."
 
 [[phrase]]
 topic = "primeiros contatos"
@@ -164,7 +164,7 @@ respelling = "far-rráadaring."
 polished = "Ik heb nu een vergadering."
 meaning = "Reunião."
 accept = ["Een vergadering", "Naar een vergadering"]
-tip = "O 'v' soa quase 'f', o 'e' de 'ver' é abafado e o 'g' é o 'rr' raspado: 'fâr-RRÁ-de-ring'."
+tip = "O 'v' soa quase 'f', o 'e' de 'ver' é abafado e o 'g' é o 'rr' raspado: 'fâr-RRÁA-dâ-ring'."
 
 [[phrase]]
 topic = "trabalho"
@@ -224,7 +224,7 @@ respelling = "váatar."
 polished = "Een glas water, alsjeblieft."
 meaning = "Água."
 accept = ["Water, graag", "Een water"]
-tip = "O 'w' soa quase como 'v': 'váter'."
+tip = "O 'w' soa quase como 'v': 'váatar'."
 
 [[phrase]]
 topic = "restaurante"
@@ -320,7 +320,7 @@ respelling = "rérrts."
 polished = "Bij het stoplicht rechts."
 meaning = "Direita."
 accept = ["Naar rechts", "Rechtsaf"]
-tip = "O 'ch' é o 'rr' raspado, como o 'g': 'rrérrts'."
+tip = "O 'ch' é o 'rr' raspado, como o 'g'; o 'r' do começo é leve: 'rérrts'."
 
 [[phrase]]
 topic = "viagem"
@@ -341,7 +341,7 @@ respelling = "ratúr."
 polished = "Een retour Den Haag, alstublieft."
 meaning = "Ida e volta."
 accept = ["Een retour", "Retourtje"]
-tip = "Soa como em francês: 'retúr'."
+tip = "Soa como em francês: 'ratúr'."
 
 [[phrase]]
 topic = "viagem"
@@ -351,7 +351,7 @@ say = "Vertraging?"
 respelling = "fartráarring?"
 polished = "Heeft de trein vertraging?"
 meaning = "Atraso?"
-tip = "O 'g' é o 'rr' raspado: 'fâr-TRÁ-rring'. É a palavra de atraso nos painéis das estações."
+tip = "O 'g' é o 'rr' raspado: 'fâr-TRÁA-rring'. É a palavra de atraso nos painéis das estações."
 
 [[phrase]]
 topic = "compras"
@@ -382,7 +382,7 @@ say = "Kaas."
 respelling = "káas."
 polished = "Ik zoek een jonge kaas."
 meaning = "Queijo."
-tip = "'aa' é um 'a' longo numa sílaba só: 'kás'. 'Jonge kaas' é o queijo mais suave."
+tip = "'aa' é um 'a' longo numa sílaba só: 'káas'. 'Jonge kaas' é o queijo mais suave."
 
 [[phrase]]
 topic = "compras"
@@ -445,7 +445,7 @@ respelling = "rrazélarr!"
 polished = "Het was heel gezellig, dank je!"
 meaning = "Que agradável!"
 accept = ["Heel gezellig"]
-tip = "Os dois 'g' são o 'rr' raspado: 'rrâ-ZÉ-lerr'. Não tem tradução: é o clima bom de estar junto."
+tip = "Os dois 'g' são o 'rr' raspado: 'rrâ-ZÉ-lârr'. Não tem tradução: é o clima bom de estar junto."
 
 [[phrase]]
 topic = "saúde e social"
@@ -495,7 +495,7 @@ say = "Ambulance!"
 respelling = "ambülánsa!"
 polished = "Bel een ambulance, snel!"
 meaning = "Ambulância!"
-tip = "O 'u' é o 'u' francês, um 'i' com os lábios em bico, e o 'e' final é abafado: 'am-bu-LÁN-sâ'."
+tip = "O 'u' é o 'u' francês, um 'i' com os lábios em bico, e o 'e' final é abafado: 'am-bü-LÁN-sâ'."
 
 [[phrase]]
 topic = "emergência"
@@ -537,7 +537,7 @@ respelling = "rráarr!"
 polished = "Graag, dat is heel aardig!"
 meaning = "Sim, por favor!"
 accept = ["Ja, graag"]
-tip = "'Graag' aceita algo com gosto: o 'g' é o 'rr' raspado, 'rrrárr'."
+tip = "'Graag' aceita algo com gosto: o 'g' é o 'rr' raspado, 'rráarr'."
 
 [[phrase]]
 topic = "trabalho"

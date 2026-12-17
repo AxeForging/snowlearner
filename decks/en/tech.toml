@@ -290,7 +290,7 @@ short = "Rename this?"
 polished = "Just a small thing, but this variable name could be a bit clearer."
 meaning = "O nome dessa variável podia ser mais claro."
 accept = ["This name could be clearer"]
-tip = "'Variable' tem a força no começo: 'VÉ-ri-a-bol', não 'variável'."
+tip = "'Variable' tem a força no começo: 'VÉ-ri-a-bel', não 'variável'."
 
 [[phrase]]
 topic = "tecnologia"
@@ -458,7 +458,7 @@ short = "This afternoon."
 polished = "Sure, I'll take another look this afternoon."
 meaning = "Claro, vejo isso à tarde."
 accept = ["Sure, I'll look at it this afternoon", "Yes, I'll check it this afternoon", "Sure, this afternoon"]
-tip = "Para prometer, use 'I'll': 'I'll check it', não 'I check it' (o 'vejo à tarde' do português não vira presente em inglês). 'Afternoon' tem força no fim: 'afternún'."
+tip = "Para prometer, use 'I'll': 'I'll check it', não 'I check it' (o 'vejo à tarde' do português não vira presente em inglês). 'Afternoon' tem força no fim: 'efternúun'."
 
 [[phrase]]
 topic = "tecnologia"
