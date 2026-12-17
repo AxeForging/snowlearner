@@ -2,62 +2,74 @@
 
 [[phrase]]
 say = "Tengo una reserva a mi nombre"
+respelling = "TEHN-goh OO-nah rreh-SEHR-bah ah mee NOHM-breh"
 meaning = "I have a reservation under my name"
 situation = "You've just arrived at the hotel."
 tip = "'Under my name' is 'a mi nombre' (or 'a nombre de...'), not 'bajo mi nombre'."
 
 [[phrase]]
 say = "¿El desayuno está incluido?"
+respelling = "ehl deh-sah-YOO-noh ehs-TAH een-KLWEE-doh?"
 meaning = "Is breakfast included?"
 situation = "You want to know if breakfast is included."
 
 [[phrase]]
 say = "Mi maleta no llegó"
+respelling = "mee mah-LEH-tah noh yeh-GOH"
 meaning = "My suitcase didn't arrive"
 situation = "Your suitcase never showed up."
 
 [[phrase]]
 say = "¿Cómo llego a la estación de metro?"
+respelling = "KOH-moh YEH-goh ah lah ehs-tah-SYOHN deh MEH-troh?"
 meaning = "How do I get to the subway station?"
 situation = "You're lost, looking for the subway."
 
 [[phrase]]
 say = "¿Cuánto se tarda en llegar al centro?"
+respelling = "KWAHN-toh seh TAHR-dah ehn yeh-GAHR ahl SEHN-troh?"
 meaning = "How long does it take to get downtown?"
 situation = "You want to know how long it takes to get to the city center."
 
 [[phrase]]
 say = "Estoy de vacaciones"
+respelling = "ehs-TOY deh bah-kah-SYOH-nehs"
 meaning = "I'm on vacation"
 situation = "At immigration, they ask why you're traveling."
 
 [[phrase]]
 say = "¿Me puede pedir un taxi al aeropuerto?"
+respelling = "meh PWEH-deh peh-DEER oon TAHK-see ahl ah-eh-roh-PWEHR-toh?"
 meaning = "Could you call me a taxi to the airport?"
 situation = "You need a taxi to the airport."
 
 [[phrase]]
 say = "¿Dónde puedo comprar un boleto?"
+respelling = "DOHN-deh PWEH-doh kohm-PRAHR oon boh-LEH-toh?"
 meaning = "Where can I buy a ticket?"
 situation = "At the station, you can't find the ticket office."
 tip = "'Boleto' in Latin America, 'billete' in Spain."
 
 [[phrase]]
 say = "¿Este tren va al aeropuerto?"
+respelling = "EHS-teh trehn bah ahl ah-eh-roh-PWEHR-toh?"
 meaning = "Does this train go to the airport?"
 situation = "The train is at the platform and you're not sure it's yours."
 
 [[phrase]]
 say = "¿Nos puede tomar una foto?"
+respelling = "nohs PWEH-deh toh-MAHR OO-nah FOH-toh?"
 meaning = "Can you take our picture?"
 situation = "You and your friend want a photo together in front of the monument."
 
 [[phrase]]
 say = "¿A qué hora abre el museo?"
+respelling = "ah keh OH-rah AH-breh ehl moo-SEH-oh?"
 meaning = "What time does the museum open?"
 situation = "You're planning tomorrow with the hotel receptionist."
 
 [[phrase]]
 say = "¿Puedo dejar mis maletas aquí?"
+respelling = "PWEH-doh deh-HAHR mees mah-LEH-tahs ah-KEE?"
 meaning = "Can I leave my bags here?"
 situation = "You checked out in the morning, but your flight isn't until tonight."

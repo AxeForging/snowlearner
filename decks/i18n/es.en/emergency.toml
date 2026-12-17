@@ -2,81 +2,97 @@
 
 [[phrase]]
 say = "Llame a una ambulancia, por favor"
+respelling = "YAH-meh ah OO-nah ahm-boo-LAHN-syah, pohr fah-BOHR"
 meaning = "Call an ambulance, please"
 situation = "There's been an accident."
 
 [[phrase]]
 say = "Perdí mi pasaporte"
+respelling = "pehr-DEE mee pah-sah-POHR-teh"
 meaning = "I lost my passport"
 situation = "You've lost your passport."
 
 [[phrase]]
 say = "¿Me puede ayudar, por favor?"
+respelling = "meh PWEH-deh ah-yoo-DAHR, pohr fah-BOHR?"
 meaning = "Can you help me, please?"
 situation = "You need help on the street."
 
 [[phrase]]
 say = "¡Hay un incendio!"
+respelling = "eye oon een-SEHN-dyoh!"
 meaning = "There's a fire!"
 situation = "You see smoke coming out of the restaurant's kitchen."
 
 [[phrase]]
 say = "No encuentro mi hotel."
+respelling = "noh ehn-KWEHN-troh mee oh-TEHL."
 meaning = "I can't find my hotel."
 situation = "You come out of the subway in a city you don't know and can't find your way back."
 
 [[phrase]]
 say = "Me robaron la mochila."
+respelling = "meh rroh-BAH-rohn lah moh-CHEE-lah."
 meaning = "Someone stole my backpack."
 situation = "You get back to your table at the café and your backpack is gone."
 
 [[phrase]]
 say = "Necesitamos un médico."
+respelling = "neh-seh-see-TAH-mohs oon MEH-dee-koh."
 meaning = "We need a doctor."
 situation = "Someone collapses next to you on the street."
 
 [[phrase]]
 say = "Necesito ir a un hospital."
+respelling = "neh-seh-SEE-toh eer ah oon ohs-pee-TAHL."
 meaning = "I need to get to a hospital."
 situation = "Your friend is hurt and you flag down a taxi."
 
 [[phrase]]
 say = "Mi amigo está herido."
+respelling = "mee ah-MEE-goh ehs-TAH eh-REE-doh."
 meaning = "My friend is hurt."
 situation = "Your friend fell off his bike and can't get up."
 
 [[phrase]]
 say = "No sé la dirección."
+respelling = "noh seh lah dee-rehk-SYOHN."
 meaning = "I don't know the address."
 situation = "You call emergency services and they ask where you are."
 
 [[phrase]]
 say = "¿Puedo usar tu teléfono?"
+respelling = "PWEH-doh oo-SAHR too teh-LEH-foh-noh?"
 meaning = "Can I use your phone?"
 situation = "Your phone died and you need to let your family know."
 
 [[phrase]]
 say = "Me quedé afuera sin llaves."
+respelling = "meh keh-DEH ah-FWEH-rah seen YAH-behs."
 meaning = "I'm locked out."
 situation = "The door slammed shut and your keys are inside the apartment."
 
 [[phrase]]
 say = "¿Están todos bien?"
+respelling = "ehs-TAHN TOH-dohs byehn?"
 meaning = "Is everyone okay?"
 situation = "After a minor car crash, you get out to check on people."
 
 [[phrase]]
 say = "Necesito denunciar un robo."
+respelling = "neh-seh-SEE-toh deh-noon-SYAHR oon RROH-boh."
 meaning = "I need to report a theft."
 situation = "At the police station, after your backpack was taken."
 tip = "'Denunciar' is to file a police report."
 
 [[phrase]]
 say = "Necesito cancelar mi tarjeta."
+respelling = "neh-seh-SEE-toh kahn-seh-LAHR mee tahr-HEH-tah."
 meaning = "I need to cancel my card."
 situation = "Your card is missing and you call the bank."
 
 [[phrase]]
 say = "No respira."
+respelling = "noh rrehs-PEE-rah."
 meaning = "He's not breathing."
 situation = "A man has passed out and you're on the phone with emergency services."

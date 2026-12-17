@@ -25,6 +25,7 @@ improvement = [
   { pt-BR = "As frases de espanhol que faltavam também mostram como soam: agora todas mostram.", en = "The remaining Spanish phrases show how they sound too: now every one does." },
   { pt-BR = "Pedindo ajuda numa lição de holandês, o cartão mostra como a frase soa, escrita do nosso jeito.", en = "Asking for help in a Dutch lesson, Portuguese speakers see how the phrase sounds, in their own spelling." },
   { pt-BR = "Quem fala inglês vê como soa cada frase de português ao pedir ajuda.", en = "Asking for help in a Portuguese lesson, you see how the phrase sounds, in English spelling, with the stressed part in capitals." },
+  { pt-BR = "Quem fala inglês vê como soa cada frase de espanhol ao pedir ajuda.", en = "Asking for help in a Spanish lesson, you see how the phrase sounds, in English spelling, with the stressed part in capitals." },
 ]
 
 ["0.1.123"]

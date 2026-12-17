@@ -2,98 +2,116 @@
 
 [[phrase]]
 say = "Necesito ver a un médico"
+respelling = "neh-seh-SEE-toh behr ah oon MEH-dee-koh"
 meaning = "I need to see a doctor"
 situation = "You're not feeling well."
 
 [[phrase]]
 say = "Me duele aquí"
+respelling = "meh DWEH-leh ah-KEE"
 meaning = "It hurts here"
 situation = "Show where it hurts."
 
 [[phrase]]
 say = "¿Tiene algo para el dolor de cabeza?"
+respelling = "TYEH-neh AHL-goh PAH-rah ehl doh-LOHR deh kah-BEH-sah?"
 meaning = "Do you have something for a headache?"
 situation = "At the pharmacy, with a headache."
 
 [[phrase]]
 say = "Me siento mal desde ayer"
+respelling = "meh SYEHN-toh mahl DEHS-deh ah-YEHR"
 meaning = "I've been feeling sick since yesterday"
 situation = "Tell them since when you've been unwell."
 
 [[phrase]]
 say = "Tengo fiebre."
+respelling = "TEHN-goh FYEH-breh."
 meaning = "I have a fever."
 situation = "You take your temperature and the thermometer reads thirty-nine."
 tip = "Spanish 'has' most symptoms: 'tengo fiebre', 'tengo tos', 'tengo frío'."
 
 [[phrase]]
 say = "Me duele la garganta."
+respelling = "meh DWEH-leh lah gahr-GAHN-tah."
 meaning = "I have a sore throat."
 situation = "At the pharmacy, the assistant asks what's wrong."
 tip = "'Me duele...' = my ... hurts. Literally 'the throat hurts me'."
 
 [[phrase]]
 say = "Necesito algo para la tos."
+respelling = "neh-seh-SEE-toh AHL-goh PAH-rah lah tohs."
 meaning = "I need something for a cough."
 situation = "You can't stop coughing and go to the pharmacy."
 
 [[phrase]]
 say = "Soy alérgico a la penicilina."
+respelling = "soy ah-LEHR-hee-koh ah lah peh-nee-see-LEE-nah."
 meaning = "I'm allergic to penicillin."
 situation = "Before prescribing, the doctor asks if you have any allergies."
 tip = "A woman says 'alérgica'."
 
 [[phrase]]
 say = "¿Tienes una curita?"
+respelling = "TYEH-nehs OO-nah koo-REE-tah?"
 meaning = "Do you have a band-aid?"
 situation = "You cut your finger cooking at a friend's place."
 tip = "'Curita' in Latin America; in Spain it's 'tirita'."
 
 [[phrase]]
 say = "¿Me puede ver un médico hoy?"
+respelling = "meh PWEH-deh behr oon MEH-dee-koh oy?"
 meaning = "Can I see a doctor today?"
 situation = "You call the clinic first thing in the morning, without an appointment."
 
 [[phrase]]
 say = "Empezó hace dos días."
+respelling = "ehm-peh-SOH AH-seh dohs DEE-ahs."
 meaning = "It started two days ago."
 situation = "The doctor asks how long you've been in pain."
 tip = "'Hace dos días' = two days ago. 'Hace' goes before the time."
 
 [[phrase]]
 say = "Estoy mareado."
+respelling = "ehs-TOY mah-reh-AH-doh."
 meaning = "I feel dizzy."
 situation = "You stand up too fast and everything starts spinning."
 tip = "A woman says 'mareada'. It also means seasick or carsick."
 
 [[phrase]]
 say = "Creo que me torcí el tobillo."
+respelling = "KREH-oh keh meh tohr-SEE ehl toh-BEE-yoh."
 meaning = "I think I sprained my ankle."
 situation = "You landed badly playing soccer and your foot is swollen."
 
 [[phrase]]
 say = "¿Cada cuánto debo tomarlo?"
+respelling = "KAH-dah KWAHN-toh DEH-boh toh-MAHR-loh?"
 meaning = "How often should I take it?"
 situation = "The pharmacist hands you the medicine and you don't know the dose."
 
 [[phrase]]
 say = "No tomo ningún medicamento."
+respelling = "noh TOH-moh neen-GOON meh-dee-kah-MEHN-toh."
 meaning = "I'm not taking any medication."
 situation = "The doctor asks if you take any medicine every day."
 
 [[phrase]]
 say = "Necesito renovar mi receta."
+respelling = "neh-seh-SEE-toh rreh-noh-BAHR mee rreh-SEH-tah."
 meaning = "I need to renew my prescription."
 situation = "Your regular medication ran out and you go to the doctor."
 tip = "'Receta' is both a prescription and a cooking recipe."
 
 [[phrase]]
 say = "¿Mi seguro cubre esto?"
+respelling = "mee seh-GOO-roh KOO-breh EHS-toh?"
 meaning = "Does my insurance cover this?"
 situation = "At the clinic's front desk, before an expensive test."
 
 [[phrase]]
 say = "Me duele mucho una muela."
+respelling = "meh DWEH-leh MOO-choh OO-nah MWEH-lah."
 meaning = "I have a terrible toothache."
 situation = "You call the dentist asking to be squeezed in urgently."
 tip = "'Muela' is a back tooth; a tooth in general is 'diente'."
