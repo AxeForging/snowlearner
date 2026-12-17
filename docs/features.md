@@ -10,8 +10,8 @@ melts some of it; ignore him and it only gets worse.
 ## The frost mage
 
 The **frost mage** patrols the bottom of the screen (with monitors side by side, all of them, edge
-to edge) throwing ice, even while he skis
-down a steep pile, calls **icicle rain**,
+to edge) throwing ice, even while he rides
+down a steep pile, standing on his **snowboard** every time (not only when you have been away), calls **icicle rain**,
 and summons **snowmen** and **penguins** that burst into a spray of snow; once the snow
 is deep, an **ice owl** flies over dropping snowballs. He asks the questions — and taunts you.
 

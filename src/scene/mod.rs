@@ -4608,6 +4608,23 @@ mod tests {
     }
 
     #[test]
+    fn the_frost_mage_rides_his_snowboard_down_and_still_throws_ice() {
+        let mut s = mage_mid_slide(5);
+        s.next_throw = 0.0;
+        let mut board = 0;
+        while s.cubes.is_empty() {
+            s.step(1.0 / 30.0);
+            assert!(s.mage.sliding && s.mage.act != mage::Act::Board, "a plain slide, not the away ride");
+            board += 1;
+            assert!(board < 600, "he throws while sliding");
+        }
+        let mut c = crate::render::canvas::Canvas::new(mage::WIDTH + 16, 60);
+        s.mage.x = 8.0;
+        s.mage.draw(&mut c, 50.0, 0.0);
+        assert!(c.opaque_in(8, 48, mage::WIDTH, 2) >= 16, "the deck is under his boots mid-throw");
+    }
+
+    #[test]
     fn the_frost_mage_summons_without_stopping_his_slide() {
         let (mut s, mut plain) = (mage_mid_slide(5), mage_mid_slide(5));
         s.cast_skill(Skill::Friend);
