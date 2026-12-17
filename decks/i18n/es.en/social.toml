@@ -2,109 +2,130 @@
 
 [[phrase]]
 say = "Soy de Brasil"
+respelling = "soy deh brah-SEEL"
 meaning = "I'm from Brazil"
 situation = "Someone asks where you're from."
 
 [[phrase]]
 say = "¿A qué te dedicas?"
+respelling = "ah keh teh deh-DEE-kahs?"
 meaning = "What do you do for a living?"
 situation = "You want to know what the other person does for work."
 tip = "Much more natural than '¿Cuál es tu trabajo?', just like 'What do you do?' in English."
 
 [[phrase]]
 say = "¿Puedes hablar más despacio?"
+respelling = "PWEH-dehs ah-BLAHR mahs dehs-PAH-syoh?"
 meaning = "Can you speak more slowly?"
 situation = "The person is talking way too fast."
 
 [[phrase]]
 say = "¿Cómo se dice esto en español?"
+respelling = "KOH-moh seh DEE-seh EHS-toh ehn ehs-pah-NYOHL?"
 meaning = "How do you say this in Spanish?"
 situation = "You don't know a word."
 
 [[phrase]]
 say = "No pasa nada"
+respelling = "noh PAH-sah NAH-dah"
 meaning = "No problem / don't worry about it"
 situation = "Someone apologizes for something small."
 
 [[phrase]]
 say = "Ya voy en camino"
+respelling = "yah boy ehn kah-MEE-noh"
 meaning = "I'm on my way"
 situation = "A friend asks if you're almost there."
 
 [[phrase]]
 say = "Me encantó verte"
+respelling = "meh ehn-kahn-TOH BEHR-teh"
 meaning = "It was great to see you"
 situation = "You're leaving the party."
 
 [[phrase]]
 say = "¿Cómo va todo?"
+respelling = "KOH-moh bah TOH-doh?"
 meaning = "How's it going?"
 situation = "You run into a neighbor in the elevator."
 tip = "A natural reply: 'Todo bien, ¿y tú?'."
 
 [[phrase]]
 say = "Ella es mi amiga Ana."
+respelling = "EH-yah ehs mee ah-MEE-gah AH-nah."
 meaning = "This is my friend Ana."
 situation = "Your friend arrives at the party and you introduce her to a coworker."
 
 [[phrase]]
 say = "Así estoy bien, gracias."
+respelling = "ah-SEE ehs-TOY byehn, GRAH-syahs."
 meaning = "I'm good, thanks."
 situation = "The host offers you another drink and you don't want one."
 
 [[phrase]]
 say = "¿Cuál es tu número?"
+respelling = "kwahl ehs too NOO-meh-roh?"
 meaning = "What's your number?"
 situation = "You want to keep in touch with someone you met today."
 
 [[phrase]]
 say = "¡Qué buena noticia!"
+respelling = "keh BWEH-nah noh-TEE-syah!"
 meaning = "That's great news!"
 situation = "A friend tells you they got the job."
 
 [[phrase]]
 say = "¿Quieres tomar un café?"
+respelling = "KYEH-rehs toh-MAHR oon kah-FEH?"
 meaning = "Do you want to grab a coffee?"
 situation = "You'd like to get to know a new coworker better."
 tip = "Drinks are 'taken' in Spanish: 'tomar un café', 'tomar algo'."
 
 [[phrase]]
 say = "Hoy no puedo ir."
+respelling = "oy noh PWEH-doh eer."
 meaning = "I can't make it today."
 situation = "You're invited out tonight, but you already have plans."
 
 [[phrase]]
 say = "Lo siento mucho."
+respelling = "loh SYEHN-toh MOO-choh."
 meaning = "I'm so sorry to hear that."
 situation = "A friend tells you they lost their job."
 
 [[phrase]]
 say = "Perdón por hacerte esperar."
+respelling = "pehr-DOHN pohr ah-SEHR-teh ehs-peh-RAHR."
 meaning = "Sorry to keep you waiting."
 situation = "You arrive twenty minutes after the agreed time."
 
 [[phrase]]
 say = "Nada especial, me quedé en casa."
+respelling = "NAH-dah ehs-peh-SYAHL, meh keh-DEH ehn KAH-sah."
 meaning = "Not much, I just stayed home."
 situation = "On Monday, a coworker asks how your weekend was."
 
 [[phrase]]
 say = "¿Qué planes tienes para el fin de semana?"
+respelling = "keh PLAH-nehs TYEH-nehs PAH-rah ehl feen deh seh-MAH-nah?"
 meaning = "What are you up to this weekend?"
 situation = "Friday afternoon, you want to know your friend's plans."
 
 [[phrase]]
 say = "¡Tanto tiempo!"
+respelling = "TAHN-toh TYEHM-poh!"
 meaning = "Long time no see!"
 situation = "You bump into a friend you haven't seen in years."
 
 [[phrase]]
 say = "Ya me tengo que ir."
+respelling = "yah meh TEHN-goh keh eer."
 meaning = "I should get going."
 situation = "The conversation is good, but you have to leave."
 
 [[phrase]]
 say = "La próxima la invito yo."
+respelling = "lah PROHK-see-mah lah een-BEE-toh yoh."
 meaning = "The next one is on me."
 situation = "Your friend insists on paying the bar tab again."
 tip = "'Invitar' here means to pay for someone: 'te invito' = it's on me."

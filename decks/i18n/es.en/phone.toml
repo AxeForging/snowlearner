@@ -2,83 +2,99 @@
 
 [[phrase]]
 say = "¿Puedo dejar un mensaje?"
+respelling = "PWEH-doh deh-HAHR oon mehn-SAH-heh?"
 meaning = "Can I leave a message?"
 situation = "The person you're calling isn't there."
 
 [[phrase]]
 say = "Perdón, creo que me equivoqué de número"
+respelling = "pehr-DOHN, KREH-oh keh meh eh-kee-boh-KEH deh NOO-meh-roh"
 meaning = "Sorry, I think I have the wrong number"
 situation = "You called the wrong number."
 
 [[phrase]]
 say = "¿Quién habla, por favor?"
+respelling = "kyehn AH-blah, pohr fah-BOHR?"
 meaning = "Who's calling, please?"
 situation = "You pick up the phone and don't recognize the voice."
 
 [[phrase]]
 say = "No te escucho."
+respelling = "noh teh ehs-KOO-choh."
 meaning = "I can't hear you."
 situation = "The call is very quiet and you can't hear the other person."
 
 [[phrase]]
 say = "¿Puedo hablar con Ana?"
+respelling = "PWEH-doh ah-BLAHR kohn AH-nah?"
 meaning = "Can I speak to Ana?"
 situation = "You call a friend's home and someone else picks up."
 
 [[phrase]]
 say = "Espera un segundo."
+respelling = "ehs-PEH-rah oon seh-GOON-doh."
 meaning = "Hold on a second."
 situation = "The doorbell rings in the middle of a call and you have to go open the door."
 
 [[phrase]]
 say = "Te devuelvo la llamada."
+respelling = "teh deh-BWEHL-boh lah yah-MAH-dah."
 meaning = "I'll call you back."
 situation = "A friend calls just as you're getting on the bus."
 
 [[phrase]]
 say = "Quiero pedir una cita."
+respelling = "KYEH-roh peh-DEER OO-nah SEE-tah."
 meaning = "I'd like to make an appointment."
 situation = "You call the doctor's office to book a visit."
 tip = "'Cita' is an appointment, and also a date."
 
 [[phrase]]
 say = "¿Puede repetir el número?"
+respelling = "PWEH-deh rreh-peh-TEER ehl NOO-meh-roh?"
 meaning = "Could you repeat the number?"
 situation = "The receptionist read out the phone number too fast for you to write down."
 
 [[phrase]]
 say = "Se corta la llamada."
+respelling = "seh KOHR-tah lah yah-MAH-dah."
 meaning = "You're breaking up."
 situation = "The signal is bad and the other person's voice keeps dropping."
 
 [[phrase]]
 say = "¿Me mandas la dirección por mensaje?"
+respelling = "meh MAHN-dahs lah dee-rehk-SYOHN pohr mehn-SAH-heh?"
 meaning = "Can you text me the address?"
 situation = "A friend explains where the party is, but you'd rather have it in writing."
 tip = "False friend: 'dirección' is an address (and also a direction)."
 
 [[phrase]]
 say = "Llámame cuando puedas."
+respelling = "YAH-mah-meh KWAHN-doh PWEH-dahs."
 meaning = "Call me when you can."
 situation = "Your friend doesn't pick up and you get their voicemail."
 
 [[phrase]]
 say = "Claro, espero."
+respelling = "KLAH-roh, ehs-PEH-roh."
 meaning = "Sure, I can hold."
 situation = "The agent asks if you can stay on the line."
 
 [[phrase]]
 say = "Llamo por mi conexión a internet."
+respelling = "YAH-moh pohr mee koh-nehk-SYOHN ah een-tehr-NEHT."
 meaning = "I'm calling about my internet connection."
 situation = "Your home internet is down and you call support."
 tip = "'Llamo por...' is the standard way to give the reason for a call."
 
 [[phrase]]
 say = "Perdón, se cortó la llamada."
+respelling = "pehr-DOHN, seh kohr-TOH lah yah-MAH-dah."
 meaning = "Sorry, we got cut off."
 situation = "The call dropped mid-conversation and you call again."
 
 [[phrase]]
 say = "¿Puedo hablar con una persona?"
+respelling = "PWEH-doh ah-BLAHR kohn OO-nah pehr-SOH-nah?"
 meaning = "Can I speak to a real person?"
 situation = "You're stuck in an automated phone menu and want an agent."

@@ -8,284 +8,333 @@ title = "First steps"
 
 [[phrase]]
 say = "Hola."
+respelling = "OH-lah."
 meaning = "Hello."
 situation = "You walk into a shop and the clerk looks at you."
 tip = "The 'h' is silent: say OH-lah."
 
 [[phrase]]
 say = "Adiós."
+respelling = "ah-DYOHS."
 meaning = "Bye."
 situation = "You leave the bakery and wave to the cashier."
 tip = "In South America you'll often hear 'chao' or 'chau'."
 
 [[phrase]]
 say = "Sí."
+respelling = "see."
 meaning = "Yes."
 situation = "The receptionist asks if you have a reservation, and you do."
 tip = "Short and clean, like the English 'see'."
 
 [[phrase]]
 say = "No."
+respelling = "noh."
 meaning = "No."
 situation = "The salesperson asks if you want anything else, and you don't."
 tip = "A pure, short 'o': not 'noh-oo' like in English."
 
 [[phrase]]
 say = "Gracias."
+respelling = "GRAH-syahs."
 meaning = "Thank you."
 situation = "A stranger holds the door open for you."
 tip = "In Spain the 'c' sounds like English 'th'; in Latin America, like 's'."
 
 [[phrase]]
 say = "Perdón."
+respelling = "pehr-DOHN."
 meaning = "Sorry."
 situation = "You accidentally bump into someone in line."
 
 [[phrase]]
 say = "Disculpe."
+respelling = "dees-KOOL-peh."
 meaning = "Excuse me."
 situation = "You want to get the attention of a salesperson who has their back to you."
 tip = "'Disculpe' is formal (usted); 'disculpa' is informal (tú)."
 
 [[phrase]]
 say = "Cerveza."
+respelling = "sehr-BEH-sah."
 meaning = "Beer."
 situation = "At the bar, the bartender asks what you'll have."
 tip = "In Latin America the 'z' sounds like 's': ser-VEH-sah."
 
 [[phrase]]
 say = "Hielo."
+respelling = "YEH-loh."
 meaning = "Ice."
 situation = "The waiter asks if you want anything in your soda."
 tip = "The 'h' is silent: say YEH-loh."
 
 [[phrase]]
 say = "Jugo."
+respelling = "HOO-goh."
 meaning = "Juice."
 situation = "At the hotel breakfast, they ask what you'd like to drink."
 tip = "The 'j' is a strong throaty 'h', like in 'loch': HOO-goh. In Spain they say 'zumo'."
 
 [[phrase]]
 say = "Afuera."
+respelling = "ah-FWEH-rah."
 meaning = "Outside."
 situation = "At the door of a restaurant with sidewalk tables, they ask if you want to sit inside or outside. It's a beautiful day."
 tip = "Say ah-FWEH-rah. Inside is 'adentro'; in Spain people say 'fuera' and 'dentro'."
 
 [[phrase]]
 say = "Ensalada."
+respelling = "ehn-sah-LAH-dah."
 meaning = "Salad."
 situation = "At a burger place, you order a burger and they ask if you want fries or salad on the side. You want salad."
 tip = "Stress the 'la': en-sah-LAH-dah. The 'd' is soft, close to the 'th' in 'this'."
 
 [[phrase]]
 say = "¡Delicioso!"
+respelling = "deh-lee-SYOH-soh!"
 meaning = "Delicious!"
 situation = "Halfway through dinner, the waiter stops by and asks if everything is okay. The food is great."
 tip = "In Latin America 'ci' sounds like 'see': deh-lee-SYOH-soh."
 
 [[phrase]]
 say = "Leche."
+respelling = "LEH-cheh."
 meaning = "Milk."
 situation = "At the market, the clerk asks what's still missing from your list."
 tip = "Say LEH-cheh, with 'ch' as in 'church'."
 
 [[phrase]]
 say = "¿Un vaso?"
+respelling = "oon BAH-soh?"
 meaning = "A glass?"
 situation = "The bottle of water arrived, but there's no glass on the table."
 tip = "False friend: 'vaso' is a drinking glass. A flower vase is 'florero', a plant pot 'maceta'."
 
 [[phrase]]
 say = "Servilleta."
+respelling = "sehr-bee-YEH-tah."
 meaning = "Napkin."
 situation = "You spilled sauce on your clothes and need something to wipe it."
 tip = "The 'll' sounds like 'y' (or 'j'/'sh' in Argentina): ser-vee-YEH-tah."
 
 [[phrase]]
 say = "Cuchara."
+respelling = "koo-CHAH-rah."
 meaning = "Spoon."
 situation = "They brought the soup, but forgot to give you something to eat it with."
 
 [[phrase]]
 say = "¿Propina?"
+respelling = "proh-PEE-nah?"
 meaning = "Tip?"
 situation = "You ask your friend if the tip is already included in the bill."
 tip = "'Propina' is the tip for the waiter; a bribe is 'soborno'."
 
 [[phrase]]
 say = "Pollo."
+respelling = "POH-yoh."
 meaning = "Chicken."
 situation = "On the plane, the flight attendant asks if you want chicken or pasta."
 tip = "The 'll' sounds like 'y': POH-yoh. It's not 'polo'!"
 
 [[phrase]]
 say = "¡Ayuda!"
+respelling = "ah-YOO-dah!"
 meaning = "Help!"
 situation = "You fell on the street and can't get up by yourself."
 
 [[phrase]]
 say = "¡Cuidado!"
+respelling = "kwee-DAH-doh!"
 meaning = "Watch out!"
 situation = "Someone is about to cross the street without seeing the car coming."
 tip = "The 'd' between vowels is very soft, like the 'th' in 'this': kwee-DAH-thoh."
 
 [[phrase]]
 say = "¡Pare!"
+respelling = "PAH-reh!"
 meaning = "Stop!"
 situation = "The taxi is driving past your stop and you need it to pull over."
 
 [[phrase]]
 say = "¡Espere!"
+respelling = "ehs-PEH-reh!"
 meaning = "Wait!"
 situation = "The bus is about to close its doors and you're still on the steps."
 tip = "'Espere' is formal (usted); 'espera' is informal (tú)."
 
 [[phrase]]
 say = "Izquierda."
+respelling = "ees-KYEHR-dah."
 meaning = "Left."
 situation = "The ride-share driver asks which way to turn at the corner."
 tip = "Say ees-KYEHR-dah."
 
 [[phrase]]
 say = "Derecha."
+respelling = "deh-REH-chah."
 meaning = "Right."
 situation = "The driver asks again, and this time it's the other way."
 tip = "Careful: 'derecho' (straight ahead) is not 'derecha' (right)."
 
 [[phrase]]
 say = "Lejos."
+respelling = "LEH-hohs."
 meaning = "Far."
 situation = "Someone asks if the hotel is close, but it's on the other side of town."
 tip = "The 'j' is a strong throaty 'h', like in 'loch': LEH-hos."
 
 [[phrase]]
 say = "Hoy."
+respelling = "oy."
 meaning = "Today."
 situation = "The mechanic asks when you need the car, and it's for today."
 tip = "The 'h' is silent: it sounds like 'oy'."
 
 [[phrase]]
 say = "Mañana."
+respelling = "mah-NYAH-nah."
 meaning = "Tomorrow."
 situation = "They ask when you'll come back to pick up the repair."
 tip = "'Mañana' also means 'morning': 'mañana por la mañana' is tomorrow morning."
 
 [[phrase]]
 say = "Ayer."
+respelling = "ah-YEHR."
 meaning = "Yesterday."
 situation = "The doctor asks when the pain started."
 tip = "Say ah-YEHR."
 
 [[phrase]]
 say = "Uno."
+respelling = "OO-noh."
 meaning = "One."
 situation = "At the subway ticket office, they ask how many tickets you want, and it's just for you."
 
 [[phrase]]
 say = "Dos."
+respelling = "dohs."
 meaning = "Two."
 situation = "You're with a friend and the waiter asks how many coffees."
 tip = "Short 'o', like 'dose' without the glide."
 
 [[phrase]]
 say = "Cuatro."
+respelling = "KWAH-troh."
 meaning = "Four."
 situation = "In the hotel elevator, someone asks which floor you're going to."
 
 [[phrase]]
 say = "¿Cinco?"
+respelling = "SEEN-koh?"
 meaning = "Five?"
 situation = "At the newsstand, you ask the price and need to check it's five pesos."
 tip = "In Latin America it sounds like SEEN-koh."
 
 [[phrase]]
 say = "¿Dónde?"
+respelling = "DOHN-deh?"
 meaning = "Where?"
 situation = "Someone says the bus stop is close, but you can't see it anywhere."
 tip = "As a question it carries an accent: '¿dónde?'."
 
 [[phrase]]
 say = "Aquí."
+respelling = "ah-KEE."
 meaning = "Here."
 situation = "The waiter arrives with the dish and doesn't know where to put it."
 
 [[phrase]]
 say = "Ahora."
+respelling = "ah-OH-rah."
 meaning = "Now."
 situation = "The doorman asks when you want the taxi, and it's right now."
 tip = "The 'h' is silent: ah-OH-rah."
 
 [[phrase]]
 say = "Luego."
+respelling = "LWEH-goh."
 meaning = "Later."
 situation = "Your friend calls wanting to chat, but you're at the supermarket."
 
 [[phrase]]
 say = "Efectivo."
+respelling = "eh-fehk-TEE-boh."
 meaning = "Cash."
 situation = "The cashier asks if it's card or cash, and you have cash."
 tip = "Paying 'en efectivo' means paying in cash."
 
 [[phrase]]
 say = "Tarjeta."
+respelling = "tahr-HEH-tah."
 meaning = "Card."
 situation = "The cashier asks how you'll pay, and it's by card."
 tip = "The 'j' is a strong throaty 'h', like in 'loch': tar-HEH-tah."
 
 [[phrase]]
 say = "Caliente."
+respelling = "kah-LYEHN-teh."
 meaning = "Hot."
 situation = "At the coffee shop, they ask if you want the milk hot or cold."
 tip = "Say kah-LYEN-teh. The opposite is 'frío'."
 
 [[phrase]]
 say = "Pasillo."
+respelling = "pah-SEE-yoh."
 meaning = "Aisle."
 situation = "At check-in, they ask if you prefer window or aisle, and you want the aisle."
 
 [[phrase]]
 say = "Ventanilla."
+respelling = "behn-tah-NEE-yah."
 meaning = "Window seat."
 situation = "Now, on the other flight, you want to see the view."
 tip = "On a plane or bus it's 'ventanilla'; in a house it's 'ventana'."
 
 [[phrase]]
 say = "¿La llave?"
+respelling = "lah YAH-beh?"
 meaning = "The key?"
 situation = "You get to the hotel at night and ask for the thing that opens your room."
 tip = "The 'll' sounds like 'y': YAH-veh."
 
 [[phrase]]
 say = "Toalla."
+respelling = "toh-AH-yah."
 meaning = "Towel."
 situation = "In your hotel room there's nothing to dry yourself with after the shower."
 
 [[phrase]]
 say = "Almohada."
+respelling = "ahl-moh-AH-dah."
 meaning = "Pillow."
 situation = "At the hostel, the receptionist asks if anything is missing from your bed."
 tip = "The 'h' is silent: al-moh-AH-dah."
 
 [[phrase]]
 say = "¡Salud!"
+respelling = "sah-LOOD!"
 meaning = "Cheers!"
 situation = "Everyone raises their glass for a toast at dinner."
 tip = "You also say '¡salud!' when someone sneezes, like 'bless you'."
 
 [[phrase]]
 say = "Quizás."
+respelling = "kee-SAHS."
 meaning = "Maybe."
 situation = "You're invited to a party, but you don't know yet if you'll go."
 tip = "Say kee-SAHS."
 
 [[phrase]]
 say = "¡Despacio!"
+respelling = "dehs-PAH-syoh!"
 meaning = "Slow down!"
 situation = "The driver is going way too fast and you're scared."
 tip = "'Despacio' means slowly; it sounds like 'dispatch' but means the opposite of hurry."
 
 [[phrase]]
 say = "Encantado."
+respelling = "ehn-kahn-TAH-doh."
 meaning = "Nice to meet you."
 situation = "Someone introduces themselves and you say it's a pleasure."
 tip = "A man says 'encantado'; a woman says 'encantada'."
@@ -294,180 +343,213 @@ tip = "A man says 'encantado'; a woman says 'encantada'."
 
 [[phrase]]
 say = "Buenos días."
+respelling = "BWEH-nohs DEE-ahs."
 meaning = "Good morning."
 situation = "You get to work at eight and greet the doorman."
 tip = "It's plural: 'buenos días'. In Argentina you'll hear 'buen día'."
 
 [[phrase]]
 say = "Buenas tardes."
+respelling = "BWEH-nahs TAHR-dehs."
 meaning = "Good afternoon."
 situation = "You walk into a shop at three in the afternoon and greet the clerk."
 
 [[phrase]]
 say = "Buenas noches."
+respelling = "BWEH-nahs NOH-chehs."
 meaning = "Good evening."
 situation = "You arrive at the restaurant at nine at night and greet the waiter."
 tip = "It works both for arriving and for saying goodbye (good night)."
 
 [[phrase]]
 say = "Por favor."
+respelling = "pohr fah-BOHR."
 meaning = "Please."
 situation = "The waiter offers more bread and you politely accept."
 tip = "The 'v' sounds close to a soft 'b', and the final 'r' is tapped: por fah-BOR."
 
 [[phrase]]
 say = "Lo siento."
+respelling = "loh SYEHN-toh."
 meaning = "I'm sorry."
 situation = "A coworker tells you his dog died."
 tip = "'Lo siento' is for sympathy or regret; 'perdón' is for apologizing."
 
 [[phrase]]
 say = "¿El baño?"
+respelling = "ehl BAH-nyoh?"
 meaning = "The bathroom?"
 situation = "You're desperate at the airport and can only manage to ask the essentials."
 
 [[phrase]]
 say = "¿Cuánto es?"
+respelling = "KWAHN-toh ehs?"
 meaning = "How much is it?"
 situation = "At the market, you point at a jar of honey with no price."
 
 [[phrase]]
 say = "Agua sin gas."
+respelling = "AH-gwah seen gahs."
 meaning = "Still water."
 situation = "The waiter asks if you want sparkling or still water."
 tip = "'Sin' means without; sparkling water is 'con gas'."
 
 [[phrase]]
 say = "Dos cafés."
+respelling = "dohs kah-FEHS."
 meaning = "Two coffees."
 situation = "You get to the coffee shop counter with a friend."
 
 [[phrase]]
 say = "Otra, por favor."
+respelling = "OH-trah, pohr fah-BOHR."
 meaning = "Another one, please."
 situation = "Your beer is finished and you call the waiter to order one more."
 
 [[phrase]]
 say = "Sin hielo."
+respelling = "seen YEH-loh."
 meaning = "No ice."
 situation = "You order a soda, but you have a sore throat."
 
 [[phrase]]
 say = "Para llevar."
+respelling = "PAH-rah yeh-BAHR."
 meaning = "To go."
 situation = "At the snack bar, they ask if it's for here or to go."
 tip = "Eating in is 'para comer aquí'."
 
 [[phrase]]
 say = "Esta noche."
+respelling = "EHS-tah NOH-cheh."
 meaning = "Tonight."
 situation = "A coworker asks when the party is, and it's tonight."
 
 [[phrase]]
 say = "¿Otra vez?"
+respelling = "OH-trah behs?"
 meaning = "Again?"
 situation = "The clerk spoke too fast and you didn't catch the street name."
 
 [[phrase]]
 say = "¡Hasta mañana!"
+respelling = "AHS-tah mah-NYAH-nah!"
 meaning = "See you tomorrow!"
 situation = "You leave class and say goodbye to classmates you'll see the next day."
 
 [[phrase]]
 say = "Estoy perdido."
+respelling = "ehs-TOY pehr-DEE-doh."
 meaning = "I'm lost."
 situation = "You're in the middle of an unfamiliar city and stop someone on the street."
 tip = "A woman says 'estoy perdida'."
 
 [[phrase]]
 say = "Tengo hambre."
+respelling = "TEHN-goh AHM-breh."
 meaning = "I'm hungry."
 situation = "Your friend asks if you want to stop to eat."
 tip = "In Spanish you 'have' hunger: 'tengo hambre'. The 'h' is silent."
 
 [[phrase]]
 say = "Estoy cansado."
+respelling = "ehs-TOY kahn-SAH-doh."
 meaning = "I'm tired."
 situation = "After walking all day, your friend wants to go out again."
 
 [[phrase]]
 say = "¿La salida?"
+respelling = "lah sah-LEE-dah?"
 meaning = "The exit?"
 situation = "The concert is over and you can't find the way out of the stadium."
 
 [[phrase]]
 say = "Todo recto."
+respelling = "TOH-doh RREHK-toh."
 meaning = "Straight ahead."
 situation = "A tourist asks the way to the museum, which is straight ahead."
 tip = "In Spain, 'todo recto'; in much of Latin America, 'todo derecho'."
 
 [[phrase]]
 say = "Este, por favor."
+respelling = "EHS-teh, pohr fah-BOHR."
 meaning = "This one, please."
 situation = "At the bakery, you don't know the bread's name and point at it."
 
 [[phrase]]
 say = "Aquí tiene."
+respelling = "ah-KEE TYEH-neh."
 meaning = "Here you go."
 situation = "You hand the money to the cashier."
 tip = "'Aquí tiene' is formal; 'aquí tienes' is informal."
 
 [[phrase]]
 say = "Un momento."
+respelling = "oon moh-MEHN-toh."
 meaning = "One moment."
 situation = "The clerk asks for your passport and you need to dig through your backpack."
 
 [[phrase]]
 say = "¡Buena suerte!"
+respelling = "BWEH-nah SWEHR-teh!"
 meaning = "Good luck!"
 situation = "Your friend has a job interview tomorrow."
 
 [[phrase]]
 say = "¡Feliz cumpleaños!"
+respelling = "feh-LEES koom-pleh-AH-nyohs!"
 meaning = "Happy birthday!"
 situation = "It's a coworker's birthday and he arrives at the office."
 tip = "False friend: 'aniversario' is an anniversary, not a birthday."
 
 [[phrase]]
 say = "Por supuesto."
+respelling = "pohr soo-PWEHS-toh."
 meaning = "Of course."
 situation = "A neighbor asks if he can leave a package with you."
 
 [[phrase]]
 say = "Yo también."
+respelling = "yoh tahm-BYEHN."
 meaning = "Me too."
 situation = "A coworker says he loves pizza, and so do you."
 tip = "With 'gustar' you say 'a mí también': 'me gusta' and 'a mí también'."
 
 [[phrase]]
 say = "Sin bolsa, gracias."
+respelling = "seen BOHL-sah, GRAH-syahs."
 meaning = "No bag, thanks."
 situation = "The cashier is about to put your two small items in a bag, but you don't need one."
 
 [[phrase]]
 say = "Al aeropuerto."
+respelling = "ahl ah-eh-roh-PWEHR-toh."
 meaning = "To the airport."
 situation = "You get into the taxi and the driver asks where you're going."
 tip = "'A' + 'el' becomes 'al'."
 
 [[phrase]]
 say = "¿A qué hora?"
+respelling = "ah keh OH-rah?"
 meaning = "What time?"
 situation = "A friend says the game is tomorrow, but doesn't say the time."
 
 [[phrase]]
 say = "¿Y tú?"
+respelling = "ee too?"
 meaning = "And you?"
 situation = "Someone asks how you are, and you want to ask them back."
 tip = "With older strangers, use '¿y usted?'."
 
 [[phrase]]
 say = "¿Qué es esto?"
+respelling = "keh ehs EHS-toh?"
 meaning = "What is this?"
 situation = "At the market, you see a fruit you've never seen in your life."
 
 [[phrase]]
 say = "¡Ya voy!"
+respelling = "yah boy!"
 meaning = "Coming!"
 situation = "Your friend calls you from the living room and you're still getting ready."
 
@@ -475,46 +557,55 @@ situation = "Your friend calls you from the living room and you're still getting
 
 [[phrase]]
 say = "Tres."
+respelling = "trehs."
 meaning = "Three."
 situation = "At the restaurant entrance, the waiter asks how many people: three."
 
 [[phrase]]
 say = "Seis."
+respelling = "says."
 meaning = "Six."
 situation = "In the elevator, someone asks which floor you're going to: the sixth."
 
 [[phrase]]
 say = "Siete."
+respelling = "SYEH-teh."
 meaning = "Seven."
 situation = "The hotel front desk asks what time you want breakfast: at seven."
 
 [[phrase]]
 say = "Ocho."
+respelling = "OH-choh."
 meaning = "Eight."
 situation = "At the bakery, the clerk asks how many rolls you want: eight."
 
 [[phrase]]
 say = "Nueve."
+respelling = "NWEH-beh."
 meaning = "Nine."
 situation = "The doctor asks how much it hurts, from zero to ten: nine."
 
 [[phrase]]
 say = "Diez."
+respelling = "dyehs."
 meaning = "Ten."
 situation = "At the market, the seller asks how many apples you want: ten."
 
 [[phrase]]
 say = "Lunes."
+respelling = "LOO-nehs."
 meaning = "Monday."
 situation = "The dentist asks which day you can come back: Monday."
 
 [[phrase]]
 say = "Viernes."
+respelling = "BYEHR-nehs."
 meaning = "Friday."
 situation = "A coworker asks when the party is: Friday."
 
 [[phrase]]
 say = "Está bien."
+respelling = "ehs-TAH byehn."
 meaning = "Okay."
 situation = "The taxi driver confirms the address you showed him and you agree."
 
@@ -522,50 +613,60 @@ situation = "The taxi driver confirms the address you showed him and you agree."
 
 [[phrase]]
 say = "Reunión."
+respelling = "rreh-oo-NYOHN."
 meaning = "Meeting."
 situation = "A coworker sees you leaving with your laptop and asks where you're going: to a meeting."
 
 [[phrase]]
 say = "Correo."
+respelling = "koh-RREH-oh."
 meaning = "Email."
 situation = "The client asks how to send you the contract: by email."
 
 [[phrase]]
 say = "Almuerzo."
+respelling = "ahl-MWEHR-soh."
 meaning = "Lunch."
 situation = "At noon, a coworker asks where everyone went: to lunch."
 
 [[phrase]]
 say = "Terminado."
+respelling = "tehr-mee-NAH-doh."
 meaning = "Done, finished."
 situation = "Your boss asks if the report is ready yet, and it is."
 
 [[phrase]]
 say = "Listo."
+respelling = "LEES-toh."
 meaning = "Ready."
 situation = "Before the call starts, they ask if you're ready."
 
 [[phrase]]
 say = "Hola a todos."
+respelling = "OH-lah ah TOH-dohs."
 meaning = "Hi, everyone."
 situation = "You join the nine o'clock call with the whole team."
 
 [[phrase]]
 say = "¿Contraseña del wifi?"
+respelling = "kohn-trah-SEH-nyah dehl WEE-fee?"
 meaning = "The Wi-Fi password?"
 situation = "It's your first day at the office, and your laptop has no internet."
 
 [[phrase]]
 say = "Estoy aquí."
+respelling = "ehs-TOY ah-KEE."
 meaning = "I'm here."
 situation = "On the call, the manager asks if you can hear him."
 
 [[phrase]]
 say = "Sí, puedo."
+respelling = "see, PWEH-doh."
 meaning = "Yes, I can."
 situation = "They ask if you can finish the task today."
 
 [[phrase]]
 say = "Llámame."
+respelling = "YAH-mah-meh."
 meaning = "Call me."
 situation = "A coworker asks how to reach you later."

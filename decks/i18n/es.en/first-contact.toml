@@ -2,41 +2,49 @@
 
 [[phrase]]
 say = "Estoy aprendiendo español."
+respelling = "ehs-TOY ah-prehn-DYEHN-doh ehs-pah-NYOHL."
 meaning = "I'm learning Spanish."
 situation = "You get stuck mid-sentence while talking to a stranger."
 
 [[phrase]]
 say = "Me mudé aquí el año pasado."
+respelling = "meh moo-DEH ah-KEE ehl AH-nyoh pah-SAH-doh."
 meaning = "I moved here last year."
 situation = "A neighbor asks how long you've been in town."
 
 [[phrase]]
 say = "¿Vives por aquí?"
+respelling = "BEE-behs pohr ah-KEE?"
 meaning = "Do you live around here?"
 situation = "You chat with someone in line at the neighborhood bakery."
 
 [[phrase]]
 say = "Fue un gusto conocerte."
+respelling = "fweh oon GOOS-toh koh-noh-SEHR-teh."
 meaning = "It was nice meeting you."
 situation = "You say goodbye to someone you met today at a dinner."
 
 [[phrase]]
 say = "¿Qué te trajo por aquí?"
+respelling = "keh teh TRAH-hoh pohr ah-KEE?"
 meaning = "What brought you here?"
 situation = "A new coworker tells you they came from another country."
 
 [[phrase]]
 say = "¿Cuánto tiempo llevas viviendo aquí?"
+respelling = "KWAHN-toh TYEHM-poh YEH-bahs bee-BYEHN-doh ah-KEE?"
 meaning = "How long have you lived here?"
 situation = "You meet someone from the neighborhood at a block party."
 tip = "'Llevar' + time = how long so far: 'llevo dos años aquí' = I've been here two years."
 
 [[phrase]]
 say = "Todavía me estoy acostumbrando."
+respelling = "toh-dah-BEE-ah meh ehs-TOY ah-kohs-toom-BRAHN-doh."
 meaning = "I'm still getting used to it."
 situation = "Someone asks how life in the new city is going."
 
 [[phrase]]
 say = "Tenemos que seguir en contacto."
+respelling = "teh-NEH-mohs keh seh-GHEER ehn kohn-TAHK-toh."
 meaning = "We should keep in touch."
 situation = "On the last day of the course, you say goodbye to a classmate."
