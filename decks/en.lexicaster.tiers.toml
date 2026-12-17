@@ -683,6 +683,7 @@ level = "A2"
 
 [[tier]]
 say = "Do you mind if I sit here?"
+respelling = "du iu máind if ai sít hír?"
 short = "Is this seat taken?"
 polished = "Excuse me, do you mind if I sit here?"
 level = "B1"
@@ -814,6 +815,7 @@ level = "A2"
 
 [[tier]]
 say = "Could you give me a hand?"
+respelling = "kud iu guív mi a hénd?"
 short = "Got a minute?"
 polished = "Could you give me a hand with this when you have a minute?"
 level = "B1"
@@ -827,6 +829,7 @@ level = "A2"
 
 [[tier]]
 say = "I'll look into it."
+respelling = "ail lúk íntu it."
 short = "On it."
 polished = "Thanks for flagging that, I'll look into it."
 level = "B1"
@@ -840,12 +843,14 @@ level = "A1"
 
 [[tier]]
 say = "Let me know if you need anything."
+respelling = "let mi nôu if iu níid énithin."
 short = "Let me know."
 polished = "Please let me know if there's anything else you need."
 level = "B1"
 
 [[tier]]
 say = "I'm calling about your email."
+respelling = "aim kólin abáut ior íimeil."
 short = "It's about your email."
 polished = "Hi, I'm calling about the email you sent me."
 level = "B1"
@@ -859,12 +864,14 @@ level = "A2"
 
 [[tier]]
 say = "I'll get back to you."
+respelling = "ail guét bék tu iu."
 short = "I'll let you know."
 polished = "Let me check, and I'll get back to you shortly."
 level = "B1"
 
 [[tier]]
 say = "Please find the report attached."
+respelling = "plíiz fáind tha ripórt atétcht."
 short = "Report attached."
 polished = "Please find the report attached. Let me know if you have any questions."
 level = "B1"
@@ -920,6 +927,7 @@ level = "A2"
 
 [[tier]]
 say = "Are utilities included?"
+respelling = "ar iutílidiz inklúudid?"
 short = "Bills included?"
 polished = "Are utilities included in the rent?"
 level = "B1"
@@ -947,6 +955,7 @@ level = "A2"
 
 [[tier]]
 say = "I need to register my address."
+respelling = "ai níid tu rédjister mai édres."
 short = "Address registration, please."
 polished = "Hello, I'd like to register my new address, please."
 level = "B1"
@@ -988,6 +997,7 @@ level = "A2"
 
 [[tier]]
 say = "Could you keep the noise down?"
+respelling = "kud iu kíip tha nóiz dáun?"
 short = "Bit quieter, please?"
 polished = "Sorry to bother you, but could you keep the noise down a little?"
 level = "B1"
@@ -1050,6 +1060,7 @@ level = "A1"
 
 [[tier]]
 say = "I've had a fever since yesterday."
+respelling = "aiv héd a fíiver sins iésterdei."
 short = "Fever since yesterday."
 polished = "I've had a fever since yesterday, and it's not going down."
 level = "B1"
@@ -1084,36 +1095,42 @@ level = "A2"
 
 [[tier]]
 say = "Long time no see!"
+respelling = "lón táim nôu síi!"
 short = "Hey, stranger!"
 polished = "Long time no see! It's so good to see you again."
 level = "B1"
 
 [[tier]]
 say = "Gotta go, see ya!"
+respelling = "góda gôu, síi ia!"
 short = "Gotta go!"
 polished = "I'm afraid I have to go now. See you soon!"
 level = "B1"
 
 [[tier]]
 say = "Thanks, I owe you one!"
+respelling = "thénks, ai ôu iu uân!"
 short = "I owe you!"
 polished = "Thanks so much, I really owe you one!"
 level = "B1"
 
 [[tier]]
 say = "No way, that's awesome!"
+respelling = "nôu uêi, théts óssam!"
 short = "No way!"
 polished = "That's amazing news, congratulations!"
 level = "B1"
 
 [[tier]]
 say = "Wait, are you for real?"
+respelling = "uêit, ar iu fer ríil?"
 short = "For real?"
 polished = "Wait, are you serious? I can't believe it!"
 level = "B1"
 
 [[tier]]
 say = "My bad, I totally forgot!"
+respelling = "mai béd, ai tôudali forgót!"
 short = "My bad!"
 polished = "I'm so sorry, I completely forgot!"
 level = "B1"
@@ -1134,6 +1151,7 @@ level = "A2"
 
 [[tier]]
 say = "Sounds good, I'm down!"
+respelling = "saundz gúd, aim dáun!"
 short = "I'm down!"
 polished = "Sounds great, count me in!"
 level = "B1"
@@ -1154,12 +1172,14 @@ level = "A1"
 
 [[tier]]
 say = "Don't bail on me again!"
+respelling = "dôunt bêil on mi aguén!"
 short = "Don't bail!"
 polished = "Promise you won't bail on me this time!"
 level = "B1"
 
 [[tier]]
 say = "Let's grab a bite, I'm starving."
+respelling = "léts gréb a báit, aim stárvin."
 short = "Let's eat!"
 polished = "I'm starving. Would you like to grab a bite?"
 level = "B1"
@@ -1194,18 +1214,21 @@ level = "A2"
 
 [[tier]]
 say = "I'm wiped out, I'm staying in."
+respelling = "aim uáipt áut, aim stêiin ín."
 short = "I'm staying in."
 polished = "I'm really exhausted, so I think I'll stay in tonight."
 level = "B1"
 
 [[tier]]
 say = "Okay, spill the tea!"
+respelling = "oukêi, spíl tha tíi!"
 short = "Spill it!"
 polished = "Okay, tell me everything, what happened?"
 level = "B2"
 
 [[tier]]
 say = "I'm freaking out about tomorrow."
+respelling = "aim fríikin áut abáut tumórou."
 short = "I'm freaking out."
 polished = "I'm honestly really nervous about tomorrow."
 level = "B1"
@@ -1219,6 +1242,7 @@ level = "A2"
 
 [[tier]]
 say = "He ghosted me again!"
+respelling = "hi gôustid mi aguén!"
 short = "Ghosted again!"
 polished = "He stopped answering my messages again!"
 level = "B1"
@@ -1267,6 +1291,7 @@ level = "A1"
 
 [[tier]]
 say = "Has boarding started?"
+respelling = "hez bórdin stárdid?"
 short = "Boarding yet?"
 polished = "Excuse me, has boarding already started?"
 level = "B1"
@@ -1287,6 +1312,7 @@ level = "A2"
 
 [[tier]]
 say = "What's the purpose of your visit?"
+respelling = "uâts tha pârpas av ior vízit?"
 short = "Purpose of your visit?"
 polished = "May I ask what the purpose of your visit is?"
 level = "B1"
@@ -1335,6 +1361,7 @@ level = "A1"
 
 [[tier]]
 say = "Can you rebook me on another flight?"
+respelling = "ken iu ribúk mi on anâther fláit?"
 short = "Can you rebook me?"
 polished = "Would it be possible to rebook me on another flight?"
 level = "B1"
@@ -1362,12 +1389,14 @@ level = "A2"
 
 [[tier]]
 say = "How long does it take?"
+respelling = "háu lón daz it têik?"
 short = "How long?"
 polished = "Roughly how long does it take to get there?"
 level = "B1"
 
 [[tier]]
 say = "What's the best way to get there?"
+respelling = "uâts tha bést uêi tu guét thér?"
 short = "How do I get there?"
 polished = "In your opinion, what's the best way to get there?"
 level = "B1"
@@ -1493,6 +1522,7 @@ level = "A1"
 
 [[tier]]
 say = "We've been waiting a long time."
+respelling = "uiv bin uêidin a lón táim."
 short = "Still waiting here."
 polished = "Excuse me, we've been waiting quite a long time for our food."
 level = "B1"
@@ -1548,6 +1578,7 @@ level = "A2"
 
 [[tier]]
 say = "What brings you to the conference?"
+respelling = "uât brínz iu tu tha kónferens?"
 short = "What brings you here?"
 polished = "So, what brings you to the conference this year?"
 level = "B1"
@@ -1568,129 +1599,151 @@ level = "A2"
 
 [[tier]]
 say = "Let's keep in touch!"
+respelling = "léts kíip in tâtch!"
 short = "Keep in touch!"
 polished = "It was great talking to you. Let's keep in touch!"
 level = "B1"
 
 [[tier]]
 say = "It's been a pleasure!"
+respelling = "its bin a pléjer!"
 short = "A pleasure!"
 polished = "It's been a real pleasure talking with you!"
 level = "B1"
 
 [[tier]]
 say = "Is there any flexibility on the price?"
+respelling = "iz ther éni fleksibílidi on tha práis?"
 short = "Any flexibility?"
 polished = "I was wondering if there's any flexibility on the price?"
 level = "B2"
 
 [[tier]]
 say = "That's a bit over my budget."
+respelling = "théts a bít ôuver mai bâdjet."
 short = "Over my budget."
 polished = "I'm afraid that's a bit over my budget at the moment."
 level = "B1"
 
 [[tier]]
 say = "Could we meet halfway?"
+respelling = "kud ui míit héfuei?"
 short = "Meet halfway?"
 polished = "Would you be open to meeting halfway on this?"
 level = "B1"
 
 [[tier]]
 say = "I'd need that in writing."
+respelling = "aid níid thét in ráidin."
 short = "In writing, please."
 polished = "Would you mind sending me that in writing?"
 level = "B2"
 
 [[tier]]
 say = "Could we extend the deadline?"
+respelling = "kud ui eksténd tha dédlain?"
 short = "More time?"
 polished = "Would it be possible to extend the deadline by a few days?"
 level = "B1"
 
 [[tier]]
 say = "I see your point."
+respelling = "ai síi ior póint."
 short = "Fair enough."
 polished = "I see your point, and I think it's a valid one."
 level = "B1"
 
 [[tier]]
 say = "With all due respect..."
+respelling = "uith ól dúu rispékt..."
 polished = "With all due respect, I see it a bit differently."
 level = "B2"
 
 [[tier]]
 say = "I'm afraid I have to disagree."
+respelling = "aim afrêid ai hef tu dissagríi."
 short = "I disagree."
 polished = "I'm afraid I have to respectfully disagree with you there."
 level = "B2"
 
 [[tier]]
 say = "Let's look at it from another angle."
+respelling = "léts lúk at it fram anâther éngel."
 short = "Let's step back."
 polished = "Perhaps we could look at it from another angle."
 level = "B2"
 
 [[tier]]
 say = "I understand your concern."
+respelling = "ai andersténd ior kansârn."
 short = "I understand."
 polished = "I completely understand your concern, and I'm sorry about this."
 level = "B1"
 
 [[tier]]
 say = "It's worth considering."
+respelling = "its uârth kansíderin."
 short = "Worth considering."
 polished = "I think it might be worth considering."
 level = "B2"
 
 [[tier]]
 say = "On the other hand..."
+respelling = "on thi âther hénd..."
 short = "Then again..."
 polished = "On the other hand, we should also consider the costs."
 level = "B1"
 
 [[tier]]
 say = "The main advantage is the price."
+respelling = "tha mêin advéntidj iz tha práis."
 short = "It's cheaper."
 polished = "I'd say the main advantage is definitely the price."
 level = "B1"
 
 [[tier]]
 say = "I'm not entirely convinced."
+respelling = "aim nót entáierli kanvínst."
 short = "I'm not sure."
 polished = "I'm not entirely convinced yet, to be honest."
 level = "B2"
 
 [[tier]]
 say = "That's a fair point."
+respelling = "théts a fér póint."
 short = "Fair point."
 polished = "That's a fair point, I hadn't thought of that."
 level = "B1"
 
 [[tier]]
 say = "Have you heard the news?"
+respelling = "hev iu hârd tha núuz?"
 short = "Heard the news?"
 polished = "Have you heard the news this morning?"
 level = "B1"
 
 [[tier]]
 say = "Apparently, it's just a rumor."
+respelling = "apérentli, its djast a rúumer."
 short = "Just a rumor."
 polished = "Apparently it's just a rumor, so let's wait and see."
 level = "B1"
 
 [[tier]]
 say = "It depends how you look at it."
+respelling = "it dipéndz háu iu lúk at it."
 short = "It depends."
 polished = "I suppose it really depends on how you look at it."
 level = "B1"
 
 [[tier]]
 say = "According to the article..."
+respelling = "akórdin tu thi ártikel..."
 polished = "According to the article I read this morning..."
 level = "B1"
 
 [[tier]]
 say = "There are two sides to every story."
+respelling = "ther ar túu sáidz tu évri stóri."
 polished = "Let's remember there are always two sides to every story."
 level = "B2"
