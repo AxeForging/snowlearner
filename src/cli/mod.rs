@@ -210,7 +210,7 @@ pub enum Scenario {
     TwoMonitors,
     /// Deep snow and the frost mage's snowboard ride (#454).
     Board,
-    /// Deep jagged snow: the warrior climbs to a sharp crest and skis down the other side (#476).
+    /// Snow in steps going down: the warrior skis fast, jumps off each kicker and lands (#476, #660).
     Crest,
     /// Two snow peaks: the frost mage throws ice on his way down one, and the
     /// warrior, cold, skis down the other before he lights his campfire (#477).

@@ -20,6 +20,7 @@
 improvement = [
   { pt-BR = "O mago de gelo agora desce toda pilha íngreme em cima do snowboard.", en = "The frost mage now rides down every steep pile on his snowboard." },
   { pt-BR = "O guerreiro agora desce em dois esquis, com um bastão que mostra se ele vai rápido.", en = "The warrior now skis on two skis, with a pole that shows when he is going fast." },
+  { pt-BR = "Rápidos na descida, o guerreiro e o mago de gelo saltam do topo dos morros de neve.", en = "Going fast, the warrior and the frost mage jump off the top of a snow pile and land again." },
 ]
 
 ["0.1.122"]

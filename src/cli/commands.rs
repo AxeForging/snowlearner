@@ -1354,18 +1354,34 @@ fn snapshot(
             script.push((0.2, Box::new(move |s: &mut Scene| s.idle_nudge(&study))));
         }
         Scenario::Crest => {
-            // Sharp peaks 60 px apart, 1 px down per column; he starts in one valley and heads past the next peak.
-            let (w, peak) = (width as f32, height as f32 * crate::scene::ICE_LINE * 0.8);
+            // Steps going down to the right, for a fast run (#660): a plateau, a
+            // steep drop, then four times a kicker 3 px up, a long gentle run-out
+            // to land on and a short steep drop. Sized for the 270-row view.
+            let view = (height as f32 / 270.0).max(1.0);
+            let mut legs = vec![(40, 0.0), (20, 1.0)];
+            for _ in 0..4 {
+                legs.extend([(6, -0.5), (60, 0.3), (8, 1.0)]);
+            }
+            let mut top = 90.0_f32;
+            let mut profile = vec![];
+            for (columns, slope) in legs {
+                for _ in 0..columns {
+                    profile.push(top.max(0.0));
+                    top -= slope;
+                }
+            }
             scene.snow = crate::scene::snow::Snow::new(width, scene.snow.cap());
             for x in 0..width {
-                let from_valley = ((x as f32 - w / 2.0).rem_euclid(60.0) - 30.0).abs();
-                for _ in 0..(peak - 30.0 + from_valley) as i32 {
+                let at = ((x as f32 / view) as usize).min(profile.len() - 1);
+                for _ in 0..(profile[at] * view).round() as i32 {
                     scene.snow.add_grain(x as f32);
                 }
             }
-            scene.set_practicing(true); // no new ice on the peaks
-            scene.warrior.x = w / 2.0 - 30.0;
-            scene.warrior.walk_to(w / 2.0 + 40.0);
+            scene.set_practicing(true); // no new ice on the steps
+            scene.pyro.x = 2.0; // up on the plateau, out of the run's way
+            let half = crate::scene::warrior::WIDTH as f32 / 2.0;
+            scene.warrior.x = 36.0 * view - half;
+            scene.warrior.walk_to(width as f32 - 20.0);
         }
         Scenario::Ski => {
             // A peak under each of them, a little steeper than a slide needs.
