@@ -2699,14 +2699,7 @@ mod tests {
     /// source (`SOURCES`), level and how many. Every built-in phrase carries
     /// one, so this list only shrinks: a new phrase brings its own, and each
     /// content item removes its rows.
-    const RESPELLING_GAPS: &[(&str, &str, &str, &str, usize)] = &[
-        ("nl", "en", "basics", "A1", 17),
-        ("nl", "en", "basics", "A2", 1),
-        ("nl", "en", "basics", "PRE-A1", 84),
-        ("nl", "en", "curated", "A1", 44),
-        ("nl", "en", "curated", "A2", 65),
-        ("nl", "en", "curated", "B1", 41),
-    ];
+    const RESPELLING_GAPS: &[(&str, &str, &str, &str, usize)] = &[];
 
     /// What each source of a `BUILTIN` deck is, in its order.
     const SOURCES: &[&str] = &["curated", "basics", "lexicaster"];

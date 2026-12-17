@@ -2,97 +2,115 @@
 
 [[phrase]]
 say = "Ik werk in de IT."
+respelling = "ik verk in duh ai-TEE."
 meaning = "I work in IT."
 situation = "A neighbor asks what you do for a living."
 tip = "'IT' is said the English way ('eye-tee') or with Dutch letters ('ee-tay'); 'ICT' is always 'ee-say-tay'."
 
 [[phrase]]
 say = "Waar is de vergadering?"
+respelling = "vaar iss duh fuhr-KHAA-duh-ring?"
 meaning = "Where is the meeting?"
 situation = "On your first day, you can't find the meeting room."
 
 [[phrase]]
 say = "Sorry, ik ben te laat."
+respelling = "SOR-ree, ik ben tuh laat."
 meaning = "Sorry, I'm late."
 situation = "You arrive ten minutes after the meeting has started."
 tip = "Dutch people are punctual: let them know in advance if you will be late."
 
 [[phrase]]
 say = "Ik werk vandaag thuis."
+respelling = "ik verk fahn-DAAKH töyss."
 meaning = "I'm working from home today."
 situation = "A coworker asks in the chat if you're coming to the office."
 
 [[phrase]]
 say = "Mag ik iets vragen?"
+respelling = "mahkh ik eets FRAA-khuh?"
 meaning = "Can I ask something?"
 situation = "You have a question for a coworker who is concentrating."
 
 [[phrase]]
 say = "Kun je dat even uitleggen?"
+respelling = "kön yuh daht AY-vuh ÖYT-lekh-khuh?"
 meaning = "Can you explain that?"
 situation = "In the meeting, your boss uses a term you don't know."
 tip = "'Even' softens the request, like 'quickly' or 'just' in English."
 
 [[phrase]]
 say = "Ik stuur je straks een mail."
+respelling = "ik stür yuh strahks uhn mayl."
 meaning = "I'll email you in a bit."
 situation = "A coworker asks for a file, but you're leaving for lunch."
 
 [[phrase]]
 say = "Ik ben er morgen niet."
+respelling = "ik ben uhr MOR-khuh neet."
 meaning = "I won't be in tomorrow."
 situation = "You tell the team you have a doctor's appointment tomorrow."
 
 [[phrase]]
 say = "Wanneer moet het af zijn?"
+respelling = "vahn-NEER moot uht ahf zain?"
 meaning = "When is it due?"
 situation = "Your boss gives you a new task."
 tip = "'Af' means finished: 'het is af' (it's done)."
 
 [[phrase]]
 say = "Ik heb een vraag over mijn rooster."
+respelling = "ik hep uhn fraakh OH-vuhr main ROH-stuhr."
 meaning = "I have a question about my schedule."
 situation = "You need to swap a shift and talk to the manager."
 tip = "'Rooster' is the work schedule, the list of your shifts and hours."
 
 [[phrase]]
 say = "Kan ik je ergens mee helpen?"
+respelling = "kahn ik yuh ER-khuhns may HEL-puh?"
 meaning = "Can I help you with anything?"
 situation = "A new coworker seems lost with the system."
 
 [[phrase]]
 say = "Zullen we het in de volgende vergadering bespreken?"
+respelling = "ZÖL-luh vuh uht in duh FOL-khuhn-duh fuhr-KHAA-duh-ring buh-SPRAY-kuh?"
 meaning = "Shall we discuss it in the next meeting?"
 situation = "The discussion in the hallway has gone on too long."
 
 [[phrase]]
 say = "Ik ben het daar niet helemaal mee eens."
+respelling = "ik ben uht daar neet hay-luh-MAAL may ayns."
 meaning = "I don't completely agree with that."
 situation = "In the meeting, a coworker proposes a solution you think is risky."
 tip = "Openly disagreeing is normal in Dutch workplaces; nobody takes it personally."
 
 [[phrase]]
 say = "Het lukt me niet om het vandaag af te krijgen."
+respelling = "uht lökt muh neet om uht fahn-DAAKH ahf tuh KRAI-khuh."
 meaning = "I won't be able to finish it today."
 situation = "It's five in the afternoon and the task still isn't done."
 tip = "'Het lukt me niet' means 'I can't manage it'; you hear it all the time at work."
 
 [[phrase]]
 say = "Ik zou graag meer verantwoordelijkheid willen."
+respelling = "ik zow khraakh meer fuhr-ahnt-VOHR-duh-luhk-hait VIL-luh."
 meaning = "I'd like more responsibility."
 situation = "In your yearly review, your boss asks about your plans."
 
 [[phrase]]
 say = "Kun je me laten weten wat je ervan vindt?"
+respelling = "kön yuh muh LAA-tuh VAY-tuh vaht yuh uhr-VAHN vint?"
 meaning = "Can you let me know what you think?"
 situation = "You sent a proposal to a coworker to review."
 
 [[phrase]]
 say = "Hoe laat begint de vergadering?"
+respelling = "hoo laat buh-KHINT duh fuhr-KHAA-duh-ring?"
 meaning = "What time does the meeting start?"
 situation = "You get a meeting invite without a clear time."
 
 [[phrase]]
 say = "Kunnen we de deadline een paar dagen verschuiven?"
+respelling = "KÖN-nuh vuh duh DET-lain uhn paar DAA-khuh fuhr-SKHÖY-vuh?"
 meaning = "Can we push the deadline back a few days?"
 situation = "The project is late because the client took a long time to reply."

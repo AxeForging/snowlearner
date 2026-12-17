@@ -2,97 +2,114 @@
 
 [[phrase]]
 say = "Ik kom uit Brazilië."
+respelling = "ik kom öyt braa-ZEE-lee-yuh."
 meaning = "I'm from Brazil."
 situation = "A new neighbor asks where you're from."
 tip = "In 'Brazilië' the 'ë' starts a new syllable, and the stress falls on 'zi': 'bra-ZEE-lee-yuh'."
 
 [[phrase]]
 say = "Waar kom je vandaan?"
+respelling = "vaar kom yuh fahn-DAAN?"
 meaning = "Where are you from?"
 situation = "At a party, you want to know where the person you're talking to is from."
 tip = "'Vandaan' goes at the end of the sentence: 'waar kom je vandaan?'."
 
 [[phrase]]
 say = "Hoe heet je?"
+respelling = "hoo hayt yuh?"
 meaning = "What's your name?"
 situation = "In Dutch class, you want to know the name of the classmate next to you."
 
 [[phrase]]
 say = "Nee, ik woon hier."
+respelling = "nay, ik vohn heer."
 meaning = "No, I live here."
 situation = "In the cafe, someone asks if you're in town on vacation."
 
 [[phrase]]
 say = "Ik spreek een beetje Nederlands."
+respelling = "ik sprayk uhn BAY-chuh NAY-duhr-lahnts."
 meaning = "I speak a little Dutch."
 situation = "A shop assistant starts speaking English to you, but you want to practice."
 tip = "Dutch people switch to English quickly; saying this shows you want to practice."
 
 [[phrase]]
 say = "Ik ben Nederlands aan het leren."
+respelling = "ik ben NAY-duhr-lahnts aan uht LEE-ruh."
 meaning = "I'm learning Dutch."
 situation = "You get stuck mid-sentence while talking to a stranger."
 tip = "'Aan het' + verb is an action in progress: 'ik ben aan het leren' (I am learning)."
 
 [[phrase]]
 say = "Ik ben vorig jaar hierheen verhuisd."
+respelling = "ik ben FOH-ruhkh yaar heer-HAYN fuhr-HÖYST."
 meaning = "I moved here last year."
 situation = "A neighbor asks how long you've been in town."
 tip = "'Verhuizen' (to move house) takes 'zijn' in the past: 'ik ben verhuisd', never 'ik heb verhuisd'."
 
 [[phrase]]
 say = "Woon je hier in de buurt?"
+respelling = "vohn yuh heer in duh bürt?"
 meaning = "Do you live around here?"
 situation = "You chat with someone in line at the neighborhood bakery."
 
 [[phrase]]
 say = "Leuk je te leren kennen."
+respelling = "lök yuh tuh LEE-ruh KEN-nuh."
 meaning = "Nice to meet you."
 situation = "At a dinner, a friend introduces you to someone new."
 
 [[phrase]]
 say = "Wat voor werk doe je?"
+respelling = "vaht fohr verk doo yuh?"
 meaning = "What kind of work do you do?"
 situation = "At a birthday party, you strike up a conversation with a guest."
 tip = "At Dutch birthdays everyone sits in a circle; asking about work is normal."
 
 [[phrase]]
 say = "Hoe ben je in Nederland terechtgekomen?"
+respelling = "hoo ben yuh in NAY-duhr-lahnt tuh-REKHT-khuh-koh-muh?"
 meaning = "How did you end up in the Netherlands?"
 situation = "A new colleague says they came from another country."
 tip = "'Terechtkomen' is to end up somewhere, without having planned it."
 
 [[phrase]]
 say = "Hoe lang woon je hier al?"
+respelling = "hoo lahng vohn yuh heer ahl?"
 meaning = "How long have you lived here?"
 situation = "You meet someone from the neighborhood at a neighbors' party."
 tip = "Dutch uses the present tense + 'al' where English says 'have lived': 'ik woon hier al twee jaar' (I've lived here for two years)."
 
 [[phrase]]
 say = "Ik moet nog wennen aan het weer."
+respelling = "ik moot nokh VEN-nuh aan uht veer."
 meaning = "I still need to get used to the weather."
 situation = "A neighbor mentions the rain and asks if you've gotten used to it."
 tip = "'Wennen aan' is to get used to. The weather is the favorite small-talk topic in the Netherlands."
 
 [[phrase]]
 say = "Zullen we een keer koffie drinken?"
+respelling = "ZÖL-luh vuh uhn keer KOF-fee DRIN-kuh?"
 meaning = "Shall we have coffee sometime?"
 situation = "You got on well with someone from your course and want to stay in touch."
 tip = "Dutch people live by their calendar: a vague 'een keer' soon turns into a set date."
 
 [[phrase]]
 say = "Ik heb het niet helemaal verstaan."
+respelling = "ik hep uht neet hay-luh-MAAL fuhr-STAAN."
 meaning = "I didn't quite catch that."
 situation = "Someone explained a route too fast."
 tip = "'Verstaan' is to hear and make out the words; 'begrijpen' is to understand the meaning."
 
 [[phrase]]
 say = "Zullen we nummers uitwisselen?"
+respelling = "ZÖL-luh vuh NÖM-muhrs ÖYT-vis-suh-luh?"
 meaning = "Shall we swap numbers?"
 situation = "The conversation in Dutch class went well and you want to stay in touch."
 
 [[phrase]]
 say = "Hoe spreek je dit uit?"
+respelling = "hoo sprayk yuh dit öyt?"
 meaning = "How do you pronounce this?"
 situation = "Someone you just met writes their name in your phone, and you can't read it."
 tip = "'Uitspreken' is to pronounce, and it splits in a sentence: 'hoe spreek je het uit?'."

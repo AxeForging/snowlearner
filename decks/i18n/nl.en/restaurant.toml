@@ -2,94 +2,111 @@
 
 [[phrase]]
 say = "Heeft u een tafel voor twee?"
+respelling = "hayft ü uhn TAA-fuhl fohr tvay?"
 meaning = "Do you have a table for two?"
 situation = "You arrive at the restaurant with a friend, without a reservation."
 
 [[phrase]]
 say = "We willen graag bestellen."
+respelling = "vuh VIL-luh khraakh buh-STEL-luh."
 meaning = "We'd like to order."
 situation = "The waiter comes by and you've already decided what to have."
 
 [[phrase]]
 say = "Wat raad je aan?"
+respelling = "vaht raat yuh aan?"
 meaning = "What do you recommend?"
 situation = "You don't know the Dutch dishes on the menu."
 tip = "With an older waiter, use 'u': 'Wat raadt u aan?'."
 
 [[phrase]]
 say = "Kan ik pinnen?"
+respelling = "kahn ik PIN-nuh?"
 meaning = "Can I pay by card?"
 situation = "When it's time to pay, you want to use your card."
 tip = "'Pinnen' means to pay by debit card or withdraw cash at an ATM. Many places in the Netherlands take card only ('alleen pin')."
 
 [[phrase]]
 say = "Nog een biertje, graag."
+respelling = "nokh uhn BEER-chuh, khraakh."
 meaning = "Another beer, please."
 situation = "At the bar, the bartender sees your empty glass."
 tip = "'Doe mij...' is the casual way to order at a bar, like 'I'll have...'."
 
 [[phrase]]
 say = "Ik ben vegetariër."
+respelling = "ik ben fay-khuh-TAA-ree-yuhr."
 meaning = "I'm a vegetarian."
 situation = "The waiter recommends the dish of the day, which has meat."
 tip = "The 'ë' splits the vowels and the 'g' is the throat rasp: 'vay-khuh-TAH-ree-er', stressed on 'tah'."
 
 [[phrase]]
 say = "Zitten er noten in?"
+respelling = "ZIT-tuh uhr NOH-tuh in?"
 meaning = "Are there nuts in it?"
 situation = "You have an allergy and ask about the dessert."
 tip = "'Toetje' is the everyday word for dessert."
 
 [[phrase]]
 say = "Kunnen we apart betalen?"
+respelling = "KÖN-nuh vuh aa-PAHRT buh-TAA-luh?"
 meaning = "Can we pay separately?"
 situation = "At the end of dinner with coworkers, everyone wants to pay for their own."
 tip = "Everyone paying their own share is normal in the Netherlands; nobody finds it odd."
 
 [[phrase]]
 say = "Dit heb ik niet besteld."
+respelling = "dit hep ik neet buh-STELT."
 meaning = "I didn't order this."
 situation = "The waiter brings a different dish from the one you ordered."
 
 [[phrase]]
 say = "Mogen we nog wat water?"
+respelling = "MOH-khuh vuh nokh vaht VAA-tuhr?"
 meaning = "Could we have some more water?"
 situation = "The water jug on the table is empty."
 tip = "Tap water ('kraanwater') is good, but not every restaurant serves it for free."
 
 [[phrase]]
 say = "Ik wil graag reserveren voor zaterdagavond."
+respelling = "ik vil khraakh ray-zuhr-VEE-ruh fohr ZAA-tuhr-dahkh-aa-vont."
 meaning = "I'd like to make a reservation for Saturday night."
 situation = "You call the restaurant to book a table for your birthday."
 
 [[phrase]]
 say = "Zou u het nog even kunnen opwarmen?"
+respelling = "zow ü uht nokh AY-vuh KÖN-nuh OP-vahr-muh?"
 meaning = "Could you warm it up again?"
 situation = "Your dish arrived cold and you politely ask them to heat it up."
 tip = "'Zou u... kunnen' is the polite way to ask, like 'would you be able to'."
 
 [[phrase]]
 say = "Het was heerlijk, we komen hier zeker nog eens terug."
+respelling = "uht vahss HEER-luhk, vuh KOH-muh heer ZAY-kuhr nokh ayns tuh-RÖKH."
 meaning = "It was delicious, we'll definitely come back."
 situation = "The waiter asks if everything was fine."
 
 [[phrase]]
 say = "Is de bediening inbegrepen, of is fooi hier gebruikelijk?"
+respelling = "iss duh buh-DEE-ning IN-buh-khray-puh, of iss foy heer khuh-BRÖY-kuh-luhk?"
 meaning = "Is service included, or is tipping customary here?"
 situation = "You're not sure whether you need to leave a tip."
 tip = "In the Netherlands service is already in the price; a tip is not required, and rounding up the bill is a nice gesture."
 
 [[phrase]]
 say = "Als het lang duurt, kunnen we dan iets anders bestellen?"
+respelling = "ahls uht lahng dürt, KÖN-nuh vuh dahn eets AHN-duhrs buh-STEL-luh?"
 meaning = "If it's going to take long, can we order something else?"
 situation = "The waiter says the kitchen is very busy and the dish will take a while."
 
 [[phrase]]
 say = "Is deze tafel nog vrij?"
+respelling = "iss DAY-zuh TAA-fuhl nokh frai?"
 meaning = "Is this table free?"
 situation = "In the crowded cafe, you see an empty table with a coat on the chair."
 
 [[phrase]]
 say = "Wat is de soep van de dag?"
+respelling = "vaht iss duh soop fahn duh dahkh?"
 meaning = "What is the soup of the day?"
 situation = "At lunch, the board says 'soep van de dag' without saying which one."
