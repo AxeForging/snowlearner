@@ -59,7 +59,7 @@ say = "Cerveza."
 respelling = "sehr-BEH-sah."
 meaning = "Beer."
 situation = "At the bar, the bartender asks what you'll have."
-tip = "In Latin America the 'z' sounds like 's': ser-VEH-sah."
+tip = "In Latin America the 'z' sounds like 's': sehr-BEH-sah."
 
 [[phrase]]
 say = "Hielo."
@@ -87,14 +87,14 @@ say = "Ensalada."
 respelling = "ehn-sah-LAH-dah."
 meaning = "Salad."
 situation = "At a burger place, you order a burger and they ask if you want fries or salad on the side. You want salad."
-tip = "Stress the 'la': en-sah-LAH-dah. The 'd' is soft, close to the 'th' in 'this'."
+tip = "Stress the 'la': ehn-sah-LAH-dah. The 'd' is soft, close to the 'th' in 'this'."
 
 [[phrase]]
 say = "¡Delicioso!"
 respelling = "deh-lee-SYOH-soh!"
 meaning = "Delicious!"
 situation = "Halfway through dinner, the waiter stops by and asks if everything is okay. The food is great."
-tip = "In Latin America 'ci' sounds like 'see': deh-lee-SYOH-soh."
+tip = "In Latin America the 'c' sounds like 's': deh-lee-SYOH-soh."
 
 [[phrase]]
 say = "Leche."
@@ -115,7 +115,7 @@ say = "Servilleta."
 respelling = "sehr-bee-YEH-tah."
 meaning = "Napkin."
 situation = "You spilled sauce on your clothes and need something to wipe it."
-tip = "The 'll' sounds like 'y' (or 'j'/'sh' in Argentina): ser-vee-YEH-tah."
+tip = "The 'll' sounds like 'y' (or 'j'/'sh' in Argentina): sehr-bee-YEH-tah."
 
 [[phrase]]
 say = "Cuchara."
@@ -148,7 +148,7 @@ say = "¡Cuidado!"
 respelling = "kwee-DAH-doh!"
 meaning = "Watch out!"
 situation = "Someone is about to cross the street without seeing the car coming."
-tip = "The 'd' between vowels is very soft, like the 'th' in 'this': kwee-DAH-thoh."
+tip = "The 'd' between vowels is very soft, like the 'th' in 'this': kwee-DAH-doh."
 
 [[phrase]]
 say = "¡Pare!"
@@ -182,7 +182,7 @@ say = "Lejos."
 respelling = "LEH-hohs."
 meaning = "Far."
 situation = "Someone asks if the hotel is close, but it's on the other side of town."
-tip = "The 'j' is a strong throaty 'h', like in 'loch': LEH-hos."
+tip = "The 'j' is a strong throaty 'h', like in 'loch': LEH-hohs."
 
 [[phrase]]
 say = "Hoy."
@@ -269,14 +269,14 @@ say = "Tarjeta."
 respelling = "tahr-HEH-tah."
 meaning = "Card."
 situation = "The cashier asks how you'll pay, and it's by card."
-tip = "The 'j' is a strong throaty 'h', like in 'loch': tar-HEH-tah."
+tip = "The 'j' is a strong throaty 'h', like in 'loch': tahr-HEH-tah."
 
 [[phrase]]
 say = "Caliente."
 respelling = "kah-LYEHN-teh."
 meaning = "Hot."
 situation = "At the coffee shop, they ask if you want the milk hot or cold."
-tip = "Say kah-LYEN-teh. The opposite is 'frío'."
+tip = "Say kah-LYEHN-teh. The opposite is 'frío'."
 
 [[phrase]]
 say = "Pasillo."
@@ -296,7 +296,7 @@ say = "¿La llave?"
 respelling = "lah YAH-beh?"
 meaning = "The key?"
 situation = "You get to the hotel at night and ask for the thing that opens your room."
-tip = "The 'll' sounds like 'y': YAH-veh."
+tip = "The 'll' sounds like 'y': YAH-beh."
 
 [[phrase]]
 say = "Toalla."
@@ -309,7 +309,7 @@ say = "Almohada."
 respelling = "ahl-moh-AH-dah."
 meaning = "Pillow."
 situation = "At the hostel, the receptionist asks if anything is missing from your bed."
-tip = "The 'h' is silent: al-moh-AH-dah."
+tip = "The 'h' is silent: ahl-moh-AH-dah."
 
 [[phrase]]
 say = "¡Salud!"
@@ -330,7 +330,7 @@ say = "¡Despacio!"
 respelling = "dehs-PAH-syoh!"
 meaning = "Slow down!"
 situation = "The driver is going way too fast and you're scared."
-tip = "'Despacio' means slowly; it sounds like 'dispatch' but means the opposite of hurry."
+tip = "'Despacio' means slowly; it looks like 'dispatch' but means the opposite of hurry."
 
 [[phrase]]
 say = "Encantado."
@@ -366,7 +366,7 @@ say = "Por favor."
 respelling = "pohr fah-BOHR."
 meaning = "Please."
 situation = "The waiter offers more bread and you politely accept."
-tip = "The 'v' sounds close to a soft 'b', and the final 'r' is tapped: por fah-BOR."
+tip = "The 'v' sounds close to a soft 'b', and the final 'r' is tapped: pohr fah-BOHR."
 
 [[phrase]]
 say = "Lo siento."

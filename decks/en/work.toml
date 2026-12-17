@@ -493,7 +493,7 @@ short = "Tomorrow."
 polished = "It should be ready by tomorrow."
 meaning = "Fica pronto amanhã."
 accept = ["It will be ready tomorrow", "It'll be done tomorrow"]
-tip = "Para prometer prazo, use 'it'll be': 'It's ready tomorrow' soa estranho. 'It'll' soa 'ítl'."
+tip = "Para prometer prazo, use 'it'll be': 'It's ready tomorrow' soa estranho. 'It'll' soa 'ídel'."
 
 [[phrase]]
 topic = "trabalho"

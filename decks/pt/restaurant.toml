@@ -89,7 +89,7 @@ short = "Sem amendoim."
 polished = "Só pra avisar, sou alérgico a amendoim."
 meaning = "I'm allergic to peanuts."
 accept = ["Sou alérgica a amendoim", "Tenho alergia a amendoim", "Sem amendoim, por favor."]
-tip = "A woman says 'alérgica'. 'Amendoim' ends in a nasal 'een': ah-men-doh-EEN."
+tip = "A woman says 'alérgica'. 'Amendoim' ends in a nasal 'eeng': ah-mayn-doh-EENG."
 
 [[phrase]]
 topic = "restaurante"

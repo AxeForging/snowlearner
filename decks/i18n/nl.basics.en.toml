@@ -11,7 +11,7 @@ say = "Hallo."
 respelling = "hahl-LOH."
 meaning = "Hello."
 situation = "You walk into a shop and the clerk looks at you."
-tip = "Like English 'hello', but with an 'ah': 'hah-loh'."
+tip = "Like English 'hello', but with an 'ah': 'hahl-LOH'."
 
 [[phrase]]
 say = "Hoi."
@@ -32,7 +32,7 @@ say = "Ja."
 respelling = "yaa."
 meaning = "Yes."
 situation = "The receptionist asks if you have a reservation, and you do."
-tip = "The 'j' sounds like English 'y': 'yah'."
+tip = "The 'j' sounds like English 'y': 'yaa'."
 
 [[phrase]]
 say = "Nee."
@@ -93,7 +93,7 @@ say = "Aangenaam."
 respelling = "AAN-khuh-naam."
 meaning = "Pleased to meet you."
 situation = "A new colleague shakes your hand and says their name."
-tip = "'aa' is a long 'a' as in 'father', stressed at the start: 'AHN-khuh-nahm'. When shaking hands, many Dutch people just say their own name."
+tip = "'aa' is a long 'a' as in 'father', stressed at the start: 'AAN-khuh-naam'. When shaking hands, many Dutch people just say their own name."
 
 [[phrase]]
 say = "Welkom!"
@@ -107,7 +107,7 @@ say = "Vergadering."
 respelling = "fuhr-KHAA-duh-ring."
 meaning = "Meeting."
 situation = "A colleague asks where you are going with a laptop in your hand."
-tip = "The 'v' is close to 'f', the 'e' in 'ver' is a weak 'uh', and the 'g' is the throat rasp: 'fuhr-KHAH-duh-ring'."
+tip = "The 'v' is close to 'f', the 'e' in 'ver' is a weak 'uh', and the 'g' is the throat rasp: 'fuhr-KHAA-duh-ring'."
 
 [[phrase]]
 say = "Pauze?"
@@ -128,7 +128,7 @@ say = "Collega."
 respelling = "kol-LAY-khaa."
 meaning = "Colleague."
 situation = "At reception they ask who the person with you is."
-tip = "Not like English 'colleague': stress the second syllable and say 'ko-LAY-khah' (throat rasp for the 'g')."
+tip = "Not like English 'colleague': stress the second syllable and say 'kol-LAY-khaa' (throat rasp for the 'g')."
 
 [[phrase]]
 say = "Lunchen?"
@@ -148,7 +148,7 @@ say = "Water."
 respelling = "VAA-tuhr."
 meaning = "Water."
 situation = "The waiter asks what you want to drink."
-tip = "The 'w' is between English 'v' and 'w': 'VAH-ter'."
+tip = "The 'w' is between English 'v' and 'w': 'VAA-tuhr'."
 
 [[phrase]]
 say = "Thee."
@@ -182,7 +182,7 @@ say = "Trein."
 respelling = "train."
 meaning = "Train."
 situation = "A friend asks how you are getting to Utrecht tomorrow."
-tip = "'ei' sounds like English 'ay' in 'say': 'trayn'."
+tip = "'ei' sounds like English 'ay' in 'say': 'train'."
 
 [[phrase]]
 say = "Fiets."
@@ -229,7 +229,7 @@ say = "Vertraging?"
 respelling = "fuhr-TRAA-khing?"
 meaning = "Delay?"
 situation = "The timetable shows a notice and you ask the staff member if the train is late."
-tip = "The 'g' is the throat rasp: 'fuhr-TRAH-khing'. It is the word for delay on station boards."
+tip = "The 'g' is the throat rasp: 'fuhr-TRAA-khing'. It is the word for delay on station boards."
 
 [[phrase]]
 say = "Pinnen."
@@ -249,7 +249,7 @@ say = "Kaas."
 respelling = "kaass."
 meaning = "Cheese."
 situation = "At the cheese stall in the market, the seller asks what you are looking for."
-tip = "'aa' is a long 'a' as in 'father', in one syllable: 'kahs'. 'Jonge kaas' is the mildest cheese."
+tip = "'aa' is a long 'a' as in 'father', in one syllable: 'kaass'. 'Jonge kaas' is the mildest cheese."
 
 [[phrase]]
 say = "Brood."
@@ -270,28 +270,28 @@ say = "Hoofdpijn."
 respelling = "HOHFT-pain."
 meaning = "Headache."
 situation = "At the pharmacy, the clerk asks what you are feeling."
-tip = "'oo' is a long 'o' as in 'boat', and 'ij' is close to the 'ay' in 'say': 'HOHFT-payn'."
+tip = "'oo' is a long 'o' as in 'boat', and 'ij' is close to the 'ay' in 'say': 'HOHFT-pain'."
 
 [[phrase]]
 say = "Beterschap!"
 respelling = "BAY-tuhr-skhahp!"
 meaning = "Get well soon!"
 situation = "Your colleague has the flu and goes home early."
-tip = "'sch' is 's' plus the throat rasp: 'BAY-ter-skhahp'. One word to wish someone a speedy recovery."
+tip = "'sch' is 's' plus the throat rasp: 'BAY-tuhr-skhahp'. One word to wish someone a speedy recovery."
 
 [[phrase]]
 say = "Gefeliciteerd!"
 respelling = "khuh-fay-lee-see-TEERT!"
 meaning = "Congratulations!"
 situation = "It is your neighbor's birthday and you meet her on the stairs."
-tip = "The 'g' is the throat rasp: 'khuh-fay-lee-see-TAYRT'. In the Netherlands you congratulate the family too: 'gefeliciteerd met je moeder!' (congratulations on your mother's birthday)."
+tip = "The 'g' is the throat rasp: 'khuh-fay-lee-see-TEERT'. In the Netherlands you congratulate the family too: 'gefeliciteerd met je moeder!' (congratulations on your mother's birthday)."
 
 [[phrase]]
 say = "Gezellig!"
 respelling = "khuh-ZEL-luhkh!"
 meaning = "Lovely!"
 situation = "At the end of the party, the host asks if you had a good time."
-tip = "Both 'g' are the throat rasp: 'khuh-ZEL-ukh'. It has no exact English translation: it is the good feeling of being together."
+tip = "Both 'g' are the throat rasp: 'khuh-ZEL-luhkh'. It has no exact English translation: it is the good feeling of being together."
 
 [[phrase]]
 say = "Sterkte."
@@ -316,14 +316,14 @@ say = "Politie!"
 respelling = "poh-LEE-tsee!"
 meaning = "Police!"
 situation = "Someone stole your bike and you see a police officer passing by."
-tip = "'-tie' sounds like 'tsee': 'po-LEE-tsee'. The emergency number is 112."
+tip = "'-tie' sounds like 'tsee': 'poh-LEE-tsee'. The emergency number is 112."
 
 [[phrase]]
 say = "Ambulance!"
 respelling = "ahm-bü-LAHN-suh!"
 meaning = "Ambulance!"
 situation = "A person faints in the street and you shout for someone to call."
-tip = "Close to English, but the 'u' is the French 'u' (say 'ee' with rounded lips) and the final 'e' is weak: 'am-bee-LAHN-suh', with rounded lips on 'bee'."
+tip = "Close to English, but the 'u' is the French 'u' (say 'ee' with rounded lips) and the final 'e' is weak: 'ahm-bü-LAHN-suh'."
 
 [[phrase]]
 say = "Brand!"
@@ -350,7 +350,7 @@ say = "Graag!"
 respelling = "khraakh!"
 meaning = "Yes, please!"
 situation = "Your neighbor asks if you need help with the moving boxes."
-tip = "'Graag' gladly accepts something: the 'g' is the throat rasp, 'khrahkh'."
+tip = "'Graag' gladly accepts something: the 'g' is the throat rasp, 'khraakh'."
 
 [[phrase]]
 say = "Thuis."
@@ -467,7 +467,7 @@ say = "Het station?"
 respelling = "uht staa-SHON?"
 meaning = "The station?"
 situation = "You are lost and ask a pedestrian where the train station is."
-tip = "'station' sounds like 'stah-SHOHN', much like the English word but with a different stress and vowel."
+tip = "'station' sounds like 'staa-SHON', much like the English word but with a different stress and vowel."
 
 [[phrase]]
 say = "Het toilet?"
@@ -649,7 +649,7 @@ say = "Ik zoek schoenen."
 respelling = "ik zook SKHOO-nuh."
 meaning = "I am looking for shoes."
 situation = "You are looking for something and the seller asks what it is."
-tip = "'sch' is 's' plus the throat rasp: 'skhoo-nuh', with 'oe' like 'oo' in 'food'."
+tip = "'sch' is 's' plus the throat rasp: 'SKHOO-nuh', with 'oe' like 'oo' in 'food'."
 
 [[phrase]]
 say = "Hoeft niet."

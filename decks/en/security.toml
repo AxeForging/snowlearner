@@ -114,19 +114,19 @@ short = "Someone pushed a secret."
 polished = "It looks like someone pushed a secret to the repo by mistake."
 meaning = "Alguém subiu uma credencial pro repositório."
 accept = ["Someone committed a secret to the repo.", "Someone pushed a secret to the repository."]
-tip = "Aqui 'secret' é uma credencial (senha, token, chave). E a força é no começo: 'SÍ-krit'."
+tip = "Aqui 'secret' é uma credencial (senha, token, chave). E a força é no começo: 'SÍI-kret'."
 
 [[phrase]]
 topic = "cibersegurança"
 level = "A2"
 situation = "O líder pergunta se o pentest achou alguma coisa. Você achou uma falha na página de login."
 say = "I found a vulnerability in the login page."
-respelling = "ai fáund a valnerabíliti in tha lógin pêidj."
+respelling = "ai fáund a valnerabílidi in tha lógin pêidj."
 short = "I found a vulnerability."
 polished = "I found a vulnerability in the login page, and I can reproduce it."
 meaning = "Achei uma vulnerabilidade na página de login."
 accept = ["I found a security issue in the login page.", "There's a vulnerability in the login page."]
-tip = "'Vulnerability' tem a força no 'bi': 'vâl-ne-ra-BÍ-li-ti', com o 't' de 'tatu' no fim."
+tip = "'Vulnerability' tem a força no 'bi': 'val-ne-ra-BÍ-li-di', com o 't' do fim mole, quase um 'd', como em 'security'."
 
 [[phrase]]
 topic = "cibersegurança"
@@ -149,7 +149,7 @@ short = "I got a strange email."
 polished = "Hi, I got a strange email asking me for my password."
 meaning = "Recebi um e-mail estranho pedindo minha senha."
 accept = ["I got a weird email asking for my password.", "I received a strange email asking for my password."]
-tip = "'Email' soa 'Í-meil', com a força no começo e L de verdade no fim: não é 'imêiu'."
+tip = "'Email' soa 'ÍI-meil', com a força no começo e L de verdade no fim: não é 'imêiu'."
 
 [[phrase]]
 topic = "cibersegurança"
@@ -167,12 +167,12 @@ topic = "cibersegurança"
 level = "B1"
 situation = "Na call do incidente de segurança, o líder pergunta o que vocês já fizeram até agora."
 say = "We've isolated the affected servers while we investigate."
-respelling = "uiv áisaleidid tha aféktid sârverz uáil ui invéstigueit."
+respelling = "uiv áissaleidid tha aféktid sârverz uáil ui invéstigueit."
 short = "We've isolated the servers."
 polished = "So far, we've isolated the affected servers while we investigate."
 meaning = "Isolamos os servidores afetados enquanto investigamos."
 accept = ["We isolated the affected servers while we investigate.", "We've isolated the affected servers while we look into it."]
-tip = "'Isolated' começa com 'ai': 'ÁI-sso-lei-ted'. Não é 'i-zo-LA-do'."
+tip = "'Isolated' começa com 'ai': 'ÁI-ssa-lei-did'. Não é 'i-zo-LA-do'."
 
 [[phrase]]
 topic = "cibersegurança"
@@ -207,7 +207,7 @@ short = "Yes, it's serious."
 polished = "Yes, it's serious, because an attacker could use it to read customer data."
 meaning = "Sim, um invasor poderia usar isso pra ler dados de clientes."
 accept = ["Yes, attackers could use it to read customer data.", "Yes, someone could use it to read customer data."]
-tip = "'Data' é 'dados', não 'data' do calendário (isso é 'date'). Soa 'DÊI-ta' ou 'DÉ-ta'."
+tip = "'Data' é 'dados', não 'data' do calendário (isso é 'date'). Soa 'DÊI-da' ou 'DÉ-da'."
 
 [[phrase]]
 topic = "cibersegurança"
@@ -219,7 +219,7 @@ short = "Please report it privately."
 polished = "Could you please take this down and report it to us privately instead?"
 meaning = "Você pode tirar isso do ar e reportar em particular?"
 accept = ["Can you take this down and report it privately instead?", "Could you delete this and report it privately instead?"]
-tip = "'Privately' começa com 'ai': 'PRÁI-vet-li'. Não é 'pri-vá-tli'."
+tip = "'Privately' começa com 'ai': 'PRÁI-vat-li'. Não é 'pri-vá-tli'."
 
 [[phrase]]
 topic = "cibersegurança"
@@ -231,7 +231,7 @@ short = "We still need to rotate it."
 polished = "Thanks, but the key is already compromised, so we still need to rotate it."
 meaning = "A chave já está comprometida, então ainda precisamos trocar."
 accept = ["The key was already exposed, so we still need to rotate it.", "The key is already compromised, so we still have to rotate it."]
-tip = "'Compromised' tem a força no começo e 'ai': 'KÓM-pro-maizd', sem 'e' no fim."
+tip = "'Compromised' tem a força no começo e 'ai': 'KÓM-pra-maizd', sem 'e' no fim."
 
 [[phrase]]
 topic = "cibersegurança"
@@ -243,18 +243,18 @@ short = "Not as far as we know."
 polished = "We don't think any data was taken, but we're still checking the logs."
 meaning = "Achamos que nenhum dado foi levado, mas ainda estamos verificando."
 accept = ["We don't think any data was stolen, but we're still checking.", "We don't think any data was taken, but we're still looking."]
-tip = "'Data' é 'dados', não 'data' do calendário (isso é 'date'). Soa 'DÊI-ta' ou 'DÉ-ta'."
+tip = "'Data' é 'dados', não 'data' do calendário (isso é 'date'). Soa 'DÊI-da' ou 'DÉ-da'."
 
 [[phrase]]
 topic = "cibersegurança"
 level = "PRE-A1"
 situation = "Segunda de manhã, você não lembra a senha do sistema da empresa. Você chama o suporte de TI."
 say = "Password reset."
-respelling = "péssuerd ríiset."
+respelling = "péssuerd ríisset."
 polished = "I need a password reset, please."
 meaning = "Reset de senha."
 accept = ["Reset password.", "Reset my password.", "Password reset, please."]
-tip = "'Password' soa 'PÉS-uârd', com D seco no fim. 'Reset' tem S de verdade, não Z: 'RÍ-sét', não 'rezéti'. O 'r' é o do interior, não o de 'rato'."
+tip = "'Password' soa 'PÉS-uârd', com D seco no fim. 'Reset' tem S de verdade, não Z: 'RÍI-sét', não 'rezéti'. O 'r' é o do interior, não o de 'rato'."
 
 [[phrase]]
 topic = "cibersegurança"
@@ -288,4 +288,4 @@ respelling = "físhin."
 polished = "I think it's a phishing email."
 meaning = "É phishing, um golpe por e-mail."
 accept = ["It's phishing.", "This is phishing.", "Looks like phishing.", "Fishing."]
-tip = "'Ph' soa como 'f': 'FÍ-chin', igual a 'fishing' (pescar). Termina no som nasal, sem 'i': não é 'fíchingui'."
+tip = "'Ph' soa como 'f': 'FÍ-shin', igual a 'fishing' (pescar). Termina no som nasal, sem 'i': não é 'fíchingui'."

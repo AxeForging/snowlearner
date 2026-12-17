@@ -16,6 +16,12 @@
 # are mandatory. A version with nothing to tell says so instead: `quiet = true`.
 # How to write one, with a bad example: docs/development.md#release-notes
 
+["0.1.125"]
+fix = [
+  # tips agree with each card's pronunciation (#690)
+  { pt-BR = "As dicas agora escrevem o som igual à pronúncia do cartão.", en = "Tips now spell each sound the same way as the card's pronunciation." },
+]
+
 ["0.1.124"]
 improvement = [
   # every phrase shows how it sounds (#665: #666-#675)
