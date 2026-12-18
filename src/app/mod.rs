@@ -215,6 +215,7 @@ pub fn run(settings: Settings, paths: Paths, level: Option<Commitment>, update_f
         ask_every: commitment.pace().ask_every,
         practice: settings.practice,
         exercise: settings.exercise,
+        dialogue_turns: settings.dialogue_turns,
         answer: settings.answer,
         topics: settings.topics.clone(),
         max_level: settings.max_level.clone(),
@@ -1245,6 +1246,10 @@ impl App {
             Item::Exercise => {
                 let e = self.settings.exercise;
                 self.lesson.set_options(|o| o.exercise = e, scene);
+            }
+            Item::DialogueTurns => {
+                let t = self.settings.dialogue_turns;
+                self.lesson.set_options(|o| o.dialogue_turns = t, scene);
             }
             Item::Answer => {
                 let a = self.settings.answer;

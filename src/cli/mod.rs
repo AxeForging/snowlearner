@@ -199,6 +199,9 @@ pub enum Scenario {
     Summon,
     /// The question exercise: an interview question, the answer, its box move.
     Question,
+    /// The dialogue exercise: one press, three interview questions in a row,
+    /// each answered right, then how many went right (#693).
+    Dialogue,
     /// Four right answers in the spell's other forms: fire pillar, phoenix, flame wave, meteor rain.
     Forms,
     /// Meteor rain alone, a blaze then a fireball: rocks falling from the sky onto the frost mage (#431).

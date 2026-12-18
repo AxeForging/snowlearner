@@ -4,6 +4,7 @@
 //! recap. It drives the scene and asks the app to run speech jobs.
 
 use crate::app::flashcard::Hand;
+use crate::config::settings::DIALOGUE_TURNS;
 use crate::lang::text;
 use crate::lang::{Lines, Native, T};
 use crate::learn::cue::{self, Segment};
@@ -108,8 +109,11 @@ pub struct Options {
     /// Seconds idle before the warrior nudges you (from the commitment level).
     pub ask_every: f32,
     pub practice: Practice,
-    /// Phrases to say, or questions to answer with spaced reinforcement (#220).
+    /// Phrases to say, or questions to answer with spaced reinforcement (#220),
+    /// one at a time or several in a row (#693).
     pub exercise: Exercise,
+    /// Questions in a free dialogue: `DIALOGUE_TURNS`, or 0 for a random length there (#693).
+    pub dialogue_turns: u32,
     /// Which answer tier is asked (and shown); every tier always counts.
     pub answer: Answer,
     /// Only practice these topics (empty = all).
@@ -221,12 +225,19 @@ impl QuestionView {
 }
 
 /// A dialogue being played (#446): its turns in order and how they went.
+/// A free dialogue (#693) has no script: its turns are picked one by one.
 #[derive(Debug, Clone)]
 struct DialogueRun {
-    /// Position in the deck's dialogues.
-    dialogue: usize,
-    level: &'static str,
+    /// The scripted dialogue (position in the deck's) and its level; None
+    /// for a free dialogue.
+    script: Option<(usize, &'static str)>,
+    /// The turns asked so far; a scripted dialogue knows them all from the start.
     turns: Vec<usize>,
+    /// How many turns it means to ask. A free dialogue whose topic runs
+    /// out of questions ends before.
+    length: usize,
+    /// Turns answered right, for a free dialogue's closing line.
+    right: usize,
     /// The answer is shown and the questions are not graded.
     guided: bool,
     /// The turn being asked.
@@ -369,6 +380,7 @@ impl Lesson {
     /// Switches language (deck) live. Cancels whatever is on screen.
     pub fn set_deck(&mut self, deck: Deck, scene: &mut Scene) {
         self.pending_deck = None;
+        self.dialogue = None; // its turns point into the old deck
         self.close(scene);
         let today = Local::now().date_naive();
         self.done_today = self
@@ -505,7 +517,7 @@ impl Lesson {
         let progress =
             crate::learn::progress::progress(&self.deck.phrases, &self.selection(), &stats).with_streak(self.streak());
         match self.opts.exercise {
-            Exercise::Questions => {
+            Exercise::Questions | Exercise::Dialogues => {
                 let cards = self.cards();
                 let dialogues = dialogue::standings(
                     &self.deck.dialogues,
@@ -623,14 +635,14 @@ impl Lesson {
         // A lesson from the learner's own set names it with the mark, where the topic goes (#622, #651).
         let topic = self.deck.topic_name(n, &p.topic);
         if let Some(d) = &self.dialogue {
-            let turn = T::DialogueTag.fill(n, &[&(d.at + 1), &d.turns.len()]);
+            let turn = T::DialogueTag.fill(n, &[&(d.at + 1), &d.length]);
             return format!("{turn} · {topic}");
         }
         let mode = match mode {
             Mode::Repeat => T::TagRepeat,
             Mode::Recall => T::TagRecall,
         };
-        let kind = if self.opts.exercise == Exercise::Questions && p.ask.is_some() {
+        let kind = if self.opts.exercise.asks_questions() && p.ask.is_some() {
             T::TagQuestion.get(n)
         } else {
             path::Stage::of(p).singular(n)
@@ -672,6 +684,7 @@ impl Lesson {
         self.paused = on;
         if on {
             self.hush(&mut jobs);
+            self.dialogue = None; // ends unrecorded, as Esc does
             self.close(scene);
         }
         self.idle_for = 0.0;
@@ -822,8 +835,10 @@ impl Lesson {
     }
 
     fn start_challenge(&mut self, scene: &mut Scene, jobs: &mut Vec<Job>) {
-        if self.opts.exercise == Exercise::Questions {
-            return self.start_question(scene, jobs);
+        match self.opts.exercise {
+            Exercise::Questions => return self.start_question(scene, jobs),
+            Exercise::Dialogues => return self.start_conversation(scene, jobs),
+            Exercise::Phrases => {}
         }
         let today = Local::now().date_naive();
         let stats = self.history.stats(&self.deck.language, today).unwrap_or_default();
@@ -945,11 +960,11 @@ impl Lesson {
     /// choosing (#350, #368).
     fn lists_choices(&self, p: &Phrase, heard: &str) -> bool {
         let lang = &self.deck.language;
-        self.opts.exercise == Exercise::Questions && matcher::lists_choices(heard, &p.choices(lang), lang)
+        self.opts.exercise.asks_questions() && matcher::lists_choices(heard, &p.choices(lang), lang)
     }
 
     fn tiers_hidden(&self, p: &Phrase) -> bool {
-        self.beginner() && p.ask.is_some() && self.opts.exercise == Exercise::Questions
+        self.beginner() && p.ask.is_some() && self.opts.exercise.asks_questions()
     }
 
     /// The question exercise: the schedule picks, only the language is spoken.
@@ -984,7 +999,10 @@ impl Lesson {
     }
 
     /// Starts the dialogue that is open and due, if any: says where it
-    /// happens. True when one starts; at most one is offered a session.
+    /// happens. True when one starts; at most one is offered a session in
+    /// the question exercise. In the dialogue exercise there is no such
+    /// limit, but one played today waits for tomorrow (#693): a guided run
+    /// stays due all day, and replaying it would take every press.
     fn start_dialogue(
         &mut self,
         questions: &[usize],
@@ -993,8 +1011,17 @@ impl Lesson {
     ) -> bool {
         let today = Local::now().date_naive();
         let dialogue_cards = self.dialogue_cards();
+        let level = dialogue::level_for(&self.opts.max_level);
+        let played_today = |d: &dialogue::Dialogue| {
+            let card = level.and_then(|l| dialogue_cards.get(&dialogue::key(&d.id, l)));
+            card.is_some_and(|c| c.last_day == Some(today))
+        };
+        let again = self.opts.exercise == Exercise::Dialogues;
+        let open: Vec<usize> =
+            (0..self.deck.dialogues.len()).filter(|&i| !(again && played_today(&self.deck.dialogues[i]))).collect();
+        let dialogues: Vec<dialogue::Dialogue> = open.iter().map(|&i| self.deck.dialogues[i].clone()).collect();
         let Some(o) = dialogue::offer(
-            &self.deck.dialogues,
+            &dialogues,
             &self.deck.phrases,
             questions,
             cards,
@@ -1004,13 +1031,15 @@ impl Lesson {
         ) else {
             return false;
         };
+        let at = open[o.dialogue];
         self.dialogue_offered = true;
-        let situation = self.deck.dialogues[o.dialogue].situation.clone();
+        let situation = self.deck.dialogues[at].situation.clone();
         scene.hud.toast(T::DialogueStart.fill(self.opts.native, &[&situation]), 6.0);
         self.dialogue = Some(DialogueRun {
-            dialogue: o.dialogue,
-            level: o.level,
+            script: Some((at, o.level)),
+            length: o.turns.len(),
             turns: o.turns,
+            right: 0,
             guided: o.guided,
             at: 0,
             retried: false,
@@ -1019,12 +1048,96 @@ impl Lesson {
         true
     }
 
+    /// The dialogue exercise (#693): every press starts a dialogue. A
+    /// scripted one open and due comes first; otherwise a free one, whose
+    /// first question the schedule picks as in the question exercise and
+    /// whose topic the next ones keep to.
+    fn start_conversation(&mut self, scene: &mut Scene, jobs: &mut Vec<Job>) {
+        let today = Local::now().date_naive();
+        let questions = self.questions();
+        let cards = self.cards();
+        if self.start_dialogue(&questions, &cards, scene) {
+            return self.start_turn(scene, jobs);
+        }
+        let picked =
+            schedule::pick_with_reason(&self.deck.phrases, &questions, &cards, today, self.last_ask.as_deref());
+        let Some((i, why)) = picked else {
+            scene.hud.toast(T::NoQuestions.get(self.opts.native), 4.0);
+            return;
+        };
+        let length = self.dialogue_length();
+        let n = self.opts.native;
+        let topic = self.deck.topic_name(n, &self.phrase(i).topic);
+        scene.hud.toast(T::DialogueStart.fill(n, &[&topic]), 4.0);
+        self.dialogue = Some(DialogueRun {
+            script: None,
+            turns: vec![i],
+            length,
+            right: 0,
+            guided: false,
+            at: 0,
+            retried: false,
+            missed: false,
+        });
+        self.ask_free_turn(i, why, &cards, scene, jobs);
+    }
+
+    /// How many questions this free dialogue asks: the setting, or a roll
+    /// of the lesson's own when it is 0 (random).
+    fn dialogue_length(&mut self) -> usize {
+        let (low, high) = (*DIALOGUE_TURNS.start(), *DIALOGUE_TURNS.end());
+        let turns = match self.opts.dialogue_turns {
+            0 => (low + (self.roll() * (high - low + 1) as f32) as u32).min(high),
+            n => n.clamp(low, high),
+        };
+        turns as usize
+    }
+
+    /// The next question of a free dialogue, as the question exercise's
+    /// schedule picks it, among the questions of its first turn's topic it
+    /// has not asked yet. A new one only while the schedule may open one
+    /// today over every question, so a dialogue spends no more of the daily
+    /// cap than single presses would. None: the topic ran out.
+    fn next_free_turn(&self, asked: &[usize]) -> Option<(usize, schedule::Reason)> {
+        let today = Local::now().date_naive();
+        let questions = self.questions();
+        let cards = self.cards();
+        let (_, can_open) = schedule::outlook(&self.deck.phrases, &questions, &cards, today);
+        let topic = &self.phrase(*asked.first()?).topic;
+        let left: Vec<usize> = questions
+            .iter()
+            .copied()
+            .filter(|i| !asked.contains(i) && &self.phrase(*i).topic == topic)
+            .filter(|&i| can_open > 0 || !schedule::card_of(&cards, self.phrase(i)).is_new())
+            .collect();
+        schedule::pick_with_reason(&self.deck.phrases, &left, &cards, today, self.last_ask.as_deref())
+    }
+
+    /// Asks question `i` as a free dialogue's turn: shown and graded as in
+    /// the question exercise.
+    fn ask_free_turn(
+        &mut self,
+        i: usize,
+        why: schedule::Reason,
+        cards: &std::collections::HashMap<String, Card>,
+        scene: &mut Scene,
+        jobs: &mut Vec<Job>,
+    ) {
+        let card = schedule::card_of(cards, self.phrase(i));
+        let mode = schedule::mode_for(self.opts.practice, card, self.beginner());
+        self.ask_question(i, Some(why), card, mode, scene, jobs);
+        if let (Some(note), Some(run)) = (&mut self.trace_note, &self.dialogue) {
+            note.push_str(&format!(" dialogue=free turn={}/{}", run.at + 1, run.length));
+        }
+    }
+
     /// Asks the dialogue's current turn: guided with the answer on screen,
     /// or from memory.
     fn start_turn(&mut self, scene: &mut Scene, jobs: &mut Vec<Job>) {
         let Some(run) = &self.dialogue else { return };
+        let Some((dialogue, _)) = run.script else { return };
         let (i, guided, at, of) = (run.turns[run.at], run.guided, run.at + 1, run.turns.len());
-        let id = self.deck.dialogues[run.dialogue].id.clone();
+        let id = self.deck.dialogues[dialogue].id.clone();
         let cards = self.cards();
         let card = self.phrase(i).ask.as_ref().and_then(|a| cards.get(a)).copied().unwrap_or_default();
         let mode = if guided { Mode::Repeat } else { Mode::Recall };
@@ -1038,6 +1151,11 @@ impl Lesson {
     /// answer is not recall, so it grades nothing.
     fn guided_turn(&self) -> bool {
         self.dialogue.as_ref().is_some_and(|d| d.guided)
+    }
+
+    /// A scripted dialogue is under way (#446); a free one is not (#693).
+    fn scripted(&self) -> bool {
+        self.dialogue.as_ref().is_some_and(|d| d.script.is_some())
     }
 
     /// Shows question `i` and has it spoken.
@@ -1178,7 +1296,7 @@ impl Lesson {
                 c.footer = footer;
                 c.listen = Some(Meter { level: 0.0, speaking: false, think_left: plan.think, think_total: plan.think });
             }
-            let question = self.opts.exercise == Exercise::Questions;
+            let question = self.opts.exercise.asks_questions();
             let expect = expect(&self.deck, *phrase, slack, self.opts.threshold, question);
             jobs.push(Job::Listen { id: *job, lang: self.deck.language.clone(), plan, expect: Some(expect) });
         } else {
@@ -1444,13 +1562,14 @@ impl Lesson {
         // A guided dialogue turn shows its answer: it is said, not recalled.
         // A clean turn from memory moves no box either (only a miss does): the
         // question was already reinforced, the dialogue has its own card (#446).
+        // A free dialogue has no card: its turns are graded as single questions (#693).
         let assisted = self.assisted;
-        let clean_turn = self.dialogue.is_some() && passed && tries == 0 && !assisted;
+        let clean_turn = self.scripted() && passed && tries == 0 && !assisted;
         let graded = question.filter(|_| !self.guided_turn() && !clean_turn);
-        let turn = self
-            .dialogue
-            .as_ref()
-            .map(|d| format!("{} {}/{}", self.deck.dialogues[d.dialogue].id, d.at + 1, d.turns.len()));
+        let turn = self.dialogue.as_ref().map(|d| {
+            let id = d.script.map_or("free", |(i, _)| self.deck.dialogues[i].id.as_str());
+            format!("{id} {}/{}", d.at + 1, d.length)
+        });
         scene.set_listening(false);
         let today = Local::now().date_naive();
         let open_before = self
@@ -1487,6 +1606,7 @@ impl Lesson {
         if over && let Some(run) = &mut self.dialogue {
             run.retried |= passed && (tries > 1 || assisted);
             run.missed |= !passed;
+            run.right += usize::from(passed);
         }
         let with_news = |line: String| match &news {
             Some(box_line) => format!("{box_line} · {line}"),
@@ -1544,7 +1664,7 @@ impl Lesson {
                 scene.hud.toast(T::GoalToast.fill(n, &[&self.opts.daily_goal]), 5.0);
                 scene.warrior.say(T::GoalWarrior.get(n), 5.0);
             }
-            if graded.is_some() && self.dialogue.is_none() {
+            if graded.is_some() && !self.scripted() {
                 self.offer_level_up(scene);
             }
         } else {
@@ -1718,21 +1838,35 @@ impl Lesson {
     }
 
     /// A challenge's result is over: in a dialogue the next turn comes at
-    /// once, and after the last one the dialogue is written down (#446).
+    /// once, and after the last one a scripted dialogue is written down
+    /// (#446) and a free one says how many went right (#693).
     fn end_challenge(&mut self, scene: &mut Scene, jobs: &mut Vec<Job>) {
         self.close(scene);
-        let Some(run) = &mut self.dialogue else { return };
-        if run.at + 1 < run.turns.len() {
-            run.at += 1;
-            return self.start_turn(scene, jobs);
+        let Some(run) = &self.dialogue else { return };
+        if run.at + 1 < run.length {
+            if run.script.is_some() {
+                self.dialogue.as_mut().expect("a dialogue under way").at += 1;
+                return self.start_turn(scene, jobs);
+            }
+            if let Some((i, why)) = self.next_free_turn(&run.turns) {
+                let run = self.dialogue.as_mut().expect("a dialogue under way");
+                run.turns.push(i);
+                run.at += 1;
+                let cards = self.cards();
+                return self.ask_free_turn(i, why, &cards, scene, jobs);
+            }
         }
         let run = self.dialogue.take().expect("a dialogue under way");
-        let id = &self.deck.dialogues[run.dialogue].id;
+        let n = self.opts.native;
+        let Some((dialogue, level)) = run.script else {
+            scene.hud.toast(T::DialogueScore.fill(n, &[&run.right, &run.turns.len()]), 5.0);
+            return;
+        };
+        let id = &self.deck.dialogues[dialogue].id;
         let (passed, try_number) = dialogue::outcome(run.retried, run.missed);
         let mode = if run.guided { Mode::Repeat } else { Mode::Recall };
-        let key = dialogue::key(id, run.level);
+        let key = dialogue::key(id, level);
         let _ = self.history.record_dialogue(&self.deck.language, &key, Local::now(), passed, try_number, mode);
-        let n = self.opts.native;
         let done = if passed && !run.retried { T::DialogueDone } else { T::DialogueAgain };
         scene.hud.toast(done.get(n), 5.0);
     }
@@ -1827,6 +1961,7 @@ mod tests {
             ask_every: 60.0,
             practice: Practice::Repeat,
             exercise: Exercise::Phrases,
+            dialogue_turns: 3,
             answer: Answer::All,
             topics: Vec::new(),
             max_level: "B1".into(),
@@ -3739,6 +3874,324 @@ mod tests {
             p.dialogues_line(Native::PtBr).unwrap(),
             "Diálogos: 0 trancados · 1 guiados · 0 de memória · 0 conquistados"
         );
+    }
+
+    /// `DIALOGUE_DECK` in the dialogue exercise (#693), each turn's question
+    /// answered on `days_ago`.
+    fn scripted_fixture(days_ago: &[i64]) -> Fixture {
+        let mut f = dialogue_fixture(days_ago);
+        f.lesson.set_options(|o| o.exercise = Exercise::Dialogues, &mut f.scene);
+        f
+    }
+
+    /// Interview questions (one topic), restaurant questions, and a travel
+    /// phrase with no question: what free dialogues are built from (#693).
+    fn free_deck() -> String {
+        let mut src = String::from("language='en'\nnative='pt-BR'\ntitle='t'\nlanguage_name='inglês'\n");
+        let questions = (0..10).map(|k| (k, "entrevista")).chain([(100, "restaurante"), (101, "restaurante")]);
+        for (k, topic) in questions {
+            src.push_str(&format!(
+                "[[phrase]]\nsay='Answer {k}.'\nask='Question {k}?'\nmeaning='Resposta {k}.'\n\
+                 situation='Perguntam {k}.'\ntopic='{topic}'\nlevel='PRE-A1'\n"
+            ));
+        }
+        src.push_str(
+            "[[phrase]]\nsay='Ticket.'\nmeaning='Passagem.'\nsituation='Na estação.'\ntopic='viagem'\nlevel='PRE-A1'\n",
+        );
+        src
+    }
+
+    /// The dialogue exercise on `free_deck`, `turns` questions a dialogue, on `topics`.
+    fn free_fixture(turns: u32, topics: &[&str]) -> Fixture {
+        let mut f = fixture_deck(&free_deck());
+        let topics: Vec<String> = topics.iter().map(|t| t.to_string()).collect();
+        f.lesson.set_options(
+            |o| {
+                o.exercise = Exercise::Dialogues;
+                o.dialogue_turns = turns;
+                o.topics = topics;
+            },
+            &mut f.scene,
+        );
+        f
+    }
+
+    /// One turn of a dialogue, the one asked by speech job `id`: answered
+    /// right, or wrong every try, after `misses` wrong tries, then the result
+    /// left to run out. Returns what was asked, the tag and the jobs that came next.
+    fn answer_turn(f: &mut Fixture, mut id: u64, misses: u32) -> (String, String, Vec<Job>) {
+        let say = f.current_say();
+        let tag = f.scene.hud.caption.as_ref().unwrap().tag.clone();
+        for t in 0..MAX_TRIES {
+            if t > 0 {
+                id = Fixture::speak_job(&f.tick(RETRY_PAUSE + 0.2)).0;
+            }
+            f.send(Input::Speech(SpeechEvent::Spoken { id }));
+            let text = if t < misses { "banana split".to_string() } else { say.clone() };
+            f.send(Input::Speech(SpeechEvent::Heard { id, text, replay_seconds: 0.0 }));
+            if t >= misses {
+                break;
+            }
+        }
+        f.settle();
+        let jobs = f.tick(RESULT_SECONDS + IMPACT_SETTLE + 0.5);
+        (say, tag, jobs)
+    }
+
+    fn speaks(jobs: &[Job]) -> bool {
+        jobs.iter().any(|j| matches!(j, Job::Speak { .. }))
+    }
+
+    /// One press, then every turn as it comes by itself, the `k`-th answered
+    /// after `misses(k)` wrong tries. Returns each turn's answer and tag.
+    fn play_dialogue(f: &mut Fixture, misses: impl Fn(usize) -> u32) -> Vec<(String, String)> {
+        let mut jobs = next(f);
+        let mut turns = Vec::new();
+        while speaks(&jobs) {
+            assert!(turns.len() < 10, "a dialogue never runs on: {turns:?}");
+            let (id, _) = Fixture::speak_job(&jobs);
+            let (say, tag, after) = answer_turn(f, id, misses(turns.len()));
+            turns.push((say, tag));
+            jobs = after;
+        }
+        turns
+    }
+
+    fn topic_of_say(f: &Fixture, say: &str) -> String {
+        f.lesson.deck.phrases.iter().find(|p| p.say == say).unwrap().topic.clone()
+    }
+
+    #[test]
+    fn the_dialogue_exercise_plays_a_due_scripted_dialogue_first_with_no_session_limit() {
+        let mut f = scripted_fixture(&[1]);
+        f.lesson.dialogue_offered = true; // the question exercise's once-a-session limit does not apply
+        let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
+        let cap = f.scene.hud.caption.as_ref().unwrap();
+        assert!(cap.segments.iter().any(|s| s.is_target() && s.text() == "Brazil."), "guided: the answer is shown");
+        let (first, tag, jobs) = answer_turn(&mut f, id, 0);
+        assert_eq!((first.as_str(), tag.as_str()), ("Brazil.", "diálogo 1/2 · entrevista"));
+        let (id, _) = Fixture::speak_job(&jobs);
+        let (second, tag, jobs) = answer_turn(&mut f, id, 0);
+        assert_eq!((second.as_str(), tag.as_str()), ("Fine.", "diálogo 2/2 · entrevista"));
+        assert!(!speaks(&jobs) && f.lesson.dialogue.is_none());
+        assert_eq!(toast(&f), "Diálogo concluído!");
+        assert_eq!(f.lesson.history.dialogue_log("en").unwrap().len(), 1, "its own card, as today");
+    }
+
+    #[test]
+    fn a_reinforced_scripted_dialogue_is_asked_from_memory_in_the_dialogue_exercise() {
+        let mut f = scripted_fixture(&[10, 9, 7]);
+        f.send(Input::Primary);
+        let cap = f.scene.hud.caption.as_ref().unwrap();
+        assert_eq!(cap.tag, "diálogo 1/2 · entrevista");
+        assert!(cap.segments.iter().all(|s| s.text() != "Brazil."), "from memory: the answer is hidden");
+    }
+
+    #[test]
+    fn a_scripted_dialogue_played_today_leaves_the_next_presses_to_free_dialogues() {
+        let mut f = scripted_fixture(&[1]);
+        let scripted = play_dialogue(&mut f, |_| 0);
+        assert_eq!(scripted.len(), 2);
+        // A guided run stays due all day: replaying it would take every press (game-designer).
+        for _ in 0..2 {
+            let free = play_dialogue(&mut f, |_| 0);
+            assert_eq!(free.len(), 2, "the topic has two questions: {free:?}");
+            assert!(free.iter().all(|(_, tag)| tag.starts_with("diálogo ") && tag.contains("/3")), "{free:?}");
+        }
+        assert_eq!(f.lesson.history.dialogue_log("en").unwrap().len(), 1, "a free dialogue has no card of its own");
+    }
+
+    #[test]
+    fn a_free_dialogue_asks_its_length_on_the_first_turns_topic_each_turn_by_itself() {
+        let mut f = free_fixture(3, &[]);
+        let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
+        assert_eq!(toast(&f), "Diálogo: entrevista");
+        let mut turns = vec![answer_turn(&mut f, id, 0)];
+        while speaks(&turns.last().unwrap().2) {
+            let (id, _) = Fixture::speak_job(&turns.last().unwrap().2);
+            turns.push(answer_turn(&mut f, id, 0));
+        }
+        let tags: Vec<&str> = turns.iter().map(|t| t.1.as_str()).collect();
+        assert_eq!(tags, ["diálogo 1/3 · entrevista", "diálogo 2/3 · entrevista", "diálogo 3/3 · entrevista"]);
+        let topic = topic_of_say(&f, &turns[0].0);
+        assert!(turns.iter().all(|t| topic_of_say(&f, &t.0) == topic), "one topic");
+        assert_eq!(toast(&f), "Diálogo concluído: 3 de 3 certas.");
+        assert!(f.lesson.is_idle() && f.lesson.dialogue.is_none());
+        let turns: Vec<_> =
+            f.lesson.history.answers("en").unwrap().into_iter().filter_map(|a| a.how.dialogue).collect();
+        assert_eq!(turns, ["free 1/3", "free 2/3", "free 3/3"], "each turn is marked for the report");
+    }
+
+    #[test]
+    fn a_free_dialogue_never_repeats_nor_opens_a_question_the_schedule_would_keep_closed() {
+        let mut f = free_fixture(7, &["entrevista"]);
+        // Five questions met today: the daily new ones are spent, and the learning slots full.
+        for k in 0..5 {
+            answered_before(&f, &format!("Answer {k}."), &format!("Question {k}?"), 0, Mode::Repeat);
+        }
+        let today = Local::now().date_naive();
+        let (_, can_open) = schedule::outlook(&f.lesson.deck.phrases, &f.lesson.questions(), &f.lesson.cards(), today);
+        assert_eq!(can_open, 0, "the question exercise would open no new question either");
+        let turns = play_dialogue(&mut f, |_| 0);
+        let says: std::collections::HashSet<&str> = turns.iter().map(|t| t.0.as_str()).collect();
+        assert_eq!(says.len(), turns.len(), "never twice: {turns:?}");
+        let met: std::collections::HashSet<String> = (0..5).map(|k| format!("Answer {k}.")).collect();
+        assert!(says.iter().all(|s| met.contains(*s)), "no new question: {turns:?}");
+        assert_eq!(turns.len(), 5, "the topic ran out of questions it may ask: it ends early");
+        assert_eq!(toast(&f), "Diálogo concluído: 5 de 5 certas.");
+    }
+
+    #[test]
+    fn a_short_topic_ends_the_dialogue_early_and_no_question_shows_the_toast() {
+        let mut f = free_fixture(5, &["restaurante"]);
+        let turns = play_dialogue(&mut f, |k| if k == 1 { MAX_TRIES } else { 0 });
+        let tags: Vec<&str> = turns.iter().map(|t| t.1.as_str()).collect();
+        assert_eq!(tags, ["diálogo 1/5 · restaurante", "diálogo 2/5 · restaurante"]);
+        assert_eq!(toast(&f), "Diálogo concluído: 1 de 2 certas.", "what it had, and how many went right");
+        f.lesson.set_options(|o| o.topics = vec!["viagem".into()], &mut f.scene);
+        assert!(!speaks(&next(&mut f)));
+        assert_eq!(toast(&f), T::NoQuestions.get(Native::PtBr), "as today");
+        assert!(f.lesson.dialogue.is_none());
+    }
+
+    #[test]
+    fn each_free_dialogue_answer_moves_its_box_as_in_the_question_exercise() {
+        let seed = |f: &Fixture| {
+            for (k, days) in [(0, 10), (1, 1), (2, 3)] {
+                answered_before(f, &format!("Answer {k}."), &format!("Question {k}?"), days, Mode::Recall);
+            }
+        };
+        let mut d = free_fixture(3, &["entrevista"]);
+        d.lesson.set_options(|o| o.practice = Practice::Auto, &mut d.scene);
+        seed(&d);
+        let misses = [0, MAX_TRIES, 1];
+        let mut asked = Vec::new();
+        let mut jobs = next(&mut d);
+        while speaks(&jobs) {
+            let State::Challenge { phrase, mode, .. } = d.lesson.state else { panic!("a turn on screen") };
+            asked.push((phrase, mode));
+            let (id, _) = Fixture::speak_job(&jobs);
+            jobs = answer_turn(&mut d, id, misses[asked.len() - 1]).2;
+        }
+        assert_eq!(asked.len(), 3);
+        // The same answers to the same questions, each asked as the question exercise asks one.
+        let mut q = free_fixture(3, &["entrevista"]);
+        q.lesson.set_options(|o| (o.practice, o.exercise) = (Practice::Auto, Exercise::Questions), &mut q.scene);
+        seed(&q);
+        for (k, &(i, mode)) in asked.iter().enumerate() {
+            let card = schedule::card_of(&q.lesson.cards(), q.lesson.phrase(i));
+            assert_eq!(schedule::mode_for(Practice::Auto, card, false), mode, "asked the same way");
+            let mut jobs = Vec::new();
+            q.lesson.ask_question(i, None, card, mode, &mut q.scene, &mut jobs);
+            answer_turn(&mut q, Fixture::speak_job(&jobs).0, misses[k]);
+        }
+        assert_eq!(d.lesson.cards(), q.lesson.cards(), "every box where the question exercise leaves it");
+        let log = |f: &Fixture| f.lesson.history.question_log("en").unwrap();
+        assert_eq!(log(&d).len(), 3 + 1 + MAX_TRIES as usize + 2);
+        assert_eq!(log(&d), log(&q));
+    }
+
+    #[test]
+    fn a_random_length_covers_three_to_seven_and_nothing_else() {
+        let mut f = free_fixture(0, &["entrevista"]);
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..300 {
+            f.send(Input::Primary);
+            seen.insert(f.lesson.dialogue.as_ref().expect("a dialogue starts").length);
+            f.send(Input::Dismiss);
+        }
+        assert_eq!(seen.into_iter().collect::<Vec<_>>(), [3, 4, 5, 6, 7]);
+    }
+
+    #[test]
+    fn esc_mid_dialogue_ends_it_and_the_turn_on_screen_leaves_no_attempt() {
+        let mut f = free_fixture(3, &["entrevista"]);
+        let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
+        let jobs = answer_turn(&mut f, id, 0).2;
+        let (id, _) = Fixture::speak_job(&jobs);
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        f.send(Input::Dismiss);
+        assert!(f.lesson.is_idle() && f.lesson.dialogue.is_none());
+        assert_eq!(f.lesson.history.answers("en").unwrap().len(), 1, "only the turn answered");
+        assert!(!speaks(&f.tick(RESULT_SECONDS + 1.0)), "no turn comes after Esc");
+    }
+
+    #[test]
+    fn silence_ends_a_dialogue_as_it_ends_a_question() {
+        let mut f = free_fixture(3, &["entrevista"]);
+        let (id, _) = Fixture::speak_job(&f.send(Input::Primary));
+        let jobs = answer_turn(&mut f, id, 0).2;
+        let (id, _) = Fixture::speak_job(&jobs);
+        f.send(Input::Speech(SpeechEvent::Spoken { id }));
+        f.send(Input::Speech(SpeechEvent::NoSpeech { id }));
+        f.send(Input::Speech(SpeechEvent::NoSpeech { id }));
+        assert_eq!(f.scene.hud.caption.as_ref().unwrap().status, Status::Silent);
+        assert!(!speaks(&f.tick(WAIT_USER + 1.0)), "nothing more is asked");
+        assert!(f.lesson.is_idle() && f.lesson.dialogue.is_none());
+        assert_eq!(f.lesson.history.answers("en").unwrap().len(), 1, "the silent turn is not recorded");
+    }
+
+    /// Found while building #693: pausing closed the turn on screen but left
+    /// the dialogue under way, so the next plain question wore its tag and
+    /// its result went on with the old turns.
+    #[test]
+    fn pausing_mid_dialogue_ends_it_and_the_next_question_is_a_plain_one() {
+        let mut f = dialogue_fixture(&[1]);
+        play_turn(&mut f, true);
+        f.lesson.set_paused(true, &mut f.scene);
+        f.lesson.set_paused(false, &mut f.scene);
+        assert!(f.lesson.dialogue.is_none(), "pausing ends the dialogue, unrecorded");
+        let (_, tag) = play_turn(&mut f, true);
+        assert!(!tag.contains("diálogo"), "{tag}");
+    }
+
+    /// The same for another language: its turns point into the old deck.
+    #[test]
+    fn switching_language_mid_dialogue_ends_it() {
+        let mut f = free_fixture(3, &["entrevista"]);
+        f.send(Input::Primary);
+        assert!(f.lesson.dialogue.is_some());
+        f.lesson.set_deck(Deck::builtin_for("es", Native::PtBr).unwrap(), &mut f.scene);
+        assert!(f.lesson.dialogue.is_none());
+    }
+
+    /// Snow melted by ten right answers: two free dialogues of five, or ten single questions.
+    fn melted_by_ten(dialogues: bool) -> f32 {
+        let mut f = free_fixture(5, &["entrevista"]);
+        for k in 0..10 {
+            for days in [10, 9, 7] {
+                answered_before(&f, &format!("Answer {k}."), &format!("Question {k}?"), days, Mode::Recall);
+            }
+        }
+        if !dialogues {
+            f.lesson.set_options(|o| o.exercise = Exercise::Questions, &mut f.scene);
+        }
+        f.scene.fires.clear();
+        let before = f.scene.snow.fill();
+        let mut right = 0;
+        while right < 10 {
+            if dialogues {
+                right += play_dialogue(&mut f, |_| 0).len();
+            } else {
+                let (id, _) = Fixture::speak_job(&next(&mut f));
+                answer_turn(&mut f, id, 0);
+                right += 1;
+            }
+        }
+        assert_eq!(right, 10);
+        let mut low = f.scene.snow.fill();
+        for _ in 0..75 {
+            f.scene.step(1.0 / 30.0);
+            low = low.min(f.scene.snow.fill());
+        }
+        before - low
+    }
+
+    #[test]
+    fn ten_right_answers_melt_the_same_in_dialogues_as_in_ten_single_questions() {
+        let (dialogues, single) = (melted_by_ten(true), melted_by_ten(false));
+        assert!(single > 0.0);
+        assert!((dialogues - single).abs() < single * 0.05, "no bonus for the dialogue: {dialogues} vs {single}");
     }
 
     fn footer(f: &Fixture) -> String {

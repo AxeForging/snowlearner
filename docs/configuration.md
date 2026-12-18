@@ -11,7 +11,8 @@ learning = "en"          # "en", "es" or "pt-BR" built in, or your own decks/<na
 native = "pt-BR"         # your own language: "pt-BR" or "en" (never the one you learn)
 commitment = "steady"    # chill | steady | committed | relentless
 practice = "auto"        # auto | repeat | recall
-exercise = "phrases"     # phrases | questions (asked in the language, spaced like flashcards)
+exercise = "phrases"     # phrases | questions (asked in the language, spaced like flashcards) | dialogues (several in a row)
+dialogue_turns = 3       # questions in a dialogue (exercise = "dialogues"): 3..7; 0 = a random length in that range
 topics = []              # [] = all, or e.g. ["trabalho", "viagem"] (old `topic = "x"` still works)
 practicing_set = ""      # the lesson set "Practice now" ticked alone; "" = none (the card of new lessons)
 topics_before_set = []   # your topics from before it, given back by "Back to my topics"

@@ -109,8 +109,12 @@ pub struct Settings {
     /// auto (repeat new phrases, recall known ones) | repeat | recall.
     pub practice: Practice,
     /// phrases (say a phrase) | questions (answer a question asked in the
-    /// language, with spaced reinforcement, #220).
+    /// language, with spaced reinforcement, #220) | dialogues (several
+    /// questions in a row on each press, #693).
     pub exercise: Exercise,
+    /// Questions in a free dialogue (`exercise = "dialogues"`): 3..=7, or 0 for
+    /// a random length in that range on each press (#693).
+    pub dialogue_turns: u32,
     /// all (short, complete and polished shown) | short | complete | polished.
     pub answer: Answer,
     /// Only practice these topics; empty = all topics. An old config's
@@ -189,6 +193,8 @@ impl Default for Settings {
             translate_url: String::new(),
             practice: Practice::Auto,
             exercise: Exercise::Phrases,
+            // Three turns: the run ends on the sun's third pip, and the interruption stays short (#693, game-designer).
+            dialogue_turns: DIALOGUE_TURNS_DEFAULT,
             answer: Answer::All,
             topics: Vec::new(),
             practicing_set: String::new(),
@@ -254,6 +260,11 @@ pub const DEFAULT_IPC_PORT: u16 = 31821;
 /// The layout `save` writes (#204). 1: `pixel_scale = 0` is the default
 /// (by the screen); a file without the key still holds the old default 4.
 pub const CONFIG_VERSION: u32 = 1;
+/// How many questions a free dialogue can have (#693); `dialogue_turns = 0`
+/// draws one of them on each press.
+pub const DIALOGUE_TURNS: std::ops::RangeInclusive<u32> = 3..=7;
+/// The length a new config starts with (#693, from `game-designer`).
+pub const DIALOGUE_TURNS_DEFAULT: u32 = 3;
 /// What every config written before 0.1.43 holds unless someone changed it.
 const OLD_DEFAULT_SCALE: u32 = 4;
 
@@ -264,7 +275,8 @@ const HEADER: &str = "# snowlearner config (also editable live: `snowlearner men
     # commitment: chill | steady | committed | relentless\n\
     # mode: auto | window | overlay    practice: auto | repeat | recall\n\
     # pixel_scale: size of the characters, 1..12 screen pixels per art pixel; 0 = by the screen\n\
-    # answer: all | short | complete | polished    exercise: phrases | questions\n\
+    # answer: all | short | complete | polished    exercise: phrases | questions | dialogues\n\
+    # dialogue_turns: questions in a dialogue, 3..7; 0 = a random length in that range\n\
     # topics: [] for all, or e.g. [\"trabalho\", \"viagem\"]    max_level: PRE-A1, A1..C2\n\
     # practicing_set, topics_before_set: kept by the card of new lessons while you practice them alone\n\
     # disabled_sets: ids of your lesson sets turned off in the panel's \"Minhas lições\"\n\
@@ -376,6 +388,9 @@ impl Settings {
         }
         if !(1..=200).contains(&self.daily_goal) {
             bail!("`daily_goal` must be 1..=200, got {}", self.daily_goal);
+        }
+        if self.dialogue_turns != 0 && !DIALOGUE_TURNS.contains(&self.dialogue_turns) {
+            bail!("`dialogue_turns` must be 0 (random) or 3..=7, got {}", self.dialogue_turns);
         }
         if !learner_name_ok(&self.learner_name) {
             bail!(
@@ -627,6 +642,8 @@ mod tests {
             ("max_level = 'Z1'", "max_level"),
             ("max_level = 'C3'", "max_level"),
             ("daily_goal = 0", "daily_goal"),
+            ("dialogue_turns = 2", "dialogue_turns"),
+            ("dialogue_turns = 8", "dialogue_turns"),
             ("tts_engine = 'http'\ntts_url = 'localhost'", "tts_url"),
             ("tts_engine = 'command'", "tts_command"),
             ("stt_engine = 'asr'", "stt_url"),
@@ -655,6 +672,15 @@ mod tests {
             answer: Answer::Polished,
             ..Default::default()
         };
+        s.save(&p).unwrap();
+        assert_eq!(Settings::load(&p).unwrap(), s);
+        for (exercise, turns) in [(Exercise::Dialogues, 5), (Exercise::Dialogues, 0)] {
+            let d = Settings { exercise, dialogue_turns: turns, ..s.clone() };
+            d.save(&p).unwrap();
+            let written = std::fs::read_to_string(&p).unwrap();
+            assert!(written.contains("exercise = \"dialogues\""), "{written}");
+            assert_eq!(Settings::load(&p).unwrap(), d, "dialogue_turns = {turns}");
+        }
         s.save(&p).unwrap();
         assert_eq!(Settings::load(&p).unwrap(), s);
         assert!(std::fs::read_to_string(&p).unwrap().contains("topics = ["), "saved under the new key");

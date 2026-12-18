@@ -16,6 +16,12 @@
 # are mandatory. A version with nothing to tell says so instead: `quiet = true`.
 # How to write one, with a bad example: docs/development.md#release-notes
 
+["0.1.126"]
+improvement = [
+  # a third exercise: dialogues (#693)
+  { pt-BR = "Novo exercício Diálogos: várias perguntas seguidas a cada aperto da tecla.", en = "New Dialogues exercise: several questions in a row on each press of the key." },
+]
+
 ["0.1.125"]
 fix = [
   # tips agree with each card's pronunciation (#690)
