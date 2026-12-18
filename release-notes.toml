@@ -16,6 +16,11 @@
 # are mandatory. A version with nothing to tell says so instead: `quiet = true`.
 # How to write one, with a bad example: docs/development.md#release-notes
 
+["0.1.127"]
+fix = [
+  { pt-BR = "Nos diálogos, a tecla agora diz o que faz: traz a próxima pergunta ou encerra.", en = "In dialogues, the line now says what the key does: next question, or end." },
+]
+
 ["0.1.126"]
 improvement = [
   # a third exercise: dialogues (#693)

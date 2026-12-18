@@ -243,6 +243,11 @@ few seconds after the last result, the way an interview goes. The tag says where
 ("diálogo 2/3 · entrevista") and the end says how many went right ("Diálogo concluído: 2 de 3
 certas.").
 
+- Between turns the line under the result says what the key does: "próxima pergunta já · ela
+  vem sozinha" (the next question comes by itself; the key only brings it sooner) and, on the
+  last turn, "encerrar o diálogo" (the key ends it). A turn missed three times shows the same
+  lines. A free dialogue whose topic runs out early shows the first line on what turns out to
+  be its last turn.
 - A scripted dialogue (above) that is open and due comes first, guided or from memory as in
   the question exercise, with no once-a-session limit. One you already played today waits for
   tomorrow, so the next presses are free dialogues: a guided run stays due all day and would

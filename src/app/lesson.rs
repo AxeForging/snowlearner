@@ -1612,10 +1612,15 @@ impl Lesson {
             Some(box_line) => format!("{box_line} · {line}"),
             None => line,
         };
+        // Inside a dialogue the key brings the next turn sooner, or ends it on the last one.
+        let turn_line = self.dialogue.as_ref().map(|run| {
+            let line = if run.at + 1 < run.length { T::FooterNextTurn } else { T::FooterLastTurn };
+            with_news(line.fill(n, &[&self.opts.hotkey]))
+        });
         let (stage, footer) = if passed {
             // With options on screen, tell which one counted (it picks the spell).
             let counted = said.filter(|_| p.tiers().len() > 1).map(|t| T::AnswerCounted.fill(n, &[&t.label(n)]));
-            let next = with_news(T::FooterNext.fill(n, &[&self.opts.hotkey]));
+            let next = turn_line.clone().unwrap_or_else(|| with_news(T::FooterNext.fill(n, &[&self.opts.hotkey])));
             let until = self.clock + RESULT_SECONDS.max(land_in + IMPACT_SETTLE);
             (Stage::Result { until }, format!("{}{next}", counted.unwrap_or_default()))
         } else if tries < MAX_TRIES {
@@ -1626,7 +1631,10 @@ impl Lesson {
             };
             (Stage::RetryPause { until: self.clock + RETRY_PAUSE }, T::Attempt.fill(n, &[&tries, &MAX_TRIES, &hint]))
         } else {
-            (Stage::Result { until: self.clock + RESULT_SECONDS }, with_news(T::GiveUp.get(n).into()))
+            (
+                Stage::Result { until: self.clock + RESULT_SECONDS },
+                turn_line.unwrap_or_else(|| with_news(T::GiveUp.get(n).into())),
+            )
         };
         if let State::Challenge { stage: s, tries: t, .. } = &mut self.state {
             *s = stage;
@@ -3919,7 +3927,14 @@ mod tests {
     /// One turn of a dialogue, the one asked by speech job `id`: answered
     /// right, or wrong every try, after `misses` wrong tries, then the result
     /// left to run out. Returns what was asked, the tag and the jobs that came next.
-    fn answer_turn(f: &mut Fixture, mut id: u64, misses: u32) -> (String, String, Vec<Job>) {
+    fn answer_turn(f: &mut Fixture, id: u64, misses: u32) -> (String, String, Vec<Job>) {
+        let (say, tag) = answer_to_result(f, id, misses);
+        let jobs = f.tick(RESULT_SECONDS + IMPACT_SETTLE + 0.5);
+        (say, tag, jobs)
+    }
+
+    /// The turn answered, its result on screen, the next turn not yet come.
+    fn answer_to_result(f: &mut Fixture, mut id: u64, misses: u32) -> (String, String) {
         let say = f.current_say();
         let tag = f.scene.hud.caption.as_ref().unwrap().tag.clone();
         for t in 0..MAX_TRIES {
@@ -3934,8 +3949,25 @@ mod tests {
             }
         }
         f.settle();
-        let jobs = f.tick(RESULT_SECONDS + IMPACT_SETTLE + 0.5);
-        (say, tag, jobs)
+        (say, tag)
+    }
+
+    fn footer_of(f: &Fixture) -> String {
+        f.scene.hud.caption.as_ref().unwrap().footer.clone()
+    }
+
+    /// The result footer of each turn of a dialogue, the `k`-th answered after `misses(k)` wrong tries.
+    fn dialogue_footers(f: &mut Fixture, misses: impl Fn(usize) -> u32) -> Vec<String> {
+        let mut jobs = next(f);
+        let mut footers = Vec::new();
+        while speaks(&jobs) {
+            assert!(footers.len() < 10, "a dialogue never runs on: {footers:?}");
+            let (id, _) = Fixture::speak_job(&jobs);
+            answer_to_result(f, id, misses(footers.len()));
+            footers.push(footer_of(f));
+            jobs = f.tick(RESULT_SECONDS + IMPACT_SETTLE + 0.5);
+        }
+        footers
     }
 
     fn speaks(jobs: &[Job]) -> bool {
@@ -4020,6 +4052,46 @@ mod tests {
         let turns: Vec<_> =
             f.lesson.history.answers("en").unwrap().into_iter().filter_map(|a| a.how.dialogue).collect();
         assert_eq!(turns, ["free 1/3", "free 2/3", "free 3/3"], "each turn is marked for the report");
+    }
+
+    #[test]
+    fn a_dialogue_result_says_the_key_brings_the_next_question_sooner_and_ends_on_the_last() {
+        for mut f in [free_fixture(3, &["entrevista"]), scripted_fixture(&[1])] {
+            let footers = dialogue_footers(&mut f, |_| 0);
+            let (last, middle) = footers.split_last().unwrap();
+            assert!(!middle.is_empty());
+            assert!(
+                middle.iter().all(|l| l.ends_with("Ctrl+Alt+M: próxima pergunta já · ela vem sozinha")),
+                "{footers:?}"
+            );
+            assert!(last.ends_with("Ctrl+Alt+M: encerrar o diálogo"), "{last}");
+        }
+    }
+
+    #[test]
+    fn a_turn_missed_three_times_in_a_dialogue_shows_the_dialogue_lines_not_give_up() {
+        let mut f = free_fixture(3, &["entrevista"]);
+        let footers = dialogue_footers(&mut f, |_| MAX_TRIES);
+        assert_eq!(footers.len(), 3);
+        assert!(footers[..2].iter().all(|l| l.ends_with("Ctrl+Alt+M: próxima pergunta já · ela vem sozinha")));
+        assert!(footers[2].ends_with("Ctrl+Alt+M: encerrar o diálogo"), "{}", footers[2]);
+        assert!(footers.iter().all(|l| !l.contains("outra depois")), "{footers:?}");
+    }
+
+    #[test]
+    fn a_single_question_keeps_the_next_phrase_line_and_give_up() {
+        let mut q = free_fixture(3, &["entrevista"]);
+        q.lesson.set_options(|o| o.exercise = Exercise::Questions, &mut q.scene);
+        for (misses, want) in [(0, "Ctrl+Alt+M: próxima frase"), (MAX_TRIES, T::GiveUp.get(Native::PtBr))] {
+            let mut jobs = Vec::new();
+            let i = q.lesson.deck.phrases.iter().position(|p| p.ask.is_some()).expect("a question");
+            let card = schedule::card_of(&q.lesson.cards(), q.lesson.phrase(i));
+            q.lesson.ask_question(i, None, card, Mode::Recall, &mut q.scene, &mut jobs);
+            assert!(q.lesson.dialogue.is_none());
+            answer_to_result(&mut q, Fixture::speak_job(&jobs).0, misses);
+            assert!(footer_of(&q).ends_with(want), "{}", footer_of(&q));
+            q.tick(RESULT_SECONDS + IMPACT_SETTLE + 0.5);
+        }
     }
 
     #[test]
