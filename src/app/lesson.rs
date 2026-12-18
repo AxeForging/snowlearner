@@ -4060,10 +4060,7 @@ mod tests {
             let footers = dialogue_footers(&mut f, |_| 0);
             let (last, middle) = footers.split_last().unwrap();
             assert!(!middle.is_empty());
-            assert!(
-                middle.iter().all(|l| l.ends_with("Ctrl+Alt+M: próxima agora (ela vem sozinha)")),
-                "{footers:?}"
-            );
+            assert!(middle.iter().all(|l| l.ends_with("Ctrl+Alt+M: próxima agora (ela vem sozinha)")), "{footers:?}");
             assert!(last.ends_with("Ctrl+Alt+M: encerrar o diálogo"), "{last}");
         }
     }
