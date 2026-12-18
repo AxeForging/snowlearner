@@ -39,6 +39,8 @@ pub enum Exercise {
     Phrases,
     /// Questions asked in the target language, answered aloud (#220).
     Questions,
+    /// Several questions in a row on each press, as a conversation goes (#693).
+    Dialogues,
 }
 
 impl Exercise {
@@ -47,7 +49,14 @@ impl Exercise {
         match self {
             Exercise::Phrases => "phrases",
             Exercise::Questions => "questions",
+            Exercise::Dialogues => "dialogues",
         }
+    }
+
+    /// Questions are asked, one at a time or as a dialogue: the question
+    /// schedule picks them and a phrase without a question is never asked.
+    pub fn asks_questions(self) -> bool {
+        matches!(self, Exercise::Questions | Exercise::Dialogues)
     }
 }
 

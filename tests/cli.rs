@@ -643,6 +643,26 @@ fn progress_prints_the_conquered_questions_of_a_seeded_history() {
     assert!(!phrases.contains("Perguntas por tema:"), "only in the question exercise: {phrases}");
 }
 
+/// #693: the dialogue exercise is read from the config file and asks
+/// questions, so `progress` reports them as in the question exercise; its
+/// clip stages through the real binary.
+#[test]
+fn the_dialogue_exercise_loads_from_the_config_and_reports_its_questions() {
+    let home = Home::new();
+    home.config("exercise = \"dialogues\"\ndialogue_turns = 0\n");
+    let out = stdout(&home.run(&["progress", "--print"]));
+    assert!(out.contains("Perguntas por tema:"), "{out}");
+    home.config("exercise = \"dialogues\"\ndialogue_turns = 9\n");
+    let o = home.run(&["progress", "--print"]);
+    assert!(!o.status.success() && stderr(&o).contains("dialogue_turns"), "{}", stderr(&o));
+    home.config("exercise = \"dialogues\"\n");
+    let png = home.dir.path().join("dialogue.png");
+    let args = ["snapshot", png.to_str().unwrap(), "--scenario", "dialogue", "--frames", "3"];
+    let o = home.run(&[&args[..], &["--width", "200", "--height", "100", "--seconds", "0"]].concat());
+    assert!(o.status.success(), "{}", stderr(&o));
+    assert!(home.dir.path().join("dialogue-002.png").exists());
+}
+
 /// #331: answers recorded before a question was reworded still count:
 /// a question conquered under its old wording shows as conquered.
 #[test]

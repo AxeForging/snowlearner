@@ -227,13 +227,38 @@ dialogue only asks what the path has taught.
   counts as a miss for its question; a clean one moves no box.
 - A turn missed three times shows its answer and the next turn comes; nothing restarts.
 - The dialogue has its own box: clean when every turn was right first time, a pass when a
-  turn needed a retry, a miss when a turn's answer had to be shown. At most one dialogue a
+  turn needed a retry, a miss when a turn's answer had to be shown. In the question exercise, at most one dialogue a
   session, as the first challenge, when one is due; a dialogue melts only what its answers melt.
 - Leaving midway (Esc, or silence) ends it unrecorded; it comes back another session.
 
 Dialogues are written in the decks as `[[dialogue]]` entries naming question families in
 order; English has the two interview ones and the daily stand-up (what you do today, any
 blockers, is it live yet).
+
+## Dialogues (`exercise = "dialogues"`)
+
+**Dialogues** (`exercise = "dialogues"`, or "diálogos" in the panel's Exercise row): every press
+of the practice key starts a conversation, one question after another, each coming by itself a
+few seconds after the last result, the way an interview goes. The tag says where you are
+("diálogo 2/3 · entrevista") and the end says how many went right ("Diálogo concluído: 2 de 3
+certas.").
+
+- A scripted dialogue (above) that is open and due comes first, guided or from memory as in
+  the question exercise, with no once-a-session limit. One you already played today waits for
+  tomorrow, so the next presses are free dialogues: a guided run stays due all day and would
+  otherwise take every press, while its questions climb only when answered on their own.
+- Otherwise the app builds a **free dialogue**: the schedule picks the first question as it does
+  in the question exercise, and the next ones come from that question's topic, picked by the
+  same schedule, never one asked twice in the same dialogue. New questions follow the same daily
+  limit (5 a day, while fewer than 4 are being learned); a topic with no more questions to ask
+  ends the dialogue early with what it had.
+- A free dialogue has no box of its own: each answer moves its question's box exactly as in the
+  question exercise, and melts what any right answer melts.
+- Its length is `dialogue_turns`, the panel's "Diálogo" row: 3 to 7 questions, or random in that
+  range on each press. It starts at 3: the run ends on the sun's third answer, and the break
+  from your work stays short.
+- Esc ends it at once, and the question on screen is not recorded; silence ends it as it ends a
+  question.
 
 ## Your own lessons
 

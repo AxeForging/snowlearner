@@ -120,6 +120,10 @@ texts! {
     ItemExercise => "Exercício", "Exercise";
     ExercisePhrases => "frases", "phrases";
     ExerciseQuestions => "perguntas", "questions";
+    ExerciseDialogues => "diálogos", "dialogues";
+    ItemDialogueTurns => "Diálogo", "Dialogue";
+    DialogueTurns => "{0} perguntas", "{0} questions";
+    DialogueTurnsRandom => "aleatório, {0} a {1}", "random, {0} to {1}";
     GoalPhrases => "{0} frases", "{0} phrases";
     ModeAuto => "auto*", "auto*";
     ModeWindow => "janela*", "window*";
@@ -243,6 +247,7 @@ texts! {
         "Dialogues: {0} locked · {1} guided · {2} from memory · {3} conquered";
     ReportDialogue => "diálogo {0}", "dialogue {0}";
     DialogueDone => "Diálogo concluído!", "Dialogue complete!";
+    DialogueScore => "Diálogo concluído: {0} de {1} certas.", "Dialogue complete: {0} of {1} right.";
     DialogueAgain => "Diálogo concluído. Ele volta para você treinar de novo.",
         "Dialogue done. It comes back for another go.";
     QuestionsToday => "Hoje: {0} para revisar, {1} novas", "Today: {0} to review, {1} new";

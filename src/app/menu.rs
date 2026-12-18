@@ -7,7 +7,7 @@
 
 use super::my_lessons::{Browser, Outcome, SetRow};
 use crate::config::level::Commitment;
-use crate::config::settings::{Settings, WindowMode, learner_name_ok};
+use crate::config::settings::{DIALOGUE_TURNS, Settings, WindowMode, learner_name_ok};
 use crate::lang::text::{self, language_name, topic, topics_label};
 use crate::lang::{Native, T};
 use crate::learn::deck::{Answer, Deck, LEVELS, PRE_A1, TopicCount, TopicLevels};
@@ -44,8 +44,11 @@ pub enum Item {
     MyLessons,
     Level,
     Practice,
-    /// Say phrases, or answer questions asked in the language (#220).
+    /// Say phrases, or answer questions asked in the language (#220), one at
+    /// a time or as a dialogue (#693).
     Exercise,
+    /// How many questions a free dialogue asks, or a random number (#693).
+    DialogueTurns,
     /// Which answer tier to practice (short, complete, polished, or all).
     Answer,
     Goal,
@@ -116,6 +119,7 @@ pub const GAME: &[Item] = &[
     Item::Level,
     Item::Practice,
     Item::Exercise,
+    Item::DialogueTurns,
     Item::Answer,
     Item::Goal,
     Item::Mode,
@@ -138,6 +142,7 @@ pub const GAME_OFFER: &[Item] = &[
     Item::Level,
     Item::Practice,
     Item::Exercise,
+    Item::DialogueTurns,
     Item::Answer,
     Item::Goal,
     Item::Mode,
@@ -652,7 +657,10 @@ impl Menu {
             }
             Item::Level => each(s, LEVELS, |c, l| c.max_level = l.to_string()),
             Item::Practice => each(s, [Practice::Auto, Practice::Repeat, Practice::Recall], |c, p| c.practice = p),
-            Item::Exercise => each(s, [Exercise::Phrases, Exercise::Questions], |c, e| c.exercise = e),
+            Item::Exercise => {
+                each(s, [Exercise::Phrases, Exercise::Questions, Exercise::Dialogues], |c, e| c.exercise = e)
+            }
+            Item::DialogueTurns => each(s, std::iter::once(0).chain(DIALOGUE_TURNS), |c, t| c.dialogue_turns = t),
             Item::Answer => each(s, Answer::CHOICES, |c, a| c.answer = a),
             Item::Goal => each(s, GOALS.iter().copied(), |c, g| c.daily_goal = g),
             Item::Mode => each(s, [WindowMode::Auto, WindowMode::Window, WindowMode::Overlay], |c, m| c.mode = m),
@@ -1155,9 +1163,14 @@ impl Menu {
             Item::Exercise => match s.exercise {
                 Exercise::Phrases => T::ExercisePhrases,
                 Exercise::Questions => T::ExerciseQuestions,
+                Exercise::Dialogues => T::ExerciseDialogues,
             }
             .get(n)
             .into(),
+            Item::DialogueTurns => match s.dialogue_turns {
+                0 => T::DialogueTurnsRandom.fill(n, &[DIALOGUE_TURNS.start(), DIALOGUE_TURNS.end()]),
+                t => T::DialogueTurns.fill(n, &[&t]),
+            },
             Item::Answer => s.answer.label(n).into(),
             Item::Goal => T::GoalPhrases.fill(n, &[&s.daily_goal]),
             Item::Mode => match s.mode {
@@ -1221,6 +1234,7 @@ impl Menu {
             Item::Level => T::ItemLevel,
             Item::Practice => T::ItemPractice,
             Item::Exercise => T::ItemExercise,
+            Item::DialogueTurns => T::ItemDialogueTurns,
             Item::Answer => T::ItemAnswer,
             Item::Goal => T::ItemGoal,
             Item::Mode => T::ItemMode,
@@ -1454,7 +1468,7 @@ impl Menu {
         let scrolls = len > LIST_ROWS;
         let right = WIDTH - if scrolls { 10 } else { 6 };
         // The count column of the exercise being practiced is lit (#372).
-        let questions = s.exercise == Exercise::Questions;
+        let questions = s.exercise.asks_questions();
         let (phrase_col, question_col) = Self::count_columns(n, right);
         // The level list counts what each level adds (#376).
         let per_level = list.item == Item::Level && !self.levels.is_empty();
@@ -1805,6 +1819,30 @@ mod tests {
             m.draw(&mut c, &s, 0.0);
             assert_eq!(c.opaque_in(0, 0, WIDTH, HEIGHT), (WIDTH * HEIGHT) as usize);
         }
+    }
+
+    #[test]
+    fn the_exercise_row_offers_dialogues_and_the_dialogue_row_its_length() {
+        let mut m = menu();
+        let mut s = Settings::default();
+        select(&mut m, Item::Exercise);
+        let mut exercises = vec![m.value(Item::Exercise, &s)];
+        for _ in 0..3 {
+            assert_eq!(m.key(Key::Right, &mut s), Action::Changed(Item::Exercise));
+            exercises.push(m.value(Item::Exercise, &s));
+        }
+        assert_eq!(exercises, ["frases", "perguntas", "diálogos", "frases"]);
+        select(&mut m, Item::DialogueTurns);
+        assert_eq!(Menu::label(Item::DialogueTurns, Native::PtBr), "Diálogo");
+        let mut lengths = vec![m.value(Item::DialogueTurns, &s)];
+        for _ in 0..6 {
+            assert_eq!(m.key(Key::Right, &mut s), Action::Changed(Item::DialogueTurns));
+            lengths.push(m.value(Item::DialogueTurns, &s));
+        }
+        let want = ["3 perguntas", "4 perguntas", "5 perguntas", "6 perguntas", "7 perguntas", "aleatório, 3 a 7"];
+        assert_eq!(lengths, [&want[..], &want[..1]].concat());
+        let en = Settings { native: Native::En, dialogue_turns: 0, ..s };
+        assert_eq!(m.value(Item::DialogueTurns, &en), "random, 3 to 7");
     }
 
     #[test]
@@ -2645,6 +2683,7 @@ mod tests {
         Item::Level,
         Item::Practice,
         Item::Exercise,
+        Item::DialogueTurns,
         Item::Answer,
         Item::Goal,
         Item::Mode,

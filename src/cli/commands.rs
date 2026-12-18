@@ -15,7 +15,7 @@ use crate::control::{
 use crate::lang::{Native, T};
 use crate::learn::deck::Deck;
 use crate::learn::glossary::Glossary;
-use crate::learn::picker::{Exercise, Mode};
+use crate::learn::picker::Mode;
 use crate::render::{canvas::Canvas, png_out};
 use crate::scene::Scene;
 use crate::scene::hud::{Caption, Status};
@@ -658,7 +658,7 @@ fn progress(settings: &Settings, paths: &Paths) -> Result<()> {
     let today = Local::now().date_naive();
     let streak = crate::learn::streak::streak(&history.success_days(&deck.language)?, today);
     let mut report = crate::learn::progress::progress(&deck.phrases, &selection, &stats).with_streak(streak);
-    if settings.exercise == Exercise::Questions {
+    if settings.exercise.asks_questions() {
         let log = crate::learn::schedule::current_asks(history.question_log(&deck.language)?, &deck.phrases);
         let cards = crate::learn::schedule::cards(&log, settings.answer, crate::app::lesson::MAX_TRIES);
         let dialogue_cards = crate::learn::schedule::cards(
@@ -959,6 +959,72 @@ fn stage_assist(deck: &Deck, settings: &Settings, scene: &mut Scene, script: &mu
     Ok(())
 }
 
+/// Seconds of the dialogue clip the staged learner is driven for: three
+/// turns and the closing line fit well inside.
+const STAGED_DIALOGUE_SECONDS: f32 = 40.0;
+
+/// A free dialogue of three questions as the real lesson plays it (#693):
+/// one press, each question asked by itself after the last result, every
+/// one answered right, then the closing line. The learner answers what is on
+/// screen, so the clip never depends on which question the schedule picks.
+/// Its history lives in memory, never in the learner's.
+fn stage_dialogue(deck: &Deck, settings: &Settings, scene: &mut Scene, script: &mut Vec<Cue>) -> Result<()> {
+    use crate::app::lesson::{Input, Lesson};
+    use crate::learn::picker::{Exercise, Practice};
+    use crate::speech::worker::{Job, SpeechEvent};
+    use std::{cell::RefCell, rc::Rc};
+    let mut deck = deck.clone();
+    deck.dialogues.clear(); // a free dialogue: the scripted ones would come first
+    let asks: Vec<_> =
+        deck.selection(&[], STAGED_LEVEL).into_iter().filter(|&i| deck.phrases[i].ask.is_some()).collect();
+    let topic = asks.iter().map(|&i| deck.phrases[i].topic.clone()).find(|t| t == "entrevista");
+    let Some(topic) = topic.or_else(|| asks.first().map(|&i| deck.phrases[i].topic.clone())) else {
+        bail!("the {} deck has no question at {STAGED_LEVEL}", deck.language)
+    };
+    let mut opts = staged_options(settings, Practice::Repeat, vec![topic])?;
+    opts.exercise = Exercise::Dialogues;
+    opts.dialogue_turns = 3;
+    let lesson = Lesson::new(deck, opts, History::open(std::path::Path::new(":memory:"))?);
+    lesson.attach(scene);
+    // The lesson, the speech job it asked for last, what the caption showed and for how long.
+    let stage = Rc::new(RefCell::new((lesson, 0u64, None::<Status>, 0.0f32)));
+    let dt = 1.0 / 15.0;
+    for k in 0..(STAGED_DIALOGUE_SECONDS / dt) as usize {
+        let stage = stage.clone();
+        script.push((
+            k as f32 * dt,
+            Box::new(move |s: &mut Scene| {
+                let (lesson, job, shown, since) = &mut *stage.borrow_mut();
+                let send = |lesson: &mut Lesson, job: &mut u64, input: Input, s: &mut Scene| {
+                    for j in lesson.handle(input, s) {
+                        if let Job::Speak { id, .. } = j {
+                            *job = id;
+                        }
+                    }
+                };
+                if k == 0 {
+                    send(lesson, job, Input::Primary, s);
+                }
+                send(lesson, job, Input::Tick { dt, now: Local::now() }, s);
+                let status = s.hud.caption.as_ref().map(|c| c.status);
+                *since = if status == *shown { *since + dt } else { 0.0 };
+                *shown = status;
+                let id = *job;
+                let input = match status {
+                    Some(Status::Speaking) if *since >= 0.9 => Input::Speech(SpeechEvent::Spoken { id }),
+                    Some(Status::Listening) if *since >= 1.4 => {
+                        let text = s.hud.caption.as_ref().map(|c| c.say.clone()).unwrap_or_default();
+                        Input::Speech(SpeechEvent::Heard { id, text, replay_seconds: 0.0 })
+                    }
+                    _ => return,
+                };
+                send(lesson, job, input, s);
+            }),
+        ));
+    }
+    Ok(())
+}
+
 /// The level of a staged lesson's learner.
 const STAGED_LEVEL: &str = "A1";
 
@@ -981,6 +1047,7 @@ fn staged_options(
         ask_every: f32::MAX,
         practice,
         exercise: crate::learn::picker::Exercise::Phrases,
+        dialogue_turns: settings.dialogue_turns,
         answer: settings.answer,
         topics,
         max_level: STAGED_LEVEL.into(),
@@ -1458,6 +1525,7 @@ fn snapshot(
             script.push((5.0, Box::new(|s: &mut Scene| s.set_practicing(true))));
         }
         Scenario::Assist => stage_assist(&deck, settings, &mut scene, &mut script)?,
+        Scenario::Dialogue => stage_dialogue(&deck, settings, &mut scene, &mut script)?,
         Scenario::Ambient => {
             use crate::scene::hud::AmbientSign;
             let n = settings.native;
