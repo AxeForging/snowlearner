@@ -989,6 +989,9 @@ fn stage_dialogue(deck: &Deck, settings: &Settings, scene: &mut Scene, script: &
     // The lesson, the speech job it asked for last, what the caption showed and for how long.
     let stage = Rc::new(RefCell::new((lesson, 0u64, None::<Status>, 0.0f32)));
     let dt = 1.0 / 15.0;
+    // A morning: rendered late in the day, the end-of-day recap would cover the closing line.
+    let morning = Local::now().date_naive().and_hms_opt(10, 0, 0).and_then(|t| t.and_local_timezone(Local).single());
+    let now = morning.unwrap_or_else(Local::now);
     for k in 0..(STAGED_DIALOGUE_SECONDS / dt) as usize {
         let stage = stage.clone();
         script.push((
@@ -1005,7 +1008,7 @@ fn stage_dialogue(deck: &Deck, settings: &Settings, scene: &mut Scene, script: &
                 if k == 0 {
                     send(lesson, job, Input::Primary, s);
                 }
-                send(lesson, job, Input::Tick { dt, now: Local::now() }, s);
+                send(lesson, job, Input::Tick { dt, now }, s);
                 let status = s.hud.caption.as_ref().map(|c| c.status);
                 *since = if status == *shown { *since + dt } else { 0.0 };
                 *shown = status;
