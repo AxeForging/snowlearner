@@ -286,7 +286,7 @@ texts! {
     StageFirst => "{0} Primeira: {1}", "{0} First: {1}";
     NewItem => "{0} · Nova {1}: {2}", "{0} · New {1}: {2}";
     FooterNext => "{0}: próxima frase", "{0}: next phrase";
-    FooterNextTurn => "{0}: próxima pergunta já · ela vem sozinha", "{0}: next question now · it comes by itself";
+    FooterNextTurn => "{0}: próxima agora (ela vem sozinha)", "{0}: next one now (it comes by itself)";
     FooterLastTurn => "{0}: encerrar o diálogo", "{0}: end the dialogue";
     AnswerCounted => "Resposta {0}! · ", "Answer: {0}! · ";
     RetryRecall => "Era assim: ouça e repita...", "It goes like this: listen and repeat...";

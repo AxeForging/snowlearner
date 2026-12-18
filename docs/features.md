@@ -243,8 +243,8 @@ few seconds after the last result, the way an interview goes. The tag says where
 ("diálogo 2/3 · entrevista") and the end says how many went right ("Diálogo concluído: 2 de 3
 certas.").
 
-- Between turns the line under the result says what the key does: "próxima pergunta já · ela
-  vem sozinha" (the next question comes by itself; the key only brings it sooner) and, on the
+- Between turns the line under the result says what the key does: "próxima agora (ela vem
+  sozinha)" (the next question comes by itself; the key only brings it sooner) and, on the
   last turn, "encerrar o diálogo" (the key ends it). A turn missed three times shows the same
   lines. A free dialogue whose topic runs out early shows the first line on what turns out to
   be its last turn.

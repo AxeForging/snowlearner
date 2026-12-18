@@ -4061,7 +4061,7 @@ mod tests {
             let (last, middle) = footers.split_last().unwrap();
             assert!(!middle.is_empty());
             assert!(
-                middle.iter().all(|l| l.ends_with("Ctrl+Alt+M: próxima pergunta já · ela vem sozinha")),
+                middle.iter().all(|l| l.ends_with("Ctrl+Alt+M: próxima agora (ela vem sozinha)")),
                 "{footers:?}"
             );
             assert!(last.ends_with("Ctrl+Alt+M: encerrar o diálogo"), "{last}");
@@ -4073,7 +4073,7 @@ mod tests {
         let mut f = free_fixture(3, &["entrevista"]);
         let footers = dialogue_footers(&mut f, |_| MAX_TRIES);
         assert_eq!(footers.len(), 3);
-        assert!(footers[..2].iter().all(|l| l.ends_with("Ctrl+Alt+M: próxima pergunta já · ela vem sozinha")));
+        assert!(footers[..2].iter().all(|l| l.ends_with("Ctrl+Alt+M: próxima agora (ela vem sozinha)")));
         assert!(footers[2].ends_with("Ctrl+Alt+M: encerrar o diálogo"), "{}", footers[2]);
         assert!(footers.iter().all(|l| !l.contains("outra depois")), "{footers:?}");
     }
